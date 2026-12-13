@@ -12,11 +12,7 @@ $script:Passed = 0
 $script:Failed = 0
 
 function Assert-Rulebook {
-    param(
-        [bool] $Condition,
-        [string] $Name
-    )
-
+    param([bool] $Condition, [string] $Name)
     if ($Condition) {
         $script:Passed++
         Write-Host ("PASS: {0}" -f $Name)
@@ -28,35 +24,27 @@ function Assert-Rulebook {
 }
 
 function Assert-ExactProperties {
-    param(
-        [object] $Value,
-        [string[]] $Expected,
-        [string] $Name
-    )
-
+    param([object] $Value, [string[]] $Expected, [string] $Name)
     if ($null -eq $Value -or $Value -is [string] -or $Value -is [System.Array]) {
         Assert-Rulebook $false ("{0} is an object" -f $Name)
         return
     }
-
     $actual = @($Value.PSObject.Properties | ForEach-Object { [string]$_.Name })
     $missing = @($Expected | Where-Object { $actual -cnotcontains $_ })
     $extra = @($actual | Where-Object { $Expected -cnotcontains $_ })
     Assert-Rulebook ($missing.Count -eq 0 -and $extra.Count -eq 0) ("{0} has the exact property set" -f $Name)
 }
 
-foreach ($path in @($standardPath, $matrixPath)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw ("Required qualification artifact is missing: {0}" -f $path)
+foreach ($filePath in @($standardPath, $matrixPath)) {
+    if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) {
+        throw ("Required qualification artifact is missing: {0}" -f $filePath)
     }
-    $bytes = [IO.File]::ReadAllBytes($path)
+    $bytes = [IO.File]::ReadAllBytes($filePath)
     if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-        throw ("UTF-8 BOM is forbidden: {0}" -f $path)
+        throw ("UTF-8 BOM is forbidden: {0}" -f $filePath)
     }
     foreach ($byte in $bytes) {
-        if ($byte -eq 0) {
-            throw ("NUL byte is forbidden: {0}" -f $path)
-        }
+        if ($byte -eq 0) { throw ("NUL byte is forbidden: {0}" -f $filePath) }
     }
     $null = $utf8.GetString($bytes)
 }
@@ -74,7 +62,6 @@ Assert-ExactProperties $matrix $rootNames 'matrix root'
 
 $rules = @($matrix.matrix)
 Assert-Rulebook ($rules.Count -eq 18) 'exactly 18 universal qualification rules are registered'
-
 $expectedIds = @(1..18 | ForEach-Object { 'SQS-{0:D2}' -f $_ })
 $actualIds = @($rules | ForEach-Object { [string]$_.id })
 $orderedIds = $true
@@ -110,21 +97,7 @@ Assert-Rulebook ($freezeIndex -ge 0 -and $ioIndex -eq ($freezeIndex + 1) -and $m
 
 $docRuleRows = [regex]::Matches($standardText, '(?m)^\| SQS-[0-9]{2} ')
 Assert-Rulebook ($docRuleRows.Count -eq 18) 'Markdown rule table contains exactly 18 rule rows'
-Assert-Rulebook ($standardText -match '(?m)^### SQS-18 -- Input/output contract and boundary correctness\\r?
-foreach ($requiredPhrase in @(
-    'Validate inputs independently at every consumer boundary',
-    'Validate outputs independently against the declared output contract',
-    'A failed or interrupted operation must not expose a partial authoritative output',
-    'no free-form model text is accepted as an action command'
-)) {
-    Assert-Rulebook ($standardText.Contains($requiredPhrase)) ("standard contains I/O requirement: {0}" -f $requiredPhrase)
-}
-
-Write-Host ''
-Write-Host ("Qualification rulebook checks: {0} passed; {1} failed; {2} total." -f $script:Passed, $script:Failed, ($script:Passed + $script:Failed))
-if ($script:Failed -ne 0) { exit 1 }
-exit 0
-) 'Markdown contains the normative SQS-18 section'
+Assert-Rulebook ($standardText.Contains('### SQS-18 -- Input/output contract and boundary correctness')) 'Markdown contains the normative SQS-18 section'
 foreach ($requiredPhrase in @(
     'Validate inputs independently at every consumer boundary',
     'Validate outputs independently against the declared output contract',
