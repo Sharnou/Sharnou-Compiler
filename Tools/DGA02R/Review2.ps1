@@ -761,25 +761,33 @@ $summary = $null
 $campaignReport = $null
 $acceptedCount = -1
 $memberInventoryValid = $false
-$expectedMembers = @(Get-Prop $manifest 'artifactMembers' @())
+$expectedMembersValue = Get-Prop $manifest 'artifactMembers' @()
+$expectedMembers = @($expectedMembersValue)
 $expectedMemberNames = New-Object System.Collections.ArrayList
+$memberValidation = New-Object System.Collections.ArrayList
 $memberInventoryValid = ($expectedMembers.Count -eq 3)
 foreach ($expectedMember in $expectedMembers) {
-    $memberName = [string](Get-Prop $expectedMember 'name' '')
-    $expectedHash = [string](Get-Prop $expectedMember 'sha256' '')
-    if ([string]::IsNullOrWhiteSpace($memberName) -or $expectedHash.Length -ne 64) {
-        $memberInventoryValid = $false
+    $memberName = ''
+    $expectedHash = ''
+    if ($expectedMember -is [System.Collections.IDictionary]) {
+        if ($expectedMember.Contains('name')) { $memberName = [string]$expectedMember['name'] }
+        if ($expectedMember.Contains('sha256')) { $expectedHash = [string]$expectedMember['sha256'] }
     }
     [void]$expectedMemberNames.Add($memberName)
+    $actual = @($memberHashes.ToArray() | Where-Object { [string]$_.name -ceq $memberName })
+    $actualHash = if ($actual.Count -eq 1) { [string]$actual[0].sha256 } else { '' }
+    $hashMatches = ($actual.Count -eq 1) -and ($expectedHash.Length -eq 64) -and ($actualHash -ceq $expectedHash)
+    if ([string]::IsNullOrWhiteSpace($memberName) -or -not $hashMatches) { $memberInventoryValid = $false }
+    [void]$memberValidation.Add([pscustomobject][ordered]@{
+        name = $memberName
+        expectedSha256 = $expectedHash
+        actualMatches = $actual.Count
+        actualSha256 = $actualHash
+        matches = $hashMatches
+    })
 }
 $actualMemberNames = @($memberHashes.ToArray() | ForEach-Object { [string]$_.name })
 if ($actualMemberNames.Count -ne $expectedMemberNames.Count) { $memberInventoryValid = $false }
-foreach ($memberName in $expectedMemberNames) {
-    $expected = @($expectedMembers | Where-Object { (Get-Prop $_ 'name' '') -ceq $memberName })
-    $actual = @($memberHashes.ToArray() | Where-Object { $_.name -ceq $memberName })
-    $expectedHash = if ($expected.Count -eq 1) { [string](Get-Prop $expected[0] 'sha256' '') } else { '' }
-    if ($expected.Count -ne 1 -or $actual.Count -ne 1 -or $actual[0].sha256 -cne $expectedHash) { $memberInventoryValid = $false }
-}
 foreach ($memberName in $actualMemberNames) {
     if ($expectedMemberNames -notcontains $memberName) { $memberInventoryValid = $false }
 }
@@ -883,6 +891,9 @@ $report = [pscustomobject][ordered]@{
         artifactMembersMatchPinned = $memberInventoryValid
         testSummaryMatchesPinned = $testSummaryValid
         artifactMembers = @($memberHashes.ToArray())
+        artifactMemberValidation = @($memberValidation.ToArray())
+        expectedArtifactMemberCount = $expectedMembers.Count
+        actualArtifactMemberCount = $actualMemberNames.Count
         testPassed = $(if ($hasMembers) { [int](Get-Prop $summary 'passed' 0) } else { 0 })
         testFailed = $(if ($hasMembers) { [int](Get-Prop $summary 'failed' -1) } else { -1 })
         candidateHeadSha = $(if ($hasMembers) { [string](Get-Prop $summary 'candidateHeadSha' '') } else { '' })
