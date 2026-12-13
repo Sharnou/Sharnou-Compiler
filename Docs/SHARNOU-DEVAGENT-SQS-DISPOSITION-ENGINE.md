@@ -2,7 +2,7 @@
 
 **Component:** Deterministic qualification disposition core  
 **Policy:** SQS 1.1  
-**Implementation status:** IMPLEMENTED - bounded core; Windows exact-head CI PASS (72/72); independent review pending.  
+**Implementation status:** IMPLEMENTED - bounded core; Windows exact-head CI PASS (72/72); SQS technical disposition DEFER pending independent review.  
 **Execution authority:** DISABLED.
 
 ## Purpose and scope
