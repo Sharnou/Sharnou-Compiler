@@ -60,11 +60,39 @@ function Get-EvidenceSha256([string]$FilePath){
  $provider=[Security.Cryptography.SHA256]::Create()
  try{return ([BitConverter]::ToString($provider.ComputeHash([IO.File]::ReadAllBytes($FilePath))).Replace('-','').ToLowerInvariant())}finally{$provider.Dispose()}
 }
+$sourceHeadSha=(& git -C $repoRoot rev-parse HEAD).Trim()
+if($LASTEXITCODE -ne 0 -or $sourceHeadSha -notmatch '^[0-9a-f]{40}
+$result=[pscustomobject][ordered]@{
+ schemaVersion='sharnou.devagent.gfx-qualification-test-result/1'
+ testScript=$TestScript
+ sourceCommit=$sourceHeadSha
+ workflowRunId=[string]$env:GITHUB_RUN_ID
+ workflowRunNumber=[string]$env:GITHUB_RUN_NUMBER
+ workflowEvent=[string]$env:GITHUB_EVENT_NAME
+ startedUtc=$startedUtc
+ completedUtc=$completedUtc
+ timeoutMinutes=$TimeoutMinutes
+ timedOut=$timedOut
+ exitCode=$exitCode
+ stdoutFile=[IO.Path]::GetFileName($stdoutPath)
+ stdoutByteLength=[long](Get-Item -LiteralPath $stdoutPath).Length
+ stdoutSha256=Get-EvidenceSha256 $stdoutPath
+ stderrFile=[IO.Path]::GetFileName($stderrPath)
+ stderrByteLength=[long](Get-Item -LiteralPath $stderrPath).Length
+ stderrSha256=Get-EvidenceSha256 $stderrPath
+}
+[IO.File]::WriteAllText($resultPath,($result|ConvertTo-Json -Depth 8),$utf8)
+if(-not [string]::IsNullOrEmpty($stdout)){[Console]::Out.Write($stdout)}
+if(-not [string]::IsNullOrEmpty($stderr)){[Console]::Error.Write($stderr)}
+if($timedOut){throw "$TestScript exceeded $TimeoutMinutes minutes; child process tree was terminated. Raw outputs preserved under $rawRoot."}
+if($exitCode -ne 0){throw "$TestScript exited $exitCode. Raw outputs preserved under $rawRoot."}
+Write-Host "EVIDENCE TEST CAPTURE PASS: $TestScript; stdout SHA-256=$($result.stdoutSha256); stderr SHA-256=$($result.stderrSha256)"
+){throw "Unable to resolve exact evidence test source SHA: $sourceHeadSha"}
 $completedUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)
 $result=[pscustomobject][ordered]@{
  schemaVersion='sharnou.devagent.gfx-qualification-test-result/1'
  testScript=$TestScript
- sourceCommit=[string]$env:GITHUB_SHA
+ sourceCommit=$sourceHeadSha
  workflowRunId=[string]$env:GITHUB_RUN_ID
  workflowRunNumber=[string]$env:GITHUB_RUN_NUMBER
  workflowEvent=[string]$env:GITHUB_EVENT_NAME
