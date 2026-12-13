@@ -110,7 +110,21 @@ Assert-Rulebook ($freezeIndex -ge 0 -and $ioIndex -eq ($freezeIndex + 1) -and $m
 
 $docRuleRows = [regex]::Matches($standardText, '(?m)^\| SQS-[0-9]{2} ')
 Assert-Rulebook ($docRuleRows.Count -eq 18) 'Markdown rule table contains exactly 18 rule rows'
-Assert-Rulebook ($standardText -match '(?m)^### SQS-18 -- Input/output contract and boundary correctness$') 'Markdown contains the normative SQS-18 section'
+Assert-Rulebook ($standardText -match '(?m)^### SQS-18 -- Input/output contract and boundary correctness\\r?
+foreach ($requiredPhrase in @(
+    'Validate inputs independently at every consumer boundary',
+    'Validate outputs independently against the declared output contract',
+    'A failed or interrupted operation must not expose a partial authoritative output',
+    'no free-form model text is accepted as an action command'
+)) {
+    Assert-Rulebook ($standardText.Contains($requiredPhrase)) ("standard contains I/O requirement: {0}" -f $requiredPhrase)
+}
+
+Write-Host ''
+Write-Host ("Qualification rulebook checks: {0} passed; {1} failed; {2} total." -f $script:Passed, $script:Failed, ($script:Passed + $script:Failed))
+if ($script:Failed -ne 0) { exit 1 }
+exit 0
+) 'Markdown contains the normative SQS-18 section'
 foreach ($requiredPhrase in @(
     'Validate inputs independently at every consumer boundary',
     'Validate outputs independently against the declared output contract',
