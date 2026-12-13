@@ -13,6 +13,10 @@ on:
       - 'Tests/Test-GfxTaskJournal.ps1'
       - 'Schemas/DevAgent/GfxTaskJournal.v1.schema.json'
       - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
       - '.github/workflows/devagent-gfx-task-journal.yml'
       - 'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md'
       - 'README.md'
@@ -69,6 +73,10 @@ jobs:
             'Tests/Test-GfxTaskJournal.ps1',
             'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
             'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
             'README.md'
           )
