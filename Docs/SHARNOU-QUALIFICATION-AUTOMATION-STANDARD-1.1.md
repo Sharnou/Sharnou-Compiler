@@ -2,7 +2,7 @@
 
 **Standard:** SQS 1.1  
 **Status:** Proposed for cross-repository adoption; this document does not claim implementation or acceptance.  
-**Coordination issue:** Sharnou-Compiler #132 — SIES-PORTFOLIO-0.  
+**Coordination issue:** Sharnou-Compiler #132 -- SIES-PORTFOLIO-0.  
 **Applies to:** Sharnou Compiler, SharnouDevAgent, Sharnou Graphics Compiler, Sharnou Engine, Sharnou IDE/SPP, Honour War and their cross-project interfaces.
 
 ## 1. Supersession and preservation
@@ -67,7 +67,7 @@ The following rules apply to every qualification unit. Applicability is declared
 | SQS-05 Hostile-input and parser safety | Test malformed, truncated, oversized, boundary, duplicate, nested and adversarial inputs; enforce arithmetic, memory and path bounds. | Compiler #14/#131; Engine #101/#102/#130; IDE #4; Honour War #16. | Coverage must be reconciled per actual parser/adapter and consumer boundary; producer validation cannot substitute for consumer validation. |
 | SQS-06 Security and authority | Maintain threat models, least privilege, typed operations, trust boundaries, injection resistance, secret protection and fail-closed denial. | Compiler #14/#131; Engine #102/#94; IDE #4; Honour War #16/#120. | A single cross-project threat/permission propagation map and automated boundary regression are not yet demonstrated. |
 | SQS-07 Reliability and recovery | Test crashes, partial writes, cancellation, concurrency, process termination, corruption, rollback, restart and recovery at every critical durable boundary. | Compiler #14/DGA #231; Engine #101/#130; IDE #4; Honour War #16/#120/#128. | Coverage exists in domain contracts, but a complete per-component crash-cut and recovery matrix is not established across all repositories. |
-| SQS-08 Resource and performance qualification | Freeze workload and hardware first; measure CPU, memory, GPU, storage, network, latency, throughput, tail percentiles and sustained behavior. | Engine GFX #69–#74 and #116; MMORPG #120/#128; Compiler #14; IDE #4; Honour War #16. | Compiler/IDE/agent and game targets need explicit, workload-specific budgets; no universal FPS/player-count promise is allowed. |
+| SQS-08 Resource and performance qualification | Freeze workload and hardware first; measure CPU, memory, GPU, storage, network, latency, throughput, tail percentiles and sustained behavior. | Engine GFX #69-#74 and #116; MMORPG #120/#128; Compiler #14; IDE #4; Honour War #16. | Compiler/IDE/agent and game targets need explicit, workload-specific budgets; no universal FPS/player-count promise is allowed. |
 | SQS-09 Compatibility and migration | Test supported versions, unsupported versions, schema evolution, old projects/saves, ABI/API compatibility and rollback of migrations. | Compiler ABI work/#131; Engine #119; IDE #4; Honour War #16. | A reproducible end-to-end version matrix across SPP, Engine, game assets and saves is not yet established. |
 | SQS-10 Dependency and supply-chain truth | Inventory static and dynamic dependencies, actual imports/exports, loaded modules, provenance, license, versions and package closure. | Compiler #132/#131; Engine #94/#95/#96/#76; IDE #4; Honour War #16. | Dynamic-load and transitive package closure must be proven from the actual executable/runtime, not source declarations. |
 | SQS-11 Evidence integrity and reproducibility | Preserve raw failures and logs; bind evidence to exact heads, harnesses, fixtures and outputs; independently download and verify artifacts. | Compiler DGA #124/#229/#237; Engine #130; IDE #4; Honour War #16. | One common evidence schema and independent package verifier are not yet evidenced as adopted by all repositories. |
@@ -76,7 +76,7 @@ The following rules apply to every qualification unit. Applicability is declared
 | SQS-14 UX and accessibility | Where a user-facing capability is claimed, test discoverability, error clarity, keyboard/controller navigation, remapping, readability, accessible cues and recovery. | Engine #118/#116; IDE #4; Honour War roadmap #14/#16; DevAgent #14. | Product-specific accessibility criteria and repeatable usability fixtures need to be attached to applicable UI/game features. Not applicable to headless components only with a recorded rationale. |
 | SQS-15 Operational and deployment safety | Qualify startup, shutdown, offline behavior, clean-host deployment, upgrade, rollback, data retention and observability. | Compiler #14; Engine #94/#95/#96/#102; IDE #4; Honour War #16/#120/#128. | Cross-project install-free delivery and end-to-end operational recovery are not yet qualified as one system. |
 | SQS-16 Privacy and sensitive-data handling | Prevent secrets/player data from entering prompts, logs, crash reports, fixtures or evidence packages; test redaction and retention. | Compiler #14; Engine #102/#130; IDE #4; Honour War #16/#120/#128. | A common privacy-data classification, redaction proof and retention/deletion matrix is not yet demonstrated across all components. |
-| SQS-17 Domain-specific proof | Keep compiler/ABI, graphics/GPU, asset pipeline, gameplay, economy, persistence and MMO claims tied to their actual domain fixtures and target runtime. | Compiler #131; Engine #69–#74/#116/#120/#128; IDE #4; Honour War #14/#16. | No aggregate project may infer domain acceptance from a generic test runner or another project's PASS. |
+| SQS-17 Domain-specific proof | Keep compiler/ABI, graphics/GPU, asset pipeline, gameplay, economy, persistence and MMO claims tied to their actual domain fixtures and target runtime. | Compiler #131; Engine #69-#74/#116/#120/#128; IDE #4; Honour War #14/#16. | No aggregate project may infer domain acceptance from a generic test runner or another project's PASS. |
 
 The matrix records **contract coverage**, not implementation acceptance. An issue containing an acceptance plan is not proof that its requirement has passed. Each project must update its adoption status only after inspecting actual implementation and evidence.
 
@@ -119,10 +119,10 @@ Use the highest credible impact of the component or operation; do not lower a ti
 
 | Tier | Applicability | Minimum verification strength |
 |---|---|---|
-| R0 — Informational | Documentation, metadata or reporting that cannot alter executable behavior, security controls or durable user data. | Exact document/schema checks, provenance and contradiction review. |
-| R1 — Bounded | Reversible local functionality with no untrusted code execution, privilege boundary, network authority or authoritative persistent state. | Positive, negative, boundary, regression and rollback tests. |
-| R2 — Elevated | Parsers, compilers, asset intake, workspace writes, network clients, generated files, user data, runtime resource management or externally supplied content. | R1 tests plus hostile-input/property testing, independent semantic checker, resource limits, failure injection and dependency review. |
-| R3 — Critical | Process execution/sandboxing, credentials, privilege boundaries, memory-safe binary parsing, ABI/loader/unwind, cryptographic protocol, server-authoritative identity/economy, irreversible persistence or release/publishing. | At least two independently designed verification methods, critical-mutant corpus, adversarial and fault-injection tests, exact binary/runtime inspection and independent evidence replay. No mandatory UNKNOWN or unresolved critical finding can pass. |
+| R0 -- Informational | Documentation, metadata or reporting that cannot alter executable behavior, security controls or durable user data. | Exact document/schema checks, provenance and contradiction review. |
+| R1 -- Bounded | Reversible local functionality with no untrusted code execution, privilege boundary, network authority or authoritative persistent state. | Positive, negative, boundary, regression and rollback tests. |
+| R2 -- Elevated | Parsers, compilers, asset intake, workspace writes, network clients, generated files, user data, runtime resource management or externally supplied content. | R1 tests plus hostile-input/property testing, independent semantic checker, resource limits, failure injection and dependency review. |
+| R3 -- Critical | Process execution/sandboxing, credentials, privilege boundaries, memory-safe binary parsing, ABI/loader/unwind, cryptographic protocol, server-authoritative identity/economy, irreversible persistence or release/publishing. | At least two independently designed verification methods, critical-mutant corpus, adversarial and fault-injection tests, exact binary/runtime inspection and independent evidence replay. No mandatory UNKNOWN or unresolved critical finding can pass. |
 
 A component may be R3 for one capability and R1 for another; qualification units must separate those scopes. A higher risk tier inherits all lower-tier requirements.
 
@@ -147,7 +147,7 @@ All critical mutants must be detected. Any non-critical mutation score threshold
 
 The agent executes this deterministic sequence. The language model may explain findings and propose repairs, but it does not override the rule engine.
 
-### Phase A — Discover and pin
+### Phase A -- Discover and pin
 
 1. Read the existing issue, linked PRs, candidate branches, Advanced register and Acceptance register.
 2. Search the repository and all governed repositories for an existing issue, branch, PR or milestone that owns the same deliverable.
@@ -156,7 +156,7 @@ The agent executes this deterministic sequence. The language model may explain f
 5. Detect stale evidence by comparing every evidence identity field with the current target.
 6. Do not create a duplicate issue, PR, branch or milestone. Reuse the existing candidate where possible.
 
-### Phase B — Freeze and validate requirements
+### Phase B -- Freeze and validate requirements
 
 1. Parse the versioned milestone scope and atomic acceptance requirements.
 2. Reject ambiguous, circular or untestable requirements; classify them UNKNOWN and DEFER until clarified by a versioned contract.
@@ -164,14 +164,14 @@ The agent executes this deterministic sequence. The language model may explain f
 4. Require at least one verification method and evidence binding for every mandatory requirement.
 5. Reject any attempt to relax thresholds, remove failure cases or change expected results after observing the authoritative run. Such changes require a new versioned qualification plan and fresh run.
 
-### Phase C — Qualify the verification machinery
+### Phase C -- Qualify the verification machinery
 
 1. Verify the runner, harness, oracle, collector and decision engine identities.
 2. Run the known-good, known-bad, mutation, tamper, skip, stale-head and failure-retention meta-tests in section 6.
 3. Verify that all critical mutants are detected and no invalid evidence can pass.
 4. If this phase is incomplete or unreliable, do not accept the product qualification.
 
-### Phase D — Execute domain tests
+### Phase D -- Execute domain tests
 
 Run every applicable frozen test category, as required by the risk and domain:
 
@@ -189,7 +189,7 @@ Run every applicable frozen test category, as required by the risk and domain:
 
 Mocks prove only the mocked boundary. A source scan proves only source structure. A compile test proves only compilation. GPU/gameplay/network claims require actual runtime behavior.
 
-### Phase E — Verify raw evidence
+### Phase E -- Verify raw evidence
 
 1. Download the authoritative artifact by its recorded run/artifact identity.
 2. Validate archive integrity and reject unsafe paths, duplicate names, links escaping the package, missing files and unmanifested files.
@@ -199,7 +199,7 @@ Mocks prove only the mocked boundary. A source scan proves only source structure
 6. Re-run the critical verifier independently from the immutable inputs.
 7. Record every discrepancy; do not summarize it away.
 
-### Phase F — Assign criterion verdicts
+### Phase F -- Assign criterion verdicts
 
 For every requirement, assign PASS, FAIL, UNKNOWN or NOT_APPLICABLE with:
 - rule and requirement ID;
@@ -212,7 +212,7 @@ For every requirement, assign PASS, FAIL, UNKNOWN or NOT_APPLICABLE with:
 
 The agent must not let a language model invent a missing fact, expected value, API or test result. Unsupported or unverified claims remain UNKNOWN.
 
-### Phase G — Aggregate disposition
+### Phase G -- Aggregate disposition
 
 Apply this deterministic precedence:
 
@@ -227,7 +227,7 @@ A mixture of valid NOT_APPLICABLE requirements and passing mandatory requirement
 
 ## 8. How SharnouDevAgent resolves each disposition
 
-### 8.1 ACCEPT — qualify and register, do not promote
+### 8.1 ACCEPT -- qualify and register, do not promote
 
 When all ACCEPT conditions are satisfied, the agent must:
 
@@ -241,7 +241,7 @@ When all ACCEPT conditions are satisfied, the agent must:
 
 ACCEPT is a technical outcome only. No automatic merge, release, deployment or default-branch promotion follows.
 
-### 8.2 REVISE — reproduce, repair and requalify
+### 8.2 REVISE -- reproduce, repair and requalify
 
 When a real in-scope defect is established:
 
@@ -256,7 +256,7 @@ When a real in-scope defect is established:
 
 Default repair budget: at most three automated patch-and-verify iterations per defect batch unless the milestone manifest specifies a stricter limit. Exhausting the budget does not turn REVISE into ACCEPT or EXCLUDE. The issue remains Advanced with the reproduced defect, failed attempts and a concrete next repair path. The agent must search the existing PR and Advanced list for later applicable fixes during each future triage.
 
-### 8.3 DEFER — preserve uncertainty and wait for evidence
+### 8.3 DEFER -- preserve uncertainty and wait for evidence
 
 When a mandatory fact or prerequisite is unknown:
 
@@ -269,7 +269,7 @@ When a mandatory fact or prerequisite is unknown:
 
 Do not invent substitute evidence, silently waive the test, or ask for credentials/secrets in chat. If a defect is already proven, use REVISE even if other evidence is also missing.
 
-### 8.4 EXCLUDE — establish non-applicability without deleting history
+### 8.4 EXCLUDE -- establish non-applicability without deleting history
 
 EXCLUDE requires:
 - a frozen scope statement or verified duplicate relationship;
@@ -361,9 +361,9 @@ The audit must be replayable after process restart. A failed action or interrupt
 | Repository | Existing audit / governing issues | SQS obligations consumed | Current adoption assessment |
 |---|---|---|---|
 | Sharnou-Compiler + SharnouDevAgent + Sharnou Graphics Compiler | Compiler #132 (portfolio), #131 (component audit), #14 (DevAgent), DGA #229/#237 and Advanced #231 | All SQS rules; DevAgent is the first automation consumer and must qualify its own verifier, permissions, journal, patch and rollback path. | PARTIAL CONTRACT COVERAGE. DGA bounded campaign/reviewer pieces are accepted; this does not qualify the full agent, local inference, broker or self-verification. |
-| Sharnou Engine | Engine #3, #94, #101, #102, #119, #130, #120, #128, GFX #69–#74, #116, #118 | All rules; native test runner is shared infrastructure, while runtime/GPU/gameplay/MMO evidence remains domain-owned. | PARTIAL CONTRACT COVERAGE. Contracts exist; native verifier and final runtime/product claims remain independently gated. |
-| Sharnou IDE / SPP | IDE #4 | SQS-01–#13, #15–#16; SQS-14 for UI claims. IDE must independently validate SPP, adapter and compiler/Engine boundaries. | AUDIT PLAN. No cross-project SQS adoption or runtime qualification is inferred from the audit specification. |
-| Honour War | Honour War #16 and existing gameplay roadmap #14; Engine vertical slice #117 and MMO programme #120/#128 | SQS-01–#13, #15–#17; game-domain tests cover character progression, combat, inventory/economy, maps, saves, migrations and client/server compatibility. | PARTIAL CONTRACT COVERAGE. Asset contract decisions and PR #17 candidate exist; game-domain runtime/build acceptance remains separate. |
+| Sharnou Engine | Engine #3, #94, #101, #102, #119, #130, #120, #128, GFX #69-#74, #116, #118 | All rules; native test runner is shared infrastructure, while runtime/GPU/gameplay/MMO evidence remains domain-owned. | PARTIAL CONTRACT COVERAGE. Contracts exist; native verifier and final runtime/product claims remain independently gated. |
+| Sharnou IDE / SPP | IDE #4 | SQS-01-#13, #15-#16; SQS-14 for UI claims. IDE must independently validate SPP, adapter and compiler/Engine boundaries. | AUDIT PLAN. No cross-project SQS adoption or runtime qualification is inferred from the audit specification. |
+| Honour War | Honour War #16 and existing gameplay roadmap #14; Engine vertical slice #117 and MMO programme #120/#128 | SQS-01-#13, #15-#17; game-domain tests cover character progression, combat, inventory/economy, maps, saves, migrations and client/server compatibility. | PARTIAL CONTRACT COVERAGE. Asset contract decisions and PR #17 candidate exist; game-domain runtime/build acceptance remains separate. |
 
 ## 14. Adoption and acceptance of this standard
 
