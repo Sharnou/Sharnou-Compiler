@@ -2041,6 +2041,23 @@ if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
         $script:NativeImports.Add('Sharnou.dll!' + $probeName, $probeEntry)
         $script:NativeA4BProbeApiNames += $probeName
     }
+
+    # Explicit opt-in mixed-width test import: HANDLE values must remain 64-bit,
+    # including when they occupy caller stack slots beyond the four argument registers.
+    $probeMixedName = 'SharnouProbeMixed'
+    $probeMixedAlias = 'sh_a4b_probe_mixed'
+    $probeMixedTypes = @('HANDLE','DWORD','DWORD','DWORD','HANDLE','DWORD')
+    $probeMixedIatOffset = [UInt32]0x228
+    $probeMixedSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeMixedName -ParameterTypeNames $probeMixedTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeMixedIatOffset)) -Manifest $script:NativeAbiManifest.Manifest
+    $probeMixedEntry = [pscustomobject]@{
+        Module = 'Sharnou.dll'
+        Name = $probeMixedName
+        Alias = $probeMixedAlias
+        Signature = $probeMixedSignature
+        ManifestEntry = $null
+    }
+    $script:NativeImports.Add('Sharnou.dll!' + $probeMixedName, $probeMixedEntry)
+    $script:NativeA4BProbeApiNames += $probeMixedName
 }
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2472,7 +2489,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
     Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70))
-    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C0 } else { 0x130 })
+    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C8 } else { 0x130 })
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
