@@ -1953,7 +1953,7 @@ if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
         $probeTypes = @()
         for ($probeArgument = 0; $probeArgument -lt $probeArity; $probeArgument++) { $probeTypes += 'DWORD' }
         $probeIatOffset = [UInt32](0x1A0 + ($probeArity * 8))
-        $probeSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeName -ParameterTypeNames $probeTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeIatOffset)) -Manifest $script:NativeAbiManifest
+        $probeSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeName -ParameterTypeNames $probeTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeIatOffset)) -Manifest $script:NativeAbiManifest.Manifest
         $probeEntry = [pscustomobject]@{
             Module = 'Sharnou.dll'
             Name = $probeName
