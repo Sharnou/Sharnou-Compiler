@@ -358,7 +358,11 @@ while ($true) {
         }
         $hintOffset = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size 3 -Sections $sections.ToArray() -FileSize $bytes.Length
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
-        if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
+        if ([string]::IsNullOrWhiteSpace($importName)) {
+            $hintNameOffset = Convert-RvaToOffset -Rva ($thunkValue + 2) -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+            $sample = [BitConverter]::ToString($bytes, $hintNameOffset, [Math]::Min(8, $bytes.Length - $hintNameOffset))
+            Fail-PE ("Import-by-name record has an empty API name: dll='{0}', descriptor={1}, thunk={2}, lookupRva=0x{3:X8}, hintNameRva=0x{4:X8}, fileOffset=0x{5:X8}, bytes={6}." -f $dllName, $descriptorIndex, $thunkIndex, $lookupRva, ($thunkValue + 2), $hintNameOffset, $sample)
+        }
         $null = $foundImports.Add($importName)
         $null = $foundImportIdentities.Add($dllName + '!' + $importName)
         $iatEntryRva = $firstThunk + ([UInt64]$thunkIndex * 8)
