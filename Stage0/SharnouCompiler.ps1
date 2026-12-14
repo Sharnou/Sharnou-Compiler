@@ -1480,6 +1480,11 @@ function Emit-Win64PlaceNativeCall {
         for($i=0;$i -lt $nonVolatileRegisters.Count;$i++){
             $nonVolatileRegisters[$i].SaveOffset = [int]$plan.FrameSize + (8*$i)
         }
+        # Reserve the next free compiler frame slot as an independent caller-local canary.
+        $callerLocalCanarySlot = Get-TempSlotPosition -Depth ($BaseDepth + $ArgumentCount)
+        $callerLocalCanaryValue = [Convert]::ToUInt64('C1A0BEEF5A5A0FF1',16)
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xBA));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$callerLocalCanaryValue)) # mov r10,imm64
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $callerLocalCanarySlot) # mov [rbp+slot],r10
     }
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $callFrameSize
     if($verifyA4BCallBoundary){
@@ -1528,6 +1533,10 @@ function Emit-Win64PlaceNativeCall {
         # The saved pre-call RSP is at [rsp-16] after the frame is released.
         Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x5C,0x24,0xF0)) # mov r11,[rsp-16]
         Emit-Bytes -Bytes ([byte[]]@(0x4C,0x39,0xDC)) # cmp rsp,r11
+        Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $callerLocalCanarySlot) # mov r10,[rbp+slot]
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xBB));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$callerLocalCanaryValue)) # mov r11,imm64
+        Emit-Bytes -Bytes ([byte[]]@(0x4D,0x39,0xDA)) # cmp r10,r11
         Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
         Emit-Jump -Label $restoreDoneLabel
 
