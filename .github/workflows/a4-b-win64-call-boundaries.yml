@@ -109,6 +109,9 @@ jobs:
             "Emitted-call runtime step outcome: $env:A4B_RUNTIME_RESULT."
             'Planner and typed-import regressions are separate checks; a planner pass is not an emitted-call pass.'
             'A runtime success means this exact Windows head built a separate Sharnou.dll and caller executable,'
-            'executed all 17 call arities, checked entry alignment and shadow-space canaries, and parsed PE imports/exports.'
+            'executed all 17 arities and four nested native-call expressions with independently calculated results.'
+            'The test profile checked entry alignment, all 32 home-space bytes, caller RSP restoration, caller-local canary,'
+            'and RBX/RBP/RSI/RDI/R12-R15 nonvolatile sentinels after every native call.'
+            'The runtime test independently parsed caller/probe PE imports and exports and preserved binary hashes.'
             'Even a successful CI run remains candidate evidence pending independent reproduction and review.'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
