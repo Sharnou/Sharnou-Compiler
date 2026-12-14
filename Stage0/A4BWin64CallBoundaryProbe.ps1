@@ -104,5 +104,92 @@ function Get-A4BWin64CallBoundaryProbeExports {
         })
     }
 
+    # Mixed-width and real 64-bit pointer/handle qualification leaf.
+    # The native HANDLE pseudo-value from GetCurrentProcess is all-one bits;
+    # independent expected values are embedded here, not supplied by the call planner.
+    $mixedBytes = [System.Collections.Generic.List[byte]]::new()
+    $mixedFailureBranches = [System.Collections.Generic.List[int]]::new()
+    $mixedBytes.AddRange([byte[]]@(0x49,0x89,0xE2))       # mov r10,rsp
+    $mixedBytes.AddRange([byte[]]@(0x49,0x83,0xE2,0x0F)) # and r10,0x0f
+    $mixedBytes.AddRange([byte[]]@(0x49,0x83,0xFA,0x08)) # cmp r10,8
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))    # jne failure
+
+    for ($slot = 0; $slot -lt $shadowOffsets.Count; $slot++) {
+        $value = [UInt64]$shadowValues[$slot]
+        $mixedBytes.AddRange([byte[]]@(0x49,0xBA))
+        $mixedBytes.AddRange([BitConverter]::GetBytes($value))
+        $offset = [byte]$shadowOffsets[$slot]
+        $mixedBytes.AddRange([byte[]]@(0x4C,0x89,0x54,0x24,$offset)) # mov [rsp+disp8],r10
+        $mixedBytes.AddRange([byte[]]@(0x4C,0x39,0x54,0x24,$offset)) # cmp [rsp+disp8],r10
+        $mixedFailureBranches.Add($mixedBytes.Count + 2)
+        $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+    }
+
+    # Argument 1: 64-bit HANDLE in RCX must be the full pseudo-handle bit pattern.
+    $mixedBytes.AddRange([byte[]]@(0x49,0x89,0xCA)) # mov r10,rcx
+    $mixedBytes.AddRange([byte[]]@(0x49,0xBB))
+    $mixedBytes.AddRange([BitConverter]::GetBytes([UInt64]::MaxValue))
+    $mixedBytes.AddRange([byte[]]@(0x4D,0x39,0xDA)) # cmp r10,r11
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    # Arguments 2-4: independently chosen 32-bit values in EDX, R8D and R9D.
+    $mixedBytes.AddRange([byte[]]@(0x81,0xFA))
+    $mixedBytes.AddRange([BitConverter]::GetBytes([UInt32]0x13579BDF))
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    $mixedBytes.AddRange([byte[]]@(0x41,0x81,0xF8))
+    $mixedBytes.AddRange([BitConverter]::GetBytes([UInt32]0x2468ACE0))
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    $mixedBytes.AddRange([byte[]]@(0x41,0x81,0xF9))
+    $mixedBytes.AddRange([BitConverter]::GetBytes([UInt32]0x55AA33CC))
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    # Argument 5: full-width HANDLE in caller stack slot 0, at entry RSP+0x28.
+    $mixedBytes.AddRange([byte[]]@(0x4C,0x8B,0x54,0x24,0x28)) # mov r10,[rsp+0x28]
+    $mixedBytes.AddRange([byte[]]@(0x4D,0x39,0xDA))            # cmp r10,r11
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    # Argument 6: DWORD in caller stack slot 1, at entry RSP+0x30.
+    $mixedBytes.AddRange([byte[]]@(0x44,0x8B,0x54,0x24,0x30)) # mov r10d,[rsp+0x30]
+    $mixedBytes.AddRange([byte[]]@(0x41,0x81,0xFA))
+    $mixedBytes.AddRange([BitConverter]::GetBytes([UInt32]0x3A5C7E91))
+    $mixedFailureBranches.Add($mixedBytes.Count + 2)
+    $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
+
+    $mixedBytes.AddRange([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)) # mov eax,1; ret
+    $mixedFailureOffset = $mixedBytes.Count
+    $mixedBytes.AddRange([byte[]]@(0xB8,0xFF,0xFF,0xFF,0xFF,0xC3))
+    foreach ($displacementOffset in $mixedFailureBranches) {
+        $displacement = [Int32]($mixedFailureOffset - ($displacementOffset + 4))
+        $encodedDisplacement = [BitConverter]::GetBytes($displacement)
+        for ($byteIndex = 0; $byteIndex -lt 4; $byteIndex++) {
+            $mixedBytes[$displacementOffset + $byteIndex] = $encodedDisplacement[$byteIndex]
+        }
+    }
+
+    $definitions.Add([pscustomobject]@{
+        symbol = 'SharnouProbeMixed'
+        label = '__sharnou_a4b_probe_mixed'
+        kind = 'native_a4b_call_boundary_probe_leaf'
+        bytes = $mixedBytes.ToArray()
+        expected_size_bytes = $mixedBytes.Count
+        argument_registers = @(
+            [pscustomobject]@{position=1;location='register';register='RCX';stack_offset_from_entry_rsp=$null;width_bits=64;canonical_type='HANDLE'}
+            [pscustomobject]@{position=2;location='register';register='RDX';stack_offset_from_entry_rsp=$null;width_bits=32;canonical_type='DWORD'}
+            [pscustomobject]@{position=3;location='register';register='R8';stack_offset_from_entry_rsp=$null;width_bits=32;canonical_type='DWORD'}
+            [pscustomobject]@{position=4;location='register';register='R9';stack_offset_from_entry_rsp=$null;width_bits=32;canonical_type='DWORD'}
+            [pscustomobject]@{position=5;location='stack';register=$null;stack_offset_from_entry_rsp=0x28;width_bits=64;canonical_type='HANDLE'}
+            [pscustomobject]@{position=6;location='stack';register=$null;stack_offset_from_entry_rsp=0x30;width_bits=32;canonical_type='DWORD'}
+        )
+        return_contract = 'DWORD 1 indicates exact full-width HANDLE checks in RCX and stack slot 5, plus exact DWORD checks in RDX/R8/R9 and stack slot 6; 0xFFFFFFFF indicates an ABI mismatch.'
+    })
+
     return $definitions.ToArray()
 }
