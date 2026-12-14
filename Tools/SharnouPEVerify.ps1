@@ -373,7 +373,7 @@ while ($true) {
 }
 if ($AllowA4BProbeImports) {
     if ($foundDlls.Count -ne 5) { Fail-PE 'A4-B test profile must contain exactly five import DLL descriptors.' }
-    if ($foundImports.Count -ne 46) { Fail-PE 'A4-B test profile must contain exactly the 29 baseline APIs plus 17 probe exports.' }
+    if ($foundImports.Count -ne 47) { Fail-PE 'A4-B test profile must contain exactly the 29 baseline APIs plus 18 probe exports.' }
     if (-not $foundDlls.Contains('Sharnou.dll')) { Fail-PE 'A4-B test profile is missing its compiler-owned Sharnou.dll probe dependency.' }
 } else {
     if ($foundDlls.Count -ne 4) { Fail-PE 'Production executable profile must contain exactly four Windows system DLL descriptors.' }
@@ -394,8 +394,11 @@ if ($AllowA4BProbeImports) {
             Fail-PE "A4-B test profile is missing exact probe import 'Sharnou.dll!$probeApi'."
         }
     }
+    if (-not $foundImportIdentities.Contains('Sharnou.dll!SharnouProbeMixed')) {
+        Fail-PE "A4-B test profile is missing exact mixed-width import 'Sharnou.dll!SharnouProbeMixed'."
+    }
     $probeIdentities = @($foundImportIdentities | Where-Object { $_.StartsWith('Sharnou.dll!', [StringComparison]::OrdinalIgnoreCase) })
-    if ($probeIdentities.Count -ne 17) { Fail-PE 'A4-B test profile contains an unexpected or duplicate Sharnou.dll probe import identity.' }
+    if ($probeIdentities.Count -ne 18) { Fail-PE 'A4-B test profile contains an unexpected or duplicate Sharnou.dll probe import identity.' }
 }
 } else {
     if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
