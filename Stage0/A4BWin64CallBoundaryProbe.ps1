@@ -164,10 +164,29 @@ function Get-A4BWin64CallBoundaryProbeExports {
     $mixedBytes.AddRange([byte[]]@(0x0F,0x85,0,0,0,0))
 
     $mixedBytes.AddRange([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)) # mov eax,1; ret
-    $mixedFailureOffset = $mixedBytes.Count
-    $mixedBytes.AddRange([byte[]]@(0xB8,0xFF,0xFF,0xFF,0xFF,0xC3))
-    foreach ($displacementOffset in $mixedFailureBranches) {
-        $displacement = [Int32]($mixedFailureOffset - ($displacementOffset + 4))
+    $mixedFailureNames = @(
+        'entry_rsp_alignment',
+        'shadow_slot_0',
+        'shadow_slot_1',
+        'shadow_slot_2',
+        'shadow_slot_3',
+        'register_handle_rcx',
+        'register_dword_rdx',
+        'register_dword_r8',
+        'register_dword_r9',
+        'stack_handle_rsp_28',
+        'stack_dword_rsp_30'
+    )
+    $mixedFailureTargets = [System.Collections.Generic.List[int]]::new()
+    for ($failureIndex = 0; $failureIndex -lt $mixedFailureBranches.Count; $failureIndex++) {
+        $targetOffset = $mixedBytes.Count
+        $mixedFailureTargets.Add($targetOffset)
+        $failureCode = [UInt32](0xFFFF0001 + $failureIndex)
+        $mixedBytes.Add(0xB8) # mov eax,imm32
+        $mixedBytes.AddRange([BitConverter]::GetBytes($failureCode))
+        $mixedBytes.Add(0xC3) # ret
+        $displacementOffset = $mixedFailureBranches[$failureIndex]
+        $displacement = [Int32]($targetOffset - ($displacementOffset + 4))
         $encodedDisplacement = [BitConverter]::GetBytes($displacement)
         for ($byteIndex = 0; $byteIndex -lt 4; $byteIndex++) {
             $mixedBytes[$displacementOffset + $byteIndex] = $encodedDisplacement[$byteIndex]
@@ -188,7 +207,8 @@ function Get-A4BWin64CallBoundaryProbeExports {
             [pscustomobject]@{position=5;location='stack';register=$null;stack_offset_from_entry_rsp=0x28;width_bits=64;canonical_type='HANDLE'}
             [pscustomobject]@{position=6;location='stack';register=$null;stack_offset_from_entry_rsp=0x30;width_bits=32;canonical_type='DWORD'}
         )
-        return_contract = 'DWORD 1 indicates exact full-width HANDLE checks in RCX and stack slot 5, plus exact DWORD checks in RDX/R8/R9 and stack slot 6; 0xFFFFFFFF indicates an ABI mismatch.'
+        failure_codes = @($mixedFailureNames | ForEach-Object -Begin {$index=1} -Process {[pscustomobject]@{code=("0x{0:X8}" -f (0xFFFF0000 + $index));check=$_};$index++})
+        return_contract = 'DWORD 1 indicates exact full-width HANDLE checks in RCX and stack slot 5, plus exact DWORD checks in RDX/R8/R9 and stack slot 6. Failure codes 0xFFFF0001 through 0xFFFF000B identify the first failing check.'
     })
 
     return $definitions.ToArray()
