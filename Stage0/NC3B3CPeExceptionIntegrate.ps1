@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$UnwindBinaryPath,
     [Parameter(Mandatory=$true)][string]$UnwindManifestPath,
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
-    [string]$ExpectedHeadSha=''
+    [string]$ExpectedHeadSha='',
+    [switch]$AllowA4BProbeImports
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -353,6 +354,7 @@ try {
     [IO.File]::WriteAllBytes($tempImage,$finalImage)
     if(-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { Stop-NC3B3C 'existing PE verifier is missing' }
     if($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
+    elseif($AllowA4BProbeImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowA4BProbeImports }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
     [IO.File]::WriteAllText($tempMap,$linkMapJson,[Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $tempImage -Destination $imagePathFull -Force

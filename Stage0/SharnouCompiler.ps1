@@ -8,6 +8,7 @@ param(
     [string] $OutputKind = 'Executable',
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
+    [switch] $EnableA4BCallBoundaryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -19,7 +20,9 @@ if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { t
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
+$script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
 $script:NativeSehLeafDefinitions = @()
+$script:A4BProbeDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
     $nativeSehModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4C1NativePersonality.ps1'))
@@ -27,6 +30,13 @@ if ($script:NativeSehPersonalityEnabled) {
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
 }
+if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'DynamicLibrary') {
+    $a4bProbeModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'A4BWin64CallBoundaryProbe.ps1'))
+    if (-not (Test-Path -LiteralPath $a4bProbeModule -PathType Leaf)) { throw "A4-B native probe module is missing: $a4bProbeModule" }
+    . $a4bProbeModule
+    $script:A4BProbeDefinitions = @(Get-A4BWin64CallBoundaryProbeExports)
+}
+$script:NativeLeafDefinitions = @($script:NativeSehLeafDefinitions) + @($script:A4BProbeDefinitions)
 
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
@@ -1451,7 +1461,41 @@ function Get-Win64CallPlan {param([object]$Signature,[int]$ArgumentCount);return
 function Emit-Win64PlaceNativeCall {
     param([object]$Signature,[int]$BaseDepth,[int]$ArgumentCount)
     $plan=Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $plan.FrameSize
+    $verifyA4BCallBoundary = [bool]($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable')
+    $callFrameSize = [int]$plan.FrameSize
+    $nonVolatileRegisters = @(
+        [pscustomobject]@{Name='RBX';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0x9C;LoadModRm=0x9C;ImmediatePrefix=0x48;ImmediateOpcode=0xBB;ComparePrefix=0x4C;CompareModRm=0xDB;SaveOffset=0;Sentinel='BADC0FFEE0DDF00D'},
+        [pscustomobject]@{Name='RBP';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xAC;LoadModRm=0xAC;ImmediatePrefix=0x48;ImmediateOpcode=0xBD;ComparePrefix=0x4C;CompareModRm=0xDD;SaveOffset=0;Sentinel='BEEF0BADC0FFEE01'},
+        [pscustomobject]@{Name='RSI';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xB4;LoadModRm=0xB4;ImmediatePrefix=0x48;ImmediateOpcode=0xBE;ComparePrefix=0x4C;CompareModRm=0xDE;SaveOffset=0;Sentinel='516A11CE12345678'},
+        [pscustomobject]@{Name='RDI';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xBC;LoadModRm=0xBC;ImmediatePrefix=0x48;ImmediateOpcode=0xBF;ComparePrefix=0x4C;CompareModRm=0xDF;SaveOffset=0;Sentinel='D1D1D1D1A5A5A5A5'},
+        [pscustomobject]@{Name='R12';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xA4;LoadModRm=0xA4;ImmediatePrefix=0x49;ImmediateOpcode=0xBC;ComparePrefix=0x4D;CompareModRm=0xDC;SaveOffset=0;Sentinel='12C0FFEE12345678'},
+        [pscustomobject]@{Name='R13';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xAC;LoadModRm=0xAC;ImmediatePrefix=0x49;ImmediateOpcode=0xBD;ComparePrefix=0x4D;CompareModRm=0xDD;SaveOffset=0;Sentinel='13C0FFEE23456789'},
+        [pscustomobject]@{Name='R14';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xB4;LoadModRm=0xB4;ImmediatePrefix=0x49;ImmediateOpcode=0xBE;ComparePrefix=0x4D;CompareModRm=0xDE;SaveOffset=0;Sentinel='14C0FFEE3456789A'},
+        [pscustomobject]@{Name='R15';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xBC;LoadModRm=0xBC;ImmediatePrefix=0x49;ImmediateOpcode=0xBF;ComparePrefix=0x4D;CompareModRm=0xDF;SaveOffset=0;Sentinel='15C0FFEE456789AB'}
+    )
+    if($verifyA4BCallBoundary){
+        # Reserve a private 64-byte sentinel area plus a saved original-RSP qword
+        # after the complete outgoing argument region. It never overlaps home/stack args.
+        $callFrameSize = [int]([Math]::Ceiling(([double]$plan.FrameSize + 72.0) / 16.0) * 16)
+        for($i=0;$i -lt $nonVolatileRegisters.Count;$i++){
+            $nonVolatileRegisters[$i].SaveOffset = [int]$plan.FrameSize + (8*$i)
+        }
+        # Reserve the next free compiler frame slot as an independent caller-local canary.
+        $callerLocalCanarySlot = Get-TempSlotPosition -Depth ($BaseDepth + $ArgumentCount)
+        $callerLocalCanaryValue = [Convert]::ToUInt64('C1A0BEEF5A5A0FF1',16)
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xBA));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$callerLocalCanaryValue)) # mov r10,imm64
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $callerLocalCanarySlot) # mov [rbp+slot],r10
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $callFrameSize
+    if($verifyA4BCallBoundary){
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.SavePrefix,0x89,[byte]$register.SaveModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        $originalRspOffset = [int]$plan.FrameSize + 64
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x84,0x24));Emit-I32 -Value $callFrameSize # lea rax,[rsp+frame]
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x84,0x24));Emit-I32 -Value $originalRspOffset # mov [rsp+saved-rsp],rax
+    }
     foreach($placement in $plan.Arguments){
         $slot=Get-TempSlotPosition -Depth ($BaseDepth+[int]$placement.Ordinal);Emit-LoadRaxFrame -SlotPosition $slot
         switch([string]$placement.Extension){
@@ -1462,8 +1506,51 @@ function Emit-Win64PlaceNativeCall {
             switch([string]$placement.Register){'RCX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}'RDX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}'R8'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}'R9'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}default{throw 'Unsupported Win64 integer argument register.'}}
         }elseif($placement.Location -eq 'Stack'){Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)}else{throw 'Unsupported Win64 argument placement.'}
     }
+    if($verifyA4BCallBoundary){
+        # Seed each Windows x64 nonvolatile GPR only after all RBP/RSP-relative
+        # argument loads have finished; the callee must return every sentinel intact.
+        foreach($register in $nonVolatileRegisters){
+            $value=[Convert]::ToUInt64([string]$register.Sentinel,16)
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.ImmediatePrefix,[byte]$register.ImmediateOpcode))
+            $script:Code.AddRange([BitConverter]::GetBytes([UInt64]$value))
+        }
+    }
     Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $plan.FrameSize
+    if($verifyA4BCallBoundary){
+        $restoreFailureLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_failure'
+        $restoreDoneLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_done'
+        foreach($register in $nonVolatileRegisters){
+            $value=[Convert]::ToUInt64([string]$register.Sentinel,16)
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBB));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$value)) # mov r11,imm64
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.ComparePrefix,0x39,[byte]$register.CompareModRm))
+            Emit-JumpConditional -ConditionCode 0x85 -Label $restoreFailureLabel
+        }
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.LoadPrefix,0x8B,[byte]$register.LoadModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+        # The saved pre-call RSP is at [rsp-16] after the frame is released.
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x5C,0x24,0xF0)) # mov r11,[rsp-16]
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x39,0xDC)) # cmp rsp,r11
+        Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $callerLocalCanarySlot) # mov r10,[rbp+slot]
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xBB));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$callerLocalCanaryValue)) # mov r11,imm64
+        Emit-Bytes -Bytes ([byte[]]@(0x4D,0x39,0xDA)) # cmp r10,r11
+        Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+        Emit-Jump -Label $restoreDoneLabel
+
+        Mark-CodeLabel -Label $restoreFailureLabel
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.LoadPrefix,0x8B,[byte]$register.LoadModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+        Emit-Jump -Label (Get-ActiveFailureLabel)
+        Mark-CodeLabel -Label $restoreDoneLabel
+    }else{
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+    }
     switch([string]$plan.ReturnExtension){
         'SignExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
         'ZeroExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
@@ -1935,6 +2022,43 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
+$script:NativeA4BProbeApiNames = @()
+if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
+    for ($probeArity = 0; $probeArity -le 16; $probeArity++) {
+        $probeName = "SharnouProbeArity$probeArity"
+        $probeAlias = "sh_a4b_probe_arity$probeArity"
+        $probeTypes = @()
+        for ($probeArgument = 0; $probeArgument -lt $probeArity; $probeArgument++) { $probeTypes += 'DWORD' }
+        $probeIatOffset = [UInt32](0x1A0 + ($probeArity * 8))
+        $probeSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeName -ParameterTypeNames $probeTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeIatOffset)) -Manifest $script:NativeAbiManifest.Manifest
+        $probeEntry = [pscustomobject]@{
+            Module = 'Sharnou.dll'
+            Name = $probeName
+            Alias = $probeAlias
+            Signature = $probeSignature
+            ManifestEntry = $null
+        }
+        $script:NativeImports.Add('Sharnou.dll!' + $probeName, $probeEntry)
+        $script:NativeA4BProbeApiNames += $probeName
+    }
+
+    # Explicit opt-in mixed-width test import: HANDLE values must remain 64-bit,
+    # including when they occupy caller stack slots beyond the four argument registers.
+    $probeMixedName = 'SharnouProbeMixed'
+    $probeMixedAlias = 'sh_a4b_probe_mixed'
+    $probeMixedTypes = @('HANDLE','DWORD','DWORD','DWORD','HANDLE','DWORD')
+    $probeMixedIatOffset = [UInt32]0x228
+    $probeMixedSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeMixedName -ParameterTypeNames $probeMixedTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeMixedIatOffset)) -Manifest $script:NativeAbiManifest.Manifest
+    $probeMixedEntry = [pscustomobject]@{
+        Module = 'Sharnou.dll'
+        Name = $probeMixedName
+        Alias = $probeMixedAlias
+        Signature = $probeMixedSignature
+        ManifestEntry = $null
+    }
+    $script:NativeImports.Add('Sharnou.dll!' + $probeMixedName, $probeMixedEntry)
+    $script:NativeA4BProbeApiNames += $probeMixedName
+}
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_is_null'; Builtin = 'StringIsNull'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2079,8 +2203,8 @@ $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0,0xC3)) # return DWORD 0
 $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__sharnou_worker'; kind='leaf_callback'; code_start_offset=$workerStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
-if ($script:NativeSehPersonalityEnabled) {
-    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+if ($script:NativeLeafDefinitions.Count -gt 0) {
+    foreach ($leafDefinition in $script:NativeLeafDefinitions) {
         $leafStart = $script:Code.Count
         Mark-CodeLabel -Label ([string]$leafDefinition.label)
         Emit-Bytes -Bytes ([byte[]]$leafDefinition.bytes)
@@ -2112,7 +2236,7 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } else { 0x800 }
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0x1000 } else { 0x800 }
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
@@ -2123,7 +2247,7 @@ $edataBytes = [byte[]]@(); $edataVirtualSpan = [UInt32]0; $exportDirectorySize =
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $exportTargets=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     foreach ($exported in $exportedFunctions) { $exportTargets.Add([string]$exported.Name,[string]$exported.Label) }
-    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+    foreach ($leafDefinition in $script:NativeLeafDefinitions) {
         if ($exportTargets.ContainsKey([string]$leafDefinition.symbol)) { throw "Duplicate DLL export symbol '$($leafDefinition.symbol)'." }
         $exportTargets.Add([string]$leafDefinition.symbol,[string]$leafDefinition.label)
     }
@@ -2241,7 +2365,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xC8 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0xDC } else { 0xC8 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
 if ($script:OutputKind -eq 'Executable') {
@@ -2256,9 +2380,24 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess','GetProcessId','GetCurrentProcessId','IsProcessorFeaturePresent') }
  )
+if ($script:A4BCallBoundaryProbeEnabled) {
+    $importSets += [pscustomobject]@{
+        Descriptor = 0xB4
+        Lookup = 0x640
+        Iat = 0x1A0
+        Dll = 'Sharnou.dll'
+        Names = @($script:NativeA4BProbeApiNames)
+    }
+}
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
+    if ($set.Dll -eq 'Sharnou.dll') {
+        # Lookup tables occupy 0x500-0x6C8 and the descriptor block occupies
+        # 0x700-0x7DC; keep test-only import strings after both structures.
+        if ($nameCursor -gt 0x7E0) { throw 'A4-B probe import-name base exceeds its reserved non-overlapping region.' }
+        $nameCursor = 0x7E0
+    }
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
             $apiNameRvas[$apiName] = [UInt32]([long]$idataRva + [long]$nameCursor)
@@ -2268,6 +2407,13 @@ foreach ($set in $importSets) {
             if (($nameCursor % 2) -ne 0) { $nameCursor++ }
         }
     }
+}
+$probeDllNameOffset = [int]0
+if ($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable') {
+    $probeDllNameOffset = $nameCursor
+    Set-AsciiZ -Buffer $idata -Offset $probeDllNameOffset -Value 'Sharnou.dll'
+    $nameCursor += [Text.Encoding]::ASCII.GetByteCount('Sharnou.dll') + 1
+    if ($nameCursor -gt $idata.Length) { throw 'A4-B probe import names exceed the expanded test-only .idata payload.' }
 }
 Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
@@ -2279,6 +2425,10 @@ foreach ($set in $importSets) {
         'USER32.dll' { $nameOffset = 0x25D }
         'D3D11.dll' { $nameOffset = 0x268 }
         'DXGI.dll' { $nameOffset = 0x272 }
+        'Sharnou.dll' {
+            if (-not $script:A4BCallBoundaryProbeEnabled -or $probeDllNameOffset -le 0) { throw 'A4-B probe DLL import is not enabled.' }
+            $nameOffset = $probeDllNameOffset
+        }
         default { throw "Internal linker error: unsupported import DLL '$($set.Dll)'" }
     }
         $descriptorOffset = [int]($descriptorBase + $set.Descriptor)
@@ -2338,7 +2488,8 @@ Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -B
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x130
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70))
+    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C8 } else { 0x130 })
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -2367,6 +2518,7 @@ try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
     if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    elseif ($script:A4BCallBoundaryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowA4BProbeImports }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
@@ -2520,7 +2672,11 @@ try {
     $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
     $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
-    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
+    if ($script:OutputKind -eq 'Executable' -and $script:A4BCallBoundaryProbeEnabled) {
+        & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowA4BProbeImports
+    } else {
+        & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
+    }
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
     foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
