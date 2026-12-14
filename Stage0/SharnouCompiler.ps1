@@ -1461,7 +1461,36 @@ function Get-Win64CallPlan {param([object]$Signature,[int]$ArgumentCount);return
 function Emit-Win64PlaceNativeCall {
     param([object]$Signature,[int]$BaseDepth,[int]$ArgumentCount)
     $plan=Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $plan.FrameSize
+    $verifyA4BCallBoundary = [bool]($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable')
+    $callFrameSize = [int]$plan.FrameSize
+    $nonVolatileRegisters = @(
+        [pscustomobject]@{Name='RBX';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0x9C;LoadModRm=0x9C;ImmediatePrefix=0x48;ImmediateOpcode=0xBB;ComparePrefix=0x4C;CompareModRm=0xDB;SaveOffset=0;Sentinel='BADC0FFEE0DDF00D'},
+        [pscustomobject]@{Name='RBP';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xAC;LoadModRm=0xAC;ImmediatePrefix=0x48;ImmediateOpcode=0xBD;ComparePrefix=0x4C;CompareModRm=0xDD;SaveOffset=0;Sentinel='BEEF0BADC0FFEE01'},
+        [pscustomobject]@{Name='RSI';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xB4;LoadModRm=0xB4;ImmediatePrefix=0x48;ImmediateOpcode=0xBE;ComparePrefix=0x4C;CompareModRm=0xDE;SaveOffset=0;Sentinel='516A11CE12345678'},
+        [pscustomobject]@{Name='RDI';SavePrefix=0x48;LoadPrefix=0x48;SaveModRm=0xBC;LoadModRm=0xBC;ImmediatePrefix=0x48;ImmediateOpcode=0xBF;ComparePrefix=0x4C;CompareModRm=0xDF;SaveOffset=0;Sentinel='D1D1D1D1A5A5A5A5'},
+        [pscustomobject]@{Name='R12';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xA4;LoadModRm=0xA4;ImmediatePrefix=0x49;ImmediateOpcode=0xBC;ComparePrefix=0x4D;CompareModRm=0xDC;SaveOffset=0;Sentinel='12C0FFEE12345678'},
+        [pscustomobject]@{Name='R13';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xAC;LoadModRm=0xAC;ImmediatePrefix=0x49;ImmediateOpcode=0xBD;ComparePrefix=0x4D;CompareModRm=0xDD;SaveOffset=0;Sentinel='13C0FFEE23456789'},
+        [pscustomobject]@{Name='R14';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xB4;LoadModRm=0xB4;ImmediatePrefix=0x49;ImmediateOpcode=0xBE;ComparePrefix=0x4D;CompareModRm=0xDE;SaveOffset=0;Sentinel='14C0FFEE3456789A'},
+        [pscustomobject]@{Name='R15';SavePrefix=0x4C;LoadPrefix=0x4C;SaveModRm=0xBC;LoadModRm=0xBC;ImmediatePrefix=0x49;ImmediateOpcode=0xBF;ComparePrefix=0x4D;CompareModRm=0xDF;SaveOffset=0;Sentinel='15C0FFEE456789AB'}
+    )
+    if($verifyA4BCallBoundary){
+        # Reserve a private 64-byte sentinel area plus a saved original-RSP qword
+        # after the complete outgoing argument region. It never overlaps home/stack args.
+        $callFrameSize = [int]([Math]::Ceiling(([double]$plan.FrameSize + 72.0) / 16.0) * 16)
+        for($i=0;$i -lt $nonVolatileRegisters.Count;$i++){
+            $nonVolatileRegisters[$i].SaveOffset = [int]$plan.FrameSize + (8*$i)
+        }
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $callFrameSize
+    if($verifyA4BCallBoundary){
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.SavePrefix,0x89,[byte]$register.SaveModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        $originalRspOffset = [int]$plan.FrameSize + 64
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x84,0x24));Emit-I32 -Value $callFrameSize # lea rax,[rsp+frame]
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x84,0x24));Emit-I32 -Value $originalRspOffset # mov [rsp+saved-rsp],rax
+    }
     foreach($placement in $plan.Arguments){
         $slot=Get-TempSlotPosition -Depth ($BaseDepth+[int]$placement.Ordinal);Emit-LoadRaxFrame -SlotPosition $slot
         switch([string]$placement.Extension){
@@ -1472,8 +1501,47 @@ function Emit-Win64PlaceNativeCall {
             switch([string]$placement.Register){'RCX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}'RDX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}'R8'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}'R9'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}default{throw 'Unsupported Win64 integer argument register.'}}
         }elseif($placement.Location -eq 'Stack'){Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)}else{throw 'Unsupported Win64 argument placement.'}
     }
+    if($verifyA4BCallBoundary){
+        # Seed each Windows x64 nonvolatile GPR only after all RBP/RSP-relative
+        # argument loads have finished; the callee must return every sentinel intact.
+        foreach($register in $nonVolatileRegisters){
+            $value=[Convert]::ToUInt64([string]$register.Sentinel,16)
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.ImmediatePrefix,[byte]$register.ImmediateOpcode))
+            $script:Code.AddRange([BitConverter]::GetBytes([UInt64]$value))
+        }
+    }
     Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $plan.FrameSize
+    if($verifyA4BCallBoundary){
+        $restoreFailureLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_failure'
+        $restoreDoneLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_done'
+        foreach($register in $nonVolatileRegisters){
+            $value=[Convert]::ToUInt64([string]$register.Sentinel,16)
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBB));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$value)) # mov r11,imm64
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.ComparePrefix,0x39,[byte]$register.CompareModRm))
+            Emit-JumpConditional -ConditionCode 0x85 -Label $restoreFailureLabel
+        }
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.LoadPrefix,0x8B,[byte]$register.LoadModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+        # The saved pre-call RSP is at [rsp-16] after the frame is released.
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x5C,0x24,0xF0)) # mov r11,[rsp-16]
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x39,0xDC)) # cmp rsp,r11
+        Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+        Emit-Jump -Label $restoreDoneLabel
+
+        Mark-CodeLabel -Label $restoreFailureLabel
+        foreach($register in $nonVolatileRegisters){
+            Emit-Bytes -Bytes ([byte[]]@([byte]$register.LoadPrefix,0x8B,[byte]$register.LoadModRm,0x24))
+            Emit-I32 -Value ([int]$register.SaveOffset)
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+        Emit-Jump -Label (Get-ActiveFailureLabel)
+        Mark-CodeLabel -Label $restoreDoneLabel
+    }else{
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
+    }
     switch([string]$plan.ReturnExtension){
         'SignExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
         'ZeroExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
