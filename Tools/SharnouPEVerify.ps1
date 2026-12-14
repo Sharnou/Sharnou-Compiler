@@ -353,7 +353,9 @@ while ($true) {
         $thunkOffset = Convert-RvaToOffset -Rva $thunkRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
         $thunkValue = Read-U64 -Bytes $bytes -Offset $thunkOffset
         if ($thunkValue -eq 0) { $thunkTerminated = $true; break }
-        if ($thunkValue -gt [UInt32]::MaxValue) { Fail-PE 'Ordinal or invalid import entry is unsupported.' }
+        if ($thunkValue -gt [UInt32]::MaxValue) {
+            Fail-PE ("Ordinal or invalid import entry is unsupported: dll='{0}', descriptor={1}, thunk={2}, lookupRva=0x{3:X8}, value=0x{4:X16}." -f $dllName, $descriptorIndex, $thunkIndex, $lookupRva, $thunkValue)
+        }
         $hintOffset = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size 3 -Sections $sections.ToArray() -FileSize $bytes.Length
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
         if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
