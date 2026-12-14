@@ -2299,10 +2299,10 @@ $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
     if ($set.Dll -eq 'Sharnou.dll') {
-        # The legacy lookup tables occupy 0x500-0x628; keep qualification-only
-        # import strings beyond the complete reserved lookup-table region.
-        if ($nameCursor -gt 0x6D0) { throw 'A4-B probe import-name base exceeds its reserved non-overlapping region.' }
-        $nameCursor = 0x6D0
+        # Lookup tables occupy 0x500-0x6C8 and the descriptor block occupies
+        # 0x700-0x7DC; keep test-only import strings after both structures.
+        if ($nameCursor -gt 0x7E0) { throw 'A4-B probe import-name base exceeds its reserved non-overlapping region.' }
+        $nameCursor = 0x7E0
     }
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
