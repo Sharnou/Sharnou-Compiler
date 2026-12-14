@@ -46,7 +46,12 @@ function Get-A4BWin64CallBoundaryProbeExports {
                     default {
                         $stackOffset = 0x28 + (($ordinal - 4) * 8)
                         if ($stackOffset -gt 0x80) { throw "A4-B probe stack offset exceeds its 16-argument bound: $stackOffset." }
-                        $bytes.AddRange([byte[]]@(0x44, 0x8B, 0x54, 0x24, [byte]$stackOffset)) # mov r10d,[rsp+disp8]
+                        if ($stackOffset -le 0x7F) {
+                            $bytes.AddRange([byte[]]@(0x44, 0x8B, 0x54, 0x24, [byte]$stackOffset)) # mov r10d,[rsp+disp8]
+                        } else {
+                            $bytes.AddRange([byte[]]@(0x44, 0x8B, 0x94, 0x24))
+                            $bytes.AddRange([BitConverter]::GetBytes([Int32]$stackOffset)) # mov r10d,[rsp+disp32]; 0x80 is not a signed disp8
+                        }
                     }
                 }
                 $multiplier = [byte]($ordinal + 1)
