@@ -2142,7 +2142,7 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } else { 0x800 }
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0x1000 } else { 0x800 }
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
@@ -2298,6 +2298,12 @@ if ($script:A4BCallBoundaryProbeEnabled) {
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
+    if ($set.Dll -eq 'Sharnou.dll') {
+        # The legacy lookup tables occupy 0x500-0x628; keep qualification-only
+        # import strings beyond the complete reserved lookup-table region.
+        if ($nameCursor -gt 0x6D0) { throw 'A4-B probe import-name base exceeds its reserved non-overlapping region.' }
+        $nameCursor = 0x6D0
+    }
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
             $apiNameRvas[$apiName] = [UInt32]([long]$idataRva + [long]$nameCursor)
@@ -2313,7 +2319,7 @@ if ($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable'
     $probeDllNameOffset = $nameCursor
     Set-AsciiZ -Buffer $idata -Offset $probeDllNameOffset -Value 'Sharnou.dll'
     $nameCursor += [Text.Encoding]::ASCII.GetByteCount('Sharnou.dll') + 1
-    if ($nameCursor -gt 0x640) { throw 'A4-B probe import names overlap the reserved lookup-table region.' }
+    if ($nameCursor -gt $idata.Length) { throw 'A4-B probe import names exceed the expanded test-only .idata payload.' }
 }
 Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
