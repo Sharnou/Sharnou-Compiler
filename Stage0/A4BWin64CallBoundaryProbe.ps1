@@ -181,7 +181,7 @@ function Get-A4BWin64CallBoundaryProbeExports {
     for ($failureIndex = 0; $failureIndex -lt $mixedFailureBranches.Count; $failureIndex++) {
         $targetOffset = $mixedBytes.Count
         $mixedFailureTargets.Add($targetOffset)
-        $failureCode = [UInt32](0xFFFF0001 + $failureIndex)
+        $failureCode = [UInt32]([Int64]4294901761 + [Int64]$failureIndex)
         $mixedBytes.Add(0xB8) # mov eax,imm32
         $mixedBytes.AddRange([BitConverter]::GetBytes($failureCode))
         $mixedBytes.Add(0xC3) # ret
