@@ -304,9 +304,10 @@ $mixedActual = [long]0
 Assert-A4B ([long]::TryParse([string]$runtimeValues[21], [ref]$mixedActual)) 'Mixed HANDLE/DWORD result is not a decimal integer.'
 if ($mixedActual -ne 1) {
     $mixedFailureNames = @('entry_rsp_alignment','shadow_slot_0','shadow_slot_1','shadow_slot_2','shadow_slot_3','register_handle_rcx','register_dword_rdx','register_dword_r8','register_dword_r9','stack_handle_rsp_28','stack_dword_rsp_30')
-    $failureIndex = [long]$mixedActual - 4294901761
+    $mixedCode = [UInt32]([long]$mixedActual -band 0xFFFFFFFFL)
+    $failureIndex = [long]$mixedCode - 4294901761
     $failureName = if ($failureIndex -ge 0 -and $failureIndex -lt $mixedFailureNames.Count) { $mixedFailureNames[[int]$failureIndex] } else { 'unknown_probe_failure' }
-    throw ("Mixed HANDLE/DWORD call returned {0} (0x{1:X8}); first failed probe check: {2}." -f $mixedActual,[UInt32]$mixedActual,$failureName)
+    throw ("Mixed HANDLE/DWORD call returned {0} (0x{1:X8}); first failed probe check: {2}." -f $mixedActual,$mixedCode,$failureName)
 }
 
 $sourceHead = ''
