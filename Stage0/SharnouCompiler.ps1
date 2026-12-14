@@ -8,6 +8,7 @@ param(
     [string] $OutputKind = 'Executable',
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
+    [switch] $EnableA4BCallBoundaryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -19,7 +20,9 @@ if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { t
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
+$script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
 $script:NativeSehLeafDefinitions = @()
+$script:A4BProbeDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
     $nativeSehModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4C1NativePersonality.ps1'))
@@ -27,6 +30,13 @@ if ($script:NativeSehPersonalityEnabled) {
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
 }
+if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'DynamicLibrary') {
+    $a4bProbeModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'A4BWin64CallBoundaryProbe.ps1'))
+    if (-not (Test-Path -LiteralPath $a4bProbeModule -PathType Leaf)) { throw "A4-B native probe module is missing: $a4bProbeModule" }
+    . $a4bProbeModule
+    $script:A4BProbeDefinitions = @(Get-A4BWin64CallBoundaryProbeExports)
+}
+$script:NativeLeafDefinitions = @($script:NativeSehLeafDefinitions) + @($script:A4BProbeDefinitions)
 
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
@@ -1935,6 +1945,26 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
+$script:NativeA4BProbeApiNames = @()
+if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
+    for ($probeArity = 0; $probeArity -le 16; $probeArity++) {
+        $probeName = "SharnouProbeArity$probeArity"
+        $probeAlias = "sh_a4b_probe_arity$probeArity"
+        $probeTypes = @()
+        for ($probeArgument = 0; $probeArgument -lt $probeArity; $probeArgument++) { $probeTypes += 'DWORD' }
+        $probeIatOffset = [UInt32](0x1A0 + ($probeArity * 8))
+        $probeSignature = New-CompilerNativeSignature -Module 'Sharnou.dll' -Name $probeName -ParameterTypeNames $probeTypes -ReturnTypeName 'DWORD' -ImportRva ([UInt32](0x3000 + $probeIatOffset)) -Manifest $script:NativeAbiManifest
+        $probeEntry = [pscustomobject]@{
+            Module = 'Sharnou.dll'
+            Name = $probeName
+            Alias = $probeAlias
+            Signature = $probeSignature
+            ManifestEntry = $null
+        }
+        $script:NativeImports.Add('Sharnou.dll!' + $probeName, $probeEntry)
+        $script:NativeA4BProbeApiNames += $probeName
+    }
+}
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_is_null'; Builtin = 'StringIsNull'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2079,8 +2109,8 @@ $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0,0xC3)) # return DWORD 0
 $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__sharnou_worker'; kind='leaf_callback'; code_start_offset=$workerStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
-if ($script:NativeSehPersonalityEnabled) {
-    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+if ($script:NativeLeafDefinitions.Count -gt 0) {
+    foreach ($leafDefinition in $script:NativeLeafDefinitions) {
         $leafStart = $script:Code.Count
         Mark-CodeLabel -Label ([string]$leafDefinition.label)
         Emit-Bytes -Bytes ([byte[]]$leafDefinition.bytes)
@@ -2123,7 +2153,7 @@ $edataBytes = [byte[]]@(); $edataVirtualSpan = [UInt32]0; $exportDirectorySize =
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $exportTargets=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     foreach ($exported in $exportedFunctions) { $exportTargets.Add([string]$exported.Name,[string]$exported.Label) }
-    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+    foreach ($leafDefinition in $script:NativeLeafDefinitions) {
         if ($exportTargets.ContainsKey([string]$leafDefinition.symbol)) { throw "Duplicate DLL export symbol '$($leafDefinition.symbol)'." }
         $exportTargets.Add([string]$leafDefinition.symbol,[string]$leafDefinition.label)
     }
@@ -2241,7 +2271,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xC8 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0xDC } else { 0xC8 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
 if ($script:OutputKind -eq 'Executable') {
@@ -2256,6 +2286,15 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess','GetProcessId','GetCurrentProcessId','IsProcessorFeaturePresent') }
  )
+if ($script:A4BCallBoundaryProbeEnabled) {
+    $importSets += [pscustomobject]@{
+        Descriptor = 0xB4
+        Lookup = 0x640
+        Iat = 0x1A0
+        Dll = 'Sharnou.dll'
+        Names = @($script:NativeA4BProbeApiNames)
+    }
+}
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
@@ -2269,6 +2308,13 @@ foreach ($set in $importSets) {
         }
     }
 }
+$probeDllNameOffset = [int]0
+if ($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable') {
+    $probeDllNameOffset = $nameCursor
+    Set-AsciiZ -Buffer $idata -Offset $probeDllNameOffset -Value 'Sharnou.dll'
+    $nameCursor += [Text.Encoding]::ASCII.GetByteCount('Sharnou.dll') + 1
+    if ($nameCursor -gt 0x640) { throw 'A4-B probe import names overlap the reserved lookup-table region.' }
+}
 Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x268 -Value 'D3D11.dll'
@@ -2279,6 +2325,10 @@ foreach ($set in $importSets) {
         'USER32.dll' { $nameOffset = 0x25D }
         'D3D11.dll' { $nameOffset = 0x268 }
         'DXGI.dll' { $nameOffset = 0x272 }
+        'Sharnou.dll' {
+            if (-not $script:A4BCallBoundaryProbeEnabled -or $probeDllNameOffset -le 0) { throw 'A4-B probe DLL import is not enabled.' }
+            $nameOffset = $probeDllNameOffset
+        }
         default { throw "Internal linker error: unsupported import DLL '$($set.Dll)'" }
     }
         $descriptorOffset = [int]($descriptorBase + $set.Descriptor)
@@ -2338,7 +2388,8 @@ Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -B
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x130
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70))
+    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C0 } else { 0x130 })
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -2367,6 +2418,7 @@ try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
     if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    elseif ($script:A4BCallBoundaryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowA4BProbeImports }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
