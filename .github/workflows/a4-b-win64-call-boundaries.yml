@@ -1,4 +1,4 @@
-name: A4-B Win64 call-boundary preflight
+name: A4-B Win64 emitted-call qualification candidate
 
 on:
   push:
@@ -82,6 +82,7 @@ jobs:
           if (-not $?) { throw 'A4-B planner boundary preflight failed.' }
 
       - name: Execute emitted Sharnou calls for arities 0 through 16
+        id: emitted_call_probe
         shell: pwsh
         run: |
           & .\Tests\Test-A4BEmittedCallRuntime.ps1
@@ -99,15 +100,15 @@ jobs:
       - name: Record qualification boundary
         if: always()
         shell: pwsh
+        env:
+          A4B_RUNTIME_RESULT: ${{ steps.emitted_call_probe.outcome }}
         run: |
           @(
             '## A4-B exact-head execution evidence'
             ''
-            'The planner matrix validates all arities 0–16 and malformed-signature rejection.'
-            'The emitted-call probe builds a separate Sharnou.dll and a Sharnou caller executable,'
-            'then executes all 17 call arities on this Windows runner.'
-            'The native leaves validate entry RSP alignment, write/read all four shadow-space qwords,'
-            'and calculate position-weighted results from register and caller-stack arguments.'
-            'The runtime test independently parses the final PE imports/exports and preserves binary hashes.'
-            'This is exact-head CI evidence, not independent reproduction or overall A4-B ACCEPT.'
+            "Emitted-call runtime step outcome: $env:A4B_RUNTIME_RESULT."
+            'Planner and typed-import regressions are separate checks; a planner pass is not an emitted-call pass.'
+            'A runtime success means this exact Windows head built a separate Sharnou.dll and caller executable,'
+            'executed all 17 call arities, checked entry alignment and shadow-space canaries, and parsed PE imports/exports.'
+            'Even a successful CI run remains candidate evidence pending independent reproduction and review.'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
