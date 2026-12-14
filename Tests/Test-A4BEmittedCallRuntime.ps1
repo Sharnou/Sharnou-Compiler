@@ -264,7 +264,7 @@ try {
 }
 $runtimeValues = @($runtimeLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' })
 Assert-A4B ($runtimeExitCode -eq 0) "A4-B caller executable returned exit code $runtimeExitCode."
-Assert-A4B ($runtimeValues.Count -eq 17) "A4-B caller emitted $($runtimeValues.Count) values; expected 17."
+Assert-A4B ($runtimeValues.Count -eq 21) "A4-B caller emitted $($runtimeValues.Count) values; expected 17 arity results plus four nested-call results."
 
 $runtimeResults = [System.Collections.Generic.List[object]]::new()
 for ($arity = 0; $arity -le 16; $arity++) {
@@ -280,6 +280,21 @@ for ($arity = 0; $arity -le 16; $arity++) {
         arity = $arity
         expected = $expected
         actual = $actual
+        passed = $true
+    })
+}
+
+$nestedExpected = @(500, 137, 449, 228)
+$nestedResults = [System.Collections.Generic.List[object]]::new()
+for ($nestedIndex = 0; $nestedIndex -lt $nestedExpected.Count; $nestedIndex++) {
+    $actualNested = [long]0
+    $runtimeIndex = 17 + $nestedIndex
+    Assert-A4B ([long]::TryParse([string]$runtimeValues[$runtimeIndex], [ref]$actualNested)) "Nested native-call result $nestedIndex is not a decimal integer."
+    Assert-A4B ($actualNested -eq [long]$nestedExpected[$nestedIndex]) "Nested native-call expression $nestedIndex returned $actualNested; expected $($nestedExpected[$nestedIndex])."
+    $nestedResults.Add([pscustomobject]@{
+        case = $nestedIndex
+        expected = [long]$nestedExpected[$nestedIndex]
+        actual = $actualNested
         passed = $true
     })
 }
@@ -306,6 +321,8 @@ $evidence = [ordered]@{
     probe_arities_executed = 17
     runtime_exit_code = $runtimeExitCode
     runtime_values = $runtimeResults.ToArray()
+    nested_native_call_test_count = $nestedResults.Count
+    nested_native_call_results = $nestedResults.ToArray()
     stack_alignment_checked_at_callee_entry = $true
     all_32_shadow_space_bytes_written_and_read = $true
     probe_leaf_uses_only_volatile_registers = $true
@@ -320,7 +337,8 @@ $evidence = [ordered]@{
 
 Write-Host 'PASS: Sharnou compiler emitted the 0-16 argument probe DLL and caller executable.' -ForegroundColor Green
 Write-Host 'PASS: exact export/import allowlists independently parsed from both PE images.' -ForegroundColor Green
-Write-Host 'PASS: 17 native calls executed with weighted register/stack argument results.' -ForegroundColor Green
+Write-Host 'PASS: 17 native arities executed with weighted register/stack argument results.' -ForegroundColor Green
+Write-Host 'PASS: four nested native-call expression chains executed with expected results.' -ForegroundColor Green
 Write-Host 'PASS: probe checked entry RSP alignment and all 32 bytes of Win64 shadow space.' -ForegroundColor Green
 Write-Host 'PASS: compiler test profile checked caller RSP restoration and RBX/RBP/RSI/RDI/R12-R15 preservation after every call.' -ForegroundColor Green
-Write-Host "A4-B emitted-call runtime: 17 passed, 0 failed. Evidence: $evidencePath" -ForegroundColor Green
+Write-Host "A4-B emitted-call runtime: 17 arities + 4 nested expressions passed, 0 failed. Evidence: $evidencePath" -ForegroundColor Green
