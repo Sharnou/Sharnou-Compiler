@@ -311,6 +311,8 @@ $evidence = [ordered]@{
     probe_leaf_uses_only_volatile_registers = $true
     stack_arguments_read_by_probe_from_entry_rsp_plus_0x28_through_0x80 = $true
     caller_continued_after_each_call = $true
+    caller_rsp_restoration_checked_after_each_call = $true
+    nonvolatile_gpr_sentinels_checked = @('RBX','RBP','RSI','RDI','R12','R13','R14','R15')
     independently_parsed_pe_imports_and_exports = $true
     repository_pe_verifier_passed = $true
 }
@@ -320,4 +322,5 @@ Write-Host 'PASS: Sharnou compiler emitted the 0-16 argument probe DLL and calle
 Write-Host 'PASS: exact export/import allowlists independently parsed from both PE images.' -ForegroundColor Green
 Write-Host 'PASS: 17 native calls executed with weighted register/stack argument results.' -ForegroundColor Green
 Write-Host 'PASS: probe checked entry RSP alignment and all 32 bytes of Win64 shadow space.' -ForegroundColor Green
+Write-Host 'PASS: compiler test profile checked caller RSP restoration and RBX/RBP/RSI/RDI/R12-R15 preservation after every call.' -ForegroundColor Green
 Write-Host "A4-B emitted-call runtime: 17 passed, 0 failed. Evidence: $evidencePath" -ForegroundColor Green
