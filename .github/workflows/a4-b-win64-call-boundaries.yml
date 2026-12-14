@@ -6,12 +6,15 @@ on:
       - 'a4/a4-b-win64-runtime-20261212'
     paths:
       - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-A4TypedNativeImports.ps1'
       - 'Tests/A4/**'
       - 'Stage0/SharnouCompiler.ps1'
-      - 'Tools/SharnouPEVerify.ps1'
+      - 'Stage0/A4BWin64CallBoundaryProbe.ps1'
       - 'Manifests/Win64NativeImports.v1.json'
       - '.github/workflows/a4-b-win64-call-boundaries.yml'
   pull_request:
@@ -19,12 +22,15 @@ on:
       - 'a4/selective-typed-native-imports-20261212'
     paths:
       - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-A4TypedNativeImports.ps1'
       - 'Tests/A4/**'
       - 'Stage0/SharnouCompiler.ps1'
-      - 'Tools/SharnouPEVerify.ps1'
+      - 'Stage0/A4BWin64CallBoundaryProbe.ps1'
       - 'Manifests/Win64NativeImports.v1.json'
       - '.github/workflows/a4-b-win64-call-boundaries.yml'
   workflow_dispatch:
@@ -75,15 +81,33 @@ jobs:
           & .\Tests\Test-A4BPlannerBoundaries.ps1
           if (-not $?) { throw 'A4-B planner boundary preflight failed.' }
 
+      - name: Execute emitted Sharnou calls for arities 0 through 16
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime probe failed.' }
+
+      - name: Preserve A4-B runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4b-emitted-call-runtime-${{ github.sha }}
+          path: Build/A4B-EmittedCallRuntime/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Record qualification boundary
         if: always()
         shell: pwsh
         run: |
           @(
-            '## A4-B preflight disposition'
+            '## A4-B exact-head execution evidence'
             ''
-            'This workflow validates the call-plan matrix and preserves the A4 baseline.'
-            'It does not execute a 0–16-argument emitted-call probe and cannot establish A4-B ACCEPT.'
-            'A separately built Sharnou-owned probe DLL, runtime stack/register observations, stack restoration,'
-            'shadow-space canaries, nonvolatile sentinels and independent PE/import inspection remain required.'
+            'The planner matrix validates all arities 0–16 and malformed-signature rejection.'
+            'The emitted-call probe builds a separate Sharnou.dll and a Sharnou caller executable,'
+            'then executes all 17 call arities on this Windows runner.'
+            'The native leaves validate entry RSP alignment, write/read all four shadow-space qwords,'
+            'and calculate position-weighted results from register and caller-stack arguments.'
+            'The runtime test independently parses the final PE imports/exports and preserves binary hashes.'
+            'This is exact-head CI evidence, not independent reproduction or overall A4-B ACCEPT.'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
