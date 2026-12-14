@@ -18,8 +18,8 @@ function Get-A4BWin64CallBoundaryProbeExports {
         $bytes.AddRange([byte[]]@(0x49, 0x89, 0xE2))       # mov r10,rsp
         $bytes.AddRange([byte[]]@(0x49, 0x83, 0xE2, 0x0F)) # and r10,0x0f
         $bytes.AddRange([byte[]]@(0x49, 0x83, 0xFA, 0x08)) # cmp r10,8
-        $failureBranches.Add($bytes.Count + 1)
-        $bytes.AddRange([byte[]]@(0x75, 0x00))              # jne failure
+        $failureBranches.Add($bytes.Count + 2)
+        $bytes.AddRange([byte[]]@(0x0F, 0x85, 0x00, 0x00, 0x00, 0x00)) # jne rel32 failure
 
         # Prove that all 32 bytes of the caller-provided home area are writable
         # and readable, without touching the first stack-argument slot at RSP+0x28.
@@ -30,8 +30,8 @@ function Get-A4BWin64CallBoundaryProbeExports {
             $offset = [byte]$shadowOffsets[$slot]
             $bytes.AddRange([byte[]]@(0x4C, 0x89, 0x54, 0x24, $offset)) # mov [rsp+disp8],r10
             $bytes.AddRange([byte[]]@(0x4C, 0x39, 0x54, 0x24, $offset)) # cmp [rsp+disp8],r10
-            $failureBranches.Add($bytes.Count + 1)
-            $bytes.AddRange([byte[]]@(0x75, 0x00))                      # jne failure
+            $failureBranches.Add($bytes.Count + 2)
+            $bytes.AddRange([byte[]]@(0x0F, 0x85, 0x00, 0x00, 0x00, 0x00)) # jne rel32 failure
         }
 
         if ($argumentCount -eq 0) {
@@ -59,11 +59,11 @@ function Get-A4BWin64CallBoundaryProbeExports {
         $failureOffset = $bytes.Count
         $bytes.AddRange([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3))
         foreach ($displacementOffset in $failureBranches) {
-            $displacement = $failureOffset - ($displacementOffset + 1)
-            if ($displacement -lt -128 -or $displacement -gt 127) {
-                throw "A4-B probe failure branch is outside rel8 range for arity $argumentCount."
+            $displacement = [Int32]($failureOffset - ($displacementOffset + 4))
+            $encodedDisplacement = [BitConverter]::GetBytes($displacement)
+            for ($byteIndex = 0; $byteIndex -lt 4; $byteIndex++) {
+                $bytes[$displacementOffset + $byteIndex] = $encodedDisplacement[$byteIndex]
             }
-            $bytes[$displacementOffset] = [byte]([sbyte]$displacement)
         }
 
         $argumentLocations = [System.Collections.Generic.List[object]]::new()
