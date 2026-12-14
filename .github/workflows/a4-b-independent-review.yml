@@ -1,0 +1,63 @@
+name: A4-B independent Windows reproduction
+
+on:
+  push:
+    branches:
+      - review/a4b-independent-repro-20261214
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: a4b-independent-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  independent-windows-reproduction:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CANDIDATE_SOURCE_SHA: 49f0ec1d2ba198829456f6009507d217bfcbcc44
+    steps:
+      - name: Check out independent review harness
+        uses: actions/checkout@v4
+        with:
+          path: review-harness
+          fetch-depth: 1
+
+      - name: Check out exact A4-B candidate source
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: ${{ env.CANDIDATE_SOURCE_SHA }}
+          path: candidate-source
+          fetch-depth: 1
+
+      - name: Download the exact original A4-B runtime artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: a4b-emitted-call-runtime-49f0ec1d2ba198829456f6009507d217bfcbcc44
+          repository: Sharnou/Sharnou-Compiler
+          run-id: 49355889216
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/a4b-original
+
+      - name: Independently parse, replay and rebuild A4-B calls
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $workspace = Join-Path $env:RUNNER_TEMP 'a4b-independent-workspace'
+          $evidence = Join-Path $env:RUNNER_TEMP 'a4b-independent-review/evidence.json'
+          & ./review-harness/Review/A4B/Invoke-A4BIndependentReview.ps1 -CandidateRoot (Join-Path $env:GITHUB_WORKSPACE 'candidate-source') -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'a4b-original') -Workspace $workspace -EvidencePath $evidence
+          if (-not $?) { throw 'Independent A4-B review script failed.' }
+
+      - name: Preserve independent reproduction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4b-independent-review-${{ github.sha }}
+          path: ${{ runner.temp }}/a4b-independent-review/
+          if-no-files-found: warn
+          retention-days: 30
