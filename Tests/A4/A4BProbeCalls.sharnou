@@ -1,0 +1,17 @@
+print(sh_a4b_probe_arity0());
+print(sh_a4b_probe_arity1(100));
+print(sh_a4b_probe_arity2(100, 117));
+print(sh_a4b_probe_arity3(100, 117, 134));
+print(sh_a4b_probe_arity4(100, 117, 134, 151));
+print(sh_a4b_probe_arity5(100, 117, 134, 151, 168));
+print(sh_a4b_probe_arity6(100, 117, 134, 151, 168, 185));
+print(sh_a4b_probe_arity7(100, 117, 134, 151, 168, 185, 202));
+print(sh_a4b_probe_arity8(100, 117, 134, 151, 168, 185, 202, 219));
+print(sh_a4b_probe_arity9(100, 117, 134, 151, 168, 185, 202, 219, 236));
+print(sh_a4b_probe_arity10(100, 117, 134, 151, 168, 185, 202, 219, 236, 253));
+print(sh_a4b_probe_arity11(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270));
+print(sh_a4b_probe_arity12(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270, 287));
+print(sh_a4b_probe_arity13(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270, 287, 304));
+print(sh_a4b_probe_arity14(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270, 287, 304, 321));
+print(sh_a4b_probe_arity15(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270, 287, 304, 321, 338));
+print(sh_a4b_probe_arity16(100, 117, 134, 151, 168, 185, 202, 219, 236, 253, 270, 287, 304, 321, 338, 355));
