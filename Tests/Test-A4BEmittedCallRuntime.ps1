@@ -181,7 +181,7 @@ function Get-PEExportNames {
     $functionsRva = [UInt64](Read-U32 $Image.Bytes ($exportOffset + 28))
     $namesRva = [UInt64](Read-U32 $Image.Bytes ($exportOffset + 32))
     $ordinalsRva = [UInt64](Read-U32 $Image.Bytes ($exportOffset + 36))
-    Assert-A4B ($numberOfFunctions -eq $numberOfNames -and $numberOfNames -eq 18) 'DLL must expose exactly one anchor and seventeen A4-B probe exports.'
+    Assert-A4B ($numberOfFunctions -eq $numberOfNames -and $numberOfNames -eq 19) 'DLL must expose exactly one anchor, seventeen arity probes and one mixed pointer/handle probe.'
     $moduleName = Read-AsciiZAtRva -Rva $moduleNameRva -Sections $Image.Sections -Bytes $Image.Bytes
     Assert-A4B ($moduleName -ceq 'Sharnou.dll') 'DLL export identity is not Sharnou.dll.'
 
@@ -239,18 +239,18 @@ $dllImage = Get-PEImageInfo -ImagePath $dll
 $dllImports = Get-PEImportIdentities -Image $dllImage
 Assert-A4B ($dllImports.Modules.Count -eq 0 -and $dllImports.Identities.Count -eq 0) 'Sharnou probe DLL unexpectedly imports an OS or third-party module.'
 $dllExports = Get-PEExportNames -Image $dllImage
-$expectedExports = @('SharnouA4BProbeAnchor') + @(0..16 | ForEach-Object { "SharnouProbeArity$_" })
+$expectedExports = @('SharnouA4BProbeAnchor') + @(0..16 | ForEach-Object { "SharnouProbeArity$_" }) + @('SharnouProbeMixed')
 $expectedExports = @($expectedExports | Sort-Object -CaseSensitive)
 $actualExports = @($dllExports.Names | Sort-Object -CaseSensitive)
-Assert-A4B (($actualExports -join '|') -ceq ($expectedExports -join '|')) 'DLL export names do not exactly match the anchor plus arities 0–16.'
+Assert-A4B (($actualExports -join '|') -ceq ($expectedExports -join '|')) 'DLL export names do not exactly match the anchor, arities 0–16 and mixed HANDLE probe.'
 
 $exeImage = Get-PEImageInfo -ImagePath $exe
 $exeImports = Get-PEImportIdentities -Image $exeImage
 Assert-A4B ($exeImports.Modules.Count -eq 5) 'Probe executable must import exactly four baseline Windows DLLs plus Sharnou.dll.'
-$expectedProbeImports = @(0..16 | ForEach-Object { "Sharnou.dll!SharnouProbeArity$_" })
+$expectedProbeImports = @(0..16 | ForEach-Object { "Sharnou.dll!SharnouProbeArity$_" }) + @('Sharnou.dll!SharnouProbeMixed')
 $actualProbeImports = @($exeImports.Identities | Where-Object { $_.StartsWith('Sharnou.dll!', [StringComparison]::OrdinalIgnoreCase) } | Sort-Object -CaseSensitive)
 $expectedProbeImports = @($expectedProbeImports | Sort-Object -CaseSensitive)
-Assert-A4B (($actualProbeImports -join '|') -ceq ($expectedProbeImports -join '|')) 'Executable does not import exactly the 17 compiler-owned probe exports.'
+Assert-A4B (($actualProbeImports -join '|') -ceq ($expectedProbeImports -join '|')) 'Executable does not import exactly the 17 arity probes plus the mixed HANDLE probe.'
 Assert-A4B ($exeImports.Modules -contains 'Sharnou.dll') 'Probe executable is missing its Sharnou.dll dependency.'
 
 $runtimeLines = @()
@@ -264,7 +264,7 @@ try {
 }
 $runtimeValues = @($runtimeLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' })
 Assert-A4B ($runtimeExitCode -eq 0) "A4-B caller executable returned exit code $runtimeExitCode."
-Assert-A4B ($runtimeValues.Count -eq 21) "A4-B caller emitted $($runtimeValues.Count) values; expected 17 arity results plus four nested-call results."
+Assert-A4B ($runtimeValues.Count -eq 22) "A4-B caller emitted $($runtimeValues.Count) values; expected 17 arity results, four nested-call results and one mixed-width result."
 
 $runtimeResults = [System.Collections.Generic.List[object]]::new()
 for ($arity = 0; $arity -le 16; $arity++) {
@@ -299,6 +299,11 @@ for ($nestedIndex = 0; $nestedIndex -lt $nestedExpected.Count; $nestedIndex++) {
     })
 }
 
+# The mixed HANDLE probe is the final line in the caller fixture, after 17 arities and four nested-call results.
+$mixedActual = [long]0
+Assert-A4B ([long]::TryParse([string]$runtimeValues[21], [ref]$mixedActual)) 'Mixed HANDLE/DWORD result is not a decimal integer.'
+Assert-A4B ($mixedActual -eq 1) "Mixed HANDLE/DWORD call returned $mixedActual; expected 1 after exact 64-bit HANDLE checks in RCX and RSP+0x28 and DWORD checks in RDX/R8/R9/RSP+0x30."
+
 $sourceHead = ''
 try { $sourceHead = (git -C $root rev-parse HEAD).Trim() } catch { $sourceHead = '' }
 if ($sourceHead -notmatch '^[a-fA-F0-9]{40}$') { $sourceHead = '0000000000000000000000000000000000000000' }
@@ -323,6 +328,15 @@ $evidence = [ordered]@{
     runtime_values = $runtimeResults.ToArray()
     nested_native_call_test_count = $nestedResults.Count
     nested_native_call_results = $nestedResults.ToArray()
+    mixed_pointer_handle_abi_test_count = 1
+    mixed_pointer_handle_result = [ordered]@{
+        expected = 1
+        actual = $mixedActual
+        passed = ($mixedActual -eq 1)
+        handle_argument_positions = @('RCX','entry RSP+0x28')
+        dword_argument_positions = @('RDX','R8','R9','entry RSP+0x30')
+        handle_value = '0xFFFFFFFFFFFFFFFF'
+    }
     stack_alignment_checked_at_callee_entry = $true
     all_32_shadow_space_bytes_written_and_read = $true
     probe_leaf_uses_only_volatile_registers = $true
@@ -340,6 +354,7 @@ Write-Host 'PASS: Sharnou compiler emitted the 0-16 argument probe DLL and calle
 Write-Host 'PASS: exact export/import allowlists independently parsed from both PE images.' -ForegroundColor Green
 Write-Host 'PASS: 17 native arities executed with weighted register/stack argument results.' -ForegroundColor Green
 Write-Host 'PASS: four nested native-call expression chains executed with expected results.' -ForegroundColor Green
+Write-Host 'PASS: mixed 64-bit HANDLE values preserved in RCX and stack slot 5 alongside DWORD arguments in all register and stack positions.' -ForegroundColor Green
 Write-Host 'PASS: probe checked entry RSP alignment and all 32 bytes of Win64 shadow space.' -ForegroundColor Green
 Write-Host 'PASS: compiler test profile checked caller RSP restoration, caller-local canary integrity, and RBX/RBP/RSI/RDI/R12-R15 preservation after every call.' -ForegroundColor Green
-Write-Host "A4-B emitted-call runtime: 17 arities + 4 nested expressions passed, 0 failed. Evidence: $evidencePath" -ForegroundColor Green
+Write-Host "A4-B emitted-call runtime: 17 arities + 4 nested expressions + mixed HANDLE/DWORD probe passed, 0 failed. Evidence: $evidencePath" -ForegroundColor Green
