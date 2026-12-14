@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string] $Path,
     [ValidateSet('Executable', 'DynamicLibrary')]
-    [string] $ImageKind = 'Executable'
+    [string] $ImageKind = 'Executable',
+    [switch] $AllowA4BProbeImports
 )
 
 Set-StrictMode -Version Latest
@@ -15,6 +16,9 @@ if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B
 function Fail-PE {
     param([string] $Message)
     throw "PE verification failed: $Message"
+}
+if ($AllowA4BProbeImports -and $ImageKind -ne 'Executable') {
+    Fail-PE 'A4-B probe imports are valid only for an explicitly selected executable test profile.'
 }
 function Read-U16 {
     param([byte[]] $Bytes, [int] $Offset)
@@ -361,13 +365,31 @@ while ($true) {
     if (-not $thunkTerminated) { Fail-PE "Import lookup table for '$dllName' has no null thunk." }
     $descriptorIndex++
 }
-if ($foundDlls.Count -lt 4) { Fail-PE 'Expected four Windows system DLL import descriptors.' }
+if ($AllowA4BProbeImports) {
+    if ($foundDlls.Count -ne 5) { Fail-PE 'A4-B test profile must contain exactly five import DLL descriptors.' }
+    if ($foundImports.Count -ne 46) { Fail-PE 'A4-B test profile must contain exactly the 29 baseline APIs plus 17 probe exports.' }
+    if (-not $foundDlls.Contains('Sharnou.dll')) { Fail-PE 'A4-B test profile is missing its compiler-owned Sharnou.dll probe dependency.' }
+} else {
+    if ($foundDlls.Count -ne 4) { Fail-PE 'Production executable profile must contain exactly four Windows system DLL descriptors.' }
+    if ($foundImports.Count -ne 29) { Fail-PE 'Production executable profile must contain exactly the 29 compiler-owned baseline APIs.' }
+    if ($foundDlls.Contains('Sharnou.dll')) { Fail-PE 'Sharnou.dll probe dependency is forbidden outside the explicit A4-B test profile.' }
+}
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
 foreach ($identity in @('KERNEL32.dll!GetCurrentProcess','KERNEL32.dll!GetProcessId','KERNEL32.dll!GetCurrentProcessId','KERNEL32.dll!IsProcessorFeaturePresent')) {
     if (-not $foundImportIdentities.Contains($identity)) { Fail-PE "Missing required compiler-owned native import '$identity'." }
 }
 foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow', 'GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent')) {
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
+}
+if ($AllowA4BProbeImports) {
+    for ($probeArity = 0; $probeArity -le 16; $probeArity++) {
+        $probeApi = "SharnouProbeArity$probeArity"
+        if (-not $foundImportIdentities.Contains('Sharnou.dll!' + $probeApi)) {
+            Fail-PE "A4-B test profile is missing exact probe import 'Sharnou.dll!$probeApi'."
+        }
+    }
+    $probeIdentities = @($foundImportIdentities | Where-Object { $_.StartsWith('Sharnou.dll!', [StringComparison]::OrdinalIgnoreCase) })
+    if ($probeIdentities.Count -ne 17) { Fail-PE 'A4-B test profile contains an unexpected or duplicate Sharnou.dll probe import identity.' }
 }
 } else {
     if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
