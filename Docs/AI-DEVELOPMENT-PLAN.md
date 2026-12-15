@@ -1359,3 +1359,22 @@ REA remains mandatory before copying/adapting/redistributing any external source
 ### NC.3B exact candidate cross-gate rerun
 
 Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
+
+
+## A4 Native memory capability — live plan overlay (2026-12-16)
+
+This overlay supersedes older plan entries that show A4-C blocked solely on the A4-B predecessor gate. A4-B is now ACCEPTED in issue #223 on exact source SHA `49f0ec1d2ba198829456f6009507d217bfcbcc44`, after independent Windows reproduction and artifact review. The A4-C branch was created directly from that exact SHA.
+
+### A4-C sequence
+1. **A4-C.1 / #241:** closed NativePointer<T> and NativeBuffer<T> descriptor contract. Generated on draft PR #242; NOT QUALIFIED because no Windows run/artifact has been inspected.
+2. **A4-C.2 / #243:** compiler type identity and closed signature binding. Blocked on C1 ACCEPT.
+3. **A4-C.3 / #244:** compiler-controlled pointer construction and lexical lifetime analysis. Blocked on C2 ACCEPT.
+4. **A4-C.4 / #245:** fixed-capacity buffer frame layout, guard regions and ownership. Blocked on C3 ACCEPT.
+5. **A4-C.5 / #246:** synchronous native-call borrowing and actual Sharnou-generated caller/probe runtime. Blocked on C2–C4 ACCEPT.
+6. **A4-C.6 / #247:** independent PE verifier, adversarial runtime qualification and aggregate A4-C acceptance. Blocked on C1–C5 ACCEPT.
+
+**Current result:** A4-C.1 files generated; Windows execution NOT OBSERVED; A4-C.1 NOT QUALIFIED; A4-C DEFER / NOT ACCEPTED. PR #242 remains OPEN / DRAFT / UNMERGED.
+
+The C1 descriptor metadata distinguishes OS HANDLE from data pointers, treats NativeBuffer as a local two-word descriptor (never a by-value Win64 argument), and limits its v1 element set to U8/I32, fixed capacity <= 4096 bytes and a 16-byte guard extent. This is not source-level pointer or buffer support.
+
+A4-D remains separately tracked in issue #225 and may not begin implementation until aggregate A4-C receives ACCEPT. The existing A4-D scope remains bounded to compiler-owned record layout and a reviewed D3D11/DXGI COM interface/method allow-list, then an actual Sharnou-generated geometry-draw proof.
