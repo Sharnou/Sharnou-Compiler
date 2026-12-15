@@ -2852,3 +2852,38 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - NC.3A suite was added to the NC.3B branch workflow and rerun against the candidate head. It is static schema/semantic contract validation and does not execute CPUID/XGETBV or change affinity.
 - NC.3B.1 stack probe remains WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME; tested frame 0x36A0, output 300. Separate DLL/host/ABI qualification remains 26/26, 33/33, 11/11, Stage 7A 23/23, stack-probe 4/4 on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
 - The NC.3B decision is still NO_GO_FOR_CPUID_EXECUTION. RBX preservation, unwind policy, and wire ABI still block CPUID. Next is NC.3B.2 RBX preservation/caller sentinel; then NC.3B.3 unwind; NC.3B.4 wire ABI; NC.3B.5 emitter fixture with execution disabled; NC.3B.6 GO/NO-GO.
+
+
+## A4-C / A4-C.1 live candidate update — 2026-12-16
+
+### Accepted predecessor
+- A4 (#222) remains ACCEPT for its bounded four-import slice.
+- A4-B (#223) is CLOSED / ACCEPTED after independent Windows reproduction and artifact review.
+- A4-B accepted source SHA: `49f0ec1d2ba198829456f6009507d217bfcbcc44`.
+- New A4-C branch `a4/a4-c-native-pointers-buffers-20261214` was confirmed identical to this exact base before candidate files were added.
+
+### Generated A4-C.1 candidate
+- Parent issue #224; first submilestone issue #241.
+- Draft PR #242: `a4/a4-c-native-pointers-buffers-20261214` → `a4/a4-b-win64-runtime-20261212`.
+- Candidate code head before this state-documentation commit: `d583495492868200f86d4b87c3b3ddd230727fff`.
+- Added `Tools/SharnouNativeMemory.psm1`, `Manifests/Win64NativeMemory.v1.json`, `Tests/Test-A4C1NativeMemoryContracts.ps1`, `.github/workflows/a4-c1-native-memory-contracts.yml`, and `Docs/A4-C-Native-Pointers-Buffers-Implementation-Contract.md`.
+- Scope is contract/type-descriptor infrastructure only. It distinguishes NativePointer<T> from HANDLE and NativeBuffer<T> from Win64 by-value arguments; supports a deliberately bounded U8/I32 descriptor profile, fixed buffer limit, lexical owner/lifetime and synchronous borrow metadata.
+- It does not yet add compiler source-language syntax, pointer constructors, compiler lifetime analysis, frame allocation, emitted pointer operations, real native borrowing, or read/write buffer runtime behavior.
+
+### Evidence disposition
+- Static repository changes are present.
+- GitHub Actions lookup returned no push or pull-request workflow run for the candidate head. No Windows test output or evidence artifact has been inspected.
+- **A4-C.1: GENERATED / NOT QUALIFIED.**
+- **A4-C overall: DEFER / NOT ACCEPTED.**
+- PR #242 remains OPEN / DRAFT / UNMERGED. No merge, promotion or release.
+
+### Generated submilestones
+- #241 A4-C.1 descriptor contract.
+- #243 A4-C.2 compiler type identity and signature binding.
+- #244 A4-C.3 safe pointer construction and lexical lifetime analysis.
+- #245 A4-C.4 fixed-capacity buffer layout and guard regions.
+- #246 A4-C.5 synchronous native-call borrowing and runtime.
+- #247 A4-C.6 independent verifier and aggregate qualification.
+- A4-D remains issue #225 and is blocked until A4-C is accepted.
+
+**Next evidence operation:** obtain a Windows exact-head run for PR #242, download and inspect its artifact, and reconcile any test/validator defects before assigning A4-C.1 a disposition.
