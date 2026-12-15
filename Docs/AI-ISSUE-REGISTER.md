@@ -1565,3 +1565,17 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1.
 - The NC.3A contract tests are now part of the NC.3B branch workflow. This does not execute CPUID or XGETBV.
 - CPUID remains NO_GO: RBX preservation, unwind policy and four-register buffer ABI remain open. Stack probe fixed for tested 0x36A0 frame. Next NC.3B.2 RBX caller-sentinel proof.
+
+
+## A4-C — NativePointer and NativeBuffer compiler capability (live update 2026-12-16)
+
+- Parent: [#224](https://github.com/Sharnou/Sharnou-Compiler/issues/224).
+- Accepted prerequisites: A4 #222 ACCEPT; A4-B #223 CLOSED / ACCEPTED on exact source SHA `49f0ec1d2ba198829456f6009507d217bfcbcc44`, independently reproduced on Windows.
+- A4-C candidate branch: `a4/a4-c-native-pointers-buffers-20261214`, created from the exact accepted A4-B SHA.
+- A4-C.1 issue [#241](https://github.com/Sharnou/Sharnou-Compiler/issues/241); draft PR [#242](https://github.com/Sharnou/Sharnou-Compiler/pull/242), candidate head `d583495492868200f86d4b87c3b3ddd230727fff` at the initial implementation batch.
+- C1 generated files: native-memory descriptor validator, versioned memory manifest, positive/adversarial contract test, exact-head Windows workflow and implementation contract document.
+- Scope limit: C1 is metadata/type-descriptor infrastructure only. The compiler frontend, AST/type checker, pointer construction, lifetime analysis, stack-frame buffer layout, emitted memory access and real native runtime borrowing remain NOT IMPLEMENTED by this batch.
+- Actions lookup returned no matching push or pull_request run for the candidate head. Therefore no Windows CI result/artifact is available for inspection and no test pass is claimed.
+- **Disposition: GENERATED / NOT QUALIFIED; A4-C remains DEFER / NOT ACCEPTED.** PR #242 remains OPEN / DRAFT / UNMERGED.
+
+Sequential child issues: #243 compiler type identity/signature binding (blocked on #241); #244 pointer construction/lifetime (blocked on #243); #245 bounded buffer layout/guards (blocked on #244); #246 native call borrowing/runtime (blocked on #243–#245); #247 independent verification/aggregate acceptance (blocked on #241–#246). A4-D issue #225 remains blocked on aggregate A4-C ACCEPT.
