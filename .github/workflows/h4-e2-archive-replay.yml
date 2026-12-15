@@ -1,0 +1,274 @@
+name: H.4.0-E.2 Windows archive provenance and replay
+
+on:
+  push:
+    branches:
+      - devagent-h4-e2-archive-replay-20261215
+  pull_request:
+    branches:
+      - devagent-h4-e-baseline-provenance-20261129
+    paths:
+      - '.github/workflows/h4-e2-archive-replay.yml'
+      - 'Docs/H4-E2-EXECUTION-AND-F-RECONCILIATION.md'
+      - 'Tests/BaselineProvenance/**'
+      - 'Tools/BaselineProvenance/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouWin64OsUnwind.psm1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  h4-e2-windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@v4
+
+      - name: Establish Windows PowerShell 5.1 execution identity
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw 'This qualification requires Windows PowerShell 5.1.' }
+          if (-not [Environment]::Is64BitProcess) { throw 'This qualification requires 64-bit PowerShell.' }
+          if ($env:OS -ne 'Windows_NT') { throw 'This qualification requires Windows.' }
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          Write-Host ('OS=' + $os.Caption)
+          Write-Host ('OS_VERSION=' + $os.Version)
+          Write-Host ('OS_BUILD=' + $os.BuildNumber)
+          Write-Host ('POWERSHELL=' + $PSVersionTable.PSVersion.ToString())
+          Write-Host ('PROCESS_ARCH=' + [IntPtr]::Size * 8)
+          Write-Host ('COMMIT=' + $env:GITHUB_SHA)
+          Write-Host ('RUN_ID=' + $env:GITHUB_RUN_ID)
+          $evidence = Join-Path $env:RUNNER_TEMP 'H4-E2-Evidence'
+          if (Test-Path -LiteralPath $evidence) { Remove-Item -LiteralPath $evidence -Recurse -Force }
+          $null = New-Item -ItemType Directory -Path $evidence -Force
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('H4_E2_EVIDENCE_ROOT=' + $evidence)
+
+      - name: Enforce ASCII source and no UTF-8 BOM
+        shell: powershell
+        run: |
+          $paths = @(
+            '.github/workflows/h4-e2-archive-replay.yml',
+            'Docs/H4-E2-EXECUTION-AND-F-RECONCILIATION.md',
+            'Tests/BaselineProvenance/Acquire-H4E2EvidencePackage.ps1',
+            'Tests/BaselineProvenance/Replay-M1M6-83Cases.ps1',
+            'Tests/BaselineProvenance/Verify-M6-Fix1-SourceReconstruction.ps1',
+            'Tests/BaselineProvenance/Test-H4M1M6ImportFix1.ps1',
+            'Tools/BaselineProvenance/H4M1M6ImportFix1.psm1',
+            'Tests/BaselineProvenance/h4-e2-input-pins.v1.json',
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/SharnouPEVerify.ps1',
+            'Tools/SharnouWin64Abi.psm1',
+            'Tools/SharnouWin64OsUnwind.psm1'
+          )
+          foreach ($path in $paths) {
+            $filePath = Join-Path $PWD $path
+            if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) { throw ('Required source/evidence input is missing: ' + $path) }
+            if ([IO.Path]::GetExtension($path) -eq '.zip') { continue }
+            $bytes = [IO.File]::ReadAllBytes($filePath)
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw ('UTF-8 BOM is prohibited: ' + $path) }
+            foreach ($byte in $bytes) { if ($byte -gt 127) { throw ('Non-ASCII byte is prohibited: ' + $path) } }
+          }
+          Write-Host 'PASS: H.4 E.2 source and package-pin encoding policy.'
+
+      - name: Parse H.4 E.2 PowerShell entry points
+        shell: powershell
+        run: |
+          $paths = @(
+            'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1',
+            'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1',
+            'Tests/BaselineProvenance/Acquire-H4E2EvidencePackage.ps1',
+            'Tests/BaselineProvenance/Replay-M1M6-83Cases.ps1',
+            'Tests/BaselineProvenance/Verify-M6-Fix1-SourceReconstruction.ps1',
+            'Tests/BaselineProvenance/Test-H4M1M6ImportFix1.ps1',
+            'Tools/BaselineProvenance/H4M1M6ImportFix1.psm1',
+            'Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $path).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ($path + ': ' + $_.Message) }
+              throw ('PowerShell parser rejected ' + $path)
+            }
+          }
+          Write-Host 'PASS: all H.4 E.2 PowerShell entry points parse under Windows PowerShell 5.1.'
+
+      - name: H.1 Win64 typed ABI contract and Stage0 feasibility audit
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxNativeWin64AbiContract.ps1
+
+      - name: H.2 numeric IP, peer pinning and strict HTTP framing
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxPinnedHttpsTransport.ps1
+
+      - name: H.3 controlled TLS, peer binding, deadlines and cleanup qualification
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxPinnedHttpsQualification.ps1
+
+      - name: DGA-GFX-0.5G owned web search regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxOwnedWebSearch.ps1
+
+      - name: DGA-GFX-0.5F pinned Hub provenance regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxHubArtifactProvenance.ps1
+
+      - name: DGA-GFX-0.5E artifact qualification regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxTokenizerArtifactQualification.ps1
+
+      - name: DGA-GFX-0.5D tokenizer pipeline regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxTokenizerPipeline.ps1
+
+      - name: DGA-GFX-0.5C BPE tokenizer regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxBpeTokenizer.ps1
+
+      - name: DGA-GFX-0.5B Safetensors reader regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxSafeTensorReader.ps1
+
+      - name: DGA-GFX-0.5A inference contract regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxLocalInferenceContract.ps1
+
+      - name: DGA-GFX-0.3 durable journal regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxTaskJournal.ps1
+
+      - name: DGA-GFX-0.4 read-only GitHub adapter regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-GfxGitHubAdapter.ps1
+
+      - name: H.4.0-B stack-probe and unwind regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-StackProbeUnwind.ps1
+
+      - name: H.4.0-B runtime ABI regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-RuntimeABI.ps1
+
+      - name: H.4.0-C typed Win64 ABI planner matrix
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-Win64AbiPlanner.ps1
+
+      - name: H.4.0-C signature-driven generated-call marshalling
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-SignatureMarshalling.ps1
+
+      - name: H.4.0-C manifest-backed native-import marshalling
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-NativeImportMarshalling.ps1
+
+      - name: H.4.0-D.1 Windows CONTEXT storage and capture
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-Win64OsUnwindD1.ps1
+
+      - name: H.4.0-D.2 real Windows virtual unwind
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-Win64OsUnwindD2.ps1
+
+      - name: H.4.0-D.3 nested Windows unwind and nonvolatile restoration
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-Win64OsUnwindD3.ps1
+
+      - name: H.4.0-D.4 Control-PC unwind conformance
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Test-Win64OsUnwindD4.ps1
+
+      - name: H.4.0-D.5 leaf, large-frame and stack-probe unwind
+        shell: powershell
+        timeout-minutes: 12
+        run: .\Tests\Test-Win64OsUnwindD5.ps1
+
+      - name: H.4.0-E.1 synthetic archive auditor regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\BaselineProvenance\Test-BaselineArchiveAudit.ps1
+
+      - name: Provision and verify immutable H.4 E.2 evidence package
+        id: source_intake
+        shell: powershell
+        timeout-minutes: 8
+        run: |
+          $inputRoot = Join-Path $env:H4_E2_EVIDENCE_ROOT 'SourceIntake'
+          .\Tests\BaselineProvenance\Acquire-H4E2EvidencePackage.ps1 -PinsPath '.\Tests\BaselineProvenance\h4-e2-input-pins.v1.json' -OutputDirectory $inputRoot
+          $pins = Get-Content -Raw -LiteralPath '.\Tests\BaselineProvenance\h4-e2-input-pins.v1.json' | ConvertFrom-Json
+          $archiveRoot = Join-Path $inputRoot 'EvidencePackage\Archives'
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('H4_E2_INPUT_ROOT=' + $archiveRoot)
+          Write-Host ('H4_E2_INPUT_ROOT=' + $archiveRoot)
+
+      - name: H.4.0-E.2 real archive provenance and comparison under Windows PowerShell 5.1
+        id: real_archive_audit
+        if: always() && steps.source_intake.outcome == 'success'
+        shell: powershell
+        timeout-minutes: 10
+        run: |
+          $m1 = Join-Path $env:H4_E2_INPUT_ROOT 'Sharnou-Compiler-Milestone6-D3D11-Release.zip'
+          $r25 = Join-Path $env:H4_E2_INPUT_ROOT 'Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip'
+          $out = Join-Path $env:H4_E2_EVIDENCE_ROOT 'RealArchive'
+          .\Tools\BaselineProvenance\Run-H4BaselineProvenance.ps1 -M1M6ArchivePath $m1 -R25R4ArchivePath $r25 -OutputDirectory $out
+
+      - name: H.4.0-E.2 source-bound M1-M6 83-case replay against exact H.4 candidate
+        id: h4_m1m6_replay
+        if: always() && steps.source_intake.outcome == 'success'
+        shell: powershell
+        timeout-minutes: 30
+        run: |
+          $m1 = Join-Path $env:H4_E2_INPUT_ROOT 'Sharnou-Compiler-Milestone6-D3D11-Release.zip'
+          $out = Join-Path $env:H4_E2_EVIDENCE_ROOT 'M1M6-H4-Replay'
+          .\Tests\BaselineProvenance\Replay-M1M6-83Cases.ps1 -ArchivePath $m1 -OutputDirectory $out
+
+      - name: H.4.0-E.2 independent Fix1 layout and source-transformation regression
+        id: m6_fix1_transform_tests
+        if: always() && steps.source_intake.outcome == 'success'
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\BaselineProvenance\Test-H4M1M6ImportFix1.ps1
+
+      - name: H.4.0-E.2 reconstruct Fix1 candidate from pristine M6 compiler without altering historical failure
+        id: m6_fix1_reconstruction
+        if: always() && steps.source_intake.outcome == 'success'
+        shell: powershell
+        timeout-minutes: 8
+        run: |
+          $m1 = Join-Path $env:H4_E2_INPUT_ROOT 'Sharnou-Compiler-Milestone6-D3D11-Release.zip'
+          $out = Join-Path $env:H4_E2_EVIDENCE_ROOT 'M6-Fix1-Source-Reconstruction'
+          .\Tests\BaselineProvenance\Verify-M6-Fix1-SourceReconstruction.ps1 -OriginalM1M6ArchivePath $m1 -PinsPath '.\Tests\BaselineProvenance\h4-e2-input-pins.v1.json' -OutputDirectory $out
+
+      - name: Upload exact-head H.4 E.2 evidence package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: H4-E2-Windows-Evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/H4-E2-Evidence
+          if-no-files-found: warn
+          retention-days: 30

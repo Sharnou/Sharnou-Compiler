@@ -1,0 +1,62 @@
+{
+  "schema": "sharnou-h4-e2-source-package-pins/1",
+  "milestone": "H.4.0-E.2",
+  "package": {
+    "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "bytes": 1639853,
+    "sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
+    "redirectPolicy": {
+      "maximumRedirects": 1,
+      "initialHost": "github.com",
+      "redirectHost": "objects.githubusercontent.com",
+      "httpsOnly": true,
+      "credentialsForwarded": false,
+      "proxyUsed": false
+    }
+  },
+  "inputs": {
+    "m1_m6": {
+      "filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+      "bytes": 95939,
+      "sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+      "entries": 126,
+      "sidecarArchiveEntry": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+      "sidecarBytes": 12820,
+      "sidecarSha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+      "sidecarRecords": 125
+    },
+    "r25_r4": {
+      "filename": "Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+      "bytes": 1526590,
+      "sha256": "CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274",
+      "entries": 611
+    },
+    "m6_fix1": {
+      "filename": "Sharnou-Milestone6-ImportTable-Fix1.zip",
+      "bytes": 58124,
+      "sha256": "fee8acc9ded464c86a831758cafa91bcd466dbeda7c8c64412e63795a24d2e4a",
+      "entries": 10,
+      "sidecarBytes": 863,
+      "sidecarSha256": "3494274ac015143fe6a2f988dcbd7fddb1b34182ac6ad2a227996c85e1e240c3",
+      "sidecarRecords": 9,
+      "compilerSha256": "7397fe42364b9cfb7e573e62dcab142b9272f3064ab77925e24b98658f222e8e",
+      "verifierSha256": "95e147306c3ab3fed02cfcbfe8eeefb38487ec63c875ad45a405e2e5b6c59d12"
+    }
+  },
+  "comparison": {
+    "classification": "DIFFERENT",
+    "m1_m6_files": 126,
+    "r25_r4_files": 611,
+    "common_paths": 126,
+    "identical_common_files": 111,
+    "changed_common_paths": 15,
+    "m1_m6_only_paths": 0,
+    "r25_r4_only_paths": 485
+  },
+  "historicalM6": {
+    "importTableDisposition": "FAILED",
+    "preservationRequired": true,
+    "executeOriginalCompiler": false
+  }
+}
