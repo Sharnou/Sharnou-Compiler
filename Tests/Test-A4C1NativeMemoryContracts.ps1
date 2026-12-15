@@ -97,7 +97,7 @@ $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
 $bad.borrow = 'async'
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'asynchronous retention rejected'
 $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
-$bad.unreviewed = $true
+$bad | Add-Member -NotePropertyName unreviewed -NotePropertyValue $true
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'unknown pointer field rejected'
 $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
 $bad.PSObject.Properties.Remove('nullable')
@@ -131,7 +131,7 @@ $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
 $bad.owner = 'module'
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'buffer owner/provenance mismatch'
 $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
-$bad.unbounded = $true
+$bad | Add-Member -NotePropertyName unbounded -NotePropertyValue $true
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'unknown buffer field rejected'
 $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
 $bad.PSObject.Properties.Remove('guardBytes')
