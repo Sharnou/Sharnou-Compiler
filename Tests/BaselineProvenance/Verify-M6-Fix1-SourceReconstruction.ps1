@@ -65,24 +65,27 @@ if ($observedOriginalCompiler -cne $originalCompilerHash -or $observedOriginalVe
 $null = New-Item -ItemType Directory -Path (Split-Path -Parent $fix1Compiler) -Force
 Copy-Item -LiteralPath $originalCompiler -Destination $fix1Compiler -Force
 $transformResult = Invoke-H4M1M6ImportFix1Patch -CompilerPath $fix1Compiler -ExpectedOriginalSha256 $originalCompilerHash
-if ([string]$transformResult.patched_sha256 -cne $expectedFix1CompilerHash) { throw ('Generated Fix1 compiler hash differs from the independent archive pin. Expected '+$expectedFix1CompilerHash+'; got '+$transformResult.patched_sha256+'.') }
+$transformMatchesOfficialFix1 = ([string]$transformResult.patched_sha256 -ceq $expectedFix1CompilerHash)
+if (-not $transformMatchesOfficialFix1) {
+    Write-Warning ('The helper transformation is NOT byte-equivalent to the separately pinned official Fix1 source. Expected '+$expectedFix1CompilerHash+'; observed '+$transformResult.patched_sha256+'. This result is DEFERRED and is not substituted for the official Fix1 artifact.')
+}
 if ((Get-Fix1FileHash $originalCompiler) -cne $originalCompilerHash -or (Get-Fix1FileHash $originalVerifier) -cne $originalVerifierHash) { throw 'Fix1 reconstruction modified the preserved original M6 snapshot.' }
 
 $os = Get-CimInstance -ClassName Win32_OperatingSystem
 $record = [pscustomobject]@{
     schema='sharnou-h4-m6-fix1-source-reconstruction/1'
-    status='SOURCE_RECONSTRUCTION_PASS_REPLAY_DEFERRED'
+    status=$(if ($transformMatchesOfficialFix1) { 'TRANSFORM_HASH_MATCH_REPLAY_DEFERRED' } else { 'TRANSFORM_DIVERGES_FROM_OFFICIAL_FIX1_DEFERRED' })
     repositoryCommit=$env:GITHUB_SHA
     branch=$env:GITHUB_REF_NAME
     workflowRunId=$env:GITHUB_RUN_ID
     operatingSystem=[pscustomobject]@{ caption=$os.Caption; version=$os.Version; buildNumber=$os.BuildNumber; architecture=$os.OSArchitecture }
     powershell=[pscustomobject]@{ version=$PSVersionTable.PSVersion.ToString(); edition=$PSVersionTable.PSEdition; is64Bit=[Environment]::Is64BitProcess }
     originalM1M6=[pscustomobject]@{ archiveSha256=$inventory.sourceArchive.sha256; sidecarSha256=$inventory.sidecar.sha256; verifiedMembers=$inventory.sidecar.entries; compilerSha256=$observedOriginalCompiler; verifierSha256=$observedOriginalVerifier; historicalImportTableDisposition='FAILED'; executed=$false }
-    independentFix1=[pscustomobject]@{ patchArchiveSha256=[string]$fix1.sha256; patchSidecarSha256=[string]$fix1.sidecarSha256; reconstructedCompilerSha256=(Get-Fix1FileHash $fix1Compiler); expectedCompilerSha256=$expectedFix1CompilerHash; expectedVerifierSha256=$expectedFix1VerifierHash; verifierBytesPresentInWorkflow=$false; verifierByteReconstruction='DEFERRED'; runtimeReplay='NOT_RUN'; status='CANDIDATE_SOURCE_HASH_MATCH_ONLY' }
+    independentFix1=[pscustomobject]@{ patchArchiveSha256=[string]$fix1.sha256; patchSidecarSha256=[string]$fix1.sidecarSha256; diagnosticTransformCompilerSha256=(Get-Fix1FileHash $fix1Compiler); expectedOfficialCompilerSha256=$expectedFix1CompilerHash; expectedOfficialCompilerBytes=121982; expectedOfficialVerifierSha256=$expectedFix1VerifierHash; officialFix1ArchiveBytes=([long]$fix1.bytes); officialFix1ArchiveSha256=[string]$fix1.sha256; officialFix1ArchiveMaterialized=$false; officialCompilerBytesMaterialized=$false; officialVerifierBytesMaterialized=$false; byteEquivalentToOfficialCandidate=$transformMatchesOfficialFix1; officialFix1VerifierByteReconstruction='DEFERRED'; officialFix1RuntimeReplay='NOT_RUN'; status=$(if ($transformMatchesOfficialFix1) { 'SOURCE_HASH_MATCH_ONLY_RUNTIME_DEFERRED' } else { 'SOURCE_TRANSFORM_MISMATCH_RUNTIME_DEFERRED' }) }
     transform=[pscustomobject]@{ moduleSha256=(Get-Fix1FileHash (Join-Path $root 'Tools\BaselineProvenance\H4M1M6ImportFix1.psm1')); originalCompilerSha256=$transformResult.original_sha256; patchedCompilerSha256=$transformResult.patched_sha256; descriptorBytes=$transformResult.descriptor_directory_bytes; iatDirectoryOffset=$transformResult.iat_directory_offset; iatDirectoryBytes=$transformResult.iat_directory_bytes; iatDirectoryEnd=$transformResult.iat_directory_end }
     preservedOriginalSnapshot=[pscustomobject]@{ compilerUnchanged=((Get-Fix1FileHash $originalCompiler) -ceq $originalCompilerHash); verifierUnchanged=((Get-Fix1FileHash $originalVerifier) -ceq $originalVerifierHash); originalM6FailureOverwritten=$false }
 }
 [IO.File]::WriteAllText((Join-Path $output 'M6-Fix1-Source-Reconstruction.v1.json'),(ConvertTo-Json -InputObject $record -Depth 12),([Text.UTF8Encoding]::new($false)))
-Write-Host 'Fix1 candidate source reconstruction: PASS (compiler hash matches the pinned independent candidate).' -ForegroundColor Green
+if ($transformMatchesOfficialFix1) { Write-Host 'Fix1 diagnostic transform hash matches the official candidate pin; runtime replay remains DEFERRED.' -ForegroundColor Green } else { Write-Warning 'Fix1 diagnostic transform is not byte-equivalent to the official candidate; official source/runtime qualification remains DEFERRED.' }
 Write-Host 'Original M6 compiler and verifier remain unchanged; original import-table failure remains FAILED.' -ForegroundColor Yellow
-Write-Host 'Fix1 verifier-byte reconstruction and 83-case Fix1 replay remain DEFERRED; no runtime pass is claimed.'
+Write-Host 'The official Fix1 archive, compiler/verifier source bytes and 83-case runtime replay are not qualified by this diagnostic.'

@@ -68,6 +68,8 @@ The preserved source tree and the H.4 replay workspace are separate. The origina
 
 The Stage 2 compatibility rule is isolated: the frozen negative `if` fixture remains byte-identical in the source snapshot; a separately hashed temporary adapter removes only the obsolete negative-case row and adds that same fixture as a positive Stage 7A case. No archive member or source test is rewritten.
 
+The frozen PE-verifier test also requires `Build\\Hello.exe`. The first exact-head run exposed that missing prerequisite after Stage 2 (25/25) and Stage 4 (20/20) passed. The repaired runner now compiles only the frozen `Examples/Hello.sharnou` fixture with the H.4 candidate compiler, verifies the output with the H.4 candidate PE verifier, and records both tool hashes plus the resulting PE size/SHA-256 in `PEVerifier-prerequisite.v1.json` before invoking the original four-case PE-verifier suite. It does not execute the generated Hello program or any executable from the archive.
+
 Each of the five suites runs as a separate checked Windows PowerShell process:
 
 | Suite | Cases |

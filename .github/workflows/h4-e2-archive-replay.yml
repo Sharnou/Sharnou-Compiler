@@ -254,7 +254,7 @@ jobs:
         timeout-minutes: 8
         run: .\Tests\BaselineProvenance\Test-H4M1M6ImportFix1.ps1
 
-      - name: H.4.0-E.2 reconstruct Fix1 candidate from pristine M6 compiler without altering historical failure
+      - name: H.4.0-E.2 compare diagnostic Fix1 transform against official pin without changing historical failure
         id: m6_fix1_reconstruction
         if: always() && steps.source_intake.outcome == 'success'
         shell: powershell
