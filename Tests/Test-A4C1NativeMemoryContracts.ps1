@@ -151,6 +151,16 @@ $manifestCopy.limits.maximumBufferBytes = 1048576
 [IO.File]::WriteAllText($tempManifest,($manifestCopy | ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
 Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects unbounded capacity policy'
 
+$originalManifestText = [IO.File]::ReadAllText($manifestPath)
+$duplicateManifestText = $originalManifestText.Replace('"kind": "native_pointer"', '"kind": "native_pointer", "kind": "native_pointer"')
+[IO.File]::WriteAllText($tempManifest,$duplicateManifestText,[Text.UTF8Encoding]::new($false))
+Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects duplicate JSON property names'
+
+$manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+$invalidUtf8 = [byte[]]@(0xC3,0x28) + $manifestBytes
+[IO.File]::WriteAllBytes($tempManifest,$invalidUtf8)
+Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects malformed UTF-8'
+
 $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
 $sha = [Security.Cryptography.SHA256]::Create()
 try { $manifestHash = ([BitConverter]::ToString($sha.ComputeHash($manifestBytes))).Replace('-','').ToLowerInvariant() }
