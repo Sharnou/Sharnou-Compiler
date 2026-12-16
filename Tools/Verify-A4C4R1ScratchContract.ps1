@@ -48,12 +48,13 @@ function Assert-ContractCaseProperties {
 }
 
 $root=[IO.Path]::GetFullPath($RepositoryRoot)
+$requestedManifestPath=$ManifestPath
 $sourceRelative='Stage0/SharnouCompiler.ps1'
 $manifestRelative='Manifests/NativeScratchContract.v1.json'
 $schemaRelative='Schemas/Native/NativeScratchContract.v1.schema.json'
 $sourcePath=Join-Path $root $sourceRelative
 $manifestPath=Join-Path $root $manifestRelative
-if(-not [string]::IsNullOrWhiteSpace($ManifestPath)){$manifestPath=[IO.Path]::GetFullPath($ManifestPath)}
+if(-not [string]::IsNullOrWhiteSpace($requestedManifestPath)){$manifestPath=[IO.Path]::GetFullPath($requestedManifestPath)}
 $schemaPath=Join-Path $root $schemaRelative
 foreach($path in @($sourcePath,$manifestPath,$schemaPath)){
     if(-not (Test-Path -LiteralPath $path -PathType Leaf)){throw "Required scratch-contract input is missing: $path"}
