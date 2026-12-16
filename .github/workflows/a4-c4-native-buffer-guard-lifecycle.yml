@@ -169,6 +169,68 @@ jobs:
           & .\Tests\Test-A4BEmittedCallRuntime.ps1
           if (-not $?) { throw 'A4-B emitted-call runtime regression failed.' }
 
+      - name: Package exact-head source inputs, positive fixture and replay manifest
+        if: always()
+        shell: pwsh
+        run: |
+          $sourcePaths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json',
+            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Manifests/Win64NativeMemory.v1.json',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml',
+            'Docs/A4-C.4.4-NativeBufferGuardLifecycle.md',
+            'Docs/A4-C.4.3-Live-NativeBuffer-Frame-Integration.md'
+          )
+          $root = Join-Path $PWD 'Build/A4C4-NativeBufferGuardLifecycle/SourceInputs'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $records = foreach ($path in $sourcePaths) {
+            $source = Join-Path $PWD $path
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Evidence source input is missing: $path" }
+            $destination = Join-Path $root $path
+            $parent = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            [pscustomobject][ordered]@{
+              path = $path.Replace('\\','/')
+              size_bytes = (Get-Item -LiteralPath $source).Length
+              sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+          }
+          $manifest = [pscustomobject][ordered]@{
+            schema = 'sharnou.a4c4-native-buffer-guard-source-manifest.v1'
+            source_commit = $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()
+            files = @($records)
+          }
+          $manifestPath = Join-Path (Split-Path -Parent $root) 'native-buffer-guard-source-manifest.json'
+          [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+          $fixture = Join-Path $root 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou'
+          $sidecar = Join-Path $PWD 'Build/A4C4-NativeBufferGuardLifecycle/GuardLifecyclePositive.exe.native-buffer-guards.json'
+          if (Test-Path -LiteralPath $sidecar) {
+            $guard = Get-Content -LiteralPath $sidecar -Raw -Encoding UTF8 | ConvertFrom-Json
+            $fixtureRecord = @($records | Where-Object { $_.path -ceq 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou' })
+            if ($fixtureRecord.Count -ne 1 -or $fixtureRecord[0].sha256 -cne ((Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant())) { throw 'Packaged positive fixture is not bound to its exact source hash.' }
+            $guardRecord = @($guard.source_hashes | Where-Object { $_.path -ceq 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou' })
+            if ($guardRecord.Count -gt 0 -and $guardRecord[0].sha256 -cne $fixtureRecord[0].sha256) { throw 'Packaged positive fixture differs from compiler guard evidence.' }
+          }
+          Write-Host ("Packaged {0} exact-head source files and fixtures." -f @($records).Count)
+
       - name: Upload exact-head executable images, guard lifecycle, unwind and raw evidence
         if: always()
         uses: actions/upload-artifact@v4
