@@ -1,0 +1,166 @@
+name: A4-C.4 fixed-capacity NativeBuffer frame layout
+
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-native-buffer-frame-layout-20261216'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Tests/Test-A4C4FixedNativeBufferLayout.ps1'
+      - 'Tests/A4C4/**'
+      - 'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1'
+      - 'Tests/A4C3/**'
+      - 'Tests/Test-A4C1NativeMemoryContracts.ps1'
+      - 'Tests/Test-A4C2CompilerMemoryTypes.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - 'Tools/**'
+      - 'Stage0/**'
+      - 'Manifests/**'
+      - 'Schemas/Native/**'
+      - '.github/workflows/a4-c4-native-buffer-frame-layout.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-c4-native-buffer-frame-layout-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Verify exact candidate and Windows x64 host
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual" }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem) { throw 'A4-C.4 requires a 64-bit Windows runner.' }
+          "Candidate SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Environment]::Version)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse exact-head PowerShell source and regression scripts
+        shell: pwsh
+        run: |
+          $paths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tests/Test-A4C4FixedNativeBufferLayout.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $details = ($errors | ForEach-Object { "${path}($($_.Extent.StartLineNumber),$($_.Extent.StartColumnNumber)): $($_.Message)" }) -join [Environment]::NewLine
+              throw ('PowerShell syntax validation failed: ' + $details)
+            }
+            Write-Host "PASS: PowerShell syntax: $path"
+          }
+
+      - name: A4-C.4 fixed-capacity buffer layout, guards and exact machine code
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4FixedNativeBufferLayout.ps1
+          if (-not $?) { throw 'A4-C.4 fixed-capacity buffer verification failed.' }
+
+      - name: A4-C.3 pointer construction and lexical lifetime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C3PointerConstructionAndLifetimes.ps1
+          if (-not $?) { throw 'A4-C.3 regression failed.' }
+
+      - name: A4-C.1 manifest and memory policy regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C1NativeMemoryContracts.ps1
+          if (-not $?) { throw 'A4-C.1 regression failed.' }
+
+      - name: A4-C.2 type identity and closed signature regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C2CompilerMemoryTypes.ps1
+          if (-not $?) { throw 'A4-C.2 regression failed.' }
+
+      - name: A4 native import regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 native-import regression failed.' }
+
+      - name: Win64 ABI planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Win64 ABI planner regression failed.' }
+
+      - name: A4-B planner boundaries regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner regression failed.' }
+
+      - name: A4-B emitted-call Windows runtime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime regression failed.' }
+
+      - name: Upload exact-head binaries and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4c4-native-buffer-layout-${{ github.sha }}
+          path: |
+            Build/A4C4-NativeBuffer/
+            Build/A4C3-PointerConstruction/
+            Build/A4C1-NativeMemory/
+            Build/A4C2-CompilerMemoryTypes/
+            Build/A4-TypedNativeImports/
+            Build/A4B-EmittedCallRuntime/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Record evidence boundary
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '## A4-C.4 candidate evidence'
+            ''
+            "Source SHA: $env:EXPECTED_SOURCE_SHA"
+            'The generated caller frame owns a 16-byte pointer/capacity descriptor plus a bounded, 16-byte-aligned payload with independent 16-byte prefix and suffix guards.'
+            'Payload initialization is generated by Sharnou code using volatile registers; guard verification is emitted after call expressions/statements and before normal return.'
+            'No NativeBuffer by-value ABI, general indexing, pointer arithmetic, unchecked dereference, arbitrary import or async retention is enabled.'
+            'Guard canaries are detection evidence only, not memory isolation or complete bounds safety.'
+            'A green workflow is candidate evidence only, pending independent artifact, raw machine-code and frame-layout inspection.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

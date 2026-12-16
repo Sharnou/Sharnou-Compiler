@@ -1,0 +1,4 @@
+let u8_read = NativeBuffer<U8, read_only>(33);
+let u8_write = NativeBuffer<U8, write_only>(64);
+let i32_work = NativeBuffer<I32, read_write>(4096);
+print("A4C4_NATIVE_BUFFER_RUNTIME_OK");
