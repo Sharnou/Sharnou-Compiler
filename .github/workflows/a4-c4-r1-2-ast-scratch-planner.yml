@@ -41,8 +41,8 @@ jobs:
       - name: Run accepted A4-C1 through A4-C4, A4-B, Win64 ABI and NC.3B regressions
         shell: pwsh
         env:
-          EXPECTED_SOURCE_SHA: \${{ github.sha }}
-          SHARNOU_EXACT_HEAD_SHA: \${{ github.sha }}
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference='Stop'
           $tests=@(
