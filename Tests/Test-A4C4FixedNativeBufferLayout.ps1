@@ -139,7 +139,8 @@ foreach ($layout in $expectedLayouts) {
     }
 }
 Assert-C4 (@(FindBytes $textBytes ([byte[]]@(0x41,0x88,0x02,0x49,0xFF,0xC2,0xFF,0xC9,0x0F,0x85))).Count -eq 3) 'Each buffer has emitted bounded volatile-register zero-initialization loop'
-Assert-C4 (@(FindBytes $textBytes ([byte[]]@(0x49,0x89,0xE2,0x49,0x81,0xEA,0x00,0x10,0x00,0x00))).Count -ge 1) 'Actual machine code contains page-by-page stack-probe setup'
+$probePattern = [byte[]](@(0x49,0x89,0xE2,0x49,0x81,0xEA) + [BitConverter]::GetBytes([int]$expectedFrame) + @(0x48,0x89,0xE0,0x48,0x2D,0x00,0x10,0x00,0x00))
+Assert-C4 (@(FindBytes $textBytes $probePattern).Count -eq 1) 'Actual machine code contains target-frame calculation and 4-KiB page-probe loop setup'
 $allocPattern = [byte[]](@(0x48,0x81,0xEC)+[BitConverter]::GetBytes([int]$expectedFrame))
 Assert-C4 (@(FindBytes $textBytes $allocPattern).Count -eq 1) 'Actual stack allocation immediate matches independently derived frame size'
 $prologueOps = @($row.prologue_operations | ForEach-Object { [string]$_.kind })
