@@ -2755,10 +2755,13 @@ if ($script:OutputKind -eq 'Executable') {
     Mark-CodeLabel -Label $context.RuntimeFailureLabel
     Emit-NativeBufferVerifyAllActive
     Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0xB8,0x01,0x00,0x00,0x00))
+    $guardFailureSkip = New-UniqueLabel -Prefix 'nb_guard_failure_epilogue'
+    Emit-Jump -Label $guardFailureSkip
+    Emit-NativeBufferGuardFailureStubs -Context $context
+    Mark-CodeLabel -Label $guardFailureSkip
     $context.FailureEpilogueStartOffset = $script:Code.Count
     $failureEntryEpilogue = Emit-Epilogue
     $context.FailureEpilogueEndOffset = $failureEntryEpilogue.EndOffset
-    Emit-NativeBufferGuardFailureStubs -Context $context
     $context.CodeEndOffset = $script:Code.Count
 }
 
@@ -2780,10 +2783,13 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $context.RuntimeFailureLabel
     Emit-NativeBufferVerifyAllActive
     Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0)) # runtime failure returns zero to the host
+    $guardFailureSkip = New-UniqueLabel -Prefix 'nb_guard_failure_epilogue'
+    Emit-Jump -Label $guardFailureSkip
+    Emit-NativeBufferGuardFailureStubs -Context $context
+    Mark-CodeLabel -Label $guardFailureSkip
     $context.FailureEpilogueStartOffset = $script:Code.Count
     $failureEpilogue = Emit-Epilogue
     $context.FailureEpilogueEndOffset = $failureEpilogue.EndOffset
-    Emit-NativeBufferGuardFailureStubs -Context $context
     $context.CodeEndOffset = $script:Code.Count
 }
 
