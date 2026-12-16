@@ -44,3 +44,15 @@ Add independent PE/signature/source verifier checks and malformed descriptor/sig
 ## Acceptance rule
 
 Each submilestone receives its own output inspection and disposition. A contract test pass is not compiler support; compiler source presence is not emitted-code proof; a successful build is not runtime proof. A4-C as a whole remains unaccepted until A4-C.2 through A4-C.6 meet their own exact-head evidence requirements.
+
+
+## A4-C.4.1 — deterministic layout planner child
+
+Tracking issue: #248. The first C4 child builds a fail-closed planner and independent record verifier for descriptor/payload/guard offsets. It is based on accepted C3 source SHA 639e56e90f2744ff189c80cd5087a1ca821140d0. Its generated paths are:
+
+- Tools/SharnouNativeBufferLayout.psm1
+- Tests/Test-A4C4BufferFrameLayout.ps1
+- .github/workflows/a4-c4-buffer-frame-layout.yml
+- Docs/A4-C.4.1-NativeBuffer-Frame-Layout-Planner.md
+
+C4.1 is deliberately planner-only. It does not enable NativeBuffer source declarations, change the actual compiler frame allocator, emit descriptors/guards, expose pointer arithmetic or dereference, register native imports, or execute borrowing. The next C4 implementation must integrate the validated layout into real function frame plans and emitted machine code while preserving existing stack-probe and unwind evidence.
