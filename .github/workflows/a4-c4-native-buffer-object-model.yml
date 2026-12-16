@@ -85,12 +85,23 @@ jobs:
           $schema = Get-Content -LiteralPath '.\Schemas\Native\NativeBufferLocalObject.v1.schema.json' -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($schema.additionalProperties -ne $false -or $schema.required.Count -ne 49 -or $schema.oneOf.Count -ne 3) { throw 'NativeBuffer local-object schema is not the exact closed 49-field / 3-variant contract.' }
           Write-Host 'PASS: strict versioned NativeBuffer local-object schema'
+          python -m py_compile Tools/Verify-A4C4NativeBufferObjectModel.py
+          if ($LASTEXITCODE -ne 0) { throw 'Independent C4.2 Python verifier has a syntax error.' }
+          Write-Host 'PASS: independent C4.2 replay verifier syntax'
+
 
       - name: A4-C.4.2 compiler-owned local object model and adversarial fixtures
         shell: pwsh
         run: |
           & .\Tests\Test-A4C4NativeBufferObjectModel.ps1
           if (-not $?) { throw 'A4-C.4.2 NativeBuffer local-object model tests failed.' }
+
+      - name: Independently reconstruct C4.2 objects and C4.1 frame layout
+        shell: pwsh
+        run: |
+          python --version
+          python Tools/Verify-A4C4NativeBufferObjectModel.py --root Build/A4C4-NativeBufferObjectModel --expected-source-sha $env:EXPECTED_SOURCE_SHA --out Build/A4C4-NativeBufferObjectModel/a4c4-independent-replay.json
+          if ($LASTEXITCODE -ne 0) { throw 'Independent C4.2 object/layout replay failed.' }
 
       - name: A4-C.4.1 deterministic planner regression
         shell: pwsh
