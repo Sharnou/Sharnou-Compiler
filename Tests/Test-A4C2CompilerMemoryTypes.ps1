@@ -253,12 +253,6 @@ $report = [ordered]@{
 [IO.File]::WriteAllText($evidencePath,($report | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
 Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:Positive.Count,$script:Negative.Count)
 Write-Host "Evidence: $evidencePath"
-) 'AST type audit binds schema and exact compiler source commit'
-Assert-C2 (@($nativeAudit.ast_type_uses | Where-Object { $_.canonical_type -ceq 'NativePointer<U8>' }).Count -gt 0) 'AST audit records NativePointer<U8> typed expression uses'
-Assert-C2 (@($nativeAudit.ast_type_uses | Where-Object { $_.canonical_type -ceq 'NativePointer<I32>' }).Count -gt 0) 'AST audit records NativePointer<I32> typed expression uses'
-Assert-C2 (@($nativeAudit.ast_type_uses | Where-Object { $_.canonical_type -ceq 'HANDLE' -and $_.is_os_handle }).Count -gt 0) 'AST audit records HANDLE separately from data pointers'
-Assert-C2 (@($nativeAudit.identities | Where-Object { $_.canonical_type -ceq 'NativeBuffer<U8>' -and -not $_.pass_by_value -and $_.local_only }).Count -eq 1) 'AST audit records one canonical local-only NativeBuffer<U8> identity'
-Assert-C2 (@($nativeAudit.signatures | Where-Object { $_.execution_status -cne 'DESCRIPTOR_ONLY' }).Count -eq 0 -and @($nativeAudit.signatures).Count -eq 4) 'Compiler audit keeps all four memory signatures descriptor-only'
 
 $image = [IO.File]::ReadAllBytes($dll)
 $peOffset = [int][BitConverter]::ToUInt32($image,0x3C)
