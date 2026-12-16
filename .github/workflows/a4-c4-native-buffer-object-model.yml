@@ -86,9 +86,9 @@ jobs:
           $schema = Get-Content -LiteralPath '.\Schemas\Native\NativeBufferLocalObject.v1.schema.json' -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($schema.additionalProperties -ne $false -or $schema.required.Count -ne 49 -or $schema.oneOf.Count -ne 3) { throw 'NativeBuffer local-object schema is not the exact closed 49-field / 3-variant contract.' }
           Write-Host 'PASS: strict versioned NativeBuffer local-object schema'
-          python -m py_compile Tools/Verify-A4C4NativeBufferObjectModel.py
-          if ($LASTEXITCODE -ne 0) { throw 'Independent C4.2 Python verifier has a syntax error.' }
-          Write-Host 'PASS: independent C4.2 replay verifier syntax'
+          python -m py_compile Tools/Verify-A4C4NativeBufferObjectModel.py Tools/Verify-A4C43LiveFrames.py
+          if ($LASTEXITCODE -ne 0) { throw 'Independent C4.2/C4.3 Python verifier has a syntax error.' }
+          Write-Host 'PASS: independent C4.2/C4.3 raw verifier syntax'
 
           $c43Fixture = Get-Content -LiteralPath 'Tests/A4C4.3/NativeBufferLiveFramePositive.sharnou' -Raw -Encoding ASCII
           if ($c43Fixture -match '[^\x00-\x7F]') { throw 'A4-C.4.3 fixture must be ASCII.' }
@@ -102,6 +102,13 @@ jobs:
         run: |
           & .\Tests\Test-A4C4LiveFrameUnwind.ps1
           if (-not $?) { throw 'A4-C.4.3 live frame/unwind regression failed.' }
+
+      - name: Independently inspect raw C4.3 PE instructions, pdata and xdata
+        shell: pwsh
+        run: |
+          python --version
+          python Tools/Verify-A4C43LiveFrames.py --root Build/A4C4-LiveFrameUnwind --expected-source-sha $env:EXPECTED_SOURCE_SHA --out Build/A4C4-LiveFrameUnwind/a4c4-live-frame-independent-replay.json
+          if ($LASTEXITCODE -ne 0) { throw 'Independent raw-byte frame/prologue/unwind replay failed.' }
 
       - name: A4-C.4.2 compiler-owned local object model and adversarial fixtures
         shell: pwsh
