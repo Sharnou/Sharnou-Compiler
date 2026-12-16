@@ -73,7 +73,7 @@ class Parser:
                 imports.append(canonical.parent/import_path)
                 cursor+=3
             modules.append({"path":str(canonical),"tokens":tokens,"body_start":cursor,
-                            "is_root":is_root,"sha256":hashlib.sha256(raw.encode("utf-8")).hexdigest()})
+                            "is_root":is_root,"sha256":hashlib.sha256(canonical.read_bytes()).hexdigest()})
             loaded.add(key)
             for target in imports:
                 visit(target,False)
@@ -437,6 +437,8 @@ def verify_one(pe,pdata,row,plan):
 def main():
     ap=argparse.ArgumentParser()
     for x in ("source","pe","metadata","scratch-contract","temp-contract"):ap.add_argument("--"+x,required=True)
+    ap.add_argument("--a4b-call-boundary-probe",action="store_true",
+                    help="account for the explicitly enabled A4-B caller-local canary slot")
     ap.add_argument("--report",help="optional JSON verification report output path")
     a=ap.parse_args()
     rd=lambda p:json.loads(Path(p).read_text(encoding="utf-8-sig"))
