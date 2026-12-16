@@ -8,15 +8,25 @@ def req(ok,msg):
 def au(n,a): return (n+a-1)&~(a-1)
 TOK=re.compile(r'\s+|//[^\r\n]*|/\*[\s\S]*?\*/|(?P<str>"(?:\\.|[^"\\])*")|(?P<num>0[xX][0-9a-fA-F]+|[0-9]+)|(?P<id>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>==|!=|<=|>=|[{}(),;.=+\-*/%<>!&])')
 def lex(s):
-    out=[];p=0
+    out=[];positions=[];p=0;line=1;column=1
     while p<len(s):
         m=TOK.match(s,p)
         req(m is not None,f"unsupported source token at {p}: {s[p:p+20]!r}")
         k=m.lastgroup;v=m.group()
-        if k not in (None,"str","num","id","op"): p=m.end();continue
-        if k is None: p=m.end();continue
-        out.append((k,v));p=m.end()
-    out.append(("eof","<eof>"));return out
+        if k not in (None,"str","num","id","op"):
+            p=m.end()
+            continue
+        if k is not None:
+            out.append((k,v));positions.append({"line":line,"column":column})
+        newline_count=v.count("\\n")
+        if newline_count:
+            line+=newline_count
+            column=len(v.rsplit("\\n",1)[-1])+1
+        else:
+            column+=len(v)
+        p=m.end()
+    out.append(("eof","<eof>"));positions.append({"line":line,"column":column})
+    return out,positions
 class Parser:
     def __init__(self,s,temp,root_path=None,a4b_probe_enabled=False):
         self.fs={};self.order=[];self.main=[];self.slots=0;self.buffers=[]
@@ -30,12 +40,14 @@ class Parser:
         self.modules=[]
         if root_path is None:
             self.root_directory=None
-            self.modules=[{"path":"<memory>","tokens":lex(s),"body_start":0,"is_root":True,"sha256":None}]
+            tokens,positions=lex(s)
+            self.modules=[{"path":"<memory>","tokens":tokens,"positions":positions,"body_start":0,"is_root":True,"sha256":None}]
         else:
             self.root_directory=Path(root_path).resolve().parent
             self._load_module_graph(Path(root_path),s)
         self.root_module=next(x for x in self.modules if x["is_root"])
-        self.t=self.root_module["tokens"];self.i=self.root_module["body_start"]
+        self.t=self.root_module["tokens"];self.positions=self.root_module["positions"]
+        self.current_module=self.root_module;self.i=self.root_module["body_start"]
         self.known=set()
         for module in self.modules:
             tokens=module["tokens"]
@@ -59,7 +71,7 @@ class Parser:
             req(canonical.is_file(),"imported source module does not exist: "+str(canonical))
             active.add(key)
             raw=text_override if text_override is not None else canonical.read_text(encoding="utf-8-sig")
-            tokens=lex(raw)
+            tokens,positions=lex(raw)
             cursor=0
             imports=[]
             while cursor<len(tokens) and tokens[cursor][1]=="import":
@@ -74,7 +86,7 @@ class Parser:
                 req(not import_path.is_absolute(),"absolute module import path is prohibited")
                 imports.append(canonical.parent/import_path)
                 cursor+=3
-            modules.append({"path":str(canonical),"tokens":tokens,"body_start":cursor,
+            modules.append({"path":str(canonical),"tokens":tokens,"positions":positions,"body_start":cursor,
                             "is_root":is_root,"sha256":hashlib.sha256(canonical.read_bytes()).hexdigest()})
             loaded.add(key)
             for target in imports:
@@ -83,18 +95,19 @@ class Parser:
         visit(root_path,True,root_text)
         self.modules=modules
 
+    def display_source_path(self,path):
+        if self.root_directory is None:
+            return str(path)
+        absolute=Path(path)
+        try:
+            return absolute.relative_to(self.root_directory).as_posix()
+        except ValueError:
+            return __import__("os").path.relpath(str(absolute),str(self.root_directory)).replace("\\","/")
+
     def source_module_records(self):
-        records=[]
-        for module in self.modules:
-            path=module["path"]
-            if self.root_directory is not None:
-                absolute=Path(path)
-                try:
-                    path=absolute.relative_to(self.root_directory).as_posix()
-                except ValueError:
-                    path=__import__("os").path.relpath(str(absolute),str(self.root_directory)).replace("\\","/")
-            records.append({"path":str(path),"sha256":module["sha256"],"is_root":module["is_root"]})
-        return records
+        return [{"path":self.display_source_path(module["path"]),
+                 "sha256":module["sha256"],"is_root":module["is_root"]}
+                for module in self.modules]
     def v(self):return self.t[self.i][1]
     def pop(self):x=self.t[self.i];self.i+=1;return x
     def eat(self,x):
@@ -109,7 +122,8 @@ class Parser:
         return x
     def module(self):
         for module in self.modules:
-            self.t=module["tokens"];self.i=module["body_start"]
+            self.t=module["tokens"];self.positions=module["positions"]
+            self.current_module=module;self.i=module["body_start"]
             while self.t[self.i][0]!="eof":
                 if self.v()=="export":
                     self.pop()
@@ -122,7 +136,8 @@ class Parser:
                         "imported modules may contain function declarations only; executable statements belong in the root source")
                     x=self.stmt()
                     if x is not None:self.main.append(x)
-        self.t=self.root_module["tokens"];self.i=len(self.t)-1
+        self.t=self.root_module["tokens"];self.positions=self.root_module["positions"]
+        self.current_module=self.root_module;self.i=len(self.t)-1
         return self
     def fn(self):
         self.ex("fn");name=self.ident();req(name not in self.fs,"duplicate function "+name);self.ex("(");params=[]
@@ -200,6 +215,10 @@ class Parser:
             try:return {"k":"Str","v":json.loads(v)}
             except Exception as e:raise ValueError("invalid string literal") from e
         if k=="id":
+            token_position=self.positions[self.i-1]
+            source_location={"source_file":self.display_source_path(self.current_module["path"]),
+                             "line":int(token_position["line"]),
+                             "column":int(token_position["column"])}
             if v=="null":return {"k":"Null"}
             if self.eat("("):
                 args=[]
@@ -209,22 +228,25 @@ class Parser:
                         if not self.eat(","):break
                 self.ex(")")
                 if v in self.alias:
-                    e,var=self.alias[v];return {"k":"Call","name":v,"builtin":e["builtin"],"entry":e,"variant":var,"a":args}
+                    e,var=self.alias[v]
+                    return {"k":"Call","name":v,"builtin":e["builtin"],"entry":e,"variant":var,"a":args,**source_location}
                 req(v in self.known,"unknown/non-contract intrinsic call "+v)
-                return {"k":"Call","name":v,"builtin":None,"a":args}
+                return {"k":"Call","name":v,"builtin":None,"a":args,**source_location}
             return {"k":"Var","n":v}
         if v=="(":x=self.expr();self.ex(")");return x
         raise ValueError("unsupported expression "+v)
-def temp_expr(node, parser, context, base_depth=0):
-    """Return peak live temporary slots, relative to base_depth."""
+def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_sites=None):
+    """Return live temporary high-water while independently recording each AST call."""
+    if call_sites is None:
+        call_sites=[]
     kind=node["k"]
     if kind in ("Int","Str","Var","Null"):
         return 0
     if kind=="Unary":
-        return temp_expr(node["x"],parser,context,base_depth)
+        return temp_expr(node["x"],parser,context,base_depth,ast_path+".operand",call_sites)
     if kind in ("Bin","Cmp"):
-        left=temp_expr(node["l"],parser,context,base_depth)
-        right=temp_expr(node["r"],parser,context,base_depth+1)
+        left=temp_expr(node["l"],parser,context,base_depth,ast_path+".left",call_sites)
+        right=temp_expr(node["r"],parser,context,base_depth+1,ast_path+".right",call_sites)
         return max(left,1+right)
     if kind=="Call":
         builtin=node["builtin"]
@@ -233,8 +255,10 @@ def temp_expr(node, parser, context, base_depth=0):
         if builtin is None:
             req(node["name"] in parser.known,"unresolved language call "+node["name"])
             for index,arg in enumerate(args):
-                nested=temp_expr(arg,parser,context,base_depth+index)
+                nested=temp_expr(arg,parser,context,base_depth+index,
+                                 f"{ast_path}.arguments[{index}]",call_sites)
                 high=max(high,index+nested,index+1)
+            raw=0;aligned=0;regions=[];call_kind="language_function";target=node["name"]
         else:
             entry=node["entry"]
             mode=entry["evaluation_mode"]
@@ -246,40 +270,75 @@ def temp_expr(node, parser, context, base_depth=0):
                     len(args)==1 and args[0]["k"]=="Var",
                     "invalid direct-no-evaluation intrinsic AST "+builtin)
             elif mode=="direct":
-                for arg in args:
-                    high=max(high,temp_expr(arg,parser,context,base_depth))
+                for index,arg in enumerate(args):
+                    nested=temp_expr(arg,parser,context,base_depth,
+                                     f"{ast_path}.arguments[{index}]",call_sites)
+                    high=max(high,nested)
             elif mode in ("staged","native_import"):
                 for index,arg in enumerate(args):
-                    nested=temp_expr(arg,parser,context,base_depth+index)
+                    nested=temp_expr(arg,parser,context,base_depth+index,
+                                     f"{ast_path}.arguments[{index}]",call_sites)
                     high=max(high,index+nested,index+1)
                 if mode=="native_import" and parser.a4b_probe_enabled and entry.get("a4b_probe_extra_slot",False):
                     high=max(high,len(args)+1)
             else:
                 raise ValueError("unsupported temporary evaluation mode "+mode)
             high=max(high,int(entry["fixed_high_water_slots"]))
+            raw=int(entry["scratch_byte_extent"])
+            aligned=int(entry["aligned_extent_bytes"])
+            regions=list(entry.get("regions",[]))
+            call_kind="native_import" if mode=="native_import" else ("compile_time_intrinsic" if mode=="compile_time" else "builtin_intrinsic")
+            target=""
         if builtin!="NativeBufferCreate" and context["buffers"]:
             high=max(high,1)
+        call_sites.append({
+            "ast_path":ast_path,
+            "call_kind":call_kind,
+            "source_file":node.get("source_file",""),
+            "line":int(node.get("line",0)),
+            "column":int(node.get("column",0)),
+            "source_name":node["name"],
+            "builtin_identity":builtin or "language_function",
+            "function_target":target,
+            "temp_slots_required_from_base":high,
+            "scratch_byte_extent":raw,
+            "scratch_aligned_extent_bytes":aligned,
+            "frame_is_separate_for_language_function":builtin is None,
+            "regions":[
+                {
+                    "name":str(region["name"]),
+                    "start_offset_bytes":int(region["start_offset_bytes"]),
+                    "end_offset_exclusive_bytes":int(region["end_offset_exclusive_bytes"]),
+                    "operation":str(region["operation"]),
+                    "alignment_bytes":int(region["alignment_bytes"]),
+                }
+                for region in regions
+            ],
+        })
         return high
     raise ValueError("unsupported AST expression kind "+kind)
 
-def temp_rows(rows,parser,context):
+def temp_rows(rows,parser,context,ast_path="body",call_sites=None):
+    if call_sites is None:
+        call_sites=[]
     high=0
-    for statement in rows:
+    for index,statement in enumerate(rows):
+        path=f"{ast_path}.statements[{index}]"
         kind=statement["k"]
         if kind in ("Let","Assign","Print"):
             expression=statement["e"]
-            demand=temp_expr(expression,parser,context,0)
+            demand=temp_expr(expression,parser,context,0,path+".expression",call_sites)
             high=max(high,demand)
         elif kind=="Block":
-            high=max(high,temp_rows(statement["s"],parser,context))
+            high=max(high,temp_rows(statement["s"],parser,context,path+".block",call_sites))
         elif kind=="If":
-            condition=temp_expr(statement["e"],parser,context,0)
-            then_demand=temp_rows(statement["t"],parser,context)
-            else_demand=temp_rows(statement["f"],parser,context)
+            condition=temp_expr(statement["e"],parser,context,0,path+".condition",call_sites)
+            then_demand=temp_rows(statement["t"],parser,context,path+".then",call_sites)
+            else_demand=temp_rows(statement["f"],parser,context,path+".else",call_sites)
             high=max(high,condition,then_demand,else_demand)
         elif kind=="While":
-            condition=temp_expr(statement["e"],parser,context,0)
-            body=temp_rows(statement["s"],parser,context)
+            condition=temp_expr(statement["e"],parser,context,0,path+".condition",call_sites)
+            body=temp_rows(statement["s"],parser,context,path+".body",call_sites)
             high=max(high,condition,body)
         else:
             raise ValueError("unsupported AST statement "+kind)
@@ -287,43 +346,49 @@ def temp_rows(rows,parser,context):
 
 def frame_plan(c,p):
     ctx={"buffers":c["buffers"]}
-    ts=temp_rows(c["body"],p,ctx)
-    if c["return"] is not None:ts=max(ts,temp_expr(c["return"],p,ctx,0))
+    call_sites=[]
+    ts=temp_rows(c["body"],p,ctx,"body",call_sites)
+    if c["return"] is not None:
+        ts=max(ts,temp_expr(c["return"],p,ctx,0,"return",call_sites))
     req(0<=ts<=1024,"temporary high-water exceeds contract")
-    raw=al=0
-    def call(n):
-        nonlocal raw,al
-        if n["k"]=="Call":
-            if n["builtin"] is not None:
-                raw=max(raw,int(n["entry"]["scratch_byte_extent"]));al=max(al,int(n["entry"]["aligned_extent_bytes"]))
-            for x in n["a"]:call(x)
-        elif n["k"]=="Unary":call(n["x"])
-        elif n["k"] in ("Bin","Cmp"):call(n["l"]);call(n["r"])
-    def rows(a):
-        for s in a:
-            if s["k"] in ("Let","Assign","Print"):call(s["e"])
-            elif s["k"]=="Block":rows(s["s"])
-            elif s["k"]=="If":call(s["e"]);rows(s["t"]);rows(s["f"])
-            elif s["k"]=="While":call(s["e"]);rows(s["s"])
-    rows(c["body"])
-    if c["return"] is not None:call(c["return"])
-    pos=0x80+c["slots"]*16+ts*16;end=pos+al
+    raw=max((int(site["scratch_byte_extent"]) for site in call_sites),default=0)
+    al=max((int(site["scratch_aligned_extent_bytes"]) for site in call_sites),default=0)
+    pos=0x80+c["slots"]*16+ts*16
+    end=pos+al
     req(pos>=0x80 and end<=MAX_FRAME,"AST scratch interval exceeds 1 MiB")
+    for site in call_sites:
+        for region in site["regions"]:
+            region["absolute_start_offset"]=pos+region["start_offset_bytes"]
+            region["absolute_end_offset_exclusive"]=pos+region["end_offset_exclusive_bytes"]
+            req(region["absolute_start_offset"]%region["alignment_bytes"]==0,
+                f"unaligned intrinsic interval {region['name']} at {site['ast_path']}")
+            req(region["absolute_end_offset_exclusive"]<=end,
+                f"intrinsic interval {region['name']} exceeds function scratch high-water")
     bufs=[]
     if c["buffers"]:
         base=au(max(0x100,end),16);cur=base
+        local_end=0x80+c["slots"]*16
         for b in c["buffers"]:
-            width,align=(1,1) if b["type"]=="U8" else (4,4)
+            align=1 if b["type"]=="U8" else 4
             desc=0x80+b["slot"]*16
-            req(desc%16==0 and desc+16<=base,"NativeBuffer descriptor overlaps payload region")
-            payload=au(cur+16,align);leading=payload-16;trailing=payload+b["cap"];stop=trailing+16;nxt=au(stop,16)
-            req(nxt<=MAX_FRAME,"NativeBuffer frame exceeds 1 MiB")
-            bufs.append({"name":b["name"],"descriptor":desc,"leading":leading,"payload":payload,"trailing":trailing,"end":stop,"next":nxt})
+            req(desc%16==0 and desc+16<=local_end,
+                "NativeBuffer descriptor overlaps local/temp storage")
+            req(local_end<=pos,"local/temp storage overlaps scratch start")
+            payload=au(cur+16,align);leading=payload-16
+            trailing=payload+b["cap"];stop=trailing+16;nxt=au(stop,16)
+            req(leading>=base and nxt<=MAX_FRAME,
+                "NativeBuffer leading/payload/trailing extent overlaps scratch or exceeds 1 MiB")
+            bufs.append({"name":b["name"],"descriptor":desc,"leading":leading,"payload":payload,
+                         "trailing":trailing,"end":stop,"next":nxt,"capacity":b["cap"],
+                         "element_type":b["type"],"access":b["access"]})
             cur=nxt
         required=max(base,cur)
-    else:base=None;required=max(0xF8,end)
+    else:
+        base=None;required=max(0xF8,end)
     req(required<=MAX_FRAME,"required local frame extent exceeds 1 MiB")
-    return {"symbol":c["name"],"slots":c["slots"],"temps":ts,"scratch_pos":pos,"scratch_raw":raw,"scratch_aligned":al,"scratch_end":end,"required":required,"buffer_base":base,"buffers":bufs}
+    return {"symbol":c["name"],"slots":c["slots"],"temps":ts,"scratch_pos":pos,
+            "scratch_raw":raw,"scratch_aligned":al,"scratch_end":end,"required":required,
+            "buffer_base":base,"buffers":bufs,"call_sites":call_sites}
 class PE:
     def __init__(self,path):
         self.d=Path(path).read_bytes();d=self.d
@@ -459,7 +524,7 @@ def verify_one(pe,pdata,row,plan):
         seq=[b"\x49\x89\xe2",b"\x49\x81\xea"+struct.pack("<I",computed),b"\x48\x89\xe0",b"\x48\x2d\x00\x10\x00\x00",b"\x4c\x39\xd0",b"\x0f\x86",b"\x85\x00",b"\xe9",b"\x4c\x89\xd0",b"\x85\x00",alloc_instruction]
         for fragment in seq:
             at=pro.find(fragment,cursor);req(at>=0,plan["symbol"]+" missing/reordered 4 KiB probe fragment "+fragment.hex());cursor=at+len(fragment)
-    return {"symbol":plan["symbol"],"slots":plan["slots"],"temp_high_water":plan["temps"],"scratch_position":plan["scratch_pos"],"scratch_raw":plan["scratch_raw"],"scratch_aligned":plan["scratch_aligned"],"required_local":plan["required"],"frame_size":computed,"text_frame_size":text_frame,"xdata_frame_size":u["alloc"],"sub_encoding":sub_encoding,"sub_file_offset":off+sub_offset+3,"sub_immediate_size":sub_length-3,"unwind_file_offset":u["unwind_file_offset"],"allocation_encoding":u["allocation_encoding"],"pushes":u["pushes"],"text_pushes":text_pushes,"push_prefix_size":push_prefix_size,"probe_4k_verified":probe,"code_range":[start,end]}
+    return {"symbol":plan["symbol"],"slots":plan["slots"],"temp_high_water":plan["temps"],"scratch_position":plan["scratch_pos"],"scratch_raw":plan["scratch_raw"],"scratch_aligned":plan["scratch_aligned"],"required_local":plan["required"],"frame_size":computed,"text_frame_size":text_frame,"xdata_frame_size":u["alloc"],"sub_encoding":sub_encoding,"sub_file_offset":off+sub_offset+3,"sub_immediate_size":sub_length-3,"unwind_file_offset":u["unwind_file_offset"],"allocation_encoding":u["allocation_encoding"],"pushes":u["pushes"],"text_pushes":text_pushes,"push_prefix_size":push_prefix_size,"probe_4k_verified":probe,"code_range":[start,end],"ast_call_sites":plan["call_sites"]}
 def main():
     ap=argparse.ArgumentParser()
     for x in ("source","pe","metadata","scratch-contract","temp-contract"):ap.add_argument("--"+x,required=True)

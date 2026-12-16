@@ -87,6 +87,11 @@ print(read_asset("missing.bin"));
 $af=Get-R12Function $asset 'read_asset'
 Assert-R12 ([int]$af.scratch_demand_bytes -eq 4100 -and [int]$af.scratch_aligned_demand_bytes -eq 4112) 'AssetReadCount reserves exact raw/aligned transitive scratch regions' ([pscustomobject]@{raw=$af.scratch_demand_bytes;aligned=$af.scratch_aligned_demand_bytes}) '4100/4112'
 Assert-R12 ([int]$af.temp_high_water_slots -eq 4) 'AssetReadCount stages two arguments plus handle and count slots' $af.temp_high_water_slots 4
+$assetIndependent=Get-Content -LiteralPath $asset.verification_report -Raw -Encoding UTF8|ConvertFrom-Json
+$assetIndependentFn=@($assetIndependent.functions|Where-Object{$_.symbol -ceq 'read_asset'})[0]
+$assetCall=@($assetIndependentFn.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'AssetReadCount'})[0]
+Assert-R12 ($null -ne $assetCall -and $assetCall.line -gt 0 -and $assetCall.column -gt 0 -and $assetCall.source_file -eq 'asset-read-count.sharnou') 'independent verifier records source file, line and column for the intrinsic AST call'
+Assert-R12 (@($assetCall.regions).Count -eq 2 -and [int]$assetCall.regions[0].absolute_start_offset -eq [int]$assetIndependentFn.scratch_position -and [int]$assetCall.regions[1].absolute_start_offset -eq ([int]$assetIndependentFn.scratch_position+4096) -and [int]$assetCall.regions[1].absolute_end_offset_exclusive -eq ([int]$assetIndependentFn.scratch_position+4100)) 'independent verifier re-derives both named AssetReadCount intervals and absolute offsets'
 
 $calls=Build-R12 'callee-frame-separated' @'
 fn scratch_callee() { return sh_memory_fill(32, 1); }
@@ -133,6 +138,11 @@ $moduleCaller=@($moduleProgram.ledger.functions|Where-Object{$_.symbol -ceq 'mod
 $moduleLeaf=@($moduleProgram.ledger.functions|Where-Object{$_.symbol -ceq 'imported_leaf'})[0]
 Assert-R12 ($null -ne $moduleCaller -and [int]$moduleCaller.temp_high_water_slots -eq 1 -and [int]$moduleCaller.scratch_demand_bytes -eq 0) 'root function AST resolves imported callee and counts its staged argument'
 Assert-R12 ($null -ne $moduleLeaf -and [int]$moduleLeaf.temp_high_water_slots -eq 1 -and [int]$moduleLeaf.scratch_demand_bytes -eq 0) 'imported function receives its own independent one-slot binary-expression frame without caller scratch inheritance'
+$moduleReport=Get-Content -LiteralPath $moduleProgram.verification_report -Raw -Encoding UTF8|ConvertFrom-Json
+$callerReport=@($moduleReport.functions|Where-Object{$_.symbol -ceq 'module_caller'})[0]
+$moduleCall=@($callerReport.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'language_function'})[0]
+Assert-R12 ($null -ne $moduleCall -and $moduleCall.function_target -ceq 'imported_leaf' -and $moduleCall.source_file -eq 'imported-function-frame.sharnou' -and $moduleCall.line -gt 0) 'independent verifier binds imported language callsite to root source location and target function'
+Assert-R12 (@($moduleReport.source_modules|Where-Object{$_.path -ceq 'scratch-planner-imported-module.sharnou' -and $_.is_root -eq $false}).Count -eq 1) 'independent verifier records relative imported-module provenance and content hash'
 
 $compilerText=Get-Content -LiteralPath $compiler -Raw -Encoding UTF8
 if($compilerText -match '\$Context\.ScratchPosition\s*\+\s*0x1010'){throw 'Unconditional ScratchPosition + 0x1010 reservation remains.'}
