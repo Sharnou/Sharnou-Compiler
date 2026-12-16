@@ -1,0 +1,7 @@
+fn accept_bytes(NativePointer<U8> bytes) {
+    return 0;
+}
+
+export fn reject_integer_to_pointer() {
+    return accept_bytes(7);
+}
