@@ -1453,7 +1453,7 @@ function New-CompilerNativeSignature {
         $typeName=[string]$ParameterTypeNames[$i];$property=$Manifest.types.PSObject.Properties[$typeName]
         if($null -eq $property){throw "Unknown native ABI type '$typeName'."}
         $descriptor=Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $property.Value
-        if($descriptor.Kind -ceq 'Handle'){$sourceType='Handle'}
+        if($descriptor.Kind -ieq 'Handle'){$sourceType='Handle'}
         elseif($descriptor.AbiClass -ceq 'Integer'){$sourceType='Integer'}
         elseif($descriptor.AbiClass -ceq 'Pointer'){$sourceType='Pointer'}
         else{$sourceType='Unsupported'}
