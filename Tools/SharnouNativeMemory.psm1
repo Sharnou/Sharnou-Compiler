@@ -90,8 +90,8 @@ function Get-SharnouNativeMemoryTypeDescriptor {
         [int] $RequiredGuardBytes = 16
     )
 
-    if ($MaximumBufferBytes -lt 1 -or $MaximumBufferBytes -gt 65536) {
-        throw 'MaximumBufferBytes must be within 1..65536.'
+    if ($MaximumBufferBytes -lt 1 -or $MaximumBufferBytes -gt 4096) {
+        throw 'MaximumBufferBytes must be within 1..4096.'
     }
     if ($RequiredGuardBytes -ne 16) {
         throw 'A4-C.1 v1 fixes the guard extent at exactly 16 bytes.'
@@ -304,8 +304,8 @@ function Read-SharnouNativeMemoryManifest {
 
     Assert-SharnouNativeMemoryKeys -Object $manifest.limits -Expected @('maximumBufferBytes','guardBytes','allowedElementTypes','allowedAccessModes') -Context 'Native-memory limits'
     if (($manifest.limits.maximumBufferBytes -isnot [int] -and $manifest.limits.maximumBufferBytes -isnot [long]) -or
-        [long]$manifest.limits.maximumBufferBytes -lt 1 -or [long]$manifest.limits.maximumBufferBytes -gt 65536) {
-        throw 'Native-memory maximumBufferBytes is outside the supported policy bound.'
+        [long]$manifest.limits.maximumBufferBytes -lt 1 -or [long]$manifest.limits.maximumBufferBytes -gt 4096) {
+        throw 'Native-memory maximumBufferBytes is outside the fixed 1..4096 byte v1 policy.'
     }
     if (($manifest.limits.guardBytes -isnot [int] -and $manifest.limits.guardBytes -isnot [long]) -or
         [long]$manifest.limits.guardBytes -ne 16) {
