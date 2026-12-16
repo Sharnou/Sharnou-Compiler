@@ -15,11 +15,11 @@ $linkMapPath = $exe + '.unwind-linkmap.json'
 foreach ($path in @($compiler,$peVerifier,$positive)) { if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing C4.3 input: $path" } }
 if ($env:EXPECTED_SOURCE_SHA -notmatch '^[0-9a-fA-F]{40}$') { throw 'C4.3 requires EXPECTED_SOURCE_SHA.' }
 New-Item -ItemType Directory -Path $build -Force | Out-Null
-$script:Passed = 0
-$script:Negative = [Collections.Generic.List[object]]::new()
+$script:C43AssertionCount = 0
+$script:C43RejectedFixtures = [Collections.Generic.List[object]]::new()
 function Assert-C43([bool]$ok,[string]$name) {
     if (-not $ok) { throw "A4-C.4.3 assertion failed: $name" }
-    $script:Passed++
+    $script:C43AssertionCount++
     Write-Host "PASS: $name"
 }
 function Get-Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -55,7 +55,7 @@ function Compile-Reject([string]$name,[string]$source,[string]$diagnostic) {
     try { & $compiler -Source $sourcePath -Output $outputPath -OutputKind Executable 2>&1 | Out-String | Out-Null } catch { $caught=[string]$_.Exception.Message }
     Assert-C43 ($null -ne $caught -and $caught.IndexOf($diagnostic,[StringComparison]::OrdinalIgnoreCase) -ge 0) "Rejected: $name"
     Assert-C43 (-not (Test-Path -LiteralPath $outputPath)) "No PE emitted: $name"
-    $script:Negative.Add([pscustomobject]@{name=$name;source_sha256=(Get-Sha256 $sourcePath);diagnostic=$diagnostic;result='REJECTED_NO_IMAGE'})
+    $script:C43RejectedFixtures.Add([pscustomobject]@{name=$name;source_sha256=(Get-Sha256 $sourcePath);diagnostic=$diagnostic;result='REJECTED_NO_IMAGE'})
 }
 if(Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe -Force }
 $compileOutput=@(& $compiler -Source $positive -Output $exe -OutputKind Executable 2>&1)
@@ -249,8 +249,8 @@ $evidence=[ordered]@{
     source_commit=$env:EXPECTED_SOURCE_SHA.ToLowerInvariant()
     host=[ordered]@{os=[Environment]::OSVersion.VersionString;powershell=$PSVersionTable.PSVersion.ToString();is_64_bit_os=[Environment]::Is64BitOperatingSystem}
     result='PASS_LIVE_C4_PLANNER_FRAME_DESCRIPTORS_AND_UNWIND'
-    positive_assertions=$script:Passed
-    negative_cases=@($script:Negative.ToArray())
+    positive_assertions=$script:C43AssertionCount
+    negative_cases=@($script:C43RejectedFixtures.ToArray())
     generated_image_sha256=(Get-Sha256 $exe)
     live_frame_sidecar_sha256=(Get-Sha256 $metadataPath)
     ownership_ledger_sha256=(Get-Sha256 $ledgerPath)
@@ -266,7 +266,7 @@ $evidence=[ordered]@{
 }
 $evidencePath=Join-Path $build 'a4c43-live-frame-evidence.json'
 [IO.File]::WriteAllText($evidencePath,($evidence|ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
-Write-Host "A4-C.4.3 positive assertions: $($script:Passed)"
-Write-Host "A4-C.4.3 negative cases: $($script:Negative.Count)"
+Write-Host "A4-C.4.3 positive assertions: $($script:C43AssertionCount)"
+Write-Host "A4-C.4.3 negative cases: $($script:C43RejectedFixtures.Count)"
 Write-Host "A4-C.4.3 image SHA-256: $(Get-Sha256 $exe)"
 Write-Host "A4-C.4.3 evidence: $evidencePath"
