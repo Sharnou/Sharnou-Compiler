@@ -47,7 +47,7 @@ if ($windowProbe.Count -ne 1 -or [long]$windowProbe[0].scratch_byte_extent -ne 4
 $ps51 = Get-Content -LiteralPath (Join-Path $artifact 'Evidence/ps51/test-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $ps7 = Get-Content -LiteralPath (Join-Path $artifact 'Evidence/ps7/test-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($ps51.candidate_commit -cne $CandidateCommit.ToLowerInvariant() -or $ps7.candidate_commit -cne $CandidateCommit.ToLowerInvariant()) { throw 'PowerShell test reports are not bound to the workflow SHA.' }
-if ($ps51.negative_fixture_count -ne 5 -or $ps7.negative_fixture_count -ne 5) { throw 'Not all five negative fixtures were exercised by both PowerShell versions.' }
+if ($ps51.negative_fixture_count -ne 6 -or $ps7.negative_fixture_count -ne 6) { throw 'Not all five negative fixtures were exercised by both PowerShell versions.' }
 
 $report = [ordered]@{
     schema = 'sharnou.a4c4-r1.1-independent-artifact-replay.v1'
