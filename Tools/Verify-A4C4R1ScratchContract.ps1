@@ -94,12 +94,19 @@ if($parseErrors.Count -gt 0){
     $details=($parseErrors | ForEach-Object {"$($_.Extent.StartLineNumber):$($_.Message)"}) -join '; '
     throw "Pinned Stage0 source failed PowerShell AST parsing: $details"
 }
-$switches=@($ast.FindAll({
+$builtinFunctions=@($ast.FindAll({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Emit-BuiltinCall'
+},$true))
+if($builtinFunctions.Count -ne 1){throw "Expected exactly one Emit-BuiltinCall function; found $($builtinFunctions.Count)."}
+$switches=@($builtinFunctions[0].Body.FindAll({
     param($node)
     $node -is [System.Management.Automation.Language.SwitchStatementAst] -and
     $node.Condition.Extent.Text.Trim() -ceq '$Node.Builtin'
 },$true))
-if($switches.Count -ne 1){throw "Expected exactly one Emit-BuiltinCall switch on Node.Builtin; found $($switches.Count)."}
+if($switches.Count -ne 2){throw "Expected the two ordered Emit-BuiltinCall dispatch switches; found $($switches.Count)."}
+$builtinSwitchClauses=@()
+foreach($dispatchSwitch in $switches){$builtinSwitchClauses+=@($dispatchSwitch.Clauses)}
 
 function Get-AstCommandNames {
     param([System.Management.Automation.Language.Ast]$InputAst)
@@ -122,8 +129,8 @@ function Get-EmitterCaseClause {
 # Resolve transitive emitter paths from the parsed PowerShell AST. WindowProbe
 # does not reference ScratchPosition directly in its case body; it calls the
 # shared helper which does. This call edge is part of the scratch contract.
-$windowProbeClause=Get-EmitterCaseClause -Name 'WindowProbe' -Clauses $switches[0].Clauses
-$windowPumpClause=Get-EmitterCaseClause -Name 'WindowPump' -Clauses $switches[0].Clauses
+$windowProbeClause=Get-EmitterCaseClause -Name 'WindowProbe' -Clauses $builtinSwitchClauses
+$windowPumpClause=Get-EmitterCaseClause -Name 'WindowPump' -Clauses $builtinSwitchClauses
 if($null -eq $windowProbeClause -or $null -eq $windowPumpClause){throw 'WindowProbe/WindowPump AST clauses are missing.'}
 $windowProbeCommands=Get-AstCommandNames -InputAst $windowProbeClause.Item2
 $windowPumpCommands=Get-AstCommandNames -InputAst $windowPumpClause.Item2
@@ -154,7 +161,7 @@ $threadBody=$threadFunctions[0].Body.Extent.Text
 if($threadBody -notmatch 'Emit-LeaRaxFrame\s+-SlotPosition\s+\$script:ActiveContext\.ScratchPosition'){throw 'ThreadSyncCore scratch address-taking changed; its zero-data-access classification must be re-audited.'}
 if($threadBody -notmatch 'Emit-CallIat\s+-TargetRva\s+\(\[UInt32\]0x30D0\)'){throw 'ThreadSyncCore no longer emits the pinned WaitForSingleObject call target before its frame exits.'}
 $actualEmitterCases=@()
-foreach($clause in $switches[0].Clauses){
+foreach($clause in $builtinSwitchClauses){
     $caseText=[string]$clause.Item1.Extent.Text
     $caseName=$caseText.Trim().Trim("'").Trim('"')
     if([string]::IsNullOrWhiteSpace($caseName)){throw 'An empty or non-literal Emit-BuiltinCall case was found.'}
