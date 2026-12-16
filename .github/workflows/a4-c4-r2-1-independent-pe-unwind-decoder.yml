@@ -60,7 +60,8 @@ jobs:
           $sourcePaths=@(
             'Tools/Verify-A4C4RawPeUnwind.py',
             'Stage0/SharnouCompiler.ps1',
-            'Stage0/NC3B3AOwnershipVerify.ps1',
+            'Tools/NC3B3AOwnershipVerify.ps1',
+            'Tools/NC3B3BUnwindInfoVerify.ps1',
             'Stage0/NC3B3BUnwindEncoder.ps1',
             'Stage0/NC3B3CPeExceptionIntegrate.ps1',
             'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
@@ -70,8 +71,6 @@ jobs:
             'Tools/SharnouNativeBufferObjectModel.psm1',
             'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
             'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou',
-            'Tests/GuardLeadingCorruption.sharnou',
-            'Tests/GuardTrailingCorruption.sharnou',
             '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml',
             '.github/workflows/a4-c4-r2-1-independent-pe-unwind-decoder.yml'
           )
