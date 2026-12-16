@@ -352,8 +352,36 @@ def main():
     req(audit.get("frame_limit_bytes")==MAX_FRAME and audit.get("scratch_base_alignment_bytes")==16,"scratch contract limit/alignment changed")
     req(tc.get("schema")=="sharnou.compiler.native-temp-contract.v1" and tc.get("contract_version")==1,"bad temp contract schema")
     req(tc.get("source_audit",{}).get("base_source_commit")==audit.get("source_commit") and tc.get("source_audit",{}).get("base_source_git_blob_sha1")==audit.get("source_git_blob_sha1"),"temp contract base does not match #260")
-    tids={x["builtin"] for x in tc["entries"]};sids={x["builtin"] for x in sc["emitter_cases"]+sc["special_dispatch"]}
-    req(tids==sids,"scratch/temp builtin sets differ")
+    scratch_entries=sc["emitter_cases"]+sc["special_dispatch"]
+    scratch_by={}
+    for entry in scratch_entries:
+        name=entry.get("builtin")
+        req(isinstance(name,str) and name and name not in scratch_by,
+            "duplicate/invalid #260 scratch builtin identity "+repr(name))
+        raw=int(entry["scratch_byte_extent"]);aligned=int(entry["aligned_extent_bytes"])
+        expected_aligned=au(raw,16) if raw else 0
+        req(raw>=0 and aligned==expected_aligned,
+            "#260 raw/aligned scratch extent mismatch for "+name)
+        max_end=0
+        for region in entry.get("regions",[]):
+            start=int(region["start_offset_bytes"]);end=int(region["end_offset_exclusive_bytes"])
+            req(0<=start<end<=raw,"#260 scratch interval outside declared extent for "+name)
+            max_end=max(max_end,end)
+        req((raw==0 and not entry.get("regions",[])) or (raw>0 and max_end==raw),
+            "#260 scratch regions do not reach declared extent for "+name)
+        scratch_by[name]=entry
+    req(set(scratch_by)==set(sc.get("builtin_registry_identities",[])),
+        "#260 scratch entries differ from frozen builtin registry")
+    tids={x["builtin"] for x in tc["entries"]}
+    req(tids==set(scratch_by),"scratch/temp builtin sets differ")
+    # Build the independent lookup by joining two independent manifests.
+    # Temporary evaluation modes/aliases come from R1.2; byte extents and
+    # named intervals come only from the accepted #260 scratch contract.
+    for entry in tc["entries"]:
+        frozen=scratch_by[entry["builtin"]]
+        entry["scratch_byte_extent"]=int(frozen["scratch_byte_extent"])
+        entry["aligned_extent_bytes"]=int(frozen["aligned_extent_bytes"])
+        entry["regions"]=frozen.get("regions",[])
     p=Parser(Path(a.source).read_text(encoding="utf-8-sig"),tc).module();pe=PE(a.pe);pdata=pe.pdata()
     loc={}
     for r in meta.get("functions",[]):
