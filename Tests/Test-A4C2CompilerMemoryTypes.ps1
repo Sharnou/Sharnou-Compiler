@@ -120,7 +120,7 @@ $mutations = @(
     [pscustomobject]@{Name='nullable pointer rejected';Change={param($m) $m.signatures[0].parameters[0].nullable=$true};Expected='weakens access'},
     [pscustomobject]@{Name='asynchronous borrow rejected';Change={param($m) $m.signatures[0].parameters[0].borrow='async'};Expected='weakens access'},
     [pscustomobject]@{Name='active native execution rejected';Change={param($m) $m.signatures[0].executionStatus='ENABLED'};Expected='differs from its compiler-owned v1 declaration'},
-    [pscustomobject]@{Name='duplicate signature rejected';Change={param($m) $m.signatures[1].symbol=$m.signatures[0].symbol};Expected='Native memory symbols and aliases must be unique'}
+    [pscustomobject]@{Name='duplicate signature rejected';Change={param($m) $m.signatures[1].symbol=$m.signatures[0].symbol; $m.signatures[1].alias=$m.signatures[0].alias; $m.signatures[1].parameters=$m.signatures[0].parameters; $m.signatures[1].returnType=$m.signatures[0].returnType; $m.signatures[1].executionStatus=$m.signatures[0].executionStatus};Expected='Native memory symbols and aliases must be unique'}
 )
 foreach ($mutation in $mutations) {
     $copy = Copy-C2Object $signatureObject
