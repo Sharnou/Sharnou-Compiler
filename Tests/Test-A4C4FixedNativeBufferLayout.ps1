@@ -76,7 +76,7 @@ foreach ($sourceBuffer in $sourceBuffers) {
     $storageSlots = [int]($allocatedBytes / 16)
     $expectedLayouts.Add([pscustomobject]@{
         Name=$sourceBuffer.Name; Element=$sourceBuffer.Element; Access=$sourceBuffer.Access
-        Capacity=$sourceBuffer.Capacity; Count=$sourceBuffer.Count; DescriptorSlot=$descriptorSlot
+        Capacity=$sourceBuffer.Capacity; Count=$sourceBuffer.Count; Width=$sourceBuffer.Width; DescriptorSlot=$descriptorSlot
         DescriptorPosition=(0x80+($descriptorSlot*16)); DescriptorCapacityPosition=(0x88+($descriptorSlot*16))
         Prefix=$storageStart; Payload=$payload; Suffix=$suffix; AllocatedBytes=$allocatedBytes
         StorageSlots=$storageSlots
