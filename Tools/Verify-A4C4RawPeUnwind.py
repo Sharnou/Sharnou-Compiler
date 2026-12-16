@@ -24,22 +24,32 @@ def parse_pe(data: bytes):
     ndd=u32(data,opt+108); need(ndd>=4 and opt+112+4*8<=opt+optsz,"exception data directory is unavailable")
     ex_rva,ex_size=struct.unpack_from("<II",data,opt+112+3*8)
     sec=opt+optsz; need(sec+nsec*40<=len(data),"truncated section table")
-    sections=[]
+    headers_end=sec+nsec*40
+    sections=[]; raw_ranges=[]
     for i in range(nsec):
         o=sec+i*40; name=data[o:o+8].split(b"\0",1)[0].decode("ascii","replace")
         vs,va,rs,rp=struct.unpack_from("<IIII",data,o+8)
         need(rp+rs<=len(data),"section raw range exceeds file")
+        if rs:
+            need(rp>=headers_end,"section raw range overlaps PE headers")
+            raw_ranges.append((rp,rp+rs,name))
         extent=max(vs,rs)
-        if extent: sections.append({"name":name,"va":va,"vs":vs,"rs":rs,"rp":rp,"end":va+extent})
+        need(va+extent<=0x100000000,"section RVA extent overflows the 32-bit address space")
+        if extent: sections.append({"name":name,"va":va,"vs":vs,"rs":rs,"rp":rp,"end":va+extent,"header_offset":o})
     ordered=sorted(sections,key=lambda x:x["va"])
     for a,b in zip(ordered,ordered[1:]): need(a["end"]<=b["va"],"overlapping section RVA ranges")
+    raw_ordered=sorted(raw_ranges)
+    for a,b in zip(raw_ordered,raw_ordered[1:]):
+        need(a[1]<=b[0],"overlapping section raw file ranges (%s / %s)"%(a[2],b[2]))
     def map_rva(rva,size=1):
-        hits=[s for s in sections if s["va"]<=rva and rva+size<=s["va"]+s["rs"]]
-        need(len(hits)==1,"RVA is unmapped, ambiguous, or outside raw section bytes")
+        need(size>0 and 0<=rva<=0xffffffff and rva+size<=0x100000000,"RVA range is empty or overflows 32-bit address space")
+        hits=[s for s in sections if s["va"]<=rva and rva+size<=s["va"]+s["vs"] and rva+size<=s["va"]+s["rs"]]
+        need(len(hits)==1,"RVA is unmapped, ambiguous, outside section virtual extent, or outside raw section bytes")
         s=hits[0]; off=s["rp"]+(rva-s["va"])
         need(off+size<=len(data),"RVA maps beyond file")
         return off,s
-    return {"machine":machine,"sections":sections,"exception_rva":ex_rva,"exception_size":ex_size,"map_rva":map_rva}
+    return {"machine":machine,"sections":sections,"section_table_offset":sec,
+            "exception_rva":ex_rva,"exception_size":ex_size,"map_rva":map_rva}
 
 NONVOL={3:"RBX",5:"RBP",6:"RSI",7:"RDI",12:"R12",13:"R13",14:"R14",15:"R15"}
 def decode_unwind(data, off, rva, image, section_raw_end):
@@ -89,6 +99,9 @@ def decode_unwind(data, off, rva, image, section_raw_end):
             raise DecodeError("unsupported UWOP opcode %d"%op)
     offsets=[x["code_offset"] for x in operations]
     need(offsets==sorted(offsets,reverse=True),"unwind operations are not in descending code-offset order")
+    set_fpreg_count=sum(1 for x in operations if x["opcode"]=="UWOP_SET_FPREG")
+    need((frame_reg==0 and set_fpreg_count==0) or (frame_reg!=0 and set_fpreg_count==1),
+         "UNWIND_INFO frame register and UWOP_SET_FPREG operation disagree")
     padded=count+(count&1)
     end=off+4+padded*2
     need(end<=section_raw_end and end<=len(data),"truncated UNWIND_INFO alignment padding")
@@ -156,6 +169,12 @@ def self_test(path):
     reject("unsupported_unwind_opcode",lambda b:b.__setitem__(u_off+5,(b[u_off+5]&0xf0)|0x0f))
     reject("truncated_alloc_large_operand",lambda b:b.__setitem__(u_off+2,2))
     reject("wrong_unwind_rva",lambda b:struct.pack_into("<I",b,p_off+8,0xffffffff))
+    pdata=next(s for s in pe["sections"] if s["name"]==".pdata")
+    xdata=next(s for s in pe["sections"] if s["name"]==".xdata")
+    # Raw section aliasing must fail before any RVA is interpreted.
+    reject("overlapping_section_raw_ranges",lambda b:struct.pack_into("<I",b,xdata["header_offset"]+20,pdata["rp"]))
+    # A data directory cannot legally refer to file bytes beyond the section's loaded virtual extent.
+    reject("exception_directory_outside_virtual_section",lambda b:struct.pack_into("<I",b,pdata["header_offset"]+8,es-1))
     return cases
 
 def main():
