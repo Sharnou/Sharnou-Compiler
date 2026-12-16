@@ -58,7 +58,7 @@ function New-SharnouNativeTypeIdentity {
         Name=$Name; CanonicalType=$CanonicalType; Kind=$Kind; AbiClass=$AbiClass
         WidthBits=$WidthBits; Signed=$Signed; Extension=$Extension; Supported=$true
         PassByValue=$PassByValue; LocalOnly=$LocalOnly
-        IsOsHandle=($Kind -ceq 'Handle'); MemoryDescriptor=$MemoryDescriptor; MemoryDescriptorVariants=@($MemoryDescriptor); PermittedAccessModes=@()
+        IsOsHandle=($Kind -ceq 'Handle'); MemoryDescriptor=$MemoryDescriptor; MemoryDescriptorVariants=@($MemoryDescriptor | Where-Object { $null -ne $_ }); PermittedAccessModes=@()
     }
 }
 
