@@ -81,7 +81,9 @@ $bf=Get-R12Function $branch 'branch_work'
 Assert-R12 ([int]$bf.scratch_demand_bytes -eq 4096 -and [int]$bf.scratch_plan.ast_call_site_count -eq 2) 'mutually-exclusive branches share scratch and retain both call sites' ([pscustomobject]@{scratch=$bf.scratch_demand_bytes;calls=$bf.scratch_plan.ast_call_site_count}) '4096/2'
 
 $asset=Build-R12 'asset-read-count' @'
-fn read_asset(string path) { return sh_asset_read_count(path, 16); }
+fn read_asset(string path) {
+    return sh_asset_read_count(path, 16);
+}
 print(read_asset("missing.bin"));
 '@
 $af=Get-R12Function $asset 'read_asset'
@@ -90,7 +92,7 @@ Assert-R12 ([int]$af.temp_high_water_slots -eq 4) 'AssetReadCount stages two arg
 $assetIndependent=Get-Content -LiteralPath $asset.verification_report -Raw -Encoding UTF8|ConvertFrom-Json
 $assetIndependentFn=@($assetIndependent.functions|Where-Object{$_.symbol -ceq 'read_asset'})[0]
 $assetCall=@($assetIndependentFn.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'AssetReadCount'})[0]
-Assert-R12 ($null -ne $assetCall -and $assetCall.line -gt 0 -and $assetCall.column -gt 0 -and $assetCall.source_file -eq 'asset-read-count.sharnou') 'independent verifier records source file, line and column for the intrinsic AST call'
+Assert-R12 ($null -ne $assetCall -and [int]$assetCall.line -eq 2 -and [int]$assetCall.column -eq 12 -and $assetCall.source_file -eq 'asset-read-count.sharnou') 'independent verifier records exact multiline source file, line and column for the intrinsic AST call'
 Assert-R12 (@($assetCall.regions).Count -eq 2 -and [int]$assetCall.regions[0].absolute_start_offset -eq [int]$assetIndependentFn.scratch_position -and [int]$assetCall.regions[1].absolute_start_offset -eq ([int]$assetIndependentFn.scratch_position+4096) -and [int]$assetCall.regions[1].absolute_end_offset_exclusive -eq ([int]$assetIndependentFn.scratch_position+4100)) 'independent verifier re-derives both named AssetReadCount intervals and absolute offsets'
 
 $calls=Build-R12 'callee-frame-separated' @'

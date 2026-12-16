@@ -18,10 +18,10 @@ def lex(s):
             continue
         if k is not None:
             out.append((k,v));positions.append({"line":line,"column":column})
-        newline_count=v.count("\\n")
+        newline_count=v.count("\n")
         if newline_count:
             line+=newline_count
-            column=len(v.rsplit("\\n",1)[-1])+1
+            column=len(v.rsplit("\n",1)[-1])+1
         else:
             column+=len(v)
         p=m.end()
