@@ -216,6 +216,38 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
         check(layout["function_id"] == fid and layout["schema"] == "sharnou.native-buffer-frame-layout.v1", f"{fid}: layout identity mismatch")
         check(int(frame["required_local_bytes"]) == int(layout["frame_end_offset"]), f"{fid}: frame allocation does not reach payload end")
         check(int(frame["sub_allocation_bytes"]) >= int(frame["required_local_bytes"]), f"{fid}: actual stack allocation is smaller than required frame")
+        expected_buffer_base = ((int(frame["scratch_position"]) + 0x1010 + 15) // 16) * 16
+        check(int(layout["frame_base_offset"]) == expected_buffer_base, f"{fid}: NativeBuffer storage starts before/after the canonical scratch boundary")
+        cursor = expected_buffer_base
+        requests = layout["requested_buffers"]
+        check(len(requests) == len(allocations), f"{fid}: requested-buffer/allocation count mismatch")
+        widths = {"U8": (1,1), "I32": (4,4)}
+        for request, allocation in zip(requests, allocations):
+            element = request["element_type"]
+            check(element in widths, f"{fid}: unregistered element type {element}")
+            width, alignment = widths[element]
+            cap = int(request["capacity_bytes"])
+            check(1 <= cap <= 4096 and cap % width == 0, f"{fid}/{request['name']}: capacity violates C1 v1 bounds")
+            check(request["owner_function_id"] == fid and request["owner_scope_id"] == allocation["owner_scope_id"], f"{fid}/{request['name']}: lexical owner mismatch")
+            expected_layout = {
+                "element_width_bytes": width,
+                "element_alignment": alignment,
+                "element_count": cap // width,
+                "leading_guard_offset": cursor,
+                "payload_offset": cursor + 16,
+                "trailing_guard_offset": cursor + 16 + cap,
+                "storage_end_offset": cursor + 32 + cap,
+                "next_allocation_offset": (cursor + 32 + cap + 15) & ~15,
+                "descriptor_offset": int(request["descriptor_offset"]),
+                "descriptor_pointer_offset": int(request["descriptor_offset"]),
+                "descriptor_capacity_offset": int(request["descriptor_offset"]) + 8,
+                "capacity_bytes": cap
+            }
+            for key, value in expected_layout.items():
+                check(int(allocation[key]) == value, f"{fid}/{request['name']}: independent C4.1 recomputation mismatch: {key}")
+            check(allocation["name"] == request["name"] and allocation["symbol_id"] == request["symbol_id"], f"{fid}/{request['name']}: symbol/name identity mismatch")
+            cursor = expected_layout["next_allocation_offset"]
+        check(int(layout["frame_end_offset"]) == cursor and int(layout["buffer_storage_bytes"]) == cursor-expected_buffer_base, f"{fid}: independent frame end/storage recomputation mismatch")
         check(int(lf["required_local_bytes"]) == int(frame["required_local_bytes"]), f"{fid}: NC.3B ownership ledger local byte count mismatch")
         check(int(lf["sub_allocation_bytes"]) == int(frame["sub_allocation_bytes"]), f"{fid}: NC.3B ownership ledger SUB RSP mismatch")
         check(int(lf["total_stack_delta_bytes"]) == int(frame["total_stack_delta_bytes"]), f"{fid}: stack delta mismatch")
@@ -227,7 +259,9 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
         prologue = [op for op in frame["prologue_operations"]]
         probe_ops = [op for op in prologue if op["kind"] == "stack_probe"]
         alloc_ops = [op for op in prologue if op["kind"] == "alloc_stack"]
-        check(len(probe_ops) == 1 and len(alloc_ops) == 1, f"{fid}: stack probe or allocation is missing/duplicated")
+        push_ops = [op for op in prologue if op["kind"] == "push_nonvol"]
+        frame_ops = [op for op in prologue if op["kind"] == "set_frame_pointer"]
+        check(len(probe_ops) == 1 and len(alloc_ops) == 1 and len(frame_ops) == 1, f"{fid}: stack probe/allocation/frame-pointer operation is missing or duplicated")
         check(int(alloc_ops[0]["immediate"]) == int(frame["sub_allocation_bytes"]), f"{fid}: prologue allocation immediate mismatch")
         check(int(lf["code_start_offset"]) == int(frame["code_start_offset"]) and int(lf["code_end_offset"]) == int(frame["code_end_offset"]), f"{fid}: emitted code range mismatch")
         check(ur["code_start_offset"] == frame["code_start_offset"] and ur["code_end_offset"] == frame["code_end_offset"], f"{fid}: unwind code range mismatch")
@@ -244,6 +278,31 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
             raw_off = text_section["raw_pointer"] + code_start + begin
             inst = raw[raw_off:raw_off+(end-begin)]
             check(len(inst) == end-begin and sha(inst) == op["instruction_sha256"], f"{fid}: prologue instruction hash mismatch: {op['kind']}")
+        # Reconstruct the actual Win64 stack-probe loop and frame setup bytes.
+        probe = probe_ops[0]
+        probe_off = text_section["raw_pointer"] + code_start + int(probe["instruction_start"])
+        probe_bytes = raw[probe_off:probe_off+int(probe["instruction_end"])-int(probe["instruction_start"])]
+        expected_probe = (
+            b"\\x49\\x89\\xE2" +
+            b"\\x49\\x81\\xEA" + struct.pack("<I",int(frame["sub_allocation_bytes"])) +
+            b"\\x48\\x89\\xE0" + b"\\x48\\x2D\\x00\\x10\\x00\\x00" +
+            b"\\x4C\\x39\\xD0" + b"\\x0F\\x86\\x07\\x00\\x00\\x00" +
+            b"\\x85\\x00" + b"\\xE9\\xEA\\xFF\\xFF\\xFF" +
+            b"\\x4C\\x89\\xD0" + b"\\x85\\x00"
+        )
+        check(probe_bytes == expected_probe, f"{fid}: emitted page-by-page stack-probe machine code differs from independent construction")
+        alloc_op = alloc_ops[0]
+        alloc_off = text_section["raw_pointer"] + code_start + int(alloc_op["instruction_start"])
+        alloc_bytes = raw[alloc_off:alloc_off+int(alloc_op["instruction_end"])-int(alloc_op["instruction_start"])]
+        check(alloc_bytes == b"\\x48\\x81\\xEC" + struct.pack("<I",int(frame["sub_allocation_bytes"])), f"{fid}: actual SUB RSP immediate does not match frame size")
+        frame_op = frame_ops[0]
+        frame_off = text_section["raw_pointer"] + code_start + int(frame_op["instruction_start"])
+        frame_bytes = raw[frame_off:frame_off+int(frame_op["instruction_end"])-int(frame_op["instruction_start"])]
+        check(frame_bytes == b"\\x48\\x8D\\xAC\\x24\\xF0\\x00\\x00\\x00", f"{fid}: RBP setup is not the expected Win64 frame anchor")
+        check(len(push_ops) == 1 and push_ops[0]["register"] == "RBP", f"{fid}: unexpected nonvolatile prologue pushes in bounded fixture")
+        push_op = push_ops[0]
+        push_off = text_section["raw_pointer"] + code_start + int(push_op["instruction_start"])
+        check(raw[push_off:push_off+1] == b"\\x55", f"{fid}: expected PUSH RBP byte not present")
         alloc = next(x for x in allocations)
         for allocation, obj, init in zip(allocations, objects, inits):
             total_allocations += 1
@@ -271,6 +330,14 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
             check(sha(actual) == init["code_sha256"], f"{fid}/{allocation['name']}: descriptor initialization SHA mismatch")
             descriptor_instructions += 1
 
+        # Independently inspect both normal and failure epilogues: LEA RSP,
+        # [RBP + (SUB_RSP-0xF0)]; POP RBP; RET.
+        epilogue_bytes = b"\\x48\\x8D\\xA5" + struct.pack("<i",int(frame["sub_allocation_bytes"])-0xF0) + b"\\x5D\\xC3"
+        for start_key, end_key in (("normal_epilogue_start_offset","normal_epilogue_end_offset"),("failure_epilogue_start_offset","failure_epilogue_end_offset")):
+            begin_global = int(lf[start_key]); end_global = int(lf[end_key])
+            check(end_global-begin_global == len(epilogue_bytes), f"{fid}: {start_key} range length is not the canonical 9-byte epilogue")
+            epioff = text_section["raw_pointer"] + begin_global
+            check(raw[epioff:epioff+len(epilogue_bytes)] == epilogue_bytes, f"{fid}: actual {start_key} epilogue bytes do not restore RSP/RBP exactly")
         # Actual .pdata entries are raw RUNTIME_FUNCTION DWORD triples.
         idx = int(pf["runtime_function_index"])
         begin, end, unwind_rva = struct.unpack_from("<III", pdata_bytes, idx*12)
