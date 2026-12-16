@@ -1359,3 +1359,49 @@ REA remains mandatory before copying/adapting/redistributing any external source
 ### NC.3B exact candidate cross-gate rerun
 
 Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
+
+
+## A4 Native memory capability — live plan overlay (2026-12-16)
+
+This overlay supersedes older plan entries that show A4-C blocked solely on the A4-B predecessor gate. A4-B is now ACCEPTED in issue #223 on exact source SHA `49f0ec1d2ba198829456f6009507d217bfcbcc44`, after independent Windows reproduction and artifact review. The A4-C branch was created directly from that exact SHA.
+
+### A4-C sequence
+1. **A4-C.1 / #241:** closed NativePointer<T> and NativeBuffer<T> descriptor contract. Generated on draft PR #242; NOT QUALIFIED because no Windows run/artifact has been inspected.
+2. **A4-C.2 / #243:** compiler type identity and closed signature binding. Blocked on C1 ACCEPT.
+3. **A4-C.3 / #244:** compiler-controlled pointer construction and lexical lifetime analysis. Blocked on C2 ACCEPT.
+4. **A4-C.4 / #245:** fixed-capacity buffer frame layout, guard regions and ownership. Blocked on C3 ACCEPT.
+5. **A4-C.5 / #246:** synchronous native-call borrowing and actual Sharnou-generated caller/probe runtime. Blocked on C2–C4 ACCEPT.
+6. **A4-C.6 / #247:** independent PE verifier, adversarial runtime qualification and aggregate A4-C acceptance. Blocked on C1–C5 ACCEPT.
+
+**Current result:** A4-C.1 files generated; Windows execution NOT OBSERVED; A4-C.1 NOT QUALIFIED; A4-C DEFER / NOT ACCEPTED. PR #242 remains OPEN / DRAFT / UNMERGED.
+
+The C1 descriptor metadata distinguishes OS HANDLE from data pointers, treats NativeBuffer as a local two-word descriptor (never a by-value Win64 argument), and limits its v1 element set to U8/I32, fixed capacity <= 4096 bytes and a 16-byte guard extent. This is not source-level pointer or buffer support.
+
+A4-D remains separately tracked in issue #225 and may not begin implementation until aggregate A4-C receives ACCEPT. The existing A4-D scope remains bounded to compiler-owned record layout and a reviewed D3D11/DXGI COM interface/method allow-list, then an actual Sharnou-generated geometry-draw proof.
+
+
+## A4-C.1 exact-head Windows result and evidence inspection — 2026-12-16
+
+The earlier entry stating that no Windows run was observed is superseded by this exact-head result. PR #242 candidate head `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731` ran workflow [49679281806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679281806), job `windows-exact-head`, on Windows x64 (OS build 10.0.26100.0), PowerShell 7.6.10 / Core, .NET 10.0.15. All job steps completed successfully. Evidence artifact [16946115509](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679281806/artifacts/16946115509) was downloaded and inspected. Its ZIP SHA-256, independently recomputed from the downloaded bytes, is `38184c642449f317b6be216189e6950e78e3f1462937fb8505c001f86c66f446`, matching the GitHub artifact digest. The archive contains the evidence JSON and hostile invalid-manifest fixture.
+
+The report binds exact source SHA `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731`, reports 12 positive assertions + 27 negative mutation rejections = 39 total, 0 failures, and `PASS_CONTRACT_ONLY`. It records module SHA-256 `9a71313fba0f205499d06bfda2d94726275b3bc78ef61367bec8a79ed65a2992`, manifest SHA-256 `377b976b9cfcccf0a54378af34c2e5180771ed7606f413abf55b6753ee3f3703`, test SHA-256 `614b7a8689c0c240bbee464e22597a1ea321536b99e9bc5829889ebf9f1408ef`, and malformed-fixture SHA-256 `cf2017f54b7c87f3ddffff3ebec75ab5761a0d78d9145090f9735cd669739c01`. The report includes rejection checks for duplicate JSON keys and malformed UTF-8.
+
+**Evidence classification:** WINDOWS_CI_PASS — contract-only test execution; artifact ZIP and evidence report inspected. **Not established:** independent second-run reproduction, compiler source/type-checker integration, source-level pointer construction, lifetime enforcement in compiler code, frame allocation, emitted pointer/buffer accesses, native caller/probe execution, guard enforcement at runtime, or actual output-buffer semantics. The workflow runs PowerShell Core, not the user's Windows PowerShell 5.1 environment; no user-PC execution is claimed.
+
+**Disposition: A4-C.1 remains DEFER / NOT ACCEPTED pending independent review/reproduction and the remaining C1 acceptance requirements. A4-C remains DEFER / NOT ACCEPTED.** PR #242 remains OPEN / DRAFT / UNMERGED. A4-C.2 #243 remains blocked on C1 ACCEPT; C3–C6 remain sequentially blocked. A4-D #225 remains blocked on aggregate A4-C ACCEPT. No merge, default-branch promotion, release, or broad pointer/FFI capability is authorized.
+
+
+## A4-C.1 capacity-ceiling repair and exact-head Windows rerun — 2026-12-16
+
+Static review of the first C1 artifact found a real policy defect: the descriptor helper and manifest validator accepted a widened maximum-buffer policy up to 65536 bytes, while the C1 v1 contract specifies a maximum of 4096 bytes. The defect was repaired in `Tools/SharnouNativeMemory.psm1`; negative tests were added in `Tests/Test-A4C1NativeMemoryContracts.ps1` for an 8192-byte manifest policy and a caller-supplied widened validator ceiling.
+
+- Repair commit: `079d3e9035ec657db5d2cfe88f24b1641500b66f`.
+- Regression-test commit and exact tested source head: `792b4df35c1c9c84e20b51bccfb832959af5079e`.
+- Windows exact-head push workflow: [run 49679592836](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679592836), job `windows-exact-head`, SUCCESS; all steps completed.
+- Artifact: [16945996297](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679592836/artifacts/16945996297); downloaded and inspected. ZIP SHA-256 independently recomputed from downloaded bytes: `51dc3c04143af59372ef2570f157c79b4907f0685d1ea7d07855b7fa5fda1ef7`, matching the GitHub artifact digest.
+- Evidence report binds exact source SHA `792b4df35c1c9c84e20b51bccfb832959af5079e`, Windows x64 OS build 10.0.26100.0, PowerShell 7.6.10 Core / .NET 10.0.15, 12 positive + 29 negative = 41 assertions, 0 failures, result `PASS_CONTRACT_ONLY`.
+- Reported module SHA-256: `b589d2a04cf7ab1a98cd758f776810ab4b3949a6c41c84d60891fd8d35bc1b6f`; manifest SHA-256: `377b976b9cfcccf0a54378af34c2e5180771ed7606f413abf55b6753ee3f3703`; test SHA-256: `d6ab44ad60da7c89b4dedfbd03c114a3fcd2def954814fdce8b2c3cd68ad03ef`; hostile fixture SHA-256: `cf2017f54b7c87f3ddffff3ebec75ab5761a0d78d9145090f9735cd669739c01`. The hostile fixture hash was independently recomputed and matched.
+
+The earlier 39/39 run at `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731` is superseded for current candidate qualification; it predates the 4096-byte ceiling repair. The repaired exact-head result is a **WINDOWS_CI_PASS for descriptor/manifest contract tests only**. It does not establish compiler type-system integration, pointer construction, compiler lifetime enforcement, frame layout, emitted memory access, native caller/probe execution, or actual runtime bounds enforcement. A separate independent reproduction/review is still required.
+
+**Disposition: A4-C.1 remains DEFER / NOT ACCEPTED pending independent review/reproduction and the remaining acceptance mapping. A4-C remains DEFER / NOT ACCEPTED.** PR #242 remains OPEN / DRAFT / UNMERGED. A4-C.2 #243 remains blocked on C1 ACCEPT; #244–#247 remain sequentially blocked; A4-D #225 remains blocked on aggregate A4-C ACCEPT. No merge, default-branch promotion, release, or general pointer/FFI capability is authorized.

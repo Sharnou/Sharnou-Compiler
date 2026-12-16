@@ -2852,3 +2852,64 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - NC.3A suite was added to the NC.3B branch workflow and rerun against the candidate head. It is static schema/semantic contract validation and does not execute CPUID/XGETBV or change affinity.
 - NC.3B.1 stack probe remains WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME; tested frame 0x36A0, output 300. Separate DLL/host/ABI qualification remains 26/26, 33/33, 11/11, Stage 7A 23/23, stack-probe 4/4 on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
 - The NC.3B decision is still NO_GO_FOR_CPUID_EXECUTION. RBX preservation, unwind policy, and wire ABI still block CPUID. Next is NC.3B.2 RBX preservation/caller sentinel; then NC.3B.3 unwind; NC.3B.4 wire ABI; NC.3B.5 emitter fixture with execution disabled; NC.3B.6 GO/NO-GO.
+
+
+## A4-C / A4-C.1 live candidate update — 2026-12-16
+
+### Accepted predecessor
+- A4 (#222) remains ACCEPT for its bounded four-import slice.
+- A4-B (#223) is CLOSED / ACCEPTED after independent Windows reproduction and artifact review.
+- A4-B accepted source SHA: `49f0ec1d2ba198829456f6009507d217bfcbcc44`.
+- New A4-C branch `a4/a4-c-native-pointers-buffers-20261214` was confirmed identical to this exact base before candidate files were added.
+
+### Generated A4-C.1 candidate
+- Parent issue #224; first submilestone issue #241.
+- Draft PR #242: `a4/a4-c-native-pointers-buffers-20261214` → `a4/a4-b-win64-runtime-20261212`.
+- Candidate code head before this state-documentation commit: `d583495492868200f86d4b87c3b3ddd230727fff`.
+- Added `Tools/SharnouNativeMemory.psm1`, `Manifests/Win64NativeMemory.v1.json`, `Tests/Test-A4C1NativeMemoryContracts.ps1`, `.github/workflows/a4-c1-native-memory-contracts.yml`, and `Docs/A4-C-Native-Pointers-Buffers-Implementation-Contract.md`.
+- Scope is contract/type-descriptor infrastructure only. It distinguishes NativePointer<T> from HANDLE and NativeBuffer<T> from Win64 by-value arguments; supports a deliberately bounded U8/I32 descriptor profile, fixed buffer limit, lexical owner/lifetime and synchronous borrow metadata.
+- It does not yet add compiler source-language syntax, pointer constructors, compiler lifetime analysis, frame allocation, emitted pointer operations, real native borrowing, or read/write buffer runtime behavior.
+
+### Evidence disposition
+- Static repository changes are present.
+- GitHub Actions lookup returned no push or pull-request workflow run for the candidate head. No Windows test output or evidence artifact has been inspected.
+- **A4-C.1: GENERATED / NOT QUALIFIED.**
+- **A4-C overall: DEFER / NOT ACCEPTED.**
+- PR #242 remains OPEN / DRAFT / UNMERGED. No merge, promotion or release.
+
+### Generated submilestones
+- #241 A4-C.1 descriptor contract.
+- #243 A4-C.2 compiler type identity and signature binding.
+- #244 A4-C.3 safe pointer construction and lexical lifetime analysis.
+- #245 A4-C.4 fixed-capacity buffer layout and guard regions.
+- #246 A4-C.5 synchronous native-call borrowing and runtime.
+- #247 A4-C.6 independent verifier and aggregate qualification.
+- A4-D remains issue #225 and is blocked until A4-C is accepted.
+
+**Next evidence operation:** obtain a Windows exact-head run for PR #242, download and inspect its artifact, and reconcile any test/validator defects before assigning A4-C.1 a disposition.
+
+## A4-C.1 exact-head Windows result and evidence inspection — 2026-12-16
+
+The earlier entry stating that no Windows run was observed is superseded by this exact-head result. PR #242 candidate head `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731` ran workflow [49679281806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679281806), job `windows-exact-head`, on Windows x64 (OS build 10.0.26100.0), PowerShell 7.6.10 / Core, .NET 10.0.15. All job steps completed successfully. Evidence artifact [16946115509](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679281806/artifacts/16946115509) was downloaded and inspected. Its ZIP SHA-256, independently recomputed from the downloaded bytes, is `38184c642449f317b6be216189e6950e78e3f1462937fb8505c001f86c66f446`, matching the GitHub artifact digest. The archive contains the evidence JSON and hostile invalid-manifest fixture.
+
+The report binds exact source SHA `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731`, reports 12 positive assertions + 27 negative mutation rejections = 39 total, 0 failures, and `PASS_CONTRACT_ONLY`. It records module SHA-256 `9a71313fba0f205499d06bfda2d94726275b3bc78ef61367bec8a79ed65a2992`, manifest SHA-256 `377b976b9cfcccf0a54378af34c2e5180771ed7606f413abf55b6753ee3f3703`, test SHA-256 `614b7a8689c0c240bbee464e22597a1ea321536b99e9bc5829889ebf9f1408ef`, and malformed-fixture SHA-256 `cf2017f54b7c87f3ddffff3ebec75ab5761a0d78d9145090f9735cd669739c01`. The report includes rejection checks for duplicate JSON keys and malformed UTF-8.
+
+**Evidence classification:** WINDOWS_CI_PASS — contract-only test execution; artifact ZIP and evidence report inspected. **Not established:** independent second-run reproduction, compiler source/type-checker integration, source-level pointer construction, lifetime enforcement in compiler code, frame allocation, emitted pointer/buffer accesses, native caller/probe execution, guard enforcement at runtime, or actual output-buffer semantics. The workflow runs PowerShell Core, not the user's Windows PowerShell 5.1 environment; no user-PC execution is claimed.
+
+**Disposition: A4-C.1 remains DEFER / NOT ACCEPTED pending independent review/reproduction and the remaining C1 acceptance requirements. A4-C remains DEFER / NOT ACCEPTED.** PR #242 remains OPEN / DRAFT / UNMERGED. A4-C.2 #243 remains blocked on C1 ACCEPT; C3–C6 remain sequentially blocked. A4-D #225 remains blocked on aggregate A4-C ACCEPT. No merge, default-branch promotion, release, or broad pointer/FFI capability is authorized.
+
+
+## A4-C.1 capacity-ceiling repair and exact-head Windows rerun — 2026-12-16
+
+Static review of the first C1 artifact found a real policy defect: the descriptor helper and manifest validator accepted a widened maximum-buffer policy up to 65536 bytes, while the C1 v1 contract specifies a maximum of 4096 bytes. The defect was repaired in `Tools/SharnouNativeMemory.psm1`; negative tests were added in `Tests/Test-A4C1NativeMemoryContracts.ps1` for an 8192-byte manifest policy and a caller-supplied widened validator ceiling.
+
+- Repair commit: `079d3e9035ec657db5d2cfe88f24b1641500b66f`.
+- Regression-test commit and exact tested source head: `792b4df35c1c9c84e20b51bccfb832959af5079e`.
+- Windows exact-head push workflow: [run 49679592836](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679592836), job `windows-exact-head`, SUCCESS; all steps completed.
+- Artifact: [16945996297](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49679592836/artifacts/16945996297); downloaded and inspected. ZIP SHA-256 independently recomputed from downloaded bytes: `51dc3c04143af59372ef2570f157c79b4907f0685d1ea7d07855b7fa5fda1ef7`, matching the GitHub artifact digest.
+- Evidence report binds exact source SHA `792b4df35c1c9c84e20b51bccfb832959af5079e`, Windows x64 OS build 10.0.26100.0, PowerShell 7.6.10 Core / .NET 10.0.15, 12 positive + 29 negative = 41 assertions, 0 failures, result `PASS_CONTRACT_ONLY`.
+- Reported module SHA-256: `b589d2a04cf7ab1a98cd758f776810ab4b3949a6c41c84d60891fd8d35bc1b6f`; manifest SHA-256: `377b976b9cfcccf0a54378af34c2e5180771ed7606f413abf55b6753ee3f3703`; test SHA-256: `d6ab44ad60da7c89b4dedfbd03c114a3fcd2def954814fdce8b2c3cd68ad03ef`; hostile fixture SHA-256: `cf2017f54b7c87f3ddffff3ebec75ab5761a0d78d9145090f9735cd669739c01`. The hostile fixture hash was independently recomputed and matched.
+
+The earlier 39/39 run at `5cd5780b6b0ac3cdaefd93211cacfbb09a52e731` is superseded for current candidate qualification; it predates the 4096-byte ceiling repair. The repaired exact-head result is a **WINDOWS_CI_PASS for descriptor/manifest contract tests only**. It does not establish compiler type-system integration, pointer construction, compiler lifetime enforcement, frame layout, emitted memory access, native caller/probe execution, or actual runtime bounds enforcement. A separate independent reproduction/review is still required.
+
+**Disposition: A4-C.1 remains DEFER / NOT ACCEPTED pending independent review/reproduction and the remaining acceptance mapping. A4-C remains DEFER / NOT ACCEPTED.** PR #242 remains OPEN / DRAFT / UNMERGED. A4-C.2 #243 remains blocked on C1 ACCEPT; #244–#247 remain sequentially blocked; A4-D #225 remains blocked on aggregate A4-C ACCEPT. No merge, default-branch promotion, release, or general pointer/FFI capability is authorized.
