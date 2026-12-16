@@ -1478,7 +1478,7 @@ function New-CompilerNativeSignature {
     $returnProperty=$Manifest.types.PSObject.Properties[$ReturnTypeName]
     if($null -eq $returnProperty){throw "Unknown native return type '$ReturnTypeName'."}
     $returnDescriptor=Get-SharnouWin64TypeDescriptor -TypeName $ReturnTypeName -TypeDefinition $returnProperty.Value
-    if($returnDescriptor.Kind -ceq 'Handle'){$returnSourceType='Handle'}
+    if($returnDescriptor.Kind -ieq 'Handle'){$returnSourceType='Handle'}
     elseif($returnDescriptor.AbiClass -ceq 'Integer'){$returnSourceType='Integer'}
     elseif($returnDescriptor.AbiClass -ceq 'Pointer'){$returnSourceType='Pointer'}
     elseif($returnDescriptor.AbiClass -ceq 'Void'){$returnSourceType='Void'}
