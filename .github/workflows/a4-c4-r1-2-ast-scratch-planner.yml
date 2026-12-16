@@ -36,6 +36,8 @@ jobs:
           Get-Content -LiteralPath $log
       - name: Run inherited C4.4 and stack-probe suites
         shell: pwsh
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference='Stop'
           $tests=@(
