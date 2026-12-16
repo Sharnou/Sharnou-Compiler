@@ -718,7 +718,13 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
                             args.expected_frame, expected_registers)
     expect_reject("threshold_off_by_one", threshold_mutation)
 
-    control = bytearray(build_probe_prologue(0x1008, expected_registers))
+    # Mutate the tested image's actual probe prologue for all probe-path
+    # fixtures. The below-threshold fixture has no probe bytes, so it uses a
+    # separately generated 0x1008 instruction stream for decoder-negative tests.
+    control = bytearray(
+        prolog if args.expected_frame >= PAGE_SIZE
+        else build_probe_prologue(0x1008, expected_registers)
+    )
 
     # 2. Omitted page touch.
     def omitted_touch():
@@ -755,13 +761,10 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
                 args.expected_scratch_aligned - 0x10
             )
         else:
-            # Zero-scratch frames still need a mutation that the independent
-            # recomputation detects; invent a one-byte demand in the plan.
-            bad["scratch_plan"]["scratch_byte_demand"] = 1
-            bad["scratch_plan"]["scratch_aligned_demand_bytes"] = 0x10
-            bad["scratch_plan"]["scratch_end_offset"] = (
-                bad["scratch_plan"]["scratch_position"] + 0x10
-            )
+            # A zero-demand plan cannot be made smaller in bytes; move its
+            # reported base backward into the local/temp slot extent instead.
+            bad["scratch_plan"]["scratch_position"] -= 0x10
+            bad["scratch_plan"]["scratch_end_offset"] -= 0x10
         validate_metadata_record(bad, args)
     expect_reject("undersized_scratch_plan", undersized_scratch)
 
@@ -808,8 +811,23 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
     # 8. More-than-1-MiB frame.
     def over_limit():
         bad = copy.deepcopy(row)
-        bad["required_local_bytes"] = MAX_FRAME + 0x10
-        validate_metadata_record(bad, args)
+        bad_args = copy.copy(args)
+        bad_args.expected_nativebuffer_capacity = 0
+        bad_args.expected_scratch_raw = MAX_FRAME + 0x10
+        bad_args.expected_scratch_aligned = MAX_FRAME + 0x10
+        scratch_position = 0x80 + 16 * args.expected_slots + 16 * args.expected_temp_slots
+        scratch_end = scratch_position + bad_args.expected_scratch_aligned
+        bad["native_buffer_frame_layout"] = None
+        bad["native_buffer_local_objects"] = []
+        bad["native_buffer_guard_events"] = []
+        bad["native_buffer_guard_profile"] = None
+        bad["scratch_demand_bytes"] = bad_args.expected_scratch_raw
+        bad["scratch_aligned_demand_bytes"] = bad_args.expected_scratch_aligned
+        bad["required_local_bytes"] = scratch_end
+        bad["scratch_plan"]["scratch_byte_demand"] = bad_args.expected_scratch_raw
+        bad["scratch_plan"]["scratch_aligned_demand_bytes"] = bad_args.expected_scratch_aligned
+        bad["scratch_plan"]["scratch_end_offset"] = scratch_end
+        validate_metadata_record(bad, bad_args)
     expect_reject("over_1mib_frame", over_limit)
 
     # 9. Corrupt the raw .xdata allocation payload and require the independent
