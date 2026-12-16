@@ -1,0 +1,7 @@
+fn accept_integer(int value) {
+    return value;
+}
+
+export fn reject_handle_to_integer(handle process_handle) {
+    return accept_integer(process_handle);
+}
