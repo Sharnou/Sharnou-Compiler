@@ -127,7 +127,10 @@ jobs:
             $probeOutput = & $python Tools/Verify-A4C4StackProbeBoundaries.py --exe $exe --metadata $ledgerPath --symbol probe_target --expected-frame ([string]$item.expected_frame) --expected-extra-pushes ([string]$item.expected_extra_push_count) --expected-slots ([string]$item.expected_slot_count) --expected-temp-slots ([string]$item.expected_temp_slots) --expected-scratch-raw ([string]$item.expected_scratch_raw_bytes) --expected-scratch-aligned ('0x{0:X}' -f [int]$item.expected_scratch_aligned_bytes) --expected-nativebuffer-capacity ([string]$item.expected_nativebuffer_capacity_bytes) --expected-stack-reserve 0x400000 --expected-stack-commit 0x1000 --expected-source-sha $env:EXPECTED_SOURCE_SHA --run-adversarial --out-report $probeReport 2>&1
             $probeExit = $LASTEXITCODE
             @($probeOutput) | Out-File -FilePath (Join-Path $root ($name + '.stack-probe-verifier.log')) -Encoding utf8
-            if ($probeExit -ne 0) { throw "$name sequential stack-probe decoding/adversarial suite failed (exit=$probeExit)." }
+            if ($probeExit -ne 0) {
+              @($probeOutput) | ForEach-Object { Write-Host $_ }
+              throw "$name sequential stack-probe decoding/adversarial suite failed (exit=$probeExit)."
+            }
 
             $process = Start-Process -FilePath $exe -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
             if ($process.ExitCode -ne 0) { throw "$name.exe exited with code $($process.ExitCode)." }
