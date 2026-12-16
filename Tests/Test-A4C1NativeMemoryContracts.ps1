@@ -104,8 +104,10 @@ Assert-A4C1 ($u8Pointer.CanonicalType -ceq 'NativePointer<U8>' -and $u8Pointer.A
 Assert-A4C1 ($u8Pointer.Kind -ceq 'NativePointer' -and -not $u8Pointer.IsOsHandle -and $u8Pointer.PassByValue) 'NativePointer is not an OS HANDLE'
 $handle = Get-SharnouWin64TypeDescriptor -TypeName 'HANDLE'
 Assert-A4C1 ($handle.Kind -ceq 'Handle' -and $handle.AbiClass -ceq 'Pointer' -and $handle.CanonicalType -ceq 'HANDLE') 'existing HANDLE identity remains unchanged and distinct'
+$scalarI32 = Get-SharnouWin64TypeDescriptor -TypeName 'I32'
+Assert-A4C1 ($scalarI32.Kind -ceq 'Scalar' -and $scalarI32.AbiClass -ceq 'Integer' -and $scalarI32.WidthBits -eq 32 -and $u8Pointer.Kind -cne $scalarI32.Kind) 'NativePointer remains distinct from scalar I32'
 $i32Pointer = Get-SharnouNativeMemoryTypeDescriptor -TypeName 'NativePointerI32ReadWrite' -Definition $types.NativePointerI32ReadWrite
-Assert-A4C1 ($i32Pointer.PointeeType -ceq 'I32' -and $i32Pointer.PointeeWidthBytes -eq 4 -and $i32Pointer.PointeeAlignment -eq 4) 'I32 pointer binds pointee width and alignment'
+Assert-A4C1 ($i32Pointer.PointeeType -ceq 'I32' -and $i32Pointer.PointeeWidthBytes -eq 4 -and $i32Pointer.PointeeAlignment -eq 4 -and $i32Pointer.Kind -cne $scalarI32.Kind) 'I32 pointer binds pointee width, alignment and scalar separation'
 
 $u8Buffer = Get-SharnouNativeMemoryTypeDescriptor -TypeName 'NativeBufferU8ReadOnly16' -Definition $types.NativeBufferU8ReadOnly16
 Assert-A4C1 ($u8Buffer.CanonicalType -ceq 'NativeBuffer<U8>' -and $u8Buffer.DescriptorSizeBytes -eq 16) 'NativeBuffer is a 16-byte pointer/capacity descriptor'
