@@ -326,7 +326,8 @@ function Declare-Variable {
             access = [string]$BufferInfo.Access; guard_bytes_each_side = 16
             allocated_storage_bytes = $allocatedStorageBytes; allocated_storage_slots = $bufferStorageSlots
             frame_alignment = 16; provenance = 'compiler_local'; owner = 'caller_frame'
-            lifetime = 'lexical_scope'; borrow = 'synchronous_call'
+            lifetime = 'lexical_scope'; source_visibility = 'lexical_scope'; storage_lifetime = 'function_frame'
+            borrow = 'disabled_until_a4c5'
             initialization = 'zero_payload_and_distinct_fixed_canaries'
             verification = 'four_qword_canary_checks_after_calls_and_before_return'
         }

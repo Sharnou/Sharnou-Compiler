@@ -147,6 +147,7 @@ jobs:
             Build/A4C2-CompilerMemoryTypes/
             Build/A4-TypedNativeImports/
             Build/A4B-EmittedCallRuntime/
+            Tests/A4C4/PositiveNativeBufferLayout.sharnou
           if-no-files-found: warn
           retention-days: 30
 

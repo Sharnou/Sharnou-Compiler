@@ -92,7 +92,7 @@ for ($i=0; $i -lt $expectedLayouts.Count; $i++) {
     Assert-C4 ([int]$a.prefix_guard_position -eq $e.Prefix -and [int]$a.payload_position -eq $e.Payload -and [int]$a.suffix_guard_position -eq $e.Suffix) "Buffer $($e.Name) two-sided guard/payload offsets"
     Assert-C4 ([int]$a.capacity_bytes -eq $e.Capacity -and [int]$a.element_count -eq $e.Count -and [int]$a.element_width_bytes -eq $e.Width) "Buffer $($e.Name) exact byte capacity and element count"
     Assert-C4 ([int]$a.guard_bytes_each_side -eq 16 -and [int]$a.frame_alignment -eq 16 -and [int]$a.allocated_storage_bytes -eq $e.AllocatedBytes -and [int]$a.allocated_storage_slots -eq $e.StorageSlots) "Buffer $($e.Name) aligned allocation extent and 16-byte guards"
-    Assert-C4 ([string]$a.provenance -ceq 'compiler_local' -and [string]$a.owner -ceq 'caller_frame' -and [string]$a.lifetime -ceq 'lexical_scope' -and [string]$a.borrow -ceq 'synchronous_call') "Buffer $($e.Name) owner and lexical-lifetime metadata"
+    Assert-C4 ([string]$a.provenance -ceq 'compiler_local' -and [string]$a.owner -ceq 'caller_frame' -and [string]$a.lifetime -ceq 'lexical_scope' -and [string]$a.source_visibility -ceq 'lexical_scope' -and [string]$a.storage_lifetime -ceq 'function_frame' -and [string]$a.borrow -ceq 'disabled_until_a4c5') "Buffer $($e.Name) owner, lexical visibility and function-frame storage metadata"
 }
 $nodeCount = 4
 $tempSlots = [Math]::Max(8,($nodeCount+8))
@@ -174,7 +174,8 @@ foreach ($case in $negativeCases) {
 $aliasCases = @(
     @{Name='descriptor-alias';Source=('let first = NativeBuffer<U8, read_only>(16);' + [Environment]::NewLine + 'let second = first;');Diagnostic='cannot be copied, aliased'},
     @{Name='descriptor-reassignment';Source=('let first = NativeBuffer<U8, read_only>(16);' + [Environment]::NewLine + 'first = NativeBuffer<U8, read_only>(32);');Diagnostic='cannot be reassigned'},
-    @{Name='buffer-parameter';Source='fn take_buffer(NativeBuffer<U8> value) { return 0; }';Diagnostic='compiler-local descriptor and cannot be a Win64 function parameter'}
+    @{Name='buffer-parameter';Source='fn take_buffer(NativeBuffer<U8> value) { return 0; }';Diagnostic='compiler-local descriptor and cannot be a Win64 function parameter'},
+    @{Name='stale-lexical-scope';Source=('{' + [Environment]::NewLine + 'let scoped = NativeBuffer<U8, read_only>(16);' + [Environment]::NewLine + '}' + [Environment]::NewLine + 'let escaped = scoped;');Diagnostic="Undefined variable 'scoped'."}
 )
 foreach ($case in $aliasCases) {
     $sourcePath = Join-Path $build ($case.Name+'.sharnou')
