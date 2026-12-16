@@ -1616,3 +1616,15 @@ A4-C.2 implementation has now started on separate branch `a4/a4-c2-compiler-memo
 Latest observed exact-head Windows run: [49684641702](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49684641702), tested head `9d09b86faafca3a01ad50b110d581c004b2f654a`. The dedicated A4-C.2 compiler identity/signature test step completed successfully. The subsequent inherited A4 typed-native-import regression failed; later ABI planner and A4-B steps were skipped. The failure's underlying output has not been reliably extracted in this session, so its cause remains UNRESOLVED rather than guessed. The latest change addressed the compiler type-audit sidecar's pointer-versus-buffer optional fields; this change is on the exact C2 branch, and a further exact-head run is required.
 
 **Disposition:** A4-C.1 ACCEPT — descriptor/manifest contract only. A4-C.2 GENERATED / IN PROGRESS / NOT QUALIFIED. A4-C #224 remains DEFER / NOT ACCEPTED. PR #242 remains OPEN / DRAFT / UNMERGED. No C2 PR, merge, default-branch promotion, release, source pointer constructor, buffer allocation/indexing/dereference, native borrowing, or probe import/runtime is authorized by the present evidence. A4-C.3–C.6 and A4-D remain gated by predecessor acceptance.
+
+
+## 2026-12-16 — A4-C.4.1 generated
+
+- Accepted predecessor chain: C1 #241 ACCEPTED; C2 #243 ACCEPTED; C3 #244 ACCEPTED at source SHA `639e56e90f2744ff189c80cd5087a1ca821140d0`.
+- C4 parent issue #245 is now the sole next eligible A4-C implementation milestone; it remains NOT QUALIFIED.
+- Created child issue #248 for deterministic NativeBuffer frame-layout planning.
+- Created branch `a4/a4-c4-buffer-frame-layout-20261216` from the exact accepted C3 SHA. Candidate commit `99ca4aa21c28d7bbf92d5de3c3fe8ae78649c50d`.
+- Added planner module, positive/negative tests, exact-head Windows workflow and child contract document. Parent A4-C implementation contract now links the child.
+- Workflow run #49765323189 targets the exact candidate commit and was observed as QUEUED. No Windows result/artifact is inspected yet; no qualification is claimed.
+- C4.1 does not yet integrate the compiler frame allocator, emit descriptors/guard instructions or perform native borrowing. C5 #246 remains blocked on C4 acceptance; C6 #247 remains blocked on C1–C5; A4-C #224 remains DEFER; A4-D #225 remains blocked.
+

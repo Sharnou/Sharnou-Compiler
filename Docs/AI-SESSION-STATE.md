@@ -2924,3 +2924,32 @@ A4-C.2 implementation has now started on separate branch `a4/a4-c2-compiler-memo
 Latest observed exact-head Windows run: [49684641702](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49684641702), tested head `9d09b86faafca3a01ad50b110d581c004b2f654a`. The dedicated A4-C.2 compiler identity/signature test step completed successfully. The subsequent inherited A4 typed-native-import regression failed; later ABI planner and A4-B steps were skipped. The failure's underlying output has not been reliably extracted in this session, so its cause remains UNRESOLVED rather than guessed. The latest change addressed the compiler type-audit sidecar's pointer-versus-buffer optional fields; this change is on the exact C2 branch, and a further exact-head run is required.
 
 **Disposition:** A4-C.1 ACCEPT — descriptor/manifest contract only. A4-C.2 GENERATED / IN PROGRESS / NOT QUALIFIED. A4-C #224 remains DEFER / NOT ACCEPTED. PR #242 remains OPEN / DRAFT / UNMERGED. No C2 PR, merge, default-branch promotion, release, source pointer constructor, buffer allocation/indexing/dereference, native borrowing, or probe import/runtime is authorized by the present evidence. A4-C.3–C.6 and A4-D remain gated by predecessor acceptance.
+
+
+## 2026-12-16 — A4-C.3 qualification and A4-C.4.1 generation
+
+The A4-C parent state is reconciled with the current accepted issue records:
+
+- A4-C.1 #241: ACCEPTED — closed descriptor/manifest contract only.
+- A4-C.2 #243: ACCEPTED — compiler type identity/signature binding.
+- A4-C.3 #244: ACCEPTED — compiler-controlled pointer construction and lexical lifetime analysis. Exact qualified source head: 639e56e90f2744ff189c80cd5087a1ca821140d0. The issue's evidence record reports two successful exact-head Windows runs and completed artifact/raw-PE review.
+- A4-C.4 #245: NEXT / ELIGIBLE; NOT QUALIFIED.
+- A4-C.5 #246: BLOCKED on C4 acceptance.
+- A4-C.6 #247: BLOCKED on C1–C5 acceptance.
+- A4-C #224: DEFER / NOT ACCEPTED.
+- A4-D #225: BLOCKED pending aggregate A4-C acceptance.
+
+### Generated A4-C.4.1 candidate
+
+Child issue #248, “A4-C.4.1 — Deterministic NativeBuffer frame-layout planner,” was created under #245. Branch `a4/a4-c4-buffer-frame-layout-20261216` starts directly from the accepted C3 source head above. Candidate code/document commit: `99ca4aa21c28d7bbf92d5de3c3fe8ae78649c50d`.
+
+Generated files:
+- `Tools/SharnouNativeBufferLayout.psm1`: closed U8/I32 layout request validation, checked offset arithmetic, descriptor/payload/guard/padding planning and separate record recomputation.
+- `Tests/Test-A4C4BufferFrameLayout.ps1`: positive, boundary, policy/ownership, overflow and tamper-rejection fixtures.
+- `.github/workflows/a4-c4-buffer-frame-layout.yml`: Windows x64 exact-head workflow.
+- `Docs/A4-C.4.1-NativeBuffer-Frame-Layout-Planner.md`: contract and limitations.
+- Updated `Docs/A4-C-Native-Pointers-Buffers-Implementation-Contract.md` to identify the C4.1 child and its planner-only boundary.
+
+Workflow run `49765323189` was observed for exact source SHA `99ca4aa21c28d7bbf92d5de3c3fe8ae78649c50d`; its initial status was QUEUED. No Windows test result or artifact has yet been inspected in this record. The expected fixture matrix is 15 positive/contract assertions and 27 negative rejections, but these remain planned counts until a real run confirms them.
+
+**Current classification:** A4-C.4.1 GENERATED / WINDOWS EXECUTION PENDING / NOT QUALIFIED. It is planner-only and does not yet add NativeBuffer source syntax, change the real compiler frame allocator, emit descriptor/guard instructions, or execute buffer borrowing. C4 remains NOT QUALIFIED; C5/C6/aggregate/A4-D gates remain unchanged.
