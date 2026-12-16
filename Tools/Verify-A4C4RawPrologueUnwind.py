@@ -642,14 +642,15 @@ def self_test(path: str) -> list[dict]:
     reject("wrong_first_nonvolatile_push",
            lambda data: data.__setitem__(base, 0x53))
     # Change the final SUB RSP immediate but retain the exact .xdata allocation.
-    allocation_immediate_offset = base + allocation["start"] + (
-        3 if allocation.get("encoding") == "SUB_RSP_IMM8" else 3
-    )
-    if probe is not None:
-        allocation_immediate_offset = base + allocation["start"] + 3
-    reject("raw_stack_allocation_mismatch",
-           lambda data: struct.pack_into("<I", data, allocation_immediate_offset,
-                                          prologue["stack_allocation_bytes"] + 8))
+    allocation_immediate_offset = base + allocation["start"] + 3
+    if probe is not None or allocation.get("encoding") != "SUB_RSP_IMM8":
+        reject("raw_stack_allocation_mismatch",
+               lambda data: struct.pack_into("<I", data, allocation_immediate_offset,
+                                              prologue["stack_allocation_bytes"] + 8))
+    else:
+        reject("raw_stack_allocation_mismatch",
+               lambda data: data.__setitem__(allocation_immediate_offset,
+                                              (prologue["stack_allocation_bytes"] + 8) & 0xFF))
     if frame is not None:
         frame_disp_offset = base + frame["start"] + (4 if frame["encoding"] == "LEA_RBP_RSP_DISP32" else 4)
         if frame["encoding"] == "LEA_RBP_RSP_DISP32":
@@ -738,7 +739,7 @@ def sidecar_co_mutation_test(image_path: str, unwind_sidecar: str, linkmap_sidec
     need(forged["raw_report_unchanged"],
          "co-mutated sidecars changed the raw-PE-derived prologue result")
     return {
-        "status": "PASS_RAW_PE_AUTHORITY_OVER_C0MUTATED_SIDECARS",
+        "status": "PASS_RAW_PE_AUTHORITY_OVER_CO_MUTATED_SIDECARS",
         "raw_report_unchanged": True,
         "forged_unwind_sidecar_sha256": forged["unwind_sidecar_sha256"],
         "forged_linkmap_sha256": forged["linkmap_sidecar_sha256"],
