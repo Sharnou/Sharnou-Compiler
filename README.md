@@ -227,3 +227,18 @@ The NC.3B branch reran the complete NC.3A contract suite on the exact candidate 
 ### NC.3B final candidate cross-gate
 
 On exact candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and 124-input exact-head evidence binding. Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1. The NC.3B CPUID decision remains NO-GO due to RBX preservation, unwind and wire-ABI blockers.
+
+
+## A4-C.4 — NativeBuffer local object model
+
+- [A4-C implementation contract](Docs/A4-C-Native-Pointers-Buffers-Implementation-Contract.md)
+- [C4.1 deterministic NativeBuffer frame-layout planner](Docs/A4-C.4.1-NativeBuffer-Frame-Layout-Planner.md)
+- [C4.2 NativeBuffer local object model](Docs/A4-C.4.2-NativeBuffer-Local-Object-Model.md)
+- [C4.2 local object schema](Schemas/Native/NativeBufferLocalObject.v1.schema.json)
+- [C4.2 test runner](Tests/Test-A4C4NativeBufferObjectModel.ps1)
+- [C4.2 exact-head Windows workflow](.github/workflows/a4-c4-native-buffer-object-model.yml)
+
+The C4.2 test runner verifies the closed C1 descriptor variants, fixed-capacity object metadata, identity-to-layout binding, lexical/function ownership, and adversarial object-record mutations. It does not execute buffer memory operations or qualify live frame/unwind integration. Run it from the repository root in 64-bit Windows PowerShell:
+
+    .\\Tests\\Test-A4C4NativeBufferObjectModel.ps1
+

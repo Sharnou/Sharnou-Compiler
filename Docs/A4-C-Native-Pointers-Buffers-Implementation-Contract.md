@@ -56,3 +56,12 @@ Tracking issue: #248. The first C4 child builds a fail-closed planner and indepe
 - Docs/A4-C.4.1-NativeBuffer-Frame-Layout-Planner.md
 
 C4.1 is deliberately planner-only. It does not enable NativeBuffer source declarations, change the actual compiler frame allocator, emit descriptors/guards, expose pointer arithmetic or dereference, register native imports, or execute borrowing. The next C4 implementation must integrate the validated layout into real function frame plans and emitted machine code while preserving existing stack-probe and unwind evidence.
+
+
+## A4-C.4.2 — compiler-owned NativeBuffer local object model
+
+Tracking issue: #249. The C4.2 child adds `Tools/SharnouNativeBufferObjectModel.psm1` and the closed schema `Schemas/Native/NativeBufferLocalObject.v1.schema.json`. It consumes C1/C2 canonical identity variants and the C4.1 layout output; it binds symbol/function/scope, descriptor fields, actual capacity/count, guard offsets, provenance and lifetime. Stage0 imports the object-model subsystem, while the pointer-expression predicate continues to exclude NativeBuffer.
+
+The C1 manifest currently contains exactly three buffer descriptor variants: U8/read_only, U8/write_only and I32/read_write. The 16-byte capacity values in those manifest records are descriptor-template examples. Each concrete local instance's capacity is independently taken from the C4.1 planner and validated in the closed 1–4096 byte range. Both template and concrete capacity are retained separately in the object record.
+
+C4.2 is object-model only. It does not add local source declaration syntax, allocate payload/guards in the live compiler frame, emit descriptor/guard instructions, modify unwind metadata, or enable memory access or native borrowing. Actual frame/unwind and guard lifecycle work remains later C4 work.

@@ -21,6 +21,9 @@ Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
 $script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeTypeIdentity.psm1'))
 if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
 Import-Module -Name $script:NativeTypeIdentityModulePath -Force -ErrorAction Stop
+$script:NativeBufferObjectModelModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferObjectModel.psm1'))
+if (-not (Test-Path -LiteralPath $script:NativeBufferObjectModelModulePath -PathType Leaf)) { throw 'Required Sharnou NativeBuffer local-object model module is missing.' }
+Import-Module -Name $script:NativeBufferObjectModelModulePath -Force -ErrorAction Stop
 $script:NativeTypeRegistry = $null
 $script:NextLexicalScopeId = 1
 $script:ScopeStack = [System.Collections.Generic.List[int]]::new()

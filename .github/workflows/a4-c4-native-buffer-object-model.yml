@@ -1,0 +1,163 @@
+name: A4-C.4.2 compiler-owned NativeBuffer local object model
+
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-native-buffer-object-model-20261216'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouNativeBufferLayout.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Schemas/Native/NativeBufferLocalObject.v1.schema.json'
+      - 'Tests/Test-A4C4NativeBufferObjectModel.ps1'
+      - 'Tests/Test-A4C4BufferFrameLayout.ps1'
+      - 'Tests/Test-A4C2CompilerMemoryTypes.ps1'
+      - 'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1'
+      - 'Tests/A4C2/**'
+      - 'Tests/A4C3/**'
+      - 'Tools/**'
+      - 'Stage0/**'
+      - 'Manifests/**'
+      - 'Schemas/Native/**'
+      - 'Tests/**'
+      - '.github/workflows/a4-c4-native-buffer-object-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-c4-native-buffer-object-model-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Verify exact candidate and Windows x64 host
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual" }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem) { throw 'A4-C.4.2 requires 64-bit Windows.' }
+          "Candidate SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Environment]::Version)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse exact-head compiler, modules, schemas and test sources
+        shell: pwsh
+        run: |
+          $paths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $details = ($errors | ForEach-Object { "${path}($($_.Extent.StartLineNumber),$($_.Extent.StartColumnNumber)): $($_.Message)" }) -join [Environment]::NewLine
+              throw ('PowerShell syntax validation failed: ' + $details)
+            }
+            Write-Host "PASS: syntax $path"
+          }
+          $schema = Get-Content -LiteralPath '.\Schemas\Native\NativeBufferLocalObject.v1.schema.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($schema.additionalProperties -ne $false -or $schema.required.Count -ne 49 -or $schema.oneOf.Count -ne 3) { throw 'NativeBuffer local-object schema is not the exact closed 49-field / 3-variant contract.' }
+          Write-Host 'PASS: strict versioned NativeBuffer local-object schema'
+
+      - name: A4-C.4.2 compiler-owned local object model and adversarial fixtures
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4NativeBufferObjectModel.ps1
+          if (-not $?) { throw 'A4-C.4.2 NativeBuffer local-object model tests failed.' }
+
+      - name: A4-C.4.1 deterministic planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4BufferFrameLayout.ps1
+          if (-not $?) { throw 'A4-C.4.1 layout planner regression failed.' }
+
+      - name: A4-C.2 compiler type identity and closed signature regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C2CompilerMemoryTypes.ps1
+          if (-not $?) { throw 'A4-C.2 type identity regression failed.' }
+
+      - name: A4-C.3 pointer construction and lexical lifetime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C3PointerConstructionAndLifetimes.ps1
+          if (-not $?) { throw 'A4-C.3 pointer/lifetime regression failed.' }
+
+      - name: A4 typed native-import regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 typed native-import regression failed.' }
+
+      - name: Win64 ABI planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Win64 ABI planner regression failed.' }
+
+      - name: A4-B planner boundary regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner boundary regression failed.' }
+
+      - name: A4-B emitted native-call runtime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime regression failed.' }
+
+      - name: Upload exact-head inputs, records, regression outputs and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4c4-native-buffer-object-model-${{ github.sha }}
+          path: |
+            Build/A4C4-NativeBufferObjectModel/
+            Build/A4C4-BufferLayout/
+            Build/A4C2-CompilerMemoryTypes/
+            Build/A4C3-PointerConstruction/
+            Build/A4-TypedNativeImports/
+            Build/A4B-EmittedCallRuntime/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Record the C4.2 qualification boundary
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '## A4-C.4.2 candidate evidence'
+            ''
+            "Source SHA: $env:EXPECTED_SOURCE_SHA"
+            'This candidate tests the compiler-owned NativeBuffer local-object model, C1 descriptor binding, C4.1 layout linkage and adversarial record verification.'
+            'It does not reserve payload/guard storage in the live frame allocator, change UNWIND_INFO/.pdata/.xdata, emit descriptor or guard instructions, perform native borrowing, or expose indexing/dereference.'
+            'A green workflow is candidate evidence only. Independent artifact download, member hash recomputation, object/layout reconstruction and exact-head review remain mandatory.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
