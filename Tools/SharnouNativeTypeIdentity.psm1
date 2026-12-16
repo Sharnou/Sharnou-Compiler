@@ -58,7 +58,7 @@ function New-SharnouNativeTypeIdentity {
         Name=$Name; CanonicalType=$CanonicalType; Kind=$Kind; AbiClass=$AbiClass
         WidthBits=$WidthBits; Signed=$Signed; Extension=$Extension; Supported=$true
         PassByValue=$PassByValue; LocalOnly=$LocalOnly
-        IsOsHandle=($Kind -ceq 'Handle'); MemoryDescriptor=$MemoryDescriptor
+        IsOsHandle=($Kind -ceq 'Handle'); MemoryDescriptor=$MemoryDescriptor; MemoryDescriptorVariants=@($MemoryDescriptor); PermittedAccessModes=@()
     }
 }
 
@@ -198,11 +198,24 @@ function Read-SharnouNativeTypeIdentityRegistry {
         $typeName = [string]$descriptor.CanonicalType
         if ($descriptor.Kind -ceq 'NativePointer') {
             $identity = New-SharnouNativeTypeIdentity -Name $typeName -CanonicalType $typeName -Kind 'NativePointer' -AbiClass 'Pointer' -WidthBits 64 -Signed $false -Extension 'None' -MemoryDescriptor $descriptor
+            if ($identities.ContainsKey($typeName)) { throw "Duplicate Sharnou native pointer identity '$typeName'." }
+            $identities.Add($typeName,$identity)
         } else {
-            $identity = New-SharnouNativeTypeIdentity -Name $typeName -CanonicalType $typeName -Kind 'NativeBuffer' -AbiClass 'Aggregate' -WidthBits 128 -Signed $false -Extension 'Rejected' -PassByValue $false -LocalOnly $true -MemoryDescriptor $descriptor
+            # Multiple manifest descriptors may be policy variants of the same
+            # canonical local-only buffer type (for example read-only and write-only).
+            if ($identities.ContainsKey($typeName)) {
+                $existing = $identities[$typeName]
+                if ($existing.Kind -cne 'NativeBuffer' -or $existing.PassByValue -or -not $existing.LocalOnly) {
+                    throw "Conflicting Sharnou native type identity '$typeName'."
+                }
+                $existing.MemoryDescriptorVariants = @($existing.MemoryDescriptorVariants) + @($descriptor)
+                $existing.PermittedAccessModes = @($existing.MemoryDescriptorVariants | ForEach-Object { [string]$_.Access } | Sort-Object -Unique)
+            } else {
+                $identity = New-SharnouNativeTypeIdentity -Name $typeName -CanonicalType $typeName -Kind 'NativeBuffer' -AbiClass 'Aggregate' -WidthBits 128 -Signed $false -Extension 'Rejected' -PassByValue $false -LocalOnly $true -MemoryDescriptor $descriptor
+                $identity.PermittedAccessModes = @([string]$descriptor.Access)
+                $identities.Add($typeName,$identity)
+            }
         }
-        if ($identities.ContainsKey($typeName)) { throw "Duplicate Sharnou native type identity '$typeName'." }
-        $identities.Add($typeName,$identity)
     }
 
     $signatureRaw = [IO.File]::ReadAllText($signatureManifestPath,[Text.UTF8Encoding]::new($false,$true))
