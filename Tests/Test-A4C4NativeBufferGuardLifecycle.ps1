@@ -175,6 +175,25 @@ try{
 }catch{$guardRejected=$true;$guardRejectMessage=[string]$_.Exception.Message}
 Assert-C44 ($guardRejected -and $guardRejectMessage.Contains('Guard constants differ from immutable v1 pattern')) 'independent verifier rejects forged guard-profile constants after digest linkage is reconciled'
 
+
+$forgedOffsetPath=Join-Path $build 'forged-guard-offset-sidecar.json'
+$forgedOffsetBufferPath=Join-Path $build 'forged-guard-offset-buffer-sidecar.json'
+$forgedOffset=Get-Content -LiteralPath ($positiveBuild.Exe+'.native-buffer-guards.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if(@($forgedOffset.functions).Count -lt 1 -or @($forgedOffset.functions[0].local_objects).Count -lt 1){throw 'Positive fixture has no guard object for offset mutation.'}
+$originalPayloadOffset=[int]$forgedOffset.functions[0].local_objects[0].payload_offset
+$forgedOffset.functions[0].local_objects[0].payload_offset=$originalPayloadOffset+8
+[IO.File]::WriteAllText($forgedOffsetPath,($forgedOffset|ConvertTo-Json -Depth 40),$utf8)
+$forgedOffsetBuffer=Get-Content -LiteralPath ($positiveBuild.Exe+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
+$forgedOffsetBuffer.guard_lifecycle_sidecar_sha256=(Get-FileHash -LiteralPath $forgedOffsetPath -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText($forgedOffsetBufferPath,($forgedOffsetBuffer|ConvertTo-Json -Depth 40),$utf8)
+$offsetRejected=$false;$offsetRejectMessage=''
+try{
+    & $guardVerifier -ImagePath $positiveBuild.Exe -GuardSidecarPath $forgedOffsetPath -BufferSidecarPath $forgedOffsetBufferPath -LedgerPath ($positiveBuild.Exe+'.nc3b3a.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
+}catch{$offsetRejected=$true;$offsetRejectMessage=[string]$_.Exception.Message}
+$script:Raw.Add("FORGED OFFSET REJECTION: $offsetRejectMessage")
+Assert-C44 ($offsetRejected -and $offsetRejectMessage.Contains('Guard sidecar frame offset mismatch')) 'independent verifier rejects a forged payload frame offset after sidecar digest linkage is reconciled'
+
+
 $rawLogPath=Join-Path $build 'native-buffer-guard-lifecycle-raw.log'
 [IO.File]::WriteAllLines($rawLogPath,$script:Raw.ToArray(),$utf8)
 $evidence=[pscustomobject][ordered]@{
