@@ -702,11 +702,17 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
                     decoded_actual: dict) -> list[dict]:
     results = []
 
-    def expect_reject(name: str, action) -> None:
+    def expect_reject(name: str, action, expected_reason: str | None = None) -> None:
         try:
             action()
         except R13Error as error:
-            results.append({"name": name, "rejected": True, "diagnostic": str(error)})
+            diagnostic = str(error)
+            if expected_reason is not None:
+                need(
+                    expected_reason in diagnostic,
+                    f"{name} rejected for the wrong reason: expected {expected_reason!r}; got {diagnostic!r}",
+                )
+            results.append({"name": name, "rejected": True, "diagnostic": diagnostic})
             return
         raise R13Error("adversarial mutation was accepted: " + name)
 
@@ -732,6 +738,12 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
         prolog if args.expected_frame >= PAGE_SIZE
         else build_probe_prologue(0x1008, expected_registers)
     )
+    # Probe-path mutations must be decoded against the frame actually emitted
+    # for this fixture. Only the below-threshold 0x0FF8 fixture uses the
+    # synthetic 0x1008 control stream because it has no probe prologue.
+    mutation_expected_frame = (
+        args.expected_frame if args.expected_frame >= PAGE_SIZE else 0x1008
+    )
 
     # 2. Omitted page touch.
     def omitted_touch():
@@ -739,8 +751,11 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
         need(index >= 0, "synthetic probe fixture has no test touch to mutate")
         mutated = bytearray(control)
         mutated[index:index + 2] = b"\x90\x90"
-        decode_prologue(bytes(mutated), 0x1008, expected_registers)
-    expect_reject("omitted_page_touch", omitted_touch)
+        decode_prologue(bytes(mutated), mutation_expected_frame, expected_registers)
+    expect_reject(
+        "omitted_page_touch", omitted_touch,
+        "probe loop is missing TEST DWORD PTR [RAX],EAX page touch",
+    )
 
     # 3. Wrong branch condition/target.
     def wrong_branch():
@@ -748,8 +763,11 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
         need(index >= 0, "synthetic probe fixture has no JBE to mutate")
         mutated = bytearray(control)
         mutated[index + 1] = 0x85  # JNE is not the required unsigned <= boundary.
-        decode_prologue(bytes(mutated), 0x1008, expected_registers)
-    expect_reject("wrong_branch_condition", wrong_branch)
+        decode_prologue(bytes(mutated), mutation_expected_frame, expected_registers)
+    expect_reject(
+        "wrong_branch_condition", wrong_branch,
+        "probe loop must use JBE to reach the final-page touch",
+    )
 
     # 4. Incorrect loop bound.
     def wrong_loop_bound():
@@ -757,8 +775,11 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
         need(index >= 0, "synthetic probe fixture has no page decrement")
         mutated = bytearray(control)
         mutated[index + 2:index + 6] = struct.pack("<I", 0x2000)
-        decode_prologue(bytes(mutated), 0x1008, expected_registers)
-    expect_reject("incorrect_loop_bound", wrong_loop_bound)
+        decode_prologue(bytes(mutated), mutation_expected_frame, expected_registers)
+    expect_reject(
+        "incorrect_loop_bound", wrong_loop_bound,
+        "probe loop must decode SUB RAX,0x1000",
+    )
 
     # 5. Stale/undersized AST scratch plan.
     def undersized_scratch():

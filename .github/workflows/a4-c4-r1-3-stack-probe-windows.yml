@@ -133,11 +133,40 @@ jobs:
             }
 
             $process = Start-Process -FilePath $exe -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
-            if ($process.ExitCode -ne 0) { throw "$name.exe exited with code $($process.ExitCode)." }
-            $actualStdout = (Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8).Trim()
-            if ($actualStdout -cne [string]$item.expected_stdout) { throw "$name.exe stdout mismatch: expected '$($item.expected_stdout)', got '$actualStdout'." }
 
-            Write-Host ("PASS {0}: frame={1}; pushes={2}; stdout={3}" -f $name, $item.expected_frame, $item.expected_extra_push_count, $actualStdout)
+            # Preserve empty capture streams as real zero-byte files so both
+            # stream hashes are always defined and reproducible.
+            if (-not (Test-Path -LiteralPath $stdoutPath -PathType Leaf)) {
+              [IO.File]::WriteAllBytes($stdoutPath, [byte[]]@())
+            }
+            if (-not (Test-Path -LiteralPath $stderrPath -PathType Leaf)) {
+              [IO.File]::WriteAllBytes($stderrPath, [byte[]]@())
+            }
+
+            $actualStdout = (Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8).Trim()
+            $expectedStdout = [string]$item.expected_stdout
+            $runtimeRecord = [ordered]@{
+              schema = 'sharnou.a4c4.r1.3.fixture-runtime.v1'
+              candidate_sha = $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()
+              exe_name = [IO.Path]::GetFileName($exe)
+              exe_sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              exit_code = [int]$process.ExitCode
+              expected_stdout = $expectedStdout
+              actual_stdout = $actualStdout
+              stdout_sha256 = (Get-FileHash -LiteralPath $stdoutPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              stderr_sha256 = (Get-FileHash -LiteralPath $stderrPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+            $runtimePath = Join-Path $root ($name + '.runtime.json')
+            [IO.File]::WriteAllText(
+              $runtimePath,
+              (ConvertTo-Json -InputObject $runtimeRecord -Depth 20),
+              [Text.UTF8Encoding]::new($false)
+            )
+
+            if ($process.ExitCode -ne 0) { throw "$name.exe exited with code $($process.ExitCode); runtime record preserved at $runtimePath." }
+            if ($actualStdout -cne $expectedStdout) { throw "$name.exe stdout mismatch: expected '$expectedStdout', got '$actualStdout'; runtime record preserved at $runtimePath." }
+
+            Write-Host ("PASS {0}: frame={1}; pushes={2}; exit={3}; stdout={4}" -f $name, $item.expected_frame, $item.expected_extra_push_count, $process.ExitCode, $actualStdout)
           }
 
       - name: Verify the over-1-MiB source is rejected before PE emission
@@ -280,3 +309,4 @@ jobs:
           path: artifacts/a4-c4-r1-3/
           if-no-files-found: warn
           compression-level: 6
+          include-hidden-files: true
