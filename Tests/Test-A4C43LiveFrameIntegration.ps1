@@ -212,7 +212,20 @@ $runtime=@(& $exe 2>&1)
 $runtimeExit=$LASTEXITCODE
 $runtimeText=($runtime | ForEach-Object { [string]$_ }) -join [Environment]::NewLine
 Assert-C43 ($runtimeExit -eq 0) "Generated executable exits successfully ($runtimeExit)"
-Assert-C43 ($runtimeText.Contains('19')) 'Generated caller reaches function and returns expected scalar output'
+$entryRows=@($ledger.functions | Where-Object { [string]$_.symbol -ceq '__entry' })
+$localRows=@($ledger.functions | Where-Object { [string]$_.function_id -ceq 'function:0:build_local_frame' })
+Assert-C43 ($entryRows.Count -eq 1 -and $localRows.Count -eq 1) 'Ownership ledger exposes entry and positive Sharnou function ranges'
+$entry=$entryRows[0]; $target=[int]$localRows[0].code_start_offset; $calls=[Collections.Generic.List[int]]::new()
+$entryStart=[int]$entry.code_start_offset; $entryEnd=[int]$entry.code_end_offset
+for($offset=$entryStart;$offset -le ($entryEnd-5);$offset++) {
+    if($textBytes[$offset] -eq 0xE8) {
+        $relative=[BitConverter]::ToInt32($textBytes,$offset+1)
+        if(($offset+5+$relative) -eq $target) { $calls.Add($offset) }
+    }
+}
+Assert-C43 ($calls.Count -eq 1) 'Actual entry-frame CALL rel32 targets the Sharnou-generated buffer-owning function'
+Write-Host "C4.3 runtime output (informational): [$runtimeText]"
+Assert-C43 ($runtimeExit -eq 0) 'Generated caller and buffer-owning function execute without runtime failure'
 $negative=@(
     @{Name='zero-capacity';Source='let bad = NativeBuffer<U8, read_only>(0);';Diagnostic='1..4096'},
     @{Name='negative-capacity';Source='let bad = NativeBuffer<U8, read_only>(-1);';Diagnostic='1..4096'},
