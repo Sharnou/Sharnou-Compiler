@@ -95,10 +95,10 @@ Assert-C2 ($writePlan.Arguments[1].WidthBits -eq 64 -and $writePlan.Arguments[1]
 $fiveParameters = [System.Collections.Generic.List[object]]::new()
 for ($i=0; $i -lt 5; $i++) {
     if ($i -eq 4) { $d = $pointerI32; $type = 'NativePointer<I32>' }
-    else { $d = Get-SharnouWin64TypeDescriptor -TypeName 'U64'; $type = 'U64' }
+    else { $d = Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor -TypeName 'U64'; $type = 'U64' }
     $fiveParameters.Add([pscustomobject]@{Ordinal=$i;Name="arg$i";Type=$type;CanonicalType=$d.CanonicalType;TypeDescriptor=$d;AbiClass=$d.AbiClass;WidthBits=$d.WidthBits;Signed=$d.Signed})
 }
-$syntheticFive = [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=$fiveParameters.ToArray();ParameterCount=5;ReturnCanonicalType='U32';ReturnDescriptor=(Get-SharnouWin64TypeDescriptor -TypeName 'U32')}
+$syntheticFive = [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=$fiveParameters.ToArray();ParameterCount=5;ReturnCanonicalType='U32';ReturnDescriptor=(Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor -TypeName 'U32')}
 $fivePlan = Get-SharnouNativeTypeIdentityWin64CallPlan -Signature $syntheticFive -ArgumentCount 5
 Assert-C2 ($fivePlan.Arguments[4].Location -ceq 'Stack' -and $fivePlan.Arguments[4].StackOffset -eq 0x20 -and $fivePlan.Arguments[4].WidthBits -eq 64 -and $fivePlan.Arguments[4].AbiClass -ceq 'Pointer') 'Fifth NativePointer argument retains 64-bit stack classification at RSP+0x20'
 
