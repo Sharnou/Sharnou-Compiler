@@ -31,9 +31,11 @@ function Remove-OutputSet([string]$Exe){
 }
 function Invoke-Compile([string]$Name,[string]$Source,[bool]$EnableHook=$false){
     $exe=Join-Path $build ($Name+'.exe');Remove-OutputSet $exe
-    $compilerArgs=@('-Source',$Source,'-Output',$exe)
-    if($EnableHook){$compilerArgs+= '-EnableNativeBufferGuardTestIntrinsics'}
-    $out=@(& $compiler @compilerArgs 2>&1)
+    if($EnableHook){
+        $out=@(& $compiler -Source $Source -Output $exe -EnableNativeBufferGuardTestIntrinsics 2>&1)
+    } else {
+        $out=@(& $compiler -Source $Source -Output $exe 2>&1)
+    }
     $script:Raw.Add("COMPILER $Name (hook=$EnableHook):")
     foreach($line in $out){$script:Raw.Add([string]$line)}
     return [pscustomobject]@{Exe=$exe;Output=$out;Exists=(Test-Path -LiteralPath $exe -PathType Leaf)}
@@ -54,9 +56,12 @@ function Invoke-IndependentVerifiers([string]$Exe,[bool]$HookEnabled,[int]$Expec
 }
 function Reject-Source([string]$Name,[string]$Text,[string]$Expected,[bool]$EnableHook=$false){
     $source=Write-Source $Name $Text;$exe=Join-Path $build ($Name+'.exe');Remove-OutputSet $exe
-    $compilerArgs=@('-Source',$source,'-Output',$exe);if($EnableHook){$compilerArgs+='-EnableNativeBufferGuardTestIntrinsics'}
     $caught=$null
-    try{$out=@(& $compiler @compilerArgs 2>&1);foreach($line in $out){$script:Raw.Add("$Name : $line")}}
+    try{
+        if($EnableHook){$out=@(& $compiler -Source $source -Output $exe -EnableNativeBufferGuardTestIntrinsics 2>&1)}
+        else{$out=@(& $compiler -Source $source -Output $exe 2>&1)}
+        foreach($line in $out){$script:Raw.Add("$Name : $line")}
+    }
     catch{$caught=[string]$_.Exception.Message;$script:Raw.Add("$Name : $caught")}
     if($null -eq $caught){throw "Expected C4.4 rejection but compiler accepted $Name"}
     if($caught.IndexOf($Expected,[StringComparison]::OrdinalIgnoreCase) -lt 0){throw "Wrong diagnostic for $Name. Expected '$Expected'; actual '$caught'"}
