@@ -3,13 +3,13 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
+**Current focus:** Compiler A4-C.4 residuals: #261 R1.2 AST-derived scratch planning and #263 R2.1 independent raw PE unwind decoding are the two independently eligible next workstreams. Engine #175 remains the wider compatibility audit; #89, #76 and #176 remain gated.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 
 > **Source-strategy decision — 2026-12-04:** The user directed that Intel and AMD must not be contacted for permission. The previously planned E.3.6.3-A official vendor-manual provenance/request path and all Intel/AMD request drafts are superseded for execution; drafts are archived and marked DO NOT SEND. Follow [E.3.6.5.6 — AMD / ROCm GitHub No-Contact Source Pivot](H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md) and the [E.3.6.5 authority milestone tracker](H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md). Work may proceed on individually license-verified GitHub implementation sources, CPUID/processor profiles, licensed decoder differential testing, and a separately namespaced AMDGPU/GFX branch. These sources do **not** automatically establish normative x86/AMD64 architecture truth. Do not call an implementation-differential dataset a normative corpus, do not freeze E.3.6.7 from implementation consensus, and do not authorize existing Decoder A/B under the normative milestone contract. E.3.6.7 remains 0 / NOT_FROZEN; the full Reverse Engineering system remains INCOMPLETE.
 
-This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
+This is the master roadmap/map for the accepted Sharnou direction. Live milestone status as of 2026-12-16 is recorded in the current-status supplement below; older historical entries are preserved. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
 
 ## 1. Product objective
 
@@ -1448,3 +1448,15 @@ The next eligible C4 child is #252, guard initialization, lexical verification a
 The candidate introduces versioned 16-byte leading/trailing guard values, initializes them after exact descriptor materialization, checks them on supported lexical exits and generic runtime-failure fallbacks, and routes mismatches to separate process exit codes. A compile-time-only corruption option selects one local guard by stable compiler symbol. The independent verifier inspects exact text bytes, branch targets, ExitProcess IAT slot, lexical event coverage and the no-payload-access boundary.
 
 #252 is still OPEN / NOT QUALIFIED pending exact-head Windows execution and artifact inspection. The full parent C4 #245 remains OPEN / NOT QUALIFIED; C5 #246 is blocked on full C4; C6 #247 is blocked on C1–C5; aggregate A4-C #224 remains DEFER; A4-D #225 remains BLOCKED.
+
+
+## Live compiler / Engine milestone status — 2026-12-16
+
+- A4-C.4 child #252 (guard lifecycle) is ACCEPTED for its bounded scope. Parent #245 is still DEFERRED.
+- A4-C.4.3-R1.1 child #260 (closed scratch inventory) is ACCEPTED. The inventory's maximum raw extent is 4100 bytes (0x1004), aligned to 4112 bytes (0x1010). Earlier duplicate ticket #255 is closed as duplicate.
+- R1.2 #261 (AST-derived per-function scratch planner) is implementation-eligible, not started and not qualified. R1.3 #262 remains blocked on it.
+- R2.1 #263 (independent raw PE/.pdata/.xdata decoder) is a separate parallel-eligible verification task. R2.2 #264 remains blocked on it.
+- Parents #250 and #253 remain DEFERRED until all children and compatible-lineage aggregate replay pass; cumulative C4 integration #254 remains blocked. A4-C #224 remains unaccepted and A4-D #225 remains blocked.
+- Engine #175 is still required for the full exact-pin compiler capability audit. Engine #89 requires actual Sharnou-generated geometry drawing; #76 requires the actual final product build and three-way import/runtime/package dependency closure; #176 consumes the final renderer and binary evidence. No solid-clear or source-only result substitutes.
+
+This status supplement does not select or accept a successor from plans alone. Every child must pass its own exact-head Windows tests and independent output/artifact inspection before its disposition changes.
