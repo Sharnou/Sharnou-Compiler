@@ -283,26 +283,26 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
         probe_off = text_section["raw_pointer"] + code_start + int(probe["instruction_start"])
         probe_bytes = raw[probe_off:probe_off+int(probe["instruction_end"])-int(probe["instruction_start"])]
         expected_probe = (
-            b"\\x49\\x89\\xE2" +
-            b"\\x49\\x81\\xEA" + struct.pack("<I",int(frame["sub_allocation_bytes"])) +
-            b"\\x48\\x89\\xE0" + b"\\x48\\x2D\\x00\\x10\\x00\\x00" +
-            b"\\x4C\\x39\\xD0" + b"\\x0F\\x86\\x07\\x00\\x00\\x00" +
-            b"\\x85\\x00" + b"\\xE9\\xEA\\xFF\\xFF\\xFF" +
-            b"\\x4C\\x89\\xD0" + b"\\x85\\x00"
+            b"\x49\x89\xE2" +
+            b"\x49\x81\xEA" + struct.pack("<I",int(frame["sub_allocation_bytes"])) +
+            b"\x48\x89\xE0" + b"\x48\x2D\x00\x10\x00\x00" +
+            b"\x4C\x39\xD0" + b"\x0F\x86\x07\x00\x00\x00" +
+            b"\x85\x00" + b"\xE9\xEA\xFF\xFF\xFF" +
+            b"\x4C\x89\xD0" + b"\x85\x00"
         )
         check(probe_bytes == expected_probe, f"{fid}: emitted page-by-page stack-probe machine code differs from independent construction")
         alloc_op = alloc_ops[0]
         alloc_off = text_section["raw_pointer"] + code_start + int(alloc_op["instruction_start"])
         alloc_bytes = raw[alloc_off:alloc_off+int(alloc_op["instruction_end"])-int(alloc_op["instruction_start"])]
-        check(alloc_bytes == b"\\x48\\x81\\xEC" + struct.pack("<I",int(frame["sub_allocation_bytes"])), f"{fid}: actual SUB RSP immediate does not match frame size")
+        check(alloc_bytes == b"\x48\x81\xEC" + struct.pack("<I",int(frame["sub_allocation_bytes"])), f"{fid}: actual SUB RSP immediate does not match frame size")
         frame_op = frame_ops[0]
         frame_off = text_section["raw_pointer"] + code_start + int(frame_op["instruction_start"])
         frame_bytes = raw[frame_off:frame_off+int(frame_op["instruction_end"])-int(frame_op["instruction_start"])]
-        check(frame_bytes == b"\\x48\\x8D\\xAC\\x24\\xF0\\x00\\x00\\x00", f"{fid}: RBP setup is not the expected Win64 frame anchor")
+        check(frame_bytes == b"\x48\x8D\xAC\x24\xF0\x00\x00\x00", f"{fid}: RBP setup is not the expected Win64 frame anchor")
         check(len(push_ops) == 1 and push_ops[0]["register"] == "RBP", f"{fid}: unexpected nonvolatile prologue pushes in bounded fixture")
         push_op = push_ops[0]
         push_off = text_section["raw_pointer"] + code_start + int(push_op["instruction_start"])
-        check(raw[push_off:push_off+1] == b"\\x55", f"{fid}: expected PUSH RBP byte not present")
+        check(raw[push_off:push_off+1] == b"\x55", f"{fid}: expected PUSH RBP byte not present")
         alloc = next(x for x in allocations)
         for allocation, obj, init in zip(allocations, objects, inits):
             total_allocations += 1
@@ -332,7 +332,7 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
 
         # Independently inspect both normal and failure epilogues: LEA RSP,
         # [RBP + (SUB_RSP-0xF0)]; POP RBP; RET.
-        epilogue_bytes = b"\\x48\\x8D\\xA5" + struct.pack("<i",int(frame["sub_allocation_bytes"])-0xF0) + b"\\x5D\\xC3"
+        epilogue_bytes = b"\x48\x8D\xA5" + struct.pack("<i",int(frame["sub_allocation_bytes"])-0xF0) + b"\x5D\xC3"
         for start_key, end_key in (("normal_epilogue_start_offset","normal_epilogue_end_offset"),("failure_epilogue_start_offset","failure_epilogue_end_offset")):
             begin_global = int(lf[start_key]); end_global = int(lf[end_key])
             check(end_global-begin_global == len(epilogue_bytes), f"{fid}: {start_key} range length is not the canonical 9-byte epilogue")
