@@ -190,3 +190,7 @@ $evidencePath=Join-Path $build 'a4c4-native-buffer-guard-lifecycle-evidence.json
 [IO.File]::WriteAllText($evidencePath,($evidence|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
 Write-Host ("A4-C.4.4 result: {0} positive assertions + {1} negative rejections = {2}, 0 failures." -f $script:Positive.Count,$script:Negative.Count,$evidence.total_count)
 Write-Host "Evidence SHA-256: $((Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash.ToLowerInvariant())"
+# Expected child-process exit codes 196 and 197 were asserted above. Normalize the harness
+# process result so the Windows workflow reports test success rather than the last
+# intentionally failing guard-canary child process.
+$global:LASTEXITCODE = 0
