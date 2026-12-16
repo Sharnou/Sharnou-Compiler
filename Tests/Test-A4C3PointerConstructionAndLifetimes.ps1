@@ -127,8 +127,8 @@ $targetCallee=[UInt64]$text.Rva+[UInt64]$callee.code_start_offset;$prefix=[byte[
 Assert-C3 ($calls.Count-eq 2) 'Two synchronous pointer call sites emitted'
 foreach($at in $calls){$next=[Int64]$text.Rva+[Int64]$entry.code_start_offset+$at+12;$rel=I32 $entryCode ($at+8);Assert-C3 (($next+$rel)-eq [Int64]$targetCallee) 'Rel32 CALL target independently resolves to consume_i32 entry'}
 $calleeLen=[int]$callee.code_end_offset-[int]$callee.code_start_offset;$calleeCode=[byte[]]::new($calleeLen);[Array]::Copy($code,[int]$callee.code_start_offset,$calleeCode,0,$calleeLen)
-$home=[byte[]](@(0x48,0x89,0x8D)+[BitConverter]::GetBytes([int]-0x70))
-Assert-C3 (@(FindBytes $calleeCode $home).Count-eq 1) 'Borrowed pointer parameter is homed as a full-width qword at RBP-0x70'
+$pointerParamHomePattern=[byte[]](@(0x48,0x89,0x8D)+[BitConverter]::GetBytes([int]-0x70))
+Assert-C3 (@(FindBytes $calleeCode $pointerParamHomePattern).Count-eq 1) 'Borrowed pointer parameter is homed as a full-width qword at RBP-0x70'
 $aliasStore=[byte[]](@(0x48,0x89,0x85)+[BitConverter]::GetBytes([int]($symbols['pointer_alias'].Position-0xF0)))
 Assert-C3 (@(FindBytes $entryCode $aliasStore).Count-ge 1) 'Pointer alias uses full-width 64-bit frame storage'
 foreach($symbol in $symbols.Values){
