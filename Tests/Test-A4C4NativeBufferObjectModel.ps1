@@ -153,7 +153,7 @@ Assert-C42 (($objectPropertyNames -join '|') -ceq ($schemaPropertyNames -join '|
 Assert-C42 (($objects[0].descriptor_offset -lt $layout.frame_base_offset) -and ($objects[3].descriptor_offset -lt $layout.frame_base_offset)) 'Descriptor slots are distinct from payload/guard frame region'
 Assert-C42 (($objects | ForEach-Object { $_.descriptor_offset } | Sort-Object -Unique).Count -eq 4) 'Each local object has a unique descriptor slot'
 Assert-C42 (($objects | ForEach-Object { $_.source_symbol_id } | Sort-Object -Unique).Count -eq 4) 'Each local object has a unique source symbol identity'
-Assert-C42 (($objects | Where-Object { $_.canonical_type -like 'NativePointer*' -or $_.abi_class -ceq 'Pointer' }).Count -eq 0) 'No NativeBuffer local object is represented as a NativePointer'
+Assert-C42 (@($objects | Where-Object { $_.canonical_type -like 'NativePointer*' -or $_.abi_class -ceq 'Pointer' }).Count -eq 0) 'No NativeBuffer local object is represented as a NativePointer'
 Assert-C42 (@($objects[0].PSObject.Properties.Name | Where-Object { $_ -in @('pointer_value','native_address','absolute_address') }).Count -eq 0) 'Local object metadata contains offsets but no materialized native address'
 
 # The current C1 manifest admits exactly three concrete element/access variants.
