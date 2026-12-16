@@ -182,7 +182,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
     foreach ($required in @($abiPath,$memoryManifestPath,$signatureManifestPath)) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required native type input is missing: $required" }
     }
-    Import-Module -Name $abiPath -Force -ErrorAction Stop
+    Import-Module -Name $abiPath -ErrorAction Stop
 
     $memoryRaw = [IO.File]::ReadAllText($memoryManifestPath,[Text.UTF8Encoding]::new($false,$true))
     if ([string]::IsNullOrWhiteSpace($memoryRaw) -or $memoryRaw[0] -eq [char]0xFEFF) { throw 'Native memory manifest must be nonempty UTF-8 without BOM.' }
