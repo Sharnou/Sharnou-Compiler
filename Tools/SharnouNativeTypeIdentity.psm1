@@ -74,13 +74,6 @@ function Get-SharnouNativeTypeIdentity {
     return $Registry.Identities[[string]$TypeName]
 }
 
-function Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][string]$TypeName)
-    $resolver = Get-Command -Name 'Get-SharnouWin64TypeDescriptor' -ErrorAction Stop
-    return (& $resolver -TypeName $TypeName)
-}
-
 function Get-SharnouNativeTypeIdentityWin64CallPlan {
     [CmdletBinding()]
     param(
@@ -254,6 +247,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
         SharnouProbeReadU8Span = @{ Alias='native_memory_probe_read_u8_span'; Types=@('NativePointer<U8>','U64'); Descriptors=@('NativePointerU8ReadOnly',$null); Access=@('read_only',$null); Return='DWORD' }
         SharnouProbeWriteI32Span = @{ Alias='native_memory_probe_write_i32_span'; Types=@('NativePointer<I32>','U64'); Descriptors=@('NativePointerI32ReadWrite',$null); Access=@('read_write',$null); Return='DWORD' }
     }
+    $abiTypes = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
     $signatures = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
     $seenSymbols = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     $seenAliases = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -271,6 +265,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
                 Assert-SharnouNativeTypeKeys $parameter @('type','widthBits','signed') 'Native memory scalar length parameter'
                 if ([string]$parameter.type -cne 'U64' -or [int]$parameter.widthBits -ne 64 -or [bool]$parameter.signed) { throw 'Native memory span length must be unsigned U64.' }
                 $abi = Get-SharnouWin64TypeDescriptor -TypeName 'U64'
+                $abiTypes['U64'] = $abi
                 $sourceType = 'U64'
             } else {
                 Assert-SharnouNativeTypeKeys $parameter @('type','descriptor','access','nullable','borrow') 'Native memory pointer parameter'
@@ -291,6 +286,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
         }
         if (-not $seenSymbols.Add([string]$entry.symbol) -or -not $seenAliases.Add([string]$entry.alias)) { throw 'Native memory symbols and aliases must be unique.' }
         $returnDescriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$entry.returnType)
+        $abiTypes[[string]$entry.returnType] = $returnDescriptor
         if ($returnDescriptor.AbiClass -ne 'Integer' -or $returnDescriptor.WidthBits -ne 32) { throw "Native memory signature '$($entry.symbol)' must return 32-bit DWORD." }
         $signature = [pscustomobject][ordered]@{
             Version=1; Architecture='AMD64'; CallingConvention='MicrosoftX64'; IsVariadic=$false
@@ -307,7 +303,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
     }
 
     return [pscustomobject][ordered]@{
-        Identities=$identities; MemoryManifest=$memoryManifest; MemoryDescriptors=$nativeDescriptors.ToArray()
+        Identities=$identities; AbiTypes=$abiTypes; MemoryManifest=$memoryManifest; MemoryDescriptors=$nativeDescriptors.ToArray()
         SignatureManifest=$manifest; Signatures=$signatures
     }
 }
@@ -316,7 +312,6 @@ Export-ModuleMember -Function @(
     'Assert-SharnouNativeTypeKeys',
     'Get-SharnouNativeTypeIdentity',
     'Get-SharnouNativeTypeIdentityWin64CallPlan',
-    'Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor',
     'Read-SharnouNativeTypeIdentityRegistry',
     'Resolve-SharnouNativeMemorySignature',
     'Assert-SharnouNativeMemorySignatureArgumentTypes'
