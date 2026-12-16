@@ -88,7 +88,14 @@ jobs:
             $stdoutPath = Join-Path $root ($name + '.stdout.txt')
             $stderrPath = Join-Path $root ($name + '.stderr.txt')
 
-            foreach ($path in @($exe, $exe + '.nc3b3a.json', $exe + '.unwindinfo.bin', $exe + '.unwindinfo.json', $exe + '.unwind-linkmap.json', $exe + '.native-buffers.json', $exe + '.native-buffer-guards.json')) {
+            $ledgerPath = "$exe.nc3b3a.json"
+            $unwindBinary = "$exe.unwindinfo.bin"
+            $unwindManifest = "$exe.unwindinfo.json"
+            $unwindLinkMap = "$exe.unwind-linkmap.json"
+            $nativeBuffers = "$exe.native-buffers.json"
+            $nativeBufferGuards = "$exe.native-buffer-guards.json"
+            $stalePaths = @($exe, $ledgerPath, $unwindBinary, $unwindManifest, $unwindLinkMap, $nativeBuffers, $nativeBufferGuards)
+            foreach ($path in $stalePaths) {
               if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
             }
 
@@ -97,8 +104,8 @@ jobs:
             @($compileOutput) | Out-File -FilePath $compileLog -Encoding utf8
             if ($compileExit -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "$name compilation failed (exit=$compileExit)." }
 
-            $ledgerPath = $exe + '.nc3b3a.json'
-            foreach ($required in @($ledgerPath, $exe + '.unwindinfo.json', $exe + '.unwindinfo.bin', $exe + '.unwind-linkmap.json')) {
+            $requiredEvidence = @($ledgerPath, $unwindManifest, $unwindBinary, $unwindLinkMap)
+            foreach ($required in $requiredEvidence) {
               if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "$name is missing required compiler evidence: $required" }
             }
 
@@ -112,7 +119,7 @@ jobs:
             @($peOutput) | Out-File -FilePath (Join-Path $root ($name + '.raw-pe-verifier.log')) -Encoding utf8
             if ($peExit -ne 0) { throw "$name independent raw PE/.pdata/.xdata decoding failed (exit=$peExit)." }
 
-            $prologueOutput = & $python Tools/Verify-A4C4RawPrologueUnwind.py --image $exe --out $prologueReport --self-test --expected-source-sha $env:EXPECTED_SOURCE_SHA --unwind-sidecar ($exe + '.unwindinfo.json') --linkmap-sidecar ($exe + '.unwind-linkmap.json') 2>&1
+            $prologueOutput = & $python Tools/Verify-A4C4RawPrologueUnwind.py --image $exe --out $prologueReport --self-test --expected-source-sha $env:EXPECTED_SOURCE_SHA --unwind-sidecar $unwindManifest --linkmap-sidecar $unwindLinkMap 2>&1
             $prologueExit = $LASTEXITCODE
             @($prologueOutput) | Out-File -FilePath (Join-Path $root ($name + '.raw-prologue-verifier.log')) -Encoding utf8
             if ($prologueExit -ne 0) { throw "$name independent raw prologue/unwind correspondence failed (exit=$prologueExit)." }
