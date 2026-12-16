@@ -1993,6 +1993,17 @@ function Emit-Prologue {
                     default { throw 'String byte length exceeds Windows x64 argument registers.' }
                 }
                 $registerIndex += 2
+            } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Function.Parameters[$i].Type)) {
+                # HANDLE and NativePointer<T> are full-width Win64 pointer-class values.
+                # Never home these through the 32-bit integer argument registers.
+                switch ($registerIndex) {
+                    0 { Emit-StoreRcx64Frame -SlotPosition $slotPosition }
+                    1 { Emit-StoreRdx64Frame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8Frame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9Frame -SlotPosition $slotPosition }
+                    default { throw 'Native pointer/handle parameter exceeds Windows x64 argument registers.' }
+                }
+                $registerIndex++
             } else {
                 switch ($registerIndex) {
                     0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
