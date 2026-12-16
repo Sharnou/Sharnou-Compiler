@@ -121,7 +121,7 @@ foreach ($layout in $expectedLayouts) {
     $payloadLea = [byte[]](@(0x48,0x8D,0x85) + [BitConverter]::GetBytes((FrameDisp $layout.Payload)))
     $descriptorStore = [byte[]](@(0x48,0x89,0x85) + [BitConverter]::GetBytes((FrameDisp $layout.DescriptorPosition)))
     $capacityImmediate = [byte[]](@(0x48,0xB8) + [BitConverter]::GetBytes([UInt64]$layout.Capacity) + @(0x48,0x89,0x85) + [BitConverter]::GetBytes((FrameDisp $layout.DescriptorCapacityPosition)))
-    Assert-C4 (@(FindBytes $textBytes $payloadLea).Count -eq 1) "Actual LEA for $($layout.Name) payload matches independently computed frame address"
+    Assert-C4 (@(FindBytes $textBytes $payloadLea).Count -eq 2) "Actual initializer and zero-loop LEAs for $($layout.Name) payload match independently computed frame address"
     Assert-C4 (@(FindBytes $textBytes $descriptorStore).Count -eq 1) "Actual qword descriptor-pointer store for $($layout.Name)"
     Assert-C4 (@(FindBytes $textBytes $capacityImmediate).Count -eq 1) "Actual full-width capacity field initialization for $($layout.Name)"
 }
