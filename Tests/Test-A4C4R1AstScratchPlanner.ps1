@@ -24,8 +24,10 @@ function Build-R12 { param([string]$Name,[string]$Source)
     $verifier=Join-Path $root 'Tools/Verify-A4C4AstScratchSizing.py'
     $python=(Get-Command python -ErrorAction Stop).Source
     $verificationReport=Join-Path $build ($Name+'.ast-to-pe-verification.json')
-    & $python $verifier --source $sourcePath --pe $imagePath --metadata ($imagePath+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json') --report $verificationReport
-    if($LASTEXITCODE -ne 0){throw "Independent AST-to-PE verification failed for $Name."}
+    $verifierOutput = & $python $verifier --source $sourcePath --pe $imagePath --metadata ($imagePath+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json') --report $verificationReport 2>&1
+    $verifierExitCode = $LASTEXITCODE
+    foreach($line in @($verifierOutput)){Write-Host $line}
+    if($verifierExitCode -ne 0){throw "Independent AST-to-PE verification failed for $Name with exit code $verifierExitCode."}
     return [pscustomobject]@{source=$sourcePath;image=$imagePath;ledger=$ledger;verification_report=$verificationReport}
 }
 function Get-R12Function { param([object]$Build,[string]$Name)
