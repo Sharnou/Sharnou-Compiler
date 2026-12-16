@@ -164,8 +164,12 @@ def main():
         check(any(all(o[k] == v["const"] for k,v in alt["properties"].items()) for alt in schema["oneOf"]), f"object {i} schema variant")
     check(len({o["source_symbol_id"] for o in objects}) == 4 and len({o["source_name"] for o in objects}) == 4, "duplicate object identities")
 
+    verifier_path = pathlib.Path(__file__).resolve()
+    verifier_sha = digest(verifier_path.read_bytes())
     result = {
         "schema":"sharnou.a4c4-native-buffer-independent-replay.v1",
+        "verifier_path":verifier_path.name,
+        "verifier_sha256":verifier_sha,
         "source_commit":head,
         "evidence_json_sha256":digest(read("a4c4-native-buffer-object-model-evidence.json")),
         "layout_sha256":layout_hash,"object_set_sha256":objects_hash,
