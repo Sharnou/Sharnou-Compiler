@@ -207,8 +207,8 @@ function New-AstNode {
     return [pscustomobject]@{ Kind = $Kind; Type = $Type; TypeDescriptor = $TypeDescriptor; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
-    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [int]$SymbolId = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; SymbolId = $SymbolId; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
@@ -354,6 +354,25 @@ function Parse-Primary {
                 }
             }
             $null = Expect-Text -Text ')' -Description "')' after function arguments"
+
+            # These three forms construct compiler-owned local objects. They are
+            # parser intrinsics, not host APIs and do not enlarge the 17 builtins.
+            $bufferConstructor = $null
+            switch -CaseSensitive ($name) {
+                'sh_native_buffer_u8_read_only' { $bufferConstructor = [pscustomobject]@{ Type='NativeBuffer<U8>'; Element='U8'; Access='read_only'; Width=1; Alignment=1 } }
+                'sh_native_buffer_u8_write_only' { $bufferConstructor = [pscustomobject]@{ Type='NativeBuffer<U8>'; Element='U8'; Access='write_only'; Width=1; Alignment=1 } }
+                'sh_native_buffer_i32_read_write' { $bufferConstructor = [pscustomobject]@{ Type='NativeBuffer<I32>'; Element='I32'; Access='read_write'; Width=4; Alignment=4 } }
+            }
+            if ($null -ne $bufferConstructor) {
+                if ($callArguments.Count -ne 1) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeBuffer constructor requires exactly one compile-time capacity argument.' }
+                if ($callArguments[0].Type -cne 'Integer') { Throw-SourceError -Line $callArguments[0].Line -Column $callArguments[0].Column -Message 'NativeBuffer capacity must be an integer constant expression.' }
+                $node = New-AstNode -Kind 'NativeBufferConstructor' -Type $bufferConstructor.Type -Name $name -Builtin 'NativeBufferConstructor' -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column
+                $node | Add-Member -NotePropertyName ElementType -NotePropertyValue ([string]$bufferConstructor.Element)
+                $node | Add-Member -NotePropertyName Access -NotePropertyValue ([string]$bufferConstructor.Access)
+                $node | Add-Member -NotePropertyName ElementWidthBytes -NotePropertyValue ([int]$bufferConstructor.Width)
+                $node | Add-Member -NotePropertyName ElementAlignment -NotePropertyValue ([int]$bufferConstructor.Alignment)
+                return $node
+            }
             $target = $null
             $isBuiltin = $false
             if ($script:Functions.ContainsKey($name)) { $target = $script:Functions[$name] }
@@ -392,6 +411,9 @@ function Parse-Primary {
         }
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
+        if ($symbol.Type -in @('NativeBuffer<U8>','NativeBuffer<I32>')) {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeBuffer is a compiler-owned local object, not a first-class value; it cannot be read, copied, passed, returned or converted.'
+        }
         $node = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
@@ -497,7 +519,7 @@ function Get-ConstantValue {
     param([object] $Node)
     if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
     if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
-    if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call' -or $Node.Kind -eq 'AddressOf' -or $Node.Kind -eq 'NullPointer') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
+    if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call' -or $Node.Kind -eq 'NativeBufferConstructor' -or $Node.Kind -eq 'AddressOf' -or $Node.Kind -eq 'NullPointer') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
     if ($Node.Kind -eq 'Unary') {
         $child = Get-ConstantValue -Node $Node.Operand
         if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
@@ -742,6 +764,31 @@ function Parse-Statement {
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
+        $nativeBufferRequest = $null
+        if ($expression.Type -in @('NativeBuffer<U8>','NativeBuffer<I32>')) {
+            if ($expression.Kind -cne 'NativeBufferConstructor' -or $expression.Builtin -cne 'NativeBufferConstructor') {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeBuffer locals must be initialized directly by one of the three compiler-owned NativeBuffer constructors.'
+            }
+            $capacityConstant = Get-ConstantValue -Node $expression.Arguments[0]
+            if (-not $capacityConstant.Known -or $capacityConstant.Type -cne 'Integer') {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeBuffer capacity must be a compile-time constant integer expression.'
+            }
+            $capacity = [long]$capacityConstant.Value
+            if ($capacity -lt 1 -or $capacity -gt 4096) {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeBuffer capacity must be within the closed C1 v1 range 1..4096 bytes.'
+            }
+            if (($capacity % [int]$expression.ElementWidthBytes) -ne 0) {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message "NativeBuffer capacity must be divisible by its $($expression.ElementWidthBytes)-byte element width."
+            }
+            $nativeBufferRequest = [pscustomobject][ordered]@{
+                element_type=[string]$expression.ElementType
+                access=[string]$expression.Access
+                capacity_bytes=[int]$capacity
+                element_width_bytes=[int]$expression.ElementWidthBytes
+                element_alignment=[int]$expression.ElementAlignment
+                element_count=[int]($capacity / [int]$expression.ElementWidthBytes)
+            }
+        }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             if ($expression.Kind -eq 'NullPointer') {
@@ -749,7 +796,15 @@ function Parse-Statement {
             }
             Set-PointerSymbolOrigin -Symbol $symbol -Expression $expression
         }
-        return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
+        if ($null -ne $nativeBufferRequest) {
+            $nativeBufferRequest | Add-Member -NotePropertyName symbol_id -NotePropertyValue ([int]$symbol.SymbolId)
+            $nativeBufferRequest | Add-Member -NotePropertyName name -NotePropertyValue ([string]$symbol.Name)
+            $nativeBufferRequest | Add-Member -NotePropertyName descriptor_offset -NotePropertyValue ([int](0x80 + ([int]$symbol.Slot * 16)))
+            $nativeBufferRequest | Add-Member -NotePropertyName owner_scope_id -NotePropertyValue ([int]$symbol.OwnerScopeId)
+            $nativeBufferRequest | Add-Member -NotePropertyName owner_function_id -NotePropertyValue ([string]$symbol.OwnerFunctionId)
+            $script:ActiveContext.NativeBufferRequests.Add($nativeBufferRequest)
+        }
+        return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -SymbolId $symbol.SymbolId -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
@@ -765,6 +820,9 @@ function Parse-Statement {
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
     Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after assignment"
+    if ($symbol.Type -in @('NativeBuffer<U8>','NativeBuffer<I32>')) {
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeBuffer local descriptors are immutable compiler-owned objects and cannot be assigned or copied.'
+    }
     if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
     if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
         if ($expression.Kind -eq 'NullPointer') {
@@ -806,7 +864,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
@@ -1986,6 +2044,14 @@ function Emit-Statement {
             if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
             elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -in @('NativeBuffer<U8>','NativeBuffer<I32>')) {
+                $symbolId = [int]$Statement.SymbolId
+                if ($symbolId -le 0 -or -not $script:ActiveContext.NativeBufferObjects.ContainsKey($symbolId)) { throw "NativeBuffer local '$($Statement.Name)' has no compiler-generated live-frame object binding." }
+                $object = $script:ActiveContext.NativeBufferObjects[$symbolId]
+                Emit-LeaRaxFrame -SlotPosition ([int]$object.payload_offset)
+                Emit-StoreRaxFrame -SlotPosition ([int]$object.descriptor_pointer_offset)
+                Emit-StoreImm64Frame -SlotPosition ([int]$object.descriptor_capacity_offset) -Value ([UInt64][int]$object.capacity_bytes)
+            }
             else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
         }
@@ -2124,6 +2190,27 @@ function Set-FrameSize {
     $Context.TempSlots = [Math]::Max(8, ($NodeCount + 8))
     $Context.ScratchPosition = [int](0x80 + ([int]$Context.SlotCount * 16) + ([int]$Context.TempSlots * 16))
     $required = [int]($Context.ScratchPosition + 0x1010)
+    $Context.NativeBufferLayout = $null
+    $Context.NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new()
+    $nativeBufferRequests = @($Context.NativeBufferRequests.ToArray())
+    if ($nativeBufferRequests.Count -gt 0) {
+        # Preserve the existing 4 KiB compiler scratch region. Buffer payload and
+        # guard allocations start after its complete 0x1010-byte reservation.
+        $nativeBufferBase = Align-Up -Value ($Context.ScratchPosition + 0x1010) -Alignment 0x10
+        $layout = New-SharnouNativeBufferFrameLayout -FunctionId ([string]$Context.FunctionId) -FrameBaseOffset $nativeBufferBase -Buffers $nativeBufferRequests
+        if (-not (Test-SharnouNativeBufferFrameLayout -Layout $layout)) { throw "C4.3 NativeBuffer layout failed independent planner verification for $($Context.FunctionId)." }
+        $Context.NativeBufferLayout = $layout
+        foreach ($request in $nativeBufferRequests) {
+            $symbolId = [int]$request.symbol_id
+            $object = New-SharnouNativeBufferLocalObject -Registry $script:NativeTypeRegistry -Layout $layout -SymbolId $symbolId
+            if (-not (Test-SharnouNativeBufferLocalObject -Registry $script:NativeTypeRegistry -Layout $layout -Object $object)) {
+                throw "C4.3 NativeBuffer local object failed compiler-side validation: symbol=$symbolId."
+            }
+            $Context.NativeBufferObjects.Add($symbolId,$object)
+        }
+        $required = [Math]::Max([long]$required,[long]$layout.frame_end_offset)
+    }
+    $required = [int]$required
     $extraPushCount = [int]$Context.SavedNonvolatileRegisters.Count
     $subAllocation = (Align-Up -Value ($required + (8 * $extraPushCount)) -Alignment 0x10) - (8 * $extraPushCount)
     if ($subAllocation -lt $required -or $subAllocation -le 0xF0 -or ($subAllocation % 8) -ne 0) {
@@ -2307,7 +2394,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.native-buffer-frames.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2416,7 +2503,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
@@ -2981,6 +3068,45 @@ try {
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
 }
+# Bind C4.3 frame reservations and descriptor initialization to the final image
+# and to the exact unwind/ownership artifacts generated for that image.
+$bufferContexts = @($script:FunctionContexts | Where-Object { $_.NativeBufferRequests.Count -gt 0 } | Sort-Object CodeStartOffset)
+if ($bufferContexts.Count -gt 0) {
+    $frameRecords = @($bufferContexts | ForEach-Object {
+        [pscustomobject][ordered]@{
+            function_id = [string]$_.FunctionId
+            code_start_offset = [int]$_.CodeStartOffset
+            code_end_offset = [int]$_.CodeEndOffset
+            slot_count = [int]$_.SlotCount
+            temp_slots = [int]$_.TempSlots
+            scratch_position = [int]$_.ScratchPosition
+            required_local_bytes = [int]$_.RequiredLocalBytes
+            sub_allocation_bytes = [int]$_.SubAllocationBytes
+            total_stack_delta_bytes = [int]$_.TotalStackDeltaBytes
+            prologue_end_offset = [int]$_.PrologueEndOffset
+            prologue_operations = @($_.PrologueOperations.ToArray())
+            native_buffer_layout = $_.NativeBufferLayout
+            native_buffer_objects = @($_.NativeBufferObjects.Values | Sort-Object source_symbol_id)
+        }
+    })
+    $frameSidecar = [pscustomobject][ordered]@{
+        schema = 'sharnou.compiler.native-buffer-live-frame-audit/1'
+        source_commit = $sourceCommit.ToLowerInvariant()
+        output_image_sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        ownership_ledger_sha256 = (Get-FileHash -LiteralPath $ownershipLedgerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        unwind_binary_sha256 = (Get-FileHash -LiteralPath $unwindBinaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        unwind_manifest_sha256 = (Get-FileHash -LiteralPath $unwindManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        unwind_link_map_sha256 = (Get-FileHash -LiteralPath $unwindLinkMapPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        frames = $frameRecords
+        boundaries = @(
+            'descriptor pointer and capacity fields are initialized in the real function frame',
+            'payload and guard bytes are reserved but not initialized or checked',
+            'no NativeBuffer indexing, dereference, arithmetic, pass-by-value, native borrow or retention is enabled'
+        )
+    }
+    [IO.File]::WriteAllText(($outputFullPath + '.native-buffer-frames.json'),($frameSidecar | ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
+}
+
 $nativeTypeAuditPath = $outputFullPath + '.native-types.json'
 $nativeTypeIdentitySummary = @($script:NativeTypeRegistry.Identities.Values | Sort-Object CanonicalType | ForEach-Object {
     [pscustomobject][ordered]@{
