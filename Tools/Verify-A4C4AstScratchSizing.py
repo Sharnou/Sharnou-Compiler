@@ -3,9 +3,59 @@
 import argparse, hashlib, json, re, struct, sys
 from pathlib import Path
 MAX_FRAME=0x100000
+INT32_MIN=-(1<<31)
+INT32_MAX=(1<<31)-1
 def req(ok,msg):
     if not ok: raise ValueError(msg)
 def au(n,a): return (n+a-1)&~(a-1)
+def constant_value(node):
+    """Mirror Stage0 Get-ConstantValue for the integer AST subset."""
+    kind=node["k"]
+    if kind=="Int":
+        return ("Integer",int(node["n"]))
+    if kind=="Str":
+        return ("String",node["v"])
+    if kind in ("Var","Call","Null"):
+        return None
+    if kind=="Unary":
+        child=constant_value(node["x"])
+        if child is None:
+            return None
+        number=int(child[1])
+        if node["op"]=="-":
+            number=-number
+        req(INT32_MIN<=number<=INT32_MAX,
+            "constant unary result is outside the supported signed 32-bit range")
+        return ("Integer",number)
+    if kind=="Cmp":
+        left=constant_value(node["l"])
+        right=constant_value(node["r"])
+        if left is None or right is None:
+            return None
+        a=int(left[1]);b=int(right[1]);op=node["op"]
+        comparisons={"<":a<b,">":a>b,"<=":a<=b,">=":a>=b,
+                     "==":a==b,"!=":a!=b}
+        req(op in comparisons,"unsupported constant comparison operator "+repr(op))
+        return ("Integer",int(comparisons[op]))
+    if kind=="Bin":
+        left=constant_value(node["l"])
+        right=constant_value(node["r"])
+        if left is None or right is None:
+            return None
+        a=int(left[1]);b=int(right[1]);op=node["op"]
+        if op=="+": number=a+b
+        elif op=="-": number=a-b
+        elif op=="*": number=a*b
+        elif op=="/":
+            req(b!=0,"constant division by zero")
+            quotient=abs(a)//abs(b)
+            number=-quotient if (a<0) != (b<0) else quotient
+        else:
+            raise ValueError("unsupported constant operator "+repr(op))
+        req(INT32_MIN<=number<=INT32_MAX,
+            "constant binary result is outside the supported signed 32-bit range")
+        return ("Integer",number)
+    return None
 TOK=re.compile(r'\s+|//[^\r\n]*|/\*[\s\S]*?\*/|(?P<str>"(?:\\.|[^"\\])*")|(?P<num>0[xX][0-9a-fA-F]+|[0-9]+)|(?P<id>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>==|!=|<=|>=|[{}(),;.=+\-*/%<>!&])')
 def lex(s):
     out=[];positions=[];p=0;line=1;column=1
@@ -258,7 +308,7 @@ def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_s
                 nested=temp_expr(arg,parser,context,base_depth+index,
                                  f"{ast_path}.arguments[{index}]",call_sites)
                 high=max(high,index+nested,index+1)
-            raw=0;aligned=0;regions=[];call_kind="language_function";target=node["name"]
+            raw=0;aligned=0;regions=[];sizing_mode="none";length_constant=None;call_kind="language_function";target=node["name"]
         else:
             entry=node["entry"]
             mode=entry["evaluation_mode"]
@@ -287,6 +337,33 @@ def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_s
             raw=int(entry["scratch_byte_extent"])
             aligned=int(entry["aligned_extent_bytes"])
             regions=list(entry.get("regions",[]))
+            sizing_mode="contract"
+            length_constant=None
+            if builtin=="MemoryFill":
+                req(len(args)==2,"MemoryFill AST must have exactly two arguments")
+                length=constant_value(args[0])
+                if length is not None and length[0]=="Integer" and 0<=int(length[1])<=4096:
+                    length_constant=int(length[1])
+                    raw=length_constant
+                    aligned=au(raw,16) if raw else 0
+                    regions=[]
+                    for region in entry.get("regions",[]):
+                        start=int(region["start_offset_bytes"])
+                        end=min(int(region["end_offset_exclusive_bytes"]),raw)
+                        if start<end:
+                            regions.append({
+                                "name":str(region["name"]),
+                                "start_offset_bytes":start,
+                                "end_offset_exclusive_bytes":end,
+                                "operation":str(region["operation"]),
+                                "alignment_bytes":int(region["alignment_bytes"]),
+                            })
+                    sizing_mode="constant_length"
+                else:
+                    req(int(entry["scratch_byte_extent"])==4096 and
+                        int(entry["aligned_extent_bytes"])==4096,
+                        "MemoryFill contract maximum must remain 4096 bytes")
+                    sizing_mode="contract_maximum"
             call_kind="native_import" if mode=="native_import" else ("compile_time_intrinsic" if mode=="compile_time" else "builtin_intrinsic")
             target=""
         if builtin!="NativeBufferCreate" and context["buffers"]:
@@ -303,6 +380,8 @@ def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_s
             "temp_slots_required_from_base":high,
             "scratch_byte_extent":raw,
             "scratch_aligned_extent_bytes":aligned,
+            "scratch_sizing_mode":sizing_mode,
+            "scratch_length_constant":length_constant,
             "frame_is_separate_for_language_function":builtin is None,
             "regions":[
                 {
@@ -396,6 +475,12 @@ class PE:
         pe=struct.unpack_from("<I",d,0x3c)[0];req(d[pe:pe+4]==b"PE\0\0","invalid PE signature")
         machine,n,_,_,_,optsz,_=struct.unpack_from("<HHIIIHH",d,pe+4)
         req(machine==0x8664,"PE is not AMD64");o=pe+24;req(struct.unpack_from("<H",d,o)[0]==0x20b,"PE is not PE32+")
+        self.stack_reserve=struct.unpack_from("<Q",d,o+72)[0]
+        self.stack_commit=struct.unpack_from("<Q",d,o+80)[0]
+        req(self.stack_reserve==0x400000,
+            f"SizeOfStackReserve is {self.stack_reserve:#x}, expected 0x400000")
+        req(self.stack_commit==0x1000,
+            f"SizeOfStackCommit is {self.stack_commit:#x}, expected 0x1000")
         self.headers=struct.unpack_from("<I",d,o+60)[0];nd=struct.unpack_from("<I",d,o+108)[0];req(nd>=4,"missing exception directory")
         self.exc=struct.unpack_from("<II",d,o+112+24)
         self.sec={}
@@ -580,6 +665,8 @@ def main():
     plans=[frame_plan(c,p) for c in contexts];results=[verify_one(pe,pdata,loc[x["symbol"]],x) for x in plans]
     req(len(results)==len(pdata),".pdata count differs from AST function/entry count")
     report={"schema":"sharnou.compiler.ast-to-pe-frame-verification.v1",
+      "pe_size_of_stack_reserve":pe.stack_reserve,
+      "pe_size_of_stack_commit":pe.stack_commit,
       "source_sha256":hashlib.sha256(Path(a.source).read_bytes()).hexdigest(),
       "pe_sha256":hashlib.sha256(Path(a.pe).read_bytes()).hexdigest(),
       "scratch_contract_sha256":hashlib.sha256(Path(a.scratch_contract).read_bytes()).hexdigest(),
