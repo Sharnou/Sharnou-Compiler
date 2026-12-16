@@ -61,7 +61,7 @@ jobs:
       - name: Validate independent verifier syntax
         shell: pwsh
         run: |
-          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py Tests/Test-A4C4AllocLargeDecoder.py
           if($LASTEXITCODE -ne 0){throw 'Independent PE/prologue verifier Python syntax validation failed.'}
       - name: Test raw UWOP_ALLOC_LARGE payload words in both independent decoders
         shell: pwsh

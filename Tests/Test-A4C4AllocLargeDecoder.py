@@ -46,7 +46,7 @@ def make_unwind_info(op_info: int, allocation: Optional[int] = None,
     for word in words:
         record.extend(struct.pack("<H", word))
     if count & 1:
-        record.extend(b"\\0\\0")
+        record.extend(b"\0\0")
     return bytes(record)
 
 
@@ -131,7 +131,7 @@ def main() -> int:
     }
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, sort_keys=True, indent=2) + "\\n",
+    output.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n",
                       encoding="utf-8")
     print(
         "UWOP_ALLOC_LARGE regression: PASS; "
