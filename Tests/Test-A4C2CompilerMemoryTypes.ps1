@@ -102,6 +102,14 @@ $syntheticFive = [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvent
 $fivePlan = Get-SharnouNativeTypeIdentityWin64CallPlan -Signature $syntheticFive -ArgumentCount 5
 Assert-C2 ($fivePlan.Arguments[4].Location -ceq 'Stack' -and $fivePlan.Arguments[4].StackOffset -eq 0x20 -and $fivePlan.Arguments[4].WidthBits -eq 64 -and $fivePlan.Arguments[4].AbiClass -ceq 'Pointer') 'Fifth NativePointer argument retains 64-bit stack classification at RSP+0x20'
 
+# Preserve immutable source inputs beside the evidence so independent reviewers can
+# recompute the manifest/schema digests. MutationRoot below is intentionally mutable.
+$sourceInputs = Join-Path $build 'SourceInputs'
+$null = New-Item -ItemType Directory -Path $sourceInputs -Force
+Copy-Item -LiteralPath $memoryManifest -Destination (Join-Path $sourceInputs 'Win64NativeMemory.v1.json') -Force
+Copy-Item -LiteralPath $signatureManifest -Destination (Join-Path $sourceInputs 'Win64NativeMemorySignatures.v1.json') -Force
+Copy-Item -LiteralPath $schemaPath -Destination (Join-Path $sourceInputs 'Win64NativeMemorySignatures.v1.schema.json') -Force
+
 # Mutate a private signature-manifest copy and prove that policy drift fails closed.
 $tempRoot = Join-Path $build 'MutationRoot'
 $null = New-Item -ItemType Directory -Path (Join-Path $tempRoot 'Tools') -Force
