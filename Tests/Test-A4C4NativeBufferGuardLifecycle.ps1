@@ -88,10 +88,10 @@ function Reject-Source([string]$Name,[string]$Text,[string]$Expected,[bool]$Enab
 
 $positiveFixture=Join-Path $PSScriptRoot 'A4C4\PositiveNativeBufferGuardLifecycle.sharnou'
 if(-not(Test-Path -LiteralPath $positiveFixture -PathType Leaf)){throw "Missing positive C4.4 source fixture: $positiveFixture"}
-$positive=Invoke-Compile -Name 'GuardLifecyclePositive' -Source $positiveFixture
-if(-not $positive.Exists){throw "Positive guard-lifecycle compile did not produce PE: $($positive.Output -join [Environment]::NewLine)"}
-$positiveEvidence=Invoke-IndependentVerifiers -Exe $positive.Exe -HookEnabled $false -ExpectedObjects 9
-$runtime=@(& $positive.Exe 2>&1);$runtimeExit=$LASTEXITCODE
+$positiveBuild=Invoke-Compile -Name 'GuardLifecyclePositive' -Source $positiveFixture
+if(-not $positiveBuild.Exists){throw "Positive guard-lifecycle compile did not produce PE: $($positiveBuild.Output -join [Environment]::NewLine)"}
+$positiveEvidence=Invoke-IndependentVerifiers -Exe $positiveBuild.Exe -HookEnabled $false -ExpectedObjects 9
+$runtime=@(& $positiveBuild.Exe 2>&1);$runtimeExit=$LASTEXITCODE
 $script:Raw.Add('POSITIVE RUNTIME OUTPUT:');foreach($line in $runtime){$script:Raw.Add([string]$line)}
 Assert-C44 ($runtimeExit -eq 0) 'intact leading/trailing guard executable exits successfully'
 Assert-C44 (($runtime -join [Environment]::NewLine) -match '(?s)42.*1') 'both then/else branch executions and the two-iteration loop preserve expected scalar results 42 and 1'
@@ -153,15 +153,15 @@ Assert-C44 ($trailingExit -eq 197) 'trailing guard corruption routes to determin
 
 $forgedPath=Join-Path $build 'forged-guard-profile.json'
 $forgedBufferPath=Join-Path $build 'forged-guard-buffer-sidecar.json'
-$forged=Get-Content -LiteralPath ($positive.Exe+'.native-buffer-guards.json') -Raw -Encoding UTF8|ConvertFrom-Json
+$forged=Get-Content -LiteralPath ($positiveBuild.Exe+'.native-buffer-guards.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $forged.profile.leading_words[0]='0000000000000000'
 [IO.File]::WriteAllText($forgedPath,($forged|ConvertTo-Json -Depth 40),$utf8)
-$forgedBuffer=Get-Content -LiteralPath ($positive.Exe+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
+$forgedBuffer=Get-Content -LiteralPath ($positiveBuild.Exe+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $forgedBuffer.guard_lifecycle_sidecar_sha256=(Get-FileHash -LiteralPath $forgedPath -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText($forgedBufferPath,($forgedBuffer|ConvertTo-Json -Depth 40),$utf8)
 $guardRejected=$false;$guardRejectMessage=''
 try{
-    & $guardVerifier -ImagePath $positive.Exe -GuardSidecarPath $forgedPath -BufferSidecarPath $forgedBufferPath -LedgerPath ($positive.Exe+'.nc3b3a.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
+    & $guardVerifier -ImagePath $positiveBuild.Exe -GuardSidecarPath $forgedPath -BufferSidecarPath $forgedBufferPath -LedgerPath ($positiveBuild.Exe+'.nc3b3a.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
 }catch{$guardRejected=$true;$guardRejectMessage=[string]$_.Exception.Message}
 Assert-C44 ($guardRejected -and $guardRejectMessage.Contains('Guard constants differ from immutable v1 pattern')) 'independent verifier rejects forged guard-profile constants after digest linkage is reconciled'
 
@@ -177,8 +177,8 @@ $evidence=[pscustomobject][ordered]@{
     failures=0
     positives=@($script:Positive.ToArray())
     negatives=@($script:Negative.ToArray())
-    positive_exe_sha256=(Get-FileHash -LiteralPath $positive.Exe -Algorithm SHA256).Hash.ToLowerInvariant()
-    positive_guard_sidecar_sha256=(Get-FileHash -LiteralPath ($positive.Exe+'.native-buffer-guards.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+    positive_exe_sha256=(Get-FileHash -LiteralPath $positiveBuild.Exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    positive_guard_sidecar_sha256=(Get-FileHash -LiteralPath ($positiveBuild.Exe+'.native-buffer-guards.json') -Algorithm SHA256).Hash.ToLowerInvariant()
     leading_fault_exe_sha256=(Get-FileHash -LiteralPath $leading.Exe -Algorithm SHA256).Hash.ToLowerInvariant()
     trailing_fault_exe_sha256=(Get-FileHash -LiteralPath $trailing.Exe -Algorithm SHA256).Hash.ToLowerInvariant()
     leading_exit_code=$leadingExit
