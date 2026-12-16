@@ -101,7 +101,9 @@ fn scratch_caller() { return scratch_callee() + 1; }
 print(scratch_caller());
 '@
 $caller=Get-R12Function $calls 'scratch_caller';$callee=Get-R12Function $calls 'scratch_callee'
-Assert-R12 ([int]$callee.scratch_demand_bytes -eq 4096 -and [int]$caller.scratch_demand_bytes -eq 0) 'callee intrinsic scratch is not imported into caller frame' ([pscustomobject]@{caller=$caller.scratch_demand_bytes;callee=$callee.scratch_demand_bytes}) '0/4096'
+Assert-R12 ([int]$callee.scratch_demand_bytes -eq 32 -and [int]$callee.scratch_aligned_demand_bytes -eq 32 -and [int]$caller.scratch_demand_bytes -eq 0) 'constant-length callee scratch is tightly reserved and not imported into caller frame' ([pscustomobject]@{caller=$caller.scratch_demand_bytes;callee=$callee.scratch_demand_bytes;aligned=$callee.scratch_aligned_demand_bytes}) '0/32/32'
+$calleeCall=@($callee.scratch_plan.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'MemoryFill'})[0]
+Assert-R12 ($null -ne $calleeCall -and $calleeCall.scratch_sizing_mode -ceq 'constant_length' -and [int]$calleeCall.scratch_length_constant -eq 32) 'constant MemoryFill plan records the independently reproducible length specialization' ([pscustomobject]@{mode=$calleeCall.scratch_sizing_mode;length=$calleeCall.scratch_length_constant}) 'constant_length/32'
 Assert-R12 ([int]$caller.temp_high_water_slots -eq 1) 'caller includes left-result expression slot only' $caller.temp_high_water_slots 1
 
 $nb=Build-R12 'nativebuffer-scratch-separation' @'
@@ -111,10 +113,36 @@ print(value);
 '@
 $nbSidecar=Get-Content -LiteralPath ($nb.image+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $entry=@($nb.ledger.functions|Where-Object{$_.kind -ceq 'executable_entry'})[0]
-Assert-R12 ([int]$entry.scratch_demand_bytes -eq 4096) 'NativeBuffer-owning entry retains AST scratch demand' $entry.scratch_demand_bytes 4096
+Assert-R12 ([int]$entry.scratch_demand_bytes -eq 8 -and [int]$entry.scratch_aligned_demand_bytes -eq 16) 'NativeBuffer-owning entry uses constant-length MemoryFill scratch' ([pscustomobject]@{raw=$entry.scratch_demand_bytes;aligned=$entry.scratch_aligned_demand_bytes}) '8/16'
 Assert-R12 ([long]$entry.native_buffer_frame_layout.frame_base_offset -ge ([long]$entry.scratch_position+[long]$entry.scratch_aligned_demand_bytes)) 'NativeBuffer frame begins after AST scratch end' ([pscustomobject]@{scratchEnd=([long]$entry.scratch_position+[long]$entry.scratch_aligned_demand_bytes);frameBase=$entry.native_buffer_frame_layout.frame_base_offset}) 'buffer base >= scratch end'
 Assert-R12 ([bool]$entry.scratch_plan.native_buffer_storage_separate -and [bool]$entry.scratch_plan.outgoing_call_frames_separate) 'scratch plan keeps NativeBuffer and outgoing call storage separate' 'true/true' 'true/true'
 Assert-R12 (@($nbSidecar.functions).Count -eq 1) 'NativeBuffer frame sidecar contains the frame-owning function' @($nbSidecar.functions).Count 1
+
+$constantBuffer=Build-R12 'constant-memoryfill-one-byte-nativebuffer' @'
+fn constant_fill() {
+    let buffer = sh_native_buffer_u8_write_only(1);
+    let filled = sh_memory_fill(1, 90);
+    return filled;
+}
+print(constant_fill());
+'@
+$constantFunction=Get-R12Function $constantBuffer 'constant_fill'
+$constantCall=@($constantFunction.scratch_plan.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'MemoryFill'})[0]
+Assert-R12 ([int]$constantFunction.slot_count -eq 2 -and [int]$constantFunction.temp_high_water_slots -eq 2) 'one-byte MemoryFill plus NativeBuffer uses two locals and two staged temporary slots' ([pscustomobject]@{slots=$constantFunction.slot_count;temps=$constantFunction.temp_high_water_slots}) '2/2'
+Assert-R12 ([int]$constantFunction.scratch_demand_bytes -eq 1 -and [int]$constantFunction.scratch_aligned_demand_bytes -eq 0x10) 'one-byte MemoryFill reserves one raw byte and one aligned 16-byte scratch extent' ([pscustomobject]@{raw=$constantFunction.scratch_demand_bytes;aligned=$constantFunction.scratch_aligned_demand_bytes}) '1/0x10'
+Assert-R12 ($constantCall.scratch_sizing_mode -ceq 'constant_length' -and [int]$constantCall.scratch_length_constant -eq 1) 'one-byte constant specialization is preserved in AST call-site evidence' ([pscustomobject]@{mode=$constantCall.scratch_sizing_mode;length=$constantCall.scratch_length_constant}) 'constant_length/1'
+Assert-R12 ([int]$constantFunction.native_buffer_frame_layout.frame_base_offset -eq 0x100 -and [int]$constantFunction.native_buffer_frame_layout.frame_end_offset -eq 0x130) 'one-byte NativeBuffer retains its separate 16-byte guards and aligned 0x30 storage footprint' ([pscustomobject]@{base=$constantFunction.native_buffer_frame_layout.frame_base_offset;end=$constantFunction.native_buffer_frame_layout.frame_end_offset}) '0x100/0x130'
+Assert-R12 (@($constantFunction.native_buffer_guard_events).Count -gt 0 -and $null -ne $constantFunction.native_buffer_guard_profile) 'constant-scratch fixture preserves NativeBuffer guard lifecycle events and profile' ([pscustomobject]@{events=@($constantFunction.native_buffer_guard_events).Count;profile=($null -ne $constantFunction.native_buffer_guard_profile)}) 'events/profile present'
+
+$dynamic=Build-R12 'dynamic-memoryfill-retains-contract-maximum' @'
+let fill_length = 1;
+let fill_result = sh_memory_fill(fill_length, 90);
+print(fill_result);
+'@
+$dynamicEntry=@($dynamic.ledger.functions|Where-Object{$_.kind -ceq 'executable_entry'})[0]
+$dynamicCall=@($dynamicEntry.scratch_plan.ast_call_sites|Where-Object{$_.builtin_identity -ceq 'MemoryFill'})[0]
+Assert-R12 ([int]$dynamicEntry.scratch_demand_bytes -eq 4096 -and [int]$dynamicEntry.scratch_aligned_demand_bytes -eq 4096) 'runtime MemoryFill length retains the full bounded 4 KiB scratch contract' ([pscustomobject]@{raw=$dynamicEntry.scratch_demand_bytes;aligned=$dynamicEntry.scratch_aligned_demand_bytes}) '4096/4096'
+Assert-R12 ($dynamicCall.scratch_sizing_mode -ceq 'contract_maximum' -and $null -eq $dynamicCall.scratch_length_constant) 'non-constant MemoryFill records contract-maximum sizing, not a guessed constant' ([pscustomobject]@{mode=$dynamicCall.scratch_sizing_mode;length=$dynamicCall.scratch_length_constant}) 'contract_maximum/null'
 
 $tamperOutput=Join-Path $build 'verifier-adversarial'
 $pythonTest=Join-Path $root 'Tests/Test-A4C4AstScratchVerifier.py'
