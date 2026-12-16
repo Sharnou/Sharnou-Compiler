@@ -173,3 +173,7 @@ $evidencePath = Join-Path $build 'a4c4-live-frame-unwind-evidence.json'
 Write-Host ("A4-C.4.3: positive={0}; negative={1}; total={2}; frames={3}; buffers={4}; runtime_exit={5}" -f $script:Positive,$script:Negative,$raw.total_assertions,$frames.Count,$bufferCount,$runExit)
 Write-Host "A4C43_EVIDENCE_SHA256=$((Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash.ToLowerInvariant())"
 Write-Host "A4C43_RESULT=$($raw.result)"
+
+# Child processes used by negative fixtures deliberately exit non-zero. Reset the
+# PowerShell native exit status after all expected rejections have been verified.
+$global:LASTEXITCODE = 0
