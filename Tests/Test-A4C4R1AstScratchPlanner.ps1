@@ -115,6 +115,25 @@ $pythonTest=Join-Path $root 'Tests/Test-A4C4AstScratchVerifier.py'
 if($LASTEXITCODE -ne 0){throw 'Independent verifier metadata/text/xdata adversarial tests failed.'}
 Assert-R12 (Test-Path -LiteralPath (Join-Path $tamperOutput 'ast-to-pe-adversarial-report.json')) 'independent AST-to-PE tamper report emitted' 'present' 'present'
 
+$importedModule=Join-Path $build 'scratch-planner-imported-module.sharnou'
+[IO.File]::WriteAllText($importedModule,@'
+fn imported_leaf(int value) {
+    let adjusted = value + 1;
+    return adjusted;
+}
+'@,$utf8)
+$moduleProgram=Build-R12 'imported-function-frame' @'
+import "scratch-planner-imported-module.sharnou";
+fn module_caller() {
+    return imported_leaf(41);
+}
+print(module_caller());
+'@
+$moduleCaller=@($moduleProgram.ledger.functions|Where-Object{$_.symbol -ceq 'module_caller'})[0]
+$moduleLeaf=@($moduleProgram.ledger.functions|Where-Object{$_.symbol -ceq 'imported_leaf'})[0]
+Assert-R12 ($null -ne $moduleCaller -and [int]$moduleCaller.temp_high_water_slots -eq 1 -and [int]$moduleCaller.scratch_demand_bytes -eq 0) 'root function AST resolves imported callee and counts its staged argument'
+Assert-R12 ($null -ne $moduleLeaf -and [int]$moduleLeaf.temp_high_water_slots -eq 0 -and [int]$moduleLeaf.scratch_demand_bytes -eq 0) 'imported function receives its own independent minimum scratch frame'
+
 $compilerText=Get-Content -LiteralPath $compiler -Raw -Encoding UTF8
 if($compilerText -match '\$Context\.ScratchPosition\s*\+\s*0x1010'){throw 'Unconditional ScratchPosition + 0x1010 reservation remains.'}
 Assert-R12 $true 'fixed 0x1010 scratch inflation removed' 'removed' 'removed'

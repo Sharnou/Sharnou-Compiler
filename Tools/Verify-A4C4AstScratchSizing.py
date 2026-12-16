@@ -18,13 +18,72 @@ def lex(s):
         out.append((k,v));p=m.end()
     out.append(("eof","<eof>"));return out
 class Parser:
-    def __init__(self,s,temp):
-        self.t=lex(s);self.i=0;self.fs={};self.order=[];self.main=[];self.slots=0;self.buffers=[]
+    def __init__(self,s,temp,root_path=None,a4b_probe_enabled=False):
+        self.fs={};self.order=[];self.main=[];self.slots=0;self.buffers=[]
+        self.a4b_probe_enabled=a4b_probe_enabled
         self.alias={}
         for e in temp["entries"]:
-            for n in e.get("source_names",[]): req(n not in self.alias,"duplicate intrinsic alias "+n);self.alias[n]=(e,None)
-            for v in e.get("source_variants",[]): req(v["source_name"] not in self.alias,"duplicate intrinsic alias "+v["source_name"]);self.alias[v["source_name"]]=(e,v)
-        self.known={self.t[i+1][1] for i,x in enumerate(self.t[:-1]) if x==("id","fn") and self.t[i+1][0]=="id"}
+            for n in e.get("source_names",[]):
+                req(n not in self.alias,"duplicate intrinsic alias "+n);self.alias[n]=(e,None)
+            for v in e.get("source_variants",[]):
+                req(v["source_name"] not in self.alias,"duplicate intrinsic alias "+v["source_name"]);self.alias[v["source_name"]]=(e,v)
+        self.modules=[]
+        if root_path is None:
+            self.modules=[{"path":"<memory>","tokens":lex(s),"body_start":0,"is_root":True,"sha256":None}]
+        else:
+            self._load_module_graph(Path(root_path),s)
+        self.root_module=next(x for x in self.modules if x["is_root"])
+        self.t=self.root_module["tokens"];self.i=self.root_module["body_start"]
+        self.known=set()
+        for module in self.modules:
+            tokens=module["tokens"]
+            for index,token in enumerate(tokens[:-2]):
+                if token==("id","fn") and tokens[index+1][0]=="id":
+                    self.known.add(tokens[index+1][1])
+                elif token==("id","export") and tokens[index+1]==("id","fn") and tokens[index+2][0]=="id":
+                    self.known.add(tokens[index+2][1])
+
+    def _load_module_graph(self,root_path,root_text):
+        active=set()
+        loaded=set()
+        modules=[]
+        def visit(path,is_root,text_override=None):
+            canonical=path.resolve()
+            key=str(canonical).casefold()
+            req(key not in active,"cyclic module import detected at "+str(canonical))
+            if key in loaded:
+                req(not is_root,"root source was already loaded as an imported module")
+                return
+            req(canonical.is_file(),"imported source module does not exist: "+str(canonical))
+            active.add(key)
+            raw=text_override if text_override is not None else canonical.read_text(encoding="utf-8-sig")
+            tokens=lex(raw)
+            cursor=0
+            imports=[]
+            while cursor<len(tokens) and tokens[cursor][1]=="import":
+                req(tokens[cursor][0]=="id","malformed module import token")
+                req(cursor+2<len(tokens) and tokens[cursor+1][0]=="str" and tokens[cursor+2][1]==";",
+                    f"expected import 'relative-module.sharnou'; in {canonical}")
+                try:
+                    import_name=json.loads(tokens[cursor+1][1])
+                except Exception as exc:
+                    raise ValueError(f"invalid imported module path literal in {canonical}: {exc}") from exc
+                import_path=Path(import_name)
+                req(not import_path.is_absolute(),"absolute module import path is prohibited")
+                imports.append(canonical.parent/import_path)
+                cursor+=3
+            modules.append({"path":str(canonical),"tokens":tokens,"body_start":cursor,
+                            "is_root":is_root,"sha256":hashlib.sha256(raw.encode("utf-8")).hexdigest()})
+            loaded.add(key)
+            for target in imports:
+                visit(target,False)
+            active.remove(key)
+        visit(root_path,True,root_text)
+        self.modules=modules
+
+    def source_module_records(self):
+        return [{"path":module["path"],"sha256":module["sha256"],"is_root":module["is_root"]}
+                for module in self.modules]
     def v(self):return self.t[self.i][1]
     def pop(self):x=self.t[self.i];self.i+=1;return x
     def eat(self,x):
@@ -38,12 +97,21 @@ class Parser:
         if self.eat("<"):x+="<"+self.ident()+">";self.ex(">")
         return x
     def module(self):
-        while self.t[self.i][0]!="eof":
-            if self.v()=="fn":self.fn()
-            elif self.v()=="import":raise ValueError("imports excluded from bounded independent source grammar")
-            else:
-                x=self.stmt()
-                if x is not None:self.main.append(x)
+        for module in self.modules:
+            self.t=module["tokens"];self.i=module["body_start"]
+            while self.t[self.i][0]!="eof":
+                if self.v()=="export":
+                    self.pop()
+                    self.ex("fn")
+                    self.fn()
+                elif self.v()=="fn":
+                    self.fn()
+                else:
+                    req(module["is_root"],
+                        "imported modules may contain function declarations only; executable statements belong in the root source")
+                    x=self.stmt()
+                    if x is not None:self.main.append(x)
+        self.t=self.root_module["tokens"];self.i=len(self.t)-1
         return self
     def fn(self):
         self.ex("fn");name=self.ident();req(name not in self.fs,"duplicate function "+name);self.ex("(");params=[]
@@ -409,7 +477,8 @@ def main():
         entry["scratch_byte_extent"]=int(frozen["scratch_byte_extent"])
         entry["aligned_extent_bytes"]=int(frozen["aligned_extent_bytes"])
         entry["regions"]=frozen.get("regions",[])
-    p=Parser(Path(a.source).read_text(encoding="utf-8-sig"),tc).module();pe=PE(a.pe);pdata=pe.pdata()
+    p=Parser(Path(a.source).read_text(encoding="utf-8-sig"),tc,
+             root_path=a.source,a4b_probe_enabled=a.a4b_call_boundary_probe).module();pe=PE(a.pe);pdata=pe.pdata()
     loc={}
     for r in meta.get("functions",[]):
         s=r.get("symbol");req(isinstance(s,str) and s not in loc,"invalid/duplicate symbol locator");loc[s]=r
@@ -422,6 +491,7 @@ def main():
       "pe_sha256":hashlib.sha256(Path(a.pe).read_bytes()).hexdigest(),
       "scratch_contract_sha256":hashlib.sha256(Path(a.scratch_contract).read_bytes()).hexdigest(),
       "temp_contract_sha256":hashlib.sha256(Path(a.temp_contract).read_bytes()).hexdigest(),
+      "source_modules":p.source_module_records(),
       "functions":results,"function_count":len(results),
       "independent_ast_to_text_xdata_match":True,"ledger_used_only_for_code_range_mapping":True}
     payload=json.dumps(report,sort_keys=True,separators=(",",":"))
