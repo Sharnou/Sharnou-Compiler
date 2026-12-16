@@ -101,18 +101,68 @@ for($i=$calleeHeader+1;$i-lt $lines.Length;$i++){
 }
 $calleeSlotCount=$calleeParamCount+1
 Assert-C3 ($slot-eq 9 -and $entryNodeCount-eq 10 -and $calleeSlotCount-eq 2 -and $calleeNodeCount-eq 2) 'Independent source parsing derives entry slots/nodes 9/10 and helper slots/nodes 2/2'
-$entryRequired=[int](0x80+($slot*16)+([Math]::Max(8,($entryNodeCount+8))*16)+0x1010)
-$calleeRequired=[int](0x80+($calleeSlotCount*16)+([Math]::Max(8,($calleeNodeCount+8))*16)+0x1010)
-$entryExpectedFrame=[int]([Math]::Ceiling([double]$entryRequired/16.0)*16.0)
-$calleeExpectedFrame=[int]([Math]::Ceiling([double]$calleeRequired/16.0)*16.0)
-Assert-C3 ($entryRequired-eq 0x1240 -and $entryExpectedFrame-eq 0x1240) 'Independent entry frame recomputation yields 0x1240'
-Assert-C3 ($calleeRequired-eq 0x1150 -and $calleeExpectedFrame-eq 0x1150) 'Independent helper frame recomputation yields 0x1150'
-Assert-C3 ([int]$entry.required_local_bytes-eq $entryRequired -and [int]$entry.sub_allocation_bytes-eq $entryExpectedFrame -and [int]$entry.total_stack_delta_bytes-eq ($entryExpectedFrame+8)) 'c3_entry ownership ledger frame values match independent recomputation'
-Assert-C3 ([int]$callee.required_local_bytes-eq $calleeRequired -and [int]$callee.sub_allocation_bytes-eq $calleeExpectedFrame -and [int]$callee.total_stack_delta_bytes-eq ($calleeExpectedFrame+8)) 'consume_i32 ownership ledger frame values match independent recomputation'
+# Re-derive the new allocator geometry from declarations and expression evaluation,
+# rather than retaining the retired node-count + fixed-0x1010 reservation.
+$entryCallCount=0
+for($i=$header+1;$i-lt $lines.Length;$i++){
+    $line=$lines[$i].Trim()
+    if($line-eq '}'){if($nodeDepth-eq 0){break};$nodeDepth--;continue}
+    if($line-eq '{'){$nodeDepth++;continue}
+    if($line-match '^let\s+[A-Za-z_][A-Za-z0-9_]*\s*=\s*consume_i32\('){$entryCallCount++}
+}
+$calleeCallCount=0
+for($i=$calleeHeader+1;$i-lt $lines.Length;$i++){
+    $line=$lines[$i].Trim()
+    if($line-eq '}'){break}
+    if($line-match '\bconsume_i32\s*\('){$calleeCallCount++}
+}
+# Each call site stages one argument. The two sites are sequential / in
+# mutually exclusive lexical paths, so the per-function live high-water is 1,
+# not 2; the callee's AST contains no call and therefore needs zero temps.
+$entryTempHighWater=1
+$calleeTempHighWater=0
+Assert-C3 ($slot-eq 9 -and $calleeSlotCount-eq 2 -and $entryCallCount-eq 2 -and $calleeCallCount-eq 0) 'Independent AST recount finds 9/2 local slots, two entry calls and no callee calls'
+$entryScratchPosition=[int](0x80+($slot*16)+($entryTempHighWater*16))
+$calleeScratchPosition=[int](0x80+($calleeSlotCount*16)+($calleeTempHighWater*16))
+$entryRequired=[int][Math]::Max(0xF8,$entryScratchPosition)
+$calleeRequired=[int][Math]::Max(0xF8,$calleeScratchPosition)
+
+function Get-C3ProloguePushes([byte[]]$functionCode,[string]$symbol){
+    $registers=[Collections.Generic.List[int]]::new()
+    $cursor=0
+    while($cursor -lt $functionCode.Length){
+        $byte=[int]$functionCode[$cursor]
+        if($byte -eq 0x53){$registers.Add(3);$cursor++;continue}
+        if($byte -eq 0x55){$registers.Add(5);$cursor++;continue}
+        if($byte -eq 0x56){$registers.Add(6);$cursor++;continue}
+        if($byte -eq 0x57){$registers.Add(7);$cursor++;continue}
+        if($byte -eq 0x41 -and ($cursor+1) -lt $functionCode.Length){
+            $next=[int]$functionCode[$cursor+1]
+            if($next -ge 0x54 -and $next -le 0x57){$registers.Add(12+($next-0x54));$cursor+=2;continue}
+        }
+        break
+    }
+    if($registers.Count -lt 1 -or $registers[0] -ne 5 -or @($registers.ToArray()|Where-Object{$_ -eq 5}).Count -ne 1){
+        throw "$symbol raw prologue does not start with exactly one mandatory PUSH RBP."
+    }
+    return [pscustomobject]@{Registers=$registers.ToArray();Bytes=$cursor}
+}
+$entryPushes=Get-C3ProloguePushes $entryCode 'c3_entry'
+$calleePushes=Get-C3ProloguePushes $calleeCode 'consume_i32'
+$entryExtraPushCount=$entryPushes.Registers.Count-1
+$calleeExtraPushCount=$calleePushes.Registers.Count-1
+$entryExpectedFrame=[int]([Math]::Ceiling([double]($entryRequired+(8*$entryExtraPushCount))/16.0)*16.0)-(8*$entryExtraPushCount)
+$calleeExpectedFrame=[int]([Math]::Ceiling([double]($calleeRequired+(8*$calleeExtraPushCount))/16.0)*16.0)-(8*$calleeExtraPushCount)
+Assert-C3 (($entryRequired -eq $entryScratchPosition) -and $entryExpectedFrame -ge $entryRequired) 'Independent entry frame derives from exact slots and one live argument temp'
+Assert-C3 (($calleeRequired -eq 0xF8) -and $calleeExpectedFrame -ge $calleeRequired) 'Independent helper frame uses only its minimum required local extent'
+Assert-C3 ((($entryExpectedFrame+(8*$entryExtraPushCount))%16)-eq 0 -and (($calleeExpectedFrame+(8*$calleeExtraPushCount))%16)-eq 0) 'Independent frame recomputation preserves extra-push alignment invariant'
+Assert-C3 ((8*$entryPushes.Registers.Count+$entryExpectedFrame)%16 -eq 8 -and (8*$calleePushes.Registers.Count+$calleeExpectedFrame)%16 -eq 8) 'Independent prologue pushes preserve Win64 entry alignment invariant'
+Assert-C3 ([int]$entry.required_local_bytes-eq $entryRequired -and [int]$entry.sub_allocation_bytes-eq $entryExpectedFrame -and [int]$entry.total_stack_delta_bytes-eq (($entryPushes.Registers.Count*8)+$entryExpectedFrame)) 'c3_entry ledger frame values match source geometry and raw push count'
+Assert-C3 ([int]$callee.required_local_bytes-eq $calleeRequired -and [int]$callee.sub_allocation_bytes-eq $calleeExpectedFrame -and [int]$callee.total_stack_delta_bytes-eq (($calleePushes.Registers.Count*8)+$calleeExpectedFrame)) 'consume_i32 ledger frame values match source geometry and raw push count'
 $entryAlloc=[byte[]](@(0x48,0x81,0xEC)+[BitConverter]::GetBytes([int]$entryExpectedFrame))
 $calleeAlloc=[byte[]](@(0x48,0x81,0xEC)+[BitConverter]::GetBytes([int]$calleeExpectedFrame))
-Assert-C3 (@(FindBytes $entryCode $entryAlloc).Count-eq 1) 'Actual c3_entry stack allocation equals independent 0x1240 frame'
-Assert-C3 (@(FindBytes $calleeCode $calleeAlloc).Count-eq 1) 'Actual consume_i32 stack allocation equals independent 0x1150 frame'
+Assert-C3 (@(FindBytes $entryCode $entryAlloc).Count-eq 1) 'Actual c3_entry SUB RSP immediate matches independent AST frame'
+Assert-C3 (@(FindBytes $calleeCode $calleeAlloc).Count-eq 1) 'Actual consume_i32 SUB RSP immediate matches independent AST frame'
 Assert-C3 (@(FindBytes $entryCode ([byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0x00,0x00,0x00))).Count-eq 1) 'c3_entry sets RBP to RSP+0xF0'
 Assert-C3 (@(FindBytes $calleeCode ([byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0x00,0x00,0x00))).Count-eq 1) 'consume_i32 sets RBP to RSP+0xF0'
 
