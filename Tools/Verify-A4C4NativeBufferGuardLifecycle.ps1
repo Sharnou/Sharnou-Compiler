@@ -325,7 +325,11 @@ foreach($gf in $guard.functions){
         $leadingInit=@($initializers|Where-Object{$_.side -ceq 'leading'})
         $trailingInit=@($initializers|Where-Object{$_.side -ceq 'trailing'})
         if($leadingInit.Count -ne 1 -or $trailingInit.Count -ne 1){Stop-Guard "Object $sid does not have one leading and one trailing initializer"}
-        if([int]$leadingInit[0].code_start_offset -ne ([int]$capacityHits[0]+$capacityPattern.Length) -or [int]$trailingInit[0].code_start_offset -ne [int]$leadingInit[0].code_end_offset){Stop-Guard "Object $sid guards are not initialized immediately after the 16-byte descriptor"}
+        if([int]$payloadInit.code_start_offset -ne ([int]$capacityHits[0]+$capacityPattern.Length) -or
+            [int]$leadingInit[0].code_start_offset -ne [int]$payloadInit.code_end_offset -or
+            [int]$trailingInit[0].code_start_offset -ne [int]$leadingInit[0].code_end_offset){
+            Stop-Guard "Object $sid construction order must be descriptor, exact-capacity payload zeroing, leading guard, trailing guard"
+        }
         foreach($init in $initializers){
             $side=[string]$init.side
             $offset=if($side -ceq 'leading'){[int]$object.leading_guard_offset}else{[int]$object.trailing_guard_offset}
