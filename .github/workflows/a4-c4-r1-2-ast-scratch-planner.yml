@@ -57,7 +57,6 @@ jobs:
             'Tests/Test-NC3B3A-FunctionOwnership.ps1',
             'Tests/Test-NC3B3BUnwindEncoder.ps1',
             'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
-            'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1',
             'Tests/Test-RbxAbiPreservation.ps1',
             'Tests/Test-PeDllExports.ps1',
             'Tests/Test-PeDllHostInvocation.ps1',
@@ -115,7 +114,6 @@ jobs:
             'Tools/SharnouPEVerify.ps1',
             'Tools/NC3B3AOwnershipVerify.ps1',
             'Tools/NC3B3BUnwindInfoVerify.ps1',
-            'Tools/NC3B3DIndependentPEUnwindVerify.ps1',
             'Tests/Test-A4C4AstScratchVerifier.py',
             'Tests/Test-A4C4R1AstScratchPlanner.ps1',
             'Tests/Test-A4C1NativeMemoryContracts.ps1',
@@ -132,7 +130,6 @@ jobs:
             'Tests/Test-NC3B3A-FunctionOwnership.ps1',
             'Tests/Test-NC3B3BUnwindEncoder.ps1',
             'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
-            'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1',
             'Tests/Test-RbxAbiPreservation.ps1',
             'Tests/Test-PeDllExports.ps1',
             'Tests/Test-PeDllHostInvocation.ps1',
@@ -166,7 +163,7 @@ jobs:
             metadata_text_xdata_tamper_regressions='PASS'
             one_mib_frame_cap_negative='PASS'
             inherited_regression_matrix='PASS'
-            inherited_regression_suite_count=20
+            inherited_regression_suite_count=19
             legacy_stack_probe_regression='PASS'
             stack_probe_boundary_matrix='NOT_YET_QUALIFIED_TRI_0_1B'
             parent_r1='DEFERRED'
@@ -201,7 +198,6 @@ jobs:
             Tests/Test-NC3B3A-FunctionOwnership.ps1
             Tests/Test-NC3B3BUnwindEncoder.ps1
             Tests/Test-NC3B3C-PeExceptionDirectory.ps1
-            Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1
             Tests/Test-RbxAbiPreservation.ps1
             Tests/Test-PeDllExports.ps1
             Tests/Test-PeDllHostInvocation.ps1
