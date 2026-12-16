@@ -1,0 +1,112 @@
+name: A4-C4.3-R1.1 Native scratch contract audit
+
+on:
+  push:
+    branches:
+      - a4/a4-c4-r1-scratch-contract-20261216
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-exact-head:
+    name: Windows exact-head PowerShell 5.1 and 7
+    runs-on: windows-2022
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact Windows host and candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348) {
+            throw "Unexpected runner: $($os.Caption) build $($os.BuildNumber)"
+          }
+          $head = (git rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($head -cne $env:GITHUB_SHA.ToLowerInvariant()) {
+            throw "Checkout SHA mismatch: $head != $env:GITHUB_SHA"
+          }
+          New-Item -ItemType Directory -Path artifacts/ps51 -Force | Out-Null
+          New-Item -ItemType Directory -Path artifacts/ps7 -Force | Out-Null
+          Write-Host "WINDOWS_HOST=$($os.Caption) BUILD=$($os.BuildNumber) HEAD=$head"
+
+      - name: Run PowerShell 5.1 exact-source and adversarial tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'Tools/Test-A4C4R1ScratchContract.ps1'
+          $verify = Join-Path $env:GITHUB_WORKSPACE 'Tools/Verify-A4C4R1ScratchContract.ps1'
+          $manifest = Join-Path $env:GITHUB_WORKSPACE 'Manifests/NativeScratchContract.v1.json'
+          $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/test-report.json'
+          $invokeArgs = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$test,'-RepositoryRoot',$env:GITHUB_WORKSPACE,'-ExpectedHeadSha',$env:GITHUB_SHA,'-VerifierPath',$verify,'-ManifestPath',$manifest,'-OutputPath',$output)
+          & $exe @invokeArgs *> (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/test.log')
+          if ($LASTEXITCODE -ne 0) { throw "Windows PowerShell 5.1 suite failed: $LASTEXITCODE" }
+          Copy-Item -LiteralPath ($output + '.positive.json') -Destination (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/verifier-report.json') -Force
+
+      - name: Run PowerShell 7 exact-source and adversarial tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'Tools/Test-A4C4R1ScratchContract.ps1'
+          $verify = Join-Path $env:GITHUB_WORKSPACE 'Tools/Verify-A4C4R1ScratchContract.ps1'
+          $manifest = Join-Path $env:GITHUB_WORKSPACE 'Manifests/NativeScratchContract.v1.json'
+          $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/test-report.json'
+          $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
+          $invokeArgs = @('-NoLogo','-NoProfile','-File',$test,'-RepositoryRoot',$env:GITHUB_WORKSPACE,'-ExpectedHeadSha',$env:GITHUB_SHA,'-VerifierPath',$verify,'-ManifestPath',$manifest,'-OutputPath',$output)
+          & $pwsh @invokeArgs *> (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/test.log')
+          if ($LASTEXITCODE -ne 0) { throw "PowerShell 7 suite failed: $LASTEXITCODE" }
+          Copy-Item -LiteralPath ($output + '.positive.json') -Destination (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/verifier-report.json') -Force
+
+      - name: Package exact source and test evidence
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Join-Path $env:GITHUB_WORKSPACE 'Tools/Package-A4C4R1ScratchEvidence.ps1') -RepositoryRoot $env:GITHUB_WORKSPACE -CandidateCommit $env:GITHUB_SHA
+
+      - name: Upload complete evidence including hidden workflow source
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C4-R1.1-\${{ github.sha }}
+          path: artifacts/a4c4-r1.1/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  independent-artifact-replay:
+    name: Independent artifact member and source replay
+    needs: windows-exact-head
+    runs-on: windows-2022
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download the complete source evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: A4-C4-R1.1-\${{ github.sha }}
+          path: artifacts/a4c4-r1.1
+
+      - name: Independently replay artifact members and source identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path artifacts/a4c4-r1.1-replay -Force | Out-Null
+          & (Join-Path $env:GITHUB_WORKSPACE 'Tools/Replay-A4C4R1ScratchEvidence.ps1') -RepositoryRoot $env:GITHUB_WORKSPACE -ArtifactRoot (Join-Path $env:GITHUB_WORKSPACE 'artifacts/a4c4-r1.1') -CandidateCommit $env:GITHUB_SHA -OutputPath (Join-Path $env:GITHUB_WORKSPACE 'artifacts/a4c4-r1.1-replay/replay-report.json')
+
+      - name: Upload independent replay report
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C4-R1.1-independent-replay-\${{ github.sha }}
+          path: artifacts/a4c4-r1.1-replay/
+          if-no-files-found: error
+          retention-days: 30
