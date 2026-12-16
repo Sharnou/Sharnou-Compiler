@@ -57,9 +57,37 @@ jobs:
         run: |
           $root='Build/A4C4-NativeBufferGuardLifecycle'
           New-Item -ItemType Directory -Force -Path (Join-Path $root 'R2-1-Source') | Out-Null
-          Copy-Item Tools/Verify-A4C4RawPeUnwind.py (Join-Path $root 'R2-1-Source/Verify-A4C4RawPeUnwind.py') -Force
+          $sourcePaths=@(
+            'Tools/Verify-A4C4RawPeUnwind.py',
+            'Stage0/SharnouCompiler.ps1',
+            'Stage0/NC3B3AOwnershipVerify.ps1',
+            'Stage0/NC3B3BUnwindEncoder.ps1',
+            'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou',
+            'Tests/GuardLeadingCorruption.sharnou',
+            'Tests/GuardTrailingCorruption.sharnou',
+            '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml',
+            '.github/workflows/a4-c4-r2-1-independent-pe-unwind-decoder.yml'
+          )
+          $sourceRoot=Join-Path $root 'R2-1-Source/SourceInputs'
+          $records=foreach($path in $sourcePaths){
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "R2.1 source input missing: $path"}
+            $dest=Join-Path $sourceRoot $path
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -LiteralPath $path -Destination $dest -Force
+            [pscustomobject][ordered]@{path=$path.Replace('\\','/');size_bytes=(Get-Item -LiteralPath $path).Length;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()}
+          }
+          $manifest=[pscustomobject][ordered]@{schema='sharnou.r2-1-source-manifest.v1';source_commit=$env:EXPECTED_SOURCE_SHA;files=@($records)}
+          $manifestPath=Join-Path $root 'R2-1-Source/source-manifest.json'
+          [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
           $sha=(Get-FileHash Tools/Verify-A4C4RawPeUnwind.py -Algorithm SHA256).Hash.ToLowerInvariant()
-          @{source_commit=$env:EXPECTED_SOURCE_SHA;verifier_sha256=$sha;report_sha256=(Get-FileHash (Join-Path $root 'r2-1-independent-unwind-replay.json') -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content (Join-Path $root 'R2-1-Source/source-identity.json')
+          @{source_commit=$env:EXPECTED_SOURCE_SHA;verifier_sha256=$sha;report_sha256=(Get-FileHash (Join-Path $root 'r2-1-independent-unwind-replay.json') -Algorithm SHA256).Hash.ToLowerInvariant();source_file_count=@($records).Count;source_manifest_sha256=(Get-FileHash $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content (Join-Path $root 'R2-1-Source/source-identity.json')
       - uses: actions/upload-artifact@v4
         if: always()
         with:
