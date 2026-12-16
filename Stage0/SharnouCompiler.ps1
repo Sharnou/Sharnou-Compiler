@@ -395,6 +395,55 @@ function Load-Module {
     $module.State = 'Loaded'
     return $module
 }
+function Read-FunctionParameterTypeFromTokenArray {
+    param([object[]]$Tokens,[ref]$Index)
+    $cursor = [int]$Index.Value
+    if ($cursor -ge $Tokens.Length) { throw 'Internal parser error: parameter type cursor exceeded token stream.' }
+    $token = $Tokens[$cursor]
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'int') { $Index.Value = $cursor + 1; return 'Integer' }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'string') { $Index.Value = $cursor + 1; return 'String' }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'handle') { $Index.Value = $cursor + 1; return 'Handle' }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativePointer') {
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '<') {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativePointer type requires an explicit <U8> or <I32> pointee.'
+        }
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Kind -ne 'Identifier' -or $Tokens[$cursor].Text -cnotin @('U8','I32')) {
+            $bad = $Tokens[[Math]::Min($cursor,$Tokens.Length-1)]
+            Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'NativePointer supports only U8 or I32 pointee identity in A4-C.2.'
+        }
+        $pointee = [string]$Tokens[$cursor].Text
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '>') {
+            $bad = $Tokens[[Math]::Min($cursor,$Tokens.Length-1)]
+            Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'Expected > after NativePointer pointee type.'
+        }
+        $cursor++
+        $canonical = "NativePointer<$pointee>"
+        if ($null -eq $script:NativeTypeRegistry -or -not $script:NativeTypeRegistry.Identities.ContainsKey($canonical)) {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message "NativePointer identity '$canonical' is not present in the compiler-owned memory manifest."
+        }
+        $Index.Value = $cursor
+        return $canonical
+    }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativeBuffer') {
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeBuffer<T> is a compiler-local descriptor and cannot be a Win64 function parameter or by-value argument.'
+    }
+    return 'Integer'
+}
+function Read-CurrentFunctionParameterType {
+    $tokens = $script:Tokens
+    $index = [ref]$script:TokenIndex
+    $type = Read-FunctionParameterTypeFromTokenArray -Tokens $tokens -Index $index
+    $script:TokenIndex = [int]$index.Value
+    return $type
+}
+function Test-SharnouNativePointerSourceType {
+    param([string]$TypeName)
+    return ($TypeName -ceq 'Handle' -or $TypeName -ceq 'NativePointer<U8>' -or $TypeName -ceq 'NativePointer<I32>')
+}
+
 function Collect-FunctionHeaders {
     param([object] $Module)
     $tokens = $Module.Tokens; $i = [int]$Module.BodyStartIndex; $depth = 0
@@ -418,15 +467,12 @@ function Collect-FunctionHeaders {
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
                 while ($true) {
-                    $parameterType = 'Integer'
-                    if ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'int') {
-                        $parameterType = 'Integer'; $i++
-                    } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'string') {
-                        $parameterType = 'String'; $i++
-                    }
-                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string type.' }
+                    $parameterIndex = [ref]$i
+                    $parameterType = Read-FunctionParameterTypeFromTokenArray -Tokens $tokens -Index $parameterIndex
+                    $i = [int]$parameterIndex.Value
+                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after its declared type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -501,7 +547,9 @@ function Parse-Statement {
         return (New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'print') {
-        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
+        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
+        if ($expression.Type -notin @('Integer','String')) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message "print does not accept native handle or memory-pointer type '$($expression.Type)'." }
+        $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
@@ -521,7 +569,7 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
@@ -543,16 +591,10 @@ function Parse-FunctionDeclaration {
     $paramSpecs = [System.Collections.Generic.List[object]]::new()
     if (-not (Test-CurrentText ')')) {
         while ($true) {
-            $parameterType = 'Integer'
-            $typeToken = Get-CurrentToken
-            if ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'int') {
-                $parameterType = 'Integer'; Move-NextToken | Out-Null
-            } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'string') {
-                $parameterType = 'String'; Move-NextToken | Out-Null
-            }
+            $parameterType = Read-CurrentFunctionParameterType
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
-                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string type.'
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','handle','NativePointer','NativeBuffer','U8','I32','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
+                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after its declared type.'
             }
             $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
             Move-NextToken | Out-Null
