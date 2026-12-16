@@ -42,8 +42,8 @@ def parse_pe(data: bytes):
     return {"machine":machine,"sections":sections,"exception_rva":ex_rva,"exception_size":ex_size,"map_rva":map_rva}
 
 NONVOL={3:"RBX",5:"RBP",6:"RSI",7:"RDI",12:"R12",13:"R13",14:"R14",15:"R15"}
-def decode_unwind(data, off, rva, image):
-    need(off+4<=len(data),"truncated UNWIND_INFO header")
+def decode_unwind(data, off, rva, image, section_raw_end):
+    need(off+4<=section_raw_end and off+4<=len(data),"truncated UNWIND_INFO header")
     vflags,prolog,count,frame=data[off:off+4]
     version=vflags&7; flags=vflags>>3
     need(version==1,"unsupported UNWIND_INFO version")
@@ -52,7 +52,7 @@ def decode_unwind(data, off, rva, image):
     frame_reg=frame&15; frame_off=(frame>>4)*16
     need((frame_reg==0 and frame_off==0) or frame_reg in NONVOL,"invalid frame register/offset")
     slots=[]; cursor=off+4
-    need(cursor+count*2<=len(data),"truncated UNWIND_CODE array")
+    need(cursor+count*2<=section_raw_end and cursor+count*2<=len(data),"truncated UNWIND_CODE array")
     for i in range(count):
         co,opinfo=data[cursor+i*2:cursor+i*2+2]
         slots.append((co,opinfo&15,opinfo>>4,i))
@@ -91,7 +91,7 @@ def decode_unwind(data, off, rva, image):
     need(offsets==sorted(offsets,reverse=True),"unwind operations are not in descending code-offset order")
     padded=count+(count&1)
     end=off+4+padded*2
-    need(end<=len(data),"truncated UNWIND_INFO alignment padding")
+    need(end<=section_raw_end and end<=len(data),"truncated UNWIND_INFO alignment padding")
     if count&1: need(data[off+4+count*2:off+4+(count+1)*2]==b"\0\0","nonzero UNWIND_INFO padding slot")
     return {"unwind_rva":rva,"unwind_file_offset":off,"version":version,"flags":flags,
             "prologue_size":prolog,"code_slot_count":count,"frame_register":NONVOL.get(frame_reg),
@@ -108,16 +108,21 @@ def decode_image(path):
     else:
         pdata_off,pdata_sec=pe["map_rva"](er,es)
         need(pdata_sec["name"]==".pdata","exception directory is not in .pdata")
-        records=[]; prev_end=0
+        records=[]; prev_end=0; unwind_ranges=[]
         for n in range(es//12):
             o=pdata_off+n*12; begin,end,unwind=struct.unpack_from("<III",raw,o)
             need(begin<end,"RUNTIME_FUNCTION has empty/reversed code range")
             need(begin>=prev_end,"RUNTIME_FUNCTION ranges overlap or are unsorted")
+            code_off,code_sec=pe["map_rva"](begin,end-begin)
+            need(code_sec["name"]==".text" and end<=code_sec["va"]+code_sec["vs"],"RUNTIME_FUNCTION code range is outside .text")
             prev_end=end
             need(unwind%4==0,"UNWIND_INFO RVA is not 4-byte aligned")
             uoff,usec=pe["map_rva"](unwind,4)
             need(usec["name"]==".xdata","UNWIND_INFO is not in .xdata")
-            decoded=decode_unwind(raw,uoff,unwind,pe)
+            decoded=decode_unwind(raw,uoff,unwind,pe,usec["rp"]+usec["rs"])
+            urange=(uoff,uoff+decoded["record_size_bytes"])
+            need(all(urange[1]<=a or urange[0]>=b for a,b in unwind_ranges),"UNWIND_INFO records overlap")
+            unwind_ranges.append(urange)
             records.append({"index":n,"pdata_file_offset":o,"begin_rva":begin,"end_rva":end,
                             "unwind_rva":unwind,"unwind":decoded})
     return {"schema":"sharnou.independent-pe-unwind-decode.v1","image":os.path.basename(path),
