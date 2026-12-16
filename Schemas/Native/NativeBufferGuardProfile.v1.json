@@ -4,7 +4,7 @@
   "title": "Sharnou NativeBuffer Guard Profile v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "contract_version", "guard_bytes", "leading_words", "trailing_words", "leading_failure_exit_code", "trailing_failure_exit_code", "failure_api", "payload_touched"],
+  "required": ["schema", "contract_version", "guard_bytes", "leading_words", "trailing_words", "leading_failure_exit_code", "trailing_failure_exit_code", "failure_api", "payload_zero_initialized", "payload_user_access_enabled"],
   "properties": {
     "schema": { "const": "sharnou.native-buffer-guard-profile.v1" },
     "contract_version": { "const": 1 },
@@ -14,6 +14,7 @@
     "leading_failure_exit_code": { "const": 196 },
     "trailing_failure_exit_code": { "const": 197 },
     "failure_api": { "const": "KERNEL32!ExitProcess" },
-    "payload_touched": { "const": false }
+    "payload_zero_initialized": { "const": true },
+    "payload_user_access_enabled": { "const": false }
   }
 }

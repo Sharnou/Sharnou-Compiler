@@ -97,8 +97,18 @@ Assert-C44 ($runtimeExit -eq 0) 'intact leading/trailing guard executable exits 
 Assert-C44 (($runtime -join [Environment]::NewLine) -match '(?s)42.*1') 'both then/else branch executions and the two-iteration loop preserve expected scalar results 42 and 1'
 Assert-C44 (@($positiveEvidence.Guards.functions|ForEach-Object{@($_.events|Where-Object{$_.kind -ceq 'guard_initialize'}).Count}|Measure-Object -Sum).Sum -eq 18) 'all nine NativeBuffer objects initialize both guards'
 Assert-C44 (@($positiveEvidence.Guards.functions|ForEach-Object{@($_.events|Where-Object{$_.kind -ceq 'guard_verify'}).Count}|Measure-Object -Sum).Sum -ge 14) 'both guard sides are verified on lexical and fallback paths'
-Assert-C44 (-not [bool]$positiveEvidence.Guards.profile.payload_touched) 'guard lifecycle leaves all NativeBuffer payload bytes untouched'
-Assert-C44 (($positiveEvidence.Guards.functions|ForEach-Object{$_.local_objects.Count}|Measure-Object -Sum).Sum -eq 9) 'nine descriptor LEAs are independently linked to exact in-range planner payload starts with no payload load/store'
+Assert-C44 ([bool]$positiveEvidence.Guards.profile.payload_zero_initialized -and -not [bool]$positiveEvidence.Guards.profile.payload_user_access_enabled) 'compiler zero-initializes payload but exposes no user read/write access'
+$payloadEvents=@($positiveEvidence.Guards.functions|ForEach-Object{@($_.events|Where-Object{$_.kind -ceq 'payload_zero_initialize'})})
+Assert-C44 ($payloadEvents.Count -eq 9 -and @($payloadEvents|Where-Object{$_.byte_count -lt 1}).Count -eq 0) 'all nine payloads have exact-capacity zero-initialization events'
+$allObjects=@($positiveEvidence.Guards.functions|ForEach-Object{$_.local_objects})
+$boundaryValid=$true
+foreach($obj in $allObjects){
+    $matches=@($payloadEvents|Where-Object{$_.source_symbol_id -eq $obj.source_symbol_id -and $_.function_id -ceq $obj.owner_function_id})
+    if($matches.Count -ne 1 -or [int]$matches[0].frame_offset -ne [int]$obj.payload_offset -or [int]$matches[0].byte_count -ne [int]$obj.capacity_bytes -or ([int]$obj.payload_offset+[int]$obj.capacity_bytes-1) -ge [int]$obj.trailing_guard_offset){$boundaryValid=$false}
+}
+Assert-C44 $boundaryValid 'last in-range payload byte is zero-initialized before the suffix guard without crossing it'
+$checkpointEvents=@($positiveEvidence.Guards.functions|ForEach-Object{@($_.events|Where-Object{$_.kind -ceq 'call_checkpoint'})})
+Assert-C44 ($checkpointEvents.Count -eq 8) 'all two function-call expressions and two print statements checkpoint both main-frame buffers'
 
 $notEnabled=@'
 let buffer = sh_native_buffer_u8_read_only(16);

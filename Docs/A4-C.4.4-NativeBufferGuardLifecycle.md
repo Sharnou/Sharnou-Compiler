@@ -42,11 +42,15 @@ They require one direct NativeBuffer local identifier, resolve its stable compil
 
 The Windows test generates a normal executable with nested scopes and a loop, plus two fault-injection executables. The unaffected buffer is verified before the selected victim fails. The expected process exit codes are 196 and 197 respectively. Negative source fixtures verify that the hook is absent in ordinary builds and cannot target arbitrary literals, other local types or nested constructor expressions.
 
-## Payload boundary and detection limits
+## Payload initialization, access boundary and detection limits
 
-No payload byte is read, written or initialized. There is no indexing, dereference, pointer arithmetic, NativeBuffer-to-pointer conversion, native API borrow, callback or asynchronous retention. The independent verifier proves that the descriptor LEA targets the exact planner payload start and that no frame-relative load/store in the generated function addresses that payload offset. It does **not** run an in-range payload-write experiment, because adding payload access would violate this child's hard boundary.
+The compiler zero-initializes exactly the fixed byte capacity at each NativeBuffer local construction, using frame-relative 8-byte stores followed by an optional 4-byte store and byte-sized tail stores. It does not import memset or a new memory-probe API. The exact byte range begins at the planner payload offset and ends immediately before the trailing guard. Initialization is recorded as one payload_zero_initialize event per local object, with exact start and byte count.
 
-These guards are software canaries, not memory isolation, hardware red zones, page protection or a proof against every overrun pattern. The fault-injection test proves detection of the two exact guard regions only; it is not a native API overrun test.
+The compiler exposes no user-authored payload reads or writes. There is no indexing, general dereference, pointer arithmetic, NativeBuffer-to-pointer conversion, native API borrow, callback or asynchronous retention. The independent verifier reconstructs every zero-store instruction, confirms that the last in-range byte is initialized, rejects payload loads, and rejects any other stores into payload bytes. It also verifies that the descriptor LEA points at the planner payload start.
+
+Each source call expression is followed by a checkpoint before its result returns to source evaluation. Calls emitted by print/console statements are checkpoints too. A checkpoint skips objects whose descriptors are not active, compares both 64-bit words in each active object's leading and trailing guards, and branches to the exact side-specific failure route. The compiler preserves RAX in a reserved frame temporary while checkpoint instructions execute.
+
+These guards are software canaries, not memory isolation, hardware red zones, page protection or a proof against every overrun pattern. The deliberate corruption tests modify only compiler-selected guard words. The maximum-capacity in-range case demonstrates that the compiler's own exact zero-initialization ends before the trailing guard; it does not expose or test a user payload-write API, and it is not a native API overrun test.
 
 ## Evidence contract
 
@@ -55,11 +59,11 @@ Every executable with NativeBuffer locals emits `<image>.native-buffer-guards.js
 - the ownership-ledger and .text hashes;
 - guard profile v1;
 - stable object/function/scope identities;
-- initialization, verification, descriptor reset/clear, lexical cleanup, fallback and test-corruption event ranges;
+- exact-capacity payload-zero-initialization, guard initialization/verification, per-call checkpoints, descriptor reset/clear, lexical cleanup, fallback and test-corruption event ranges;
 - distinct failure-label offsets and exit codes; and
 - SHA-256 hashes of the compiler, profile schema and independent verifier inputs.
 
-`Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1` independently inspects the final PE32+ AMD64 image, import table, .text bytes, object/layout linkage, exact guard store/load/compare/branch sequences, lexical/fallback cleanup coverage, side-specific failure IAT targets, absence of payload loads/stores, sidecar source hashes and test-hook mode. The inherited C4.3 verifier independently reconciles the stack frame, descriptor emission, stack probe, UNWIND_INFO, .pdata, .xdata and final PE.
+`Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1` independently inspects the final PE32+ AMD64 image, import table, .text bytes, object/layout linkage, exact payload zero-store sequences, no payload loads or extra stores, guard store/load/compare/branch sequences, per-call checkpoint coverage, lexical/fallback cleanup, side-specific failure IAT targets, sidecar source hashes and test-hook mode. The inherited C4.3 verifier independently reconciles the stack frame, descriptor emission, stack probe, UNWIND_INFO, .pdata, .xdata and final PE.
 
 ## Acceptance boundary
 

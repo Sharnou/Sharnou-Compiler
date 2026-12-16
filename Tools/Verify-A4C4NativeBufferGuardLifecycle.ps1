@@ -58,6 +58,47 @@ function New-StoreImm64Sequence([long]$FrameOffset,[UInt64]$Value) {
     $d=[BitConverter]::GetBytes($disp)
     return ,([byte[]]($a+$imm+$b+$d))
 }
+function New-PayloadZeroInitializationSequence([int]$FrameOffset,[int]$CapacityBytes) {
+    if($CapacityBytes -lt 1 -or $CapacityBytes -gt 4096){Stop-Guard "Payload zero-initialization capacity is invalid: $CapacityBytes"}
+    $bytes=[Collections.Generic.List[byte]]::new()
+    $bytes.AddRange([byte[]]@(0x31,0xC0))
+    $offset=$FrameOffset;$remaining=$CapacityBytes
+    while($remaining -ge 8){
+        $bytes.AddRange([byte[]]@(0x48,0x89,0x85))
+        $bytes.AddRange([BitConverter]::GetBytes([int32]($offset-0xF0)))
+        $offset+=8;$remaining-=8
+    }
+    if($remaining -ge 4){
+        $bytes.AddRange([byte[]]@(0x89,0x85))
+        $bytes.AddRange([BitConverter]::GetBytes([int32]($offset-0xF0)))
+        $offset+=4;$remaining-=4
+    }
+    while($remaining -gt 0){
+        $bytes.AddRange([byte[]]@(0xC6,0x85))
+        $bytes.AddRange([BitConverter]::GetBytes([int32]($offset-0xF0)))
+        $bytes.Add([byte]0x00)
+        $offset++;$remaining--
+    }
+    if($offset -ne ($FrameOffset+$CapacityBytes)){Stop-Guard 'Payload zero-initialization verifier did not cover exact capacity'}
+    return ,$bytes.ToArray()
+}
+function Get-PayloadZeroStorePatterns([int]$FrameOffset,[int]$CapacityBytes) {
+    $patterns=[Collections.Generic.List[byte[]]]::new()
+    $offset=$FrameOffset;$remaining=$CapacityBytes
+    while($remaining -ge 8){
+        $patterns.Add([byte[]](@(0x48,0x89,0x85)+[BitConverter]::GetBytes([int32]($offset-0xF0))))
+        $offset+=8;$remaining-=8
+    }
+    if($remaining -ge 4){
+        $patterns.Add([byte[]](@(0x89,0x85)+[BitConverter]::GetBytes([int32]($offset-0xF0))))
+        $offset+=4;$remaining-=4
+    }
+    while($remaining -gt 0){
+        $patterns.Add([byte[]](@(0xC6,0x85)+[BitConverter]::GetBytes([int32]($offset-0xF0))+@(0x00)))
+        $offset++;$remaining--
+    }
+    return ,$patterns.ToArray()
+}
 function New-StoreZeroDescriptorSequence([int]$PointerOffset,[int]$CapacityOffset) {
     $disp1=[BitConverter]::GetBytes([int32]($PointerOffset-0xF0))
     $disp2=[BitConverter]::GetBytes([int32]($CapacityOffset-0xF0))
@@ -120,7 +161,7 @@ $profileTrailingHex=@('A8F0C3D2496E1B75','545241494C475541')
 for($i=0;$i -lt 2;$i++){
     if([string]$profile.leading_words[$i] -cne $profileLeadingHex[$i] -or [string]$profile.trailing_words[$i] -cne $profileTrailingHex[$i]){Stop-Guard 'Guard constants differ from immutable v1 pattern'}
 }
-if([int]$profile.leading_failure_exit_code -ne 196 -or [int]$profile.trailing_failure_exit_code -ne 197 -or [string]$profile.failure_api -cne 'KERNEL32!ExitProcess' -or [bool]$profile.payload_touched){Stop-Guard 'Guard failure behavior or payload boundary changed'}
+if([int]$profile.leading_failure_exit_code -ne 196 -or [int]$profile.trailing_failure_exit_code -ne 197 -or [string]$profile.failure_api -cne 'KERNEL32!ExitProcess' -or -not [bool]$profile.payload_zero_initialized -or [bool]$profile.payload_user_access_enabled){Stop-Guard 'Guard failure behavior, payload zero-initialization or user-access boundary changed'}
 if([bool]$guard.test_hook_enabled -ne [bool]$buffer.guard_test_intrinsics_enabled){Stop-Guard 'Test-hook state disagrees between sidecars'}
 
 foreach($sourceRecord in $guard.source_hashes){
@@ -182,7 +223,7 @@ $exitProcessIatRva=[long]$exitProcessIatRvas[0]
 
 $ledgerFunctions=@{}
 foreach($fn in $ledger.functions){$ledgerFunctions[[string]$fn.function_id]=$fn}
-$verifiedObjects=0;$verifiedInitializers=0;$verifiedComparisons=0;$verifiedScopeCleanups=0;$verifiedFallbacks=0;$verifiedFailurePaths=0;$verifiedCorruptionHooks=0
+$verifiedObjects=0;$verifiedInitializers=0;$verifiedComparisons=0;$verifiedScopeCleanups=0;$verifiedFallbacks=0;$verifiedFailurePaths=0;$verifiedCorruptionHooks=0;$verifiedCallCheckpoints=0
 if(@($guard.functions).Count -eq 0){Stop-Guard 'Guard sidecar has no functions'}
 foreach($gf in $guard.functions){
     $fid=[string]$gf.function_id
@@ -241,15 +282,41 @@ foreach($gf in $guard.functions){
         $pointerHits=Find-Sequence -B $text -Pattern $pointerPattern -Start $functionStart -End $functionEnd
         $capacityHits=Find-Sequence -B $text -Pattern $capacityPattern -Start $functionStart -End $functionEnd
         if($pointerHits.Count -ne 1 -or $capacityHits.Count -ne 1){Stop-Guard "Compiler descriptor does not uniquely target the planner payload/capacity for symbol $sid"}
-        $payloadDisp=[int32]([int]$object.payload_offset-0xF0)
+        $payloadOffset=[int]$object.payload_offset
+        $payloadCapacity=[int]$object.capacity_bytes
+        $leadingOffset=[int]$object.leading_guard_offset
+        $trailingOffset=[int]$object.trailing_guard_offset
+        if($leadingOffset+16 -ne $payloadOffset -or $payloadOffset+$payloadCapacity -ne $trailingOffset -or $trailingOffset+16 -gt [int]$object.storage_end_offset){Stop-Guard "Payload/guard boundary geometry is not exact for symbol $sid"}
+        $lastInRangeByte=$payloadOffset+$payloadCapacity-1
+        if($lastInRangeByte -lt $payloadOffset -or $lastInRangeByte -ge $trailingOffset){Stop-Guard "Last in-range payload byte overlaps a canary for symbol $sid"}
+        $payloadDisp=[int32]($payloadOffset-0xF0)
         $payloadLea=[byte[]]@(0x48,0x8D,0x85)+[BitConverter]::GetBytes($payloadDisp)
-        $payloadLoad=[byte[]]@(0x48,0x8B,0x85)+[BitConverter]::GetBytes($payloadDisp)
-        $payloadStore=[byte[]]@(0x48,0x89,0x85)+[BitConverter]::GetBytes($payloadDisp)
         $functionStart=[int]$fn.code_start_offset;$functionEnd=[int]$fn.code_end_offset
         $leaHits=Find-Sequence -B $text -Pattern $payloadLea -Start $functionStart -End $functionEnd
-        $loadHits=Find-Sequence -B $text -Pattern $payloadLoad -Start $functionStart -End $functionEnd
-        $storeHits=Find-Sequence -B $text -Pattern $payloadStore -Start $functionStart -End $functionEnd
-        if($leaHits.Count -ne 1 -or $loadHits.Count -ne 0 -or $storeHits.Count -ne 0){Stop-Guard "Payload address is not confined to one descriptor LEA with no payload reads/writes for symbol $sid"}
+        if($leaHits.Count -ne 1){Stop-Guard "Payload descriptor must contain exactly one LEA of the planner payload start for symbol $sid"}
+        $payloadInitializers=@($events|Where-Object{$_.kind -ceq 'payload_zero_initialize' -and [int]$_.source_symbol_id -eq $sid})
+        if($payloadInitializers.Count -ne 1){Stop-Guard "Payload $sid must have exactly one full-capacity zero-initialization event"}
+        $payloadInit=$payloadInitializers[0]
+        if([int]$payloadInit.frame_offset -ne $payloadOffset -or [int]$payloadInit.byte_count -ne $payloadCapacity -or [int]$payloadInit.frame_offset+[int]$payloadInit.byte_count -ne $trailingOffset){Stop-Guard "Payload $sid zero-initialization does not match exact declared capacity"}
+        $expectedPayloadZero=New-PayloadZeroInitializationSequence -FrameOffset $payloadOffset -CapacityBytes $payloadCapacity
+        Assert-EventSequence -Text $text -Event $payloadInit -Expected $expectedPayloadZero -Context "Payload exact-capacity zero initialization $sid"
+        $zeroStorePatterns=Get-PayloadZeroStorePatterns -FrameOffset $payloadOffset -CapacityBytes $payloadCapacity
+        foreach($pattern in $zeroStorePatterns){
+            $patternHits=Find-Sequence -B $text -Pattern $pattern -Start $functionStart -End $functionEnd
+            if($patternHits.Count -ne 1){Stop-Guard "Payload $sid has an out-of-contract/duplicate zero-store instruction"}
+            $relOffset=[int]$patternHits[0]-[int]$payloadInit.code_start_offset
+            if($relOffset -lt 0 -or $relOffset+$pattern.Length -gt ($payloadInit.code_end_offset-$payloadInit.code_start_offset)){Stop-Guard "Payload $sid contains a store outside its exact zero-initialization event"}
+        }
+        for($frameByte=$payloadOffset;$frameByte -lt $trailingOffset;$frameByte++){
+            $disp=[int32]($frameByte-0xF0)
+            foreach($loadPattern in @(
+                [byte[]](@(0x48,0x8B,0x85)+[BitConverter]::GetBytes($disp)),
+                [byte[]](@(0x8B,0x85)+[BitConverter]::GetBytes($disp)),
+                [byte[]](@(0x8A,0x85)+[BitConverter]::GetBytes($disp))
+            )){
+                if((Find-Sequence -B $text -Pattern $loadPattern -Start $functionStart -End $functionEnd).Count -ne 0){Stop-Guard "Payload $sid contains a forbidden read at frame byte $frameByte"}
+            }
+        }
         $resets=@($events|Where-Object{$_.kind -ceq 'descriptor_reset' -and [int]$_.source_symbol_id -eq $sid})
         if($resets.Count -ne 1){Stop-Guard "Object $sid must have one entry descriptor reset"}
         Assert-EventSequence -Text $text -Event $resets[0] -Expected (New-StoreZeroDescriptorSequence -PointerOffset ([int]$object.descriptor_pointer_offset) -CapacityOffset ([int]$object.descriptor_capacity_offset)) -Context "Descriptor entry reset $sid"
@@ -269,6 +336,21 @@ foreach($gf in $guard.functions){
             $verifiedInitializers++
         }
         $verifies=@($events|Where-Object{$_.kind -ceq 'guard_verify' -and [int]$_.source_symbol_id -eq $sid})
+        $callCheckpoints=@($events|Where-Object{$_.kind -ceq 'call_checkpoint' -and [int]$_.source_symbol_id -eq $sid})
+        foreach($checkpoint in $callCheckpoints){
+            $cpStart=[int]$checkpoint.code_start_offset;$cpEnd=[int]$checkpoint.code_end_offset
+            Assert-Range -Text $text -Start $cpStart -End $cpEnd -Context "Call checkpoint $sid"
+            $activeDisp=[int32]([int]$object.descriptor_pointer_offset-0xF0)
+            $activePrefix=[byte[]]@(0x48,0x83,0xBD)+[BitConverter]::GetBytes($activeDisp)+[byte[]]@(0x00,0x0F,0x84)
+            Assert-Bytes -Actual ([byte[]]$text[$cpStart..($cpStart+$activePrefix.Length-1)]) -Expected $activePrefix -Context "Call checkpoint active-descriptor gate $sid"
+            $skipDisp=Read-I32 -B $text -O ($cpStart+$activePrefix.Length)
+            $skipTarget=$cpStart+$activePrefix.Length+4+$skipDisp
+            if($skipTarget -ne $cpEnd){Stop-Guard "Call checkpoint inactive path does not target the exact checkpoint end for symbol $sid"}
+            $checkpointVerifies=@($verifies|Where-Object{[int]$_.code_start_offset -ge $cpStart -and [int]$_.code_end_offset -le $cpEnd})
+            if(@($checkpointVerifies|Where-Object{$_.side -ceq 'leading'}).Count -ne 1 -or @($checkpointVerifies|Where-Object{$_.side -ceq 'trailing'}).Count -ne 1){Stop-Guard "Call checkpoint $sid does not verify both guard sides exactly once"}
+            if(@($events|Where-Object{$_.kind -ceq 'descriptor_clear' -and [int]$_.source_symbol_id -eq $sid -and [int]$_.code_start_offset -ge $cpStart -and [int]$_.code_end_offset -le $cpEnd}).Count -ne 0){Stop-Guard "Call checkpoint $sid prematurely clears a live descriptor"}
+            $verifiedCallCheckpoints++
+        }
         foreach($verify in $verifies){
             $failure=if([string]$verify.side -ceq 'leading'){$leadingFailure[0]}else{$trailingFailure[0]}
             Assert-GuardVerifyEvent -Text $text -Event $verify -Object $object -Profile $profile -Failure $failure -FunctionId $fid
@@ -316,4 +398,4 @@ foreach($gf in $guard.functions){
     }
 }
 if(-not [bool]$guard.test_hook_enabled -and $verifiedCorruptionHooks -ne 0){Stop-Guard 'Production guard image unexpectedly enables test-only corruption'}
-Write-Host ("A4-C.4.4 independent verifier: PASS; objects={0}; guard_initializers={1}; comparison_words={2}; lexical_cleanups={3}; fallback_paths={4}; failure_paths={5}; test_corruptions={6}; PE_SHA256={7}" -f $verifiedObjects,$verifiedInitializers,$verifiedComparisons,$verifiedScopeCleanups,$verifiedFallbacks,$verifiedFailurePaths,$verifiedCorruptionHooks,(Hash-File $ImagePath))
+Write-Host ("A4-C.4.4 independent verifier: PASS; objects={0}; payload_zero_events={1}; guard_initializers={2}; comparison_words={3}; lexical_cleanups={4}; fallback_paths={5}; failure_paths={6}; test_corruptions={7}; call_checkpoints={8}; PE_SHA256={9}" -f $verifiedObjects,(@($guard.functions|ForEach-Object{@($_.events|Where-Object{$_.kind -ceq 'payload_zero_initialize'}).Count}|Measure-Object -Sum).Sum),$verifiedInitializers,$verifiedComparisons,$verifiedScopeCleanups,$verifiedFallbacks,$verifiedFailurePaths,$verifiedCorruptionHooks,$verifiedCallCheckpoints,(Hash-File $ImagePath))

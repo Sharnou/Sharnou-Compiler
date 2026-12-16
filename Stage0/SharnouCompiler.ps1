@@ -49,7 +49,8 @@ $script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
     leading_failure_exit_code=196
     trailing_failure_exit_code=197
     failure_api='KERNEL32!ExitProcess'
-    payload_touched=$false
+    payload_zero_initialized=$true
+    payload_user_access_enabled=$false
 }
 $script:NativeSehLeafDefinitions = @()
 $script:A4BProbeDefinitions = @()
@@ -1990,7 +1991,16 @@ function Emit-IntegerExpression {
             return
         }
         'Call' {
-            if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
+            if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) {
+                Emit-BuiltinCall -Node $Node
+                if($script:ActiveContext.NativeBufferLocalObjects.Count -gt 0){
+                    $resultSlot=Get-TempSlotPosition -Depth $script:TempDepth
+                    Emit-StoreRaxFrame -SlotPosition $resultSlot
+                    Emit-NativeBufferCallCheckpoint -CheckpointKind ('builtin:'+[string]$Node.Name)
+                    Emit-LoadRaxFrame -SlotPosition $resultSlot
+                }
+                return
+            }
             $baseDepth = [int]$script:TempDepth
             if (-not $script:Functions.ContainsKey([string]$Node.Name)) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unknown function '{0}'." -f $Node.Name) }
             $callee = $script:Functions[[string]$Node.Name]
@@ -2040,6 +2050,12 @@ function Emit-IntegerExpression {
             Emit-CallFunction -Name $Node.Name
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
             $script:TempDepth -= $Node.Arguments.Count
+            if($script:ActiveContext.NativeBufferLocalObjects.Count -gt 0){
+                $resultSlot=Get-TempSlotPosition -Depth $script:TempDepth
+                Emit-StoreRaxFrame -SlotPosition $resultSlot
+                Emit-NativeBufferCallCheckpoint -CheckpointKind ('function:'+[string]$Node.Name)
+                Emit-LoadRaxFrame -SlotPosition $resultSlot
+            }
             return
         }
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported integer expression node.' }
@@ -2072,7 +2088,7 @@ function Emit-PrintInteger {
 }
 
 function Add-NativeBufferGuardEvent {
-    param([string]$Kind,[object]$Object=$null,[string]$Side='',[int]$Start,[int]$End,[int]$ScopeId=-1,[string]$FailureLabel='',[object]$FrameOffset=$null)
+    param([string]$Kind,[object]$Object=$null,[string]$Side='',[int]$Start,[int]$End,[int]$ScopeId=-1,[string]$FailureLabel='',[object]$FrameOffset=$null,[int]$ByteCount=0)
     if ($null -eq $script:ActiveContext -or $null -eq $script:ActiveContext.NativeBufferGuardEvents) { throw 'NativeBuffer guard event has no owning function context.' }
     if ($End -le $Start -or $Start -lt [int]$script:ActiveContext.CodeStartOffset -or $End -gt $script:Code.Count) { throw "Invalid NativeBuffer guard event range: $Kind $Start..$End." }
     $script:ActiveContext.NativeBufferGuardEvents.Add([pscustomobject][ordered]@{
@@ -2083,6 +2099,7 @@ function Add-NativeBufferGuardEvent {
         function_id=[string]$script:ActiveContext.FunctionId
         side=if ([string]::IsNullOrEmpty($Side)) { $null } else { $Side }
         frame_offset=$FrameOffset
+        byte_count=[int]$ByteCount
         scope_id=if ($ScopeId -lt 0) { $null } else { $ScopeId }
         failure_label=if ([string]::IsNullOrEmpty($FailureLabel)) { $null } else { $FailureLabel }
         code_start_offset=[int]$Start
@@ -2095,6 +2112,35 @@ function Get-NativeBufferObjectBySymbol {
     $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq $SymbolId })
     if ($matches.Count -ne 1) { throw "NativeBuffer symbol $SymbolId has no unique compiler-owned local object in frame $($script:ActiveContext.FunctionId)." }
     return $matches[0]
+}
+function Emit-NativeBufferPayloadZeroInitialize {
+    param([object]$Object)
+    $capacity=[int]$Object.capacity_bytes
+    if($capacity -lt 1 -or $capacity -gt 4096){throw "NativeBuffer payload zero-initialization capacity is invalid: $capacity."}
+    $startOffset=[int]$Object.payload_offset
+    $offset=$startOffset
+    $remaining=$capacity
+    $start=$script:Code.Count
+    # Clear EAX/RAX once, then write exactly the planned payload extent.
+    # No payload byte is read; no store may cross into the trailing guard.
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    while($remaining -ge 8){
+        Emit-StoreRaxFrame -SlotPosition $offset
+        $offset+=8;$remaining-=8
+    }
+    if($remaining -ge 4){
+        Emit-Bytes -Bytes ([byte[]]@(0x89,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition $offset)
+        $offset+=4;$remaining-=4
+    }
+    while($remaining -gt 0){
+        Emit-Bytes -Bytes ([byte[]]@(0xC6,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition $offset)
+        Emit-Bytes -Bytes ([byte[]]@(0x00))
+        $offset++;$remaining--
+    }
+    if($offset -ne ($startOffset+$capacity)){throw 'NativeBuffer payload zero-initialization did not cover exactly the declared byte capacity.'}
+    Add-NativeBufferGuardEvent -Kind 'payload_zero_initialize' -Object $Object -Start $start -End $script:Code.Count -FrameOffset $startOffset -ByteCount $capacity
 }
 function Emit-NativeBufferGuardInitialize {
     param([object]$Object)
@@ -2174,6 +2220,22 @@ function Emit-NativeBufferVerifyAllActive {
         Add-NativeBufferGuardEvent -Kind 'fallback_active_guard_cleanup' -Object $object -Start $start -End $script:Code.Count
     }
 }
+function Emit-NativeBufferCallCheckpoint {
+    param([string]$CheckpointKind)
+    if($null -eq $script:ActiveContext -or $script:ActiveContext.NativeBufferLocalObjects.Count -eq 0){return}
+    foreach($object in $script:ActiveContext.NativeBufferLocalObjects){
+        $start=$script:Code.Count
+        $skip=New-UniqueLabel -Prefix 'nb_guard_checkpoint_inactive'
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xBD))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$object.descriptor_pointer_offset))
+        Emit-Bytes -Bytes ([byte[]]@(0x00))
+        Emit-JumpConditional -ConditionCode 0x84 -Label $skip
+        Emit-NativeBufferGuardCheck -Object $object -Side 'leading'
+        Emit-NativeBufferGuardCheck -Object $object -Side 'trailing'
+        Mark-CodeLabel -Label $skip
+        Add-NativeBufferGuardEvent -Kind 'call_checkpoint' -Object $object -Side $CheckpointKind -Start $start -End $script:Code.Count
+    }
+}
 function Emit-NativeBufferTestCorruption {
     param([object]$Node)
     if (-not $script:NativeBufferGuardTestIntrinsicsEnabled) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'NativeBuffer guard corruption is available only under the explicit test-only compiler switch.' }
@@ -2227,6 +2289,7 @@ function Emit-Statement {
                 Emit-LeaRaxFrame -SlotPosition ([int]$bufferObject.payload_offset)
                 Emit-StoreRaxFrame -SlotPosition ([int]$bufferObject.descriptor_pointer_offset)
                 Emit-StoreImm64Frame -SlotPosition ([int]$bufferObject.descriptor_capacity_offset) -Value ([UInt64]$bufferObject.capacity_bytes)
+                Emit-NativeBufferPayloadZeroInitialize -Object $bufferObject
                 Emit-NativeBufferGuardInitialize -Object $bufferObject
             }
             else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
@@ -2256,7 +2319,12 @@ function Emit-Statement {
             else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
         }
-        'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
+        'Print' {
+            if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression }
+            else { Emit-PrintString -Node $Statement.Expression }
+            Emit-NativeBufferCallCheckpoint -CheckpointKind 'statement:print'
+            return
+        }
         'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }; Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.ScopeId); return }
         'If' {
             $elseLabel = New-UniqueLabel -Prefix 'if_else'
