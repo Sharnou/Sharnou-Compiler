@@ -142,7 +142,7 @@ for($i=0;$i -lt $runtimeFunctionCount;$i++){
     $unwindOffset=Rva-ToFileOffset -Sections $sections -Rva $unwindRva -Length ([UInt64]$unwindBytes.Length) -ImageLength $image.Length
     for($j=0;$j -lt $unwindBytes.Length;$j++){if($image[$unwindOffset+$j] -ne $unwindBytes[$j]){Stop-C43 "Final .xdata bytes differ from manifest for $id at byte $j"}}
     $allocOp=@($record.operation_records|Where-Object{$_.opcode -in @('UWOP_ALLOC_SMALL','UWOP_ALLOC_LARGE')})
-    if($allocOp.Count -ne 1 -or [long]$allocOp[0].allocation_bytes -ne [long]$fn.sub_allocation_bytes){Stop-C43 "UNWIND_INFO allocation does not encode the actual stack reservation for $id"}
+    if($allocOp.Count -ne 1 -or [long]$allocOp[0].stack_offset -ne [long]$fn.sub_allocation_bytes){Stop-C43 "UNWIND_INFO allocation does not encode the actual stack reservation for $id"}
 }
 $plannerObjectCount=0
 foreach($sideFunction in $sidecar.functions){
