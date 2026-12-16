@@ -2561,6 +2561,7 @@ function Measure-A4C4AstExpressionTempSlots {
    $lengthConstant=$null
    if($builtin -ceq 'MemoryFill'){
     if($argc -ne 2){throw "MemoryFill AST at $Path must have exactly two arguments."}
+    if([long]$entry.scratch_byte_extent -ne 4096 -or [long]$entry.aligned_extent_bytes -ne 4096){throw 'MemoryFill scratch contract maximum must remain 4096 bytes.'}
     $lengthValue=Get-ConstantValue -Node $Node.Arguments[0]
     if($lengthValue.Known -and $lengthValue.Type -ceq 'Integer'){
      $requestedLength=[long]$lengthValue.Value
