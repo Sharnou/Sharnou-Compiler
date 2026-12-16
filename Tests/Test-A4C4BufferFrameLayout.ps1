@@ -46,7 +46,7 @@ Assert-C4 (($layout | ConvertTo-Json -Depth 24 -Compress) -ceq ($repeat | Conver
 $empty = New-SharnouNativeBufferFrameLayout -FunctionId $function -FrameBaseOffset $base -Buffers @()
 Assert-C4 ($empty.frame_end_offset -eq $base -and $empty.buffer_storage_bytes -eq 0 -and $empty.allocations.Count -eq 0) 'empty request produces zero buffer storage'
 Assert-C4 (Test-SharnouNativeBufferFrameLayout -Layout $empty) 'independent verifier accepts empty buffer set'
-$boundary = New-SharnouNativeBufferFrameLayout -FunctionId $function -FrameBaseOffset 0xFFFC0 -Buffers @(
+$boundary = New-SharnouNativeBufferFrameLayout -FunctionId $function -FrameBaseOffset 0xFFFD0 -Buffers @(
     [pscustomobject][ordered]@{ symbol_id=30; name='edge'; element_type='I32'; capacity_bytes=16; descriptor_offset=0x80; owner_scope_id=0; owner_function_id=$function; access='read_write' }
 )
 Assert-C4 ($boundary.frame_end_offset -eq 0x100000) 'allocation ending exactly at 1 MiB frame ceiling is accepted'
