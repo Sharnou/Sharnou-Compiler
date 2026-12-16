@@ -1,11 +1,27 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-04
+**Last reviewed:** 2026-12-16
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
 
 ## Active blockers
+
+## 2026-12-16 current A4-C / renderer blockers
+
+The following live statuses supersede older snapshots later in this historical register:
+
+- Compiler #252 C4.4 guard-lifecycle child: **ACCEPTED**, exact head `59c2d654f81ce5ee3046bf5ae6e53ec622ac7781`, Windows run [49800376612](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49800376612), independently inspected artifact #17001032366.
+- Compiler #260 R1.1 scratch inventory: **ACCEPTED**, exact head `e0ac1253652349fbc8da47a36cb2ae1e29d50998`, Windows run [49816104509](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49816104509), primary artifact #17008387154 and independent replay #17009592436. Maximum raw extent 4100 bytes / aligned reservation 4112 bytes.
+- Compiler #255: **CLOSED / DUPLICATE** of canonical R1.1 child #260.
+- Compiler #261 R1.2 AST-derived scratch planner: **OPEN / IMPLEMENTATION-ELIGIBLE / NOT STARTED / NOT QUALIFIED** on `a4/a4-c4-r1-2-ast-scratch-planner-20261216`. #262 is blocked on #261 ACCEPT.
+- Compiler #263 R2.1 independent raw PE/.pdata/.xdata decoder: **OPEN / NOT STARTED / NOT QUALIFIED**, parallel to #261. #264 is blocked on #263 ACCEPT.
+- Compiler #250 R1 and #253 R2 parents: **OPEN / DEFERRED / NOT QUALIFIED** until their child milestones and compatible-lineage aggregate evidence pass.
+- Compiler #245 C4 parent: **OPEN / DEFERRED / NOT QUALIFIED**; #254 cumulative integration remains blocked.
+- Engine #175 remains required for the wider compiler subsystem/capability-matrix audit under #88. Engine #89 geometry renderer, #76 product build/import closure and #176 final acceptance remain blocked by their documented prerequisites. A solid-clear demonstration is not geometry-draw evidence.
+
+Do not infer parent acceptance from accepted children. Do not advance #262/#264 before their respective predecessor ACCEPT decisions. The #261 and #263 tracks are independent and may be developed in parallel, but each requires its own exact-head Windows output and downloaded-artifact replay.
+
 
 ## H.4.0-E.3.6.3 — Active source-evidence blockers (2026-12-03)
 
