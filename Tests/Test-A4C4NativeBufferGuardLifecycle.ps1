@@ -25,9 +25,17 @@ function Write-Source([string]$Name,[string]$Text){
     return $path
 }
 function Remove-OutputSet([string]$Exe){
-    foreach($path in @($Exe,$Exe+'.nc3b3a.json',$Exe+'.unwindinfo.bin',$Exe+'.unwindinfo.json',$Exe+'.unwind-linkmap.json',$Exe+'.native-buffers.json',$Exe+'.native-buffer-guards.json',$Exe+'.native-types.json')){
-        if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}
-    }
+    $paths=[string[]]@(
+        $Exe
+        "${Exe}.nc3b3a.json"
+        "${Exe}.unwindinfo.bin"
+        "${Exe}.unwindinfo.json"
+        "${Exe}.unwind-linkmap.json"
+        "${Exe}.native-buffers.json"
+        "${Exe}.native-buffer-guards.json"
+        "${Exe}.native-types.json"
+    )
+    foreach($path in $paths){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
 }
 function Invoke-Compile([string]$Name,[string]$Source,[bool]$EnableHook=$false){
     $exe=Join-Path $build ($Name+'.exe');Remove-OutputSet $exe
@@ -41,7 +49,15 @@ function Invoke-Compile([string]$Name,[string]$Source,[bool]$EnableHook=$false){
     return [pscustomobject]@{Exe=$exe;Output=$out;Exists=(Test-Path -LiteralPath $exe -PathType Leaf)}
 }
 function Invoke-IndependentVerifiers([string]$Exe,[bool]$HookEnabled,[int]$ExpectedObjects){
-    foreach($path in @($Exe+'.native-buffers.json',$Exe+'.native-buffer-guards.json',$Exe+'.nc3b3a.json',$Exe+'.unwindinfo.bin',$Exe+'.unwindinfo.json',$Exe+'.unwind-linkmap.json')){
+    $requiredPaths=[string[]]@(
+        "${Exe}.native-buffers.json"
+        "${Exe}.native-buffer-guards.json"
+        "${Exe}.nc3b3a.json"
+        "${Exe}.unwindinfo.bin"
+        "${Exe}.unwindinfo.json"
+        "${Exe}.unwind-linkmap.json"
+    )
+    foreach($path in $requiredPaths){
         if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "C4.4 compiler output missing: $path"}
     }
     & $baseVerifier -ImagePath $Exe -SidecarPath ($Exe+'.native-buffers.json') -LedgerPath ($Exe+'.nc3b3a.json') -UnwindManifestPath ($Exe+'.unwindinfo.json') -UnwindBinaryPath ($Exe+'.unwindinfo.bin') -LinkMapPath ($Exe+'.unwind-linkmap.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
