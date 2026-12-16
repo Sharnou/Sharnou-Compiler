@@ -750,9 +750,18 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
     # 5. Stale/undersized AST scratch plan.
     def undersized_scratch():
         bad = copy.deepcopy(row)
-        bad["scratch_plan"]["scratch_aligned_demand_bytes"] = max(
-            0, args.expected_scratch_aligned - 0x10
-        )
+        if args.expected_scratch_aligned > 0:
+            bad["scratch_plan"]["scratch_aligned_demand_bytes"] = (
+                args.expected_scratch_aligned - 0x10
+            )
+        else:
+            # Zero-scratch frames still need a mutation that the independent
+            # recomputation detects; invent a one-byte demand in the plan.
+            bad["scratch_plan"]["scratch_byte_demand"] = 1
+            bad["scratch_plan"]["scratch_aligned_demand_bytes"] = 0x10
+            bad["scratch_plan"]["scratch_end_offset"] = (
+                bad["scratch_plan"]["scratch_position"] + 0x10
+            )
         validate_metadata_record(bad, args)
     expect_reject("undersized_scratch_plan", undersized_scratch)
 
@@ -790,7 +799,8 @@ def run_adversarial(args, image: bytes, pe: dict, pdata_record: dict,
                 "next_allocation_offset": base + 0x30,
             }],
         }
-        layout["frame_base_offset"] = scratch_end - 8
+        # Keep the canonical frame base intact and move only the leading guard
+        # eight bytes into the scratch high-water range.
         layout["allocations"][0]["leading_guard_offset"] = scratch_end - 8
         validate_buffer_layout(layout, scratch_end, local_end)
     expect_reject("nativebuffer_extent_overlap", extent_overlap)
