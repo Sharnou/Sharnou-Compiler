@@ -2506,10 +2506,10 @@ function Initialize-A4C4ScratchPlanningContracts {
  $script:A4C4TempContractSha256=(Get-FileHash -LiteralPath $tp -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 function Add-A4C4ScratchCallSite {
- param([Collections.Generic.List[object]]$Rows,[object]$Node,[string]$Path,[string]$Kind,[string]$Builtin,[string]$Target,[int]$TempNeed,[long]$Raw,[long]$Aligned,[object]$Entry)
+ param([Collections.Generic.List[object]]$Rows,[object]$Node,[string]$Path,[string]$Kind,[string]$Builtin,[string]$Target,[int]$TempNeed,[long]$Raw,[long]$Aligned,[object]$Entry,[string]$SizingMode='none',[object]$LengthConstant=$null)
  $regions=[Collections.Generic.List[object]]::new()
  if($null -ne $Entry){foreach($r in @($Entry.regions)){$regions.Add([pscustomobject][ordered]@{name=[string]$r.name;start_offset_bytes=[int]$r.start_offset_bytes;end_offset_exclusive_bytes=[int]$r.end_offset_exclusive_bytes;operation=[string]$r.operation;alignment_bytes=[int]$r.alignment_bytes})}}
- $Rows.Add([pscustomobject][ordered]@{ast_path=$Path;call_kind=$Kind;source_file=[string]$Node.File;line=[int]$Node.Line;column=[int]$Node.Column;source_name=[string]$Node.Name;builtin_identity=$Builtin;function_target=$Target;temp_slots_required_from_base=$TempNeed;scratch_byte_extent=[int]$Raw;scratch_aligned_extent_bytes=[int]$Aligned;frame_is_separate_for_language_function=[bool]($Kind -ceq 'language_function');regions=@($regions.ToArray())})
+ $Rows.Add([pscustomobject][ordered]@{ast_path=$Path;call_kind=$Kind;source_file=[string]$Node.File;line=[int]$Node.Line;column=[int]$Node.Column;source_name=[string]$Node.Name;builtin_identity=$Builtin;function_target=$Target;temp_slots_required_from_base=$TempNeed;scratch_byte_extent=[int]$Raw;scratch_aligned_extent_bytes=[int]$Aligned;scratch_sizing_mode=$SizingMode;scratch_length_constant=$LengthConstant;frame_is_separate_for_language_function=[bool]($Kind -ceq 'language_function');regions=@($regions.ToArray())})
 }
 function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
@@ -2554,8 +2554,36 @@ function Measure-A4C4AstExpressionTempSlots {
     for($i=0;$i -lt $argc;$i++){$n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i) $Context ("$Path.arguments[$i]") $CallSites;$high=[Math]::Max([int]$high,[int]($i+$n));$high=[Math]::Max([int]$high,[int]($i+1))}
    }
    if($builtin -cne 'NativeBufferCreate'-and $Context.NativeBufferRequests.Count -gt 0){$high=[Math]::Max([int]$high,1)}
-   $raw=if($null -eq $entry){0}else{[long]$entry.scratch_byte_extent};$al=if($null -eq $entry){0}else{[long]$entry.aligned_extent_bytes}
-   Add-A4C4ScratchCallSite $CallSites $Node $Path $kind $builtin $target $high $raw $al $entry
+   $raw=if($null -eq $entry){[long]0}else{[long]$entry.scratch_byte_extent}
+   $al=if($null -eq $entry){[long]0}else{[long]$entry.aligned_extent_bytes}
+   $entryForCallSite=$entry
+   $sizingMode=if($null -eq $entry){'none'}else{'contract'}
+   $lengthConstant=$null
+   if($builtin -ceq 'MemoryFill'){
+    if($argc -ne 2){throw "MemoryFill AST at $Path must have exactly two arguments."}
+    $lengthValue=Get-ConstantValue -Node $Node.Arguments[0]
+    if($lengthValue.Known -and $lengthValue.Type -ceq 'Integer'){
+     $requestedLength=[long]$lengthValue.Value
+     if($requestedLength -ge 0 -and $requestedLength -le 4096){
+      $lengthConstant=[int]$requestedLength
+      $raw=$requestedLength
+      $al=if($raw -eq 0){[long]0}else{[long](Align-Up -Value ([int]$raw) -Alignment 0x10)}
+      $sizingMode='constant_length'
+      $regions=[Collections.Generic.List[object]]::new()
+      if($raw -gt 0){
+       foreach($region in @($entry.regions)){
+        $regionStart=[long]$region.start_offset_bytes
+        $regionEnd=[Math]::Min([long]$region.end_offset_exclusive_bytes,$raw)
+        if($regionStart -lt $regionEnd){
+         $regions.Add([pscustomobject][ordered]@{name=[string]$region.name;start_offset_bytes=[int]$regionStart;end_offset_exclusive_bytes=[int]$regionEnd;operation=[string]$region.operation;alignment_bytes=[int]$region.alignment_bytes})
+        }
+       }
+      }
+      $entryForCallSite=[pscustomobject]@{regions=@($regions.ToArray())}
+     }else{$sizingMode='contract_maximum'}
+    }else{$sizingMode='contract_maximum'}
+   }
+   Add-A4C4ScratchCallSite $CallSites $Node $Path $kind $builtin $target $high $raw $al $entryForCallSite $sizingMode $lengthConstant
    return [int]$high
   }
   default{throw "Unsupported AST expression kind '$($Node.Kind)' at $Path; planner fails closed."}
@@ -3336,7 +3364,11 @@ Set-U32 -Buffer $image -Offset ($opt + 32) -Value 0x1000; Set-U32 -Buffer $image
 Set-U16 -Buffer $image -Offset ($opt + 40) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 42) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 44) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 46) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 48) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 50) -Value 0
 Set-U32 -Buffer $image -Offset ($opt + 52) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 56) -Value $sizeOfImage; Set-U32 -Buffer $image -Offset ($opt + 60) -Value $headersSize; Set-U32 -Buffer $image -Offset ($opt + 64) -Value 0
 Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x0140
-Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x1000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
+# PE32+ stack reserve/commit: reserve 4 MiB while committing only the initial 4 KiB.
+Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x400000) # SizeOfStackReserve
+Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x1000)   # SizeOfStackCommit
+Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000) # SizeOfHeapReserve
+Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)   # SizeOfHeapCommit
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
