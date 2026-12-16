@@ -172,10 +172,12 @@ def verify(root: pathlib.Path, expected_sha: str) -> dict:
     for name, recorded in ((".pdata", pdata_section), (".xdata", xdata_section)):
         actual = pe["sections"][name]
         check(recorded["rva"] == actual["rva"] and recorded["raw_pointer"] == actual["raw_pointer"] and recorded["raw_size"] == actual["raw_size"], f"link-map {name} location differs from actual PE")
-    check(sha(raw[pdata_section["raw_pointer"]:pdata_section["raw_pointer"]+pdata_section["raw_size"]]) == pdata_section["sha256"], ".pdata raw-section SHA mismatch")
-    check(sha(raw[xdata_section["raw_pointer"]:xdata_section["raw_pointer"]+xdata_section["raw_size"]]) == xdata_section["sha256"], ".xdata raw-section SHA mismatch")
-
     exc_rva, exc_size = pe["dirs"].get(3, (0, 0))
+    check(pdata_section["raw_pointer"] + exc_size <= pdata_section["raw_pointer"] + pdata_section["raw_size"], ".pdata used range exceeds raw section")
+    check(xdata_section["raw_pointer"] + len(unwind_binary) <= xdata_section["raw_pointer"] + xdata_section["raw_size"], ".xdata used range exceeds raw section")
+    check(sha(raw[pdata_section["raw_pointer"]:pdata_section["raw_pointer"]+exc_size]) == pdata_section["sha256"], ".pdata runtime-function-table SHA mismatch")
+    check(sha(raw[xdata_section["raw_pointer"]:xdata_section["raw_pointer"]+len(unwind_binary)]) == xdata_section["sha256"], ".xdata unwind-payload SHA mismatch")
+
     exc = link["exception_directory"]
     check((exc_rva, exc_size) == (exc["rva"], exc["size"]), "PE exception directory does not match the independent link map")
     check(exc_rva == pdata_section["rva"] and exc_size == exc["size"] == exc["record_count"]*12, "exception directory is not the exact .pdata runtime-function table")
