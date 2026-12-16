@@ -1,0 +1,172 @@
+name: A4-C.4.3 live NativeBuffer frame and unwind integration
+
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-live-frame-integration-20261216'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouNativeBufferLayout.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Schemas/Native/NativeBufferLocalObject.v1.schema.json'
+      - 'Tests/Test-A4C43LiveFrameIntegration.ps1'
+      - 'Tests/A4C43/**'
+      - 'Tests/Test-A4C4NativeBufferObjectModel.ps1'
+      - 'Tests/Test-A4C4BufferFrameLayout.ps1'
+      - 'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1'
+      - 'Tests/Test-A4C2CompilerMemoryTypes.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - '.github/workflows/a4-c4-live-frame-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-c4-live-frame-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Verify exact candidate and Windows x64 host
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual" }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem) { throw 'C4.3 requires a 64-bit Windows runner.' }
+          "Candidate SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Environment]::Version)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse candidate compiler, modules and tests
+        shell: pwsh
+        run: |
+          $paths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tests/Test-A4C43LiveFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path),[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $details=($errors | ForEach-Object { "${path}($($_.Extent.StartLineNumber),$($_.Extent.StartColumnNumber)): $($_.Message)" }) -join [Environment]::NewLine
+              throw ('PowerShell syntax validation failed: '+$details)
+            }
+            Write-Host "PASS: syntax $path"
+          }
+
+      - name: C4.3 live frame and exact PE/unwind evidence
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C43LiveFrameIntegration.ps1
+          if (-not $?) { throw 'C4.3 live-frame integration tests failed.' }
+
+      - name: Accepted C4.2 object-model regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4NativeBufferObjectModel.ps1
+          if (-not $?) { throw 'C4.2 regression failed.' }
+
+      - name: Accepted C4.1 planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4BufferFrameLayout.ps1
+          if (-not $?) { throw 'C4.1 regression failed.' }
+
+      - name: C3 pointer construction and lexical lifetime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C3PointerConstructionAndLifetimes.ps1
+          if (-not $?) { throw 'C3 regression failed.' }
+
+      - name: C2 compiler memory type and identity regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C2CompilerMemoryTypes.ps1
+          if (-not $?) { throw 'C2 regression failed.' }
+
+      - name: A4 native-import regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 regression failed.' }
+
+      - name: Win64 ABI planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Win64 ABI planner regression failed.' }
+
+      - name: A4-B planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner regression failed.' }
+
+      - name: A4-B emitted-call runtime regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime regression failed.' }
+
+      - name: Upload exact-head frame, binaries and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4c43-live-frame-unwind-${{ github.sha }}
+          path: |
+            Build/A4C43-LiveFrame/
+            Build/A4C4-NativeBufferObjectModel/
+            Build/A4C4-BufferLayout/
+            Build/A4C3-PointerConstruction/
+            Build/A4C2-CompilerMemoryTypes/
+            Build/A4-TypedNativeImports/
+            Build/A4B-EmittedCallRuntime/
+            Tests/A4C43/PositiveLiveNativeBufferFrame.sharnou
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Preserve the C4.3 scope boundary
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '## A4-C.4.3 candidate evidence'
+            ''
+            "Exact source SHA: $env:EXPECTED_SOURCE_SHA"
+            'Stage0 consumes the accepted C4.1 layout planner and C4.2 local-object model, reserves their offsets in the live function frame, emits descriptor pointer/capacity stores and routes the enlarged frame through NC.3B stack-probe and unwind integration.'
+            'Payload and guard bytes are not initialized or read. NativeBuffer passing/return, borrowing, indexing, dereference and pointer arithmetic remain disabled.'
+            'The pinned Stage0 frame policy already reserves 0x1010 bytes before additional storage; no below-threshold frame can be generated without changing that pre-existing ABI policy. The test records this limit rather than fabricating a below-threshold case.'
+            'A successful workflow remains candidate evidence. The actual downloaded PE, sidecar, .pdata/.xdata, source and hashes require independent inspection before #250 can receive ACCEPT.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

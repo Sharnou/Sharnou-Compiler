@@ -1,0 +1,15 @@
+fn build_local_frame(int condition) {
+    let scalar = 17;
+    let read_min = NativeBuffer<U8, read_only>(1);
+    let write_u8 = NativeBuffer<U8, write_only>(64);
+    let read_write_i32 = NativeBuffer<I32, read_write>(128);
+    let read_max = NativeBuffer<U8, read_only>(4096);
+    if (condition) {
+        let nested_u8 = NativeBuffer<U8, read_only>(32);
+        let nested_i32 = NativeBuffer<I32, read_write>(256);
+        print(scalar);
+    }
+    return 19;
+}
+let result = build_local_frame(1);
+print(result);
