@@ -1,0 +1,70 @@
+name: A4-C.4.3-R2.1 independent raw PE unwind decoder
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-r2-1-independent-pe-unwind-decoder-20261216'
+    paths:
+      - 'Tools/Verify-A4C4RawPeUnwind.py'
+      - 'Tests/Test-A4C4RawPeUnwind.py'
+      - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
+      - 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou'
+      - 'Stage0/SharnouCompiler.ps1'
+      - '.github/workflows/a4-c4-r2-1-independent-pe-unwind-decoder.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: \${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: \${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 1
+      - name: Verify exact source and Windows x64
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -cne $env:EXPECTED_SOURCE_SHA) { throw 'Exact source SHA mismatch.' }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) { throw 'Windows x64 is required.' }
+          $os=Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348) { throw 'Windows Server 2022 build 20348 is required.' }
+      - name: Generate the accepted C4.4 positive and fault PE images
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4NativeBufferGuardLifecycle.ps1
+          if (-not $?) { throw 'C4.4 image generation/regression failed.' }
+      - name: Run independent raw PE/.pdata/.xdata decoder and byte mutations
+        shell: pwsh
+        run: |
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py
+          if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed.' }
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          $images=@(
+            (Join-Path $root 'GuardLifecyclePositive.exe'),
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          foreach($image in $images){if(-not(Test-Path -LiteralPath $image -PathType Leaf)){throw "Missing PE image $image"}}
+          python Tools/Verify-A4C4RawPeUnwind.py --image $images[0] --image $images[1] --image $images[2] --self-test --expected-source-sha $env:EXPECTED_SOURCE_SHA --out (Join-Path $root 'r2-1-independent-unwind-replay.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Independent raw PE unwind replay failed.' }
+      - name: Package exact decoder source and raw PE replay
+        if: always()
+        shell: pwsh
+        run: |
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          New-Item -ItemType Directory -Force -Path (Join-Path $root 'R2-1-Source') | Out-Null
+          Copy-Item Tools/Verify-A4C4RawPeUnwind.py (Join-Path $root 'R2-1-Source/Verify-A4C4RawPeUnwind.py') -Force
+          $sha=(Get-FileHash Tools/Verify-A4C4RawPeUnwind.py -Algorithm SHA256).Hash.ToLowerInvariant()
+          @{source_commit=$env:EXPECTED_SOURCE_SHA;verifier_sha256=$sha;report_sha256=(Get-FileHash (Join-Path $root 'r2-1-independent-unwind-replay.json') -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content (Join-Path $root 'R2-1-Source/source-identity.json')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a4c4-r2-1-independent-unwind-\${{ github.sha }}
+          path: Build/A4C4-NativeBufferGuardLifecycle/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
