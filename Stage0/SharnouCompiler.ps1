@@ -668,7 +668,7 @@ function Collect-FunctionHeaders {
         if ($null -ne $fnToken) {
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
             $nameToken = $tokens[$i]; $name = [string]$nameToken.Text; $i++
-            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
+            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'sh_native_buffer_u8_read_only', 'sh_native_buffer_u8_write_only', 'sh_native_buffer_i32_read_write') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword or compiler constructor cannot be used as a function name.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '(') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '(' after function name." }; $i++
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
@@ -760,7 +760,7 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'let') {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
-        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
+        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'sh_native_buffer_u8_read_only', 'sh_native_buffer_u8_write_only', 'sh_native_buffer_i32_read_write') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
@@ -814,7 +814,7 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32', 'sh_native_buffer_u8_read_only', 'sh_native_buffer_u8_write_only', 'sh_native_buffer_i32_read_write') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type/compiler constructor cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
@@ -864,7 +864,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); NativeBufferInitializations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
@@ -2048,9 +2048,25 @@ function Emit-Statement {
                 $symbolId = [int]$Statement.SymbolId
                 if ($symbolId -le 0 -or -not $script:ActiveContext.NativeBufferObjects.ContainsKey($symbolId)) { throw "NativeBuffer local '$($Statement.Name)' has no compiler-generated live-frame object binding." }
                 $object = $script:ActiveContext.NativeBufferObjects[$symbolId]
+                $initStart = $script:Code.Count
                 Emit-LeaRaxFrame -SlotPosition ([int]$object.payload_offset)
                 Emit-StoreRaxFrame -SlotPosition ([int]$object.descriptor_pointer_offset)
                 Emit-StoreImm64Frame -SlotPosition ([int]$object.descriptor_capacity_offset) -Value ([UInt64][int]$object.capacity_bytes)
+                $initBytes = $script:Code.GetRange($initStart,$script:Code.Count-$initStart).ToArray()
+                $initSha = [Security.Cryptography.SHA256]::Create()
+                try { $initDigest = ([BitConverter]::ToString($initSha.ComputeHash($initBytes))).Replace('-','').ToLowerInvariant() }
+                finally { $initSha.Dispose() }
+                $script:ActiveContext.NativeBufferInitializations.Add([pscustomobject][ordered]@{
+                    source_symbol_id = $symbolId
+                    source_name = [string]$object.source_name
+                    code_offset = [int]($initStart - $script:ActiveContext.CodeStartOffset)
+                    code_length = [int]$initBytes.Length
+                    code_sha256 = $initDigest
+                    payload_offset = [int]$object.payload_offset
+                    descriptor_pointer_offset = [int]$object.descriptor_pointer_offset
+                    descriptor_capacity_offset = [int]$object.descriptor_capacity_offset
+                    capacity_bytes = [int]$object.capacity_bytes
+                })
             }
             else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
@@ -2503,7 +2519,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests = [System.Collections.Generic.List[object]]::new(); NativeBufferLayout = $null; NativeBufferObjects = [Collections.Generic.Dictionary[int,object]]::new(); NativeBufferInitializations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
@@ -3087,6 +3103,7 @@ if ($bufferContexts.Count -gt 0) {
             prologue_operations = @($_.PrologueOperations.ToArray())
             native_buffer_layout = $_.NativeBufferLayout
             native_buffer_objects = @($_.NativeBufferObjects.Values | Sort-Object source_symbol_id)
+            descriptor_initializations = @($_.NativeBufferInitializations.ToArray())
         }
     })
     $frameSidecar = [pscustomobject][ordered]@{
