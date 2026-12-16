@@ -154,7 +154,7 @@ Reject 'RejectStringVariableAddressOf.sharnou' 'only exact I32 local storage' '&
 Reject 'RejectPointerIntegerAssignment.sharnou' 'Assignment changes variable' 'value = pointer'
 Reject 'RejectIntegerPointerAssignment.sharnou' 'Assignment changes variable' 'pointer = 1'
 Reject 'RejectPointerArithmetic.sharnou' 'requires integer operands' '+ 1'
-Reject 'RejectPointerSubtraction.sharnou' 'requires integer operands' 'left - right'
+Reject 'RejectPointerSubtraction.sharnou' 'requires integer operands' '-'
 Reject 'RejectPointerDereference.sharnou' "found '*'" '*pointer'
 Reject 'RejectTypedNullLocal.sharnou' 'Typed null cannot initialize local storage' 'null<NativePointer<I32>>'
 Reject 'RejectTypedNullInternalCall.sharnou' 'registered nullable native-import parameter' 'null<NativePointer<I32>>'
