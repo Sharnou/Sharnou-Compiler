@@ -448,15 +448,6 @@
         }
       ],
       "reason": "Highest accessed byte is 643 (exclusive extent 644 / 0x284); 16-byte aligned reservation is 0x290. This is the current solid-clear demo, not a geometry-renderer qualification."
-    },
-    {
-      "builtin": "NativeImport",
-      "dispatch": "Emit-BuiltinCall fast path; dynamically registered aliases share this identity",
-      "source_line": null,
-      "scratch_byte_extent": 0,
-      "aligned_extent_bytes": 0,
-      "regions": [],
-      "reason": "NativeImport dispatch uses typed argument temporaries and Win64 call staging; it does not address ScratchPosition."
     }
   ],
   "special_dispatch": [
@@ -468,6 +459,15 @@
       "aligned_extent_bytes": 0,
       "regions": [],
       "reason": "NativeBuffer constructor records are compiler-owned local-object requests; the accepted planner/object-model path reserves the descriptor, payload and guards separately. It does not consume scratch storage."
+    },
+    {
+      "builtin": "NativeImport",
+      "dispatch": "Emit-BuiltinCall native-import fast path; dynamically registered aliases share this identity",
+      "source_line": null,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "NativeImport dispatch uses typed argument temporaries and Win64 call staging; it does not address ScratchPosition."
     }
   ],
   "emitter_case_ids": [
