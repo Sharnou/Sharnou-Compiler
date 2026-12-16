@@ -136,48 +136,80 @@ class Parser:
             return {"k":"Var","n":v}
         if v=="(":x=self.expr();self.ex(")");return x
         raise ValueError("unsupported expression "+v)
-def temp_expr(n,p,ctx):
-    k=n["k"]
-    if k in ("Int","Str","Var","Null"):return 0
-    if k=="Unary":return temp_expr(n["x"],p,ctx)
-    if k in ("Bin","Cmp"):return max(temp_expr(n["l"],p,ctx),1+temp_expr(n["r"],p+1,ctx))
-    if k=="Call":
-        b=n["builtin"];a=n["a"];h=0
-        if b is None:
-            req(n["name"] in p.known,"unresolved language call "+n["name"])
-            for i,x in enumerate(a):h=max(h,i+temp_expr(x,i,ctx),i+1)
+def temp_expr(node, parser, context, base_depth=0):
+    """Return peak live temporary slots, relative to base_depth."""
+    kind=node["k"]
+    if kind in ("Int","Str","Var","Null"):
+        return 0
+    if kind=="Unary":
+        return temp_expr(node["x"],parser,context,base_depth)
+    if kind in ("Bin","Cmp"):
+        left=temp_expr(node["l"],parser,context,base_depth)
+        right=temp_expr(node["r"],parser,context,base_depth+1)
+        return max(left,1+right)
+    if kind=="Call":
+        builtin=node["builtin"]
+        args=node["a"]
+        high=0
+        if builtin is None:
+            req(node["name"] in parser.known,"unresolved language call "+node["name"])
+            for index,arg in enumerate(args):
+                nested=temp_expr(arg,parser,context,base_depth+index)
+                high=max(high,index+nested,index+1)
         else:
-            e=n["entry"];mode=e["evaluation_mode"]
+            entry=node["entry"]
+            mode=entry["evaluation_mode"]
             if mode=="compile_time":
-                req(b=="NativeBufferCreate" and len(a)==1 and a[0]["k"]=="Int","invalid compile-time intrinsic")
+                req(builtin=="NativeBufferCreate" and len(args)==1 and args[0]["k"]=="Int",
+                    "invalid compile-time intrinsic AST "+builtin)
             elif mode=="direct_no_eval":
-                req(b in ("NativeBufferGuardCorruptLeading","NativeBufferGuardCorruptTrailing") and len(a)==1 and a[0]["k"]=="Var","invalid direct-no-eval intrinsic")
+                req(builtin in ("NativeBufferGuardCorruptLeading","NativeBufferGuardCorruptTrailing") and
+                    len(args)==1 and args[0]["k"]=="Var",
+                    "invalid direct-no-evaluation intrinsic AST "+builtin)
             elif mode=="direct":
-                for x in a:h=max(h,temp_expr(x,0,ctx))
+                for arg in args:
+                    high=max(high,temp_expr(arg,parser,context,base_depth))
             elif mode in ("staged","native_import"):
-                for i,x in enumerate(a):h=max(h,i+temp_expr(x,i,ctx),i+1)
-            else:raise ValueError("unsupported temp mode "+mode)
-            h=max(h,int(e["fixed_high_water_slots"]))
-        if b!="NativeBufferCreate" and ctx["buffers"]:h=max(h,1)
-        return h
-    raise ValueError("unsupported AST expression kind "+k)
-def temp_rows(rows,p,ctx):
-    h=0
-    for s in rows:
-        k=s["k"]
-        if k in ("Let","Assign","Print"):
-            e=s["e"]
-            if not (k=="Let" and e["k"]=="Call" and e["builtin"]=="NativeBufferCreate"):h=max(h,temp_expr(e,0,ctx))
-            else:temp_expr(e,0,ctx)
-        elif k=="Block":h=max(h,temp_rows(s["s"],p,ctx))
-        elif k=="If":h=max(h,temp_expr(s["e"],0,ctx),temp_rows(s["t"],p,ctx),temp_rows(s["f"],p,ctx))
-        elif k=="While":h=max(h,temp_expr(s["e"],0,ctx),temp_rows(s["s"],p,ctx))
-        else:raise ValueError("unsupported statement "+k)
-    return h
+                for index,arg in enumerate(args):
+                    nested=temp_expr(arg,parser,context,base_depth+index)
+                    high=max(high,index+nested,index+1)
+                if mode=="native_import" and parser.a4b_probe_enabled and entry.get("a4b_probe_extra_slot",False):
+                    high=max(high,len(args)+1)
+            else:
+                raise ValueError("unsupported temporary evaluation mode "+mode)
+            high=max(high,int(entry["fixed_high_water_slots"]))
+        if builtin!="NativeBufferCreate" and context["buffers"]:
+            high=max(high,1)
+        return high
+    raise ValueError("unsupported AST expression kind "+kind)
+
+def temp_rows(rows,parser,context):
+    high=0
+    for statement in rows:
+        kind=statement["k"]
+        if kind in ("Let","Assign","Print"):
+            expression=statement["e"]
+            demand=temp_expr(expression,parser,context,0)
+            high=max(high,demand)
+        elif kind=="Block":
+            high=max(high,temp_rows(statement["s"],parser,context))
+        elif kind=="If":
+            condition=temp_expr(statement["e"],parser,context,0)
+            then_demand=temp_rows(statement["t"],parser,context)
+            else_demand=temp_rows(statement["f"],parser,context)
+            high=max(high,condition,then_demand,else_demand)
+        elif kind=="While":
+            condition=temp_expr(statement["e"],parser,context,0)
+            body=temp_rows(statement["s"],parser,context)
+            high=max(high,condition,body)
+        else:
+            raise ValueError("unsupported AST statement "+kind)
+    return high
+
 def frame_plan(c,p):
     ctx={"buffers":c["buffers"]}
     ts=temp_rows(c["body"],p,ctx)
-    if c["return"] is not None:ts=max(ts,temp_expr(c["return"],0,ctx))
+    if c["return"] is not None:ts=max(ts,temp_expr(c["return"],p,ctx,0))
     req(0<=ts<=1024,"temporary high-water exceeds contract")
     raw=al=0
     def call(n):
