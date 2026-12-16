@@ -1,11 +1,25 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-04 Africa/Cairo
+**Last updated:** 2026-12-16 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `nc3b/readiness-audit`  
+**Branch:** `a4/a4-c4-r1-2-ast-scratch-planner-20261216`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
+
+## Current status supplement — 2026-12-16
+
+This supplement supersedes stale milestone snapshots below where they conflict with the current A4-C workstream. Historical evidence entries remain preserved.
+
+- **Active compiler branch:** `a4/a4-c4-r1-2-ast-scratch-planner-20261216`, initially based directly on the accepted R1.1 head `e0ac1253652349fbc8da47a36cb2ae1e29d50998`.
+- **C4.4 / #252:** ACCEPTED for compiler-owned NativeBuffer initialization, bounded software-canary checks, lexical/call/fallback cleanup and test-only leading/trailing corruption detection. Exact source `59c2d654f81ce5ee3046bf5ae6e53ec622ac7781`; Windows run [49800376612](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49800376612); artifact [17001032366](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49800376612/artifacts/17001032366), ZIP SHA-256 `4e17fd3eec11ded2b2d11d1e79c9deca630d51556786a897dd2c14cb3022f896`.
+- **R1.1 / #260:** ACCEPTED for the exact source-bound scratch inventory and contract. Candidate `e0ac1253652349fbc8da47a36cb2ae1e29d50998`; Windows run [49816104509](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49816104509); primary artifact [17008387154](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49816104509/artifacts/17008387154), SHA-256 `22140d8418874e3e76579bf320f497764a45e919419b548758a3a9135ec8f54f`; independent replay artifact [17009592436](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49816104509/artifacts/17009592436), SHA-256 `0627806da79856bab76c3d9d35095dffb23737e0686e52e442e76cefe53b6773`. Verified high-water extent 4100 bytes (0x1004), aligned reservation 4112 bytes (0x1010), including WindowProbe's transitive 48-byte MSG use.
+- **Duplicate cleanup:** earlier R1.1 inventory ticket #255 is CLOSED as duplicate of canonical #260. Parent issues #245 and #250 were updated to supersede stale child-status text.
+- **Next eligible compiler implementation:** #261 R1.2 AST-derived per-function scratch planner is OPEN / IMPLEMENTATION-ELIGIBLE / NOT STARTED / NOT QUALIFIED. Its existing branch is `a4/a4-c4-r1-2-ast-scratch-planner-20261216`. #262 remains blocked until #261 ACCEPT.
+- **Parallel independent verifier:** #263 R2.1 raw PE/.pdata/.xdata decoder is OPEN / NOT STARTED / NOT QUALIFIED. #264 remains blocked until #263 ACCEPT.
+- **Parent dispositions:** #250 and #253 remain OPEN / DEFERRED / NOT QUALIFIED; cumulative NativeBuffer integration #254 remains blocked; C4 parent #245 remains OPEN / DEFERRED / NOT QUALIFIED; aggregate A4-C #224 remains DEFER / NOT ACCEPTED; A4-D #225 remains blocked.
+- **Engine boundary:** #175 remains the outstanding wider exact-pin compiler subsystem audit under parent #88. #89 geometry renderer remains blocked; #76 product build/import closure remains blocked; #176 remains the final product acceptance gate. The existing solid-clear result is not geometry-renderer evidence.
+- **Session activity:** repository issues #245, #250, #255 and #261 were reconciled; status was recorded in Compiler issue #8. No compiler implementation source was changed in this session. No PR, merge, default-branch promotion, product executable or renderer qualification was created.
 
 ## Current status at a glance
 
