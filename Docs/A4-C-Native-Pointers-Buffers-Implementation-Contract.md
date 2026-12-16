@@ -72,3 +72,16 @@ C4.2 is object-model only. It does not add local source declaration syntax, allo
 Tracking issue: #251. This child integrates the accepted #248 deterministic layout planner and #249 local object model into Stage0's actual function/main stack-frame reservation. It adds only three closed local constructors (U8/read_only, U8/write_only, I32/read_write), validates compile-time capacities, reserves payload and guard extents through the real frame allocator and emits the 16-byte pointer/capacity descriptor. The ownership ledger carries the extended frame extent into the existing NC.3B.3A/3B/3C path, and a separate verifier inspects descriptor instructions, .pdata/.xdata and final PE bytes.
 
 C4.3 does not initialize or verify guards, nor expose data access, indexing, dereference, pointer arithmetic or native borrowing. The guard lifecycle and caller/probe corruption experiment remain separate downstream C4 work. A4-C.4 #245 remains OPEN / NOT QUALIFIED until the full parent acceptance matrix passes.
+
+
+## A4-C.4.4 — guard lifecycle implementation candidate
+
+Child #252 is OPEN / NOT QUALIFIED on branch `a4/a4-c4-buffer-guard-lifecycle-20261216`, based on the accepted C4.3 source SHA `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`.
+
+The candidate defines fixed v1 leading/trailing 16-byte guard patterns; initializes each pair after the accepted 16-byte descriptor is materialized; verifies both words at supported lexical exits and generic runtime-failure fallbacks; clears descriptors when their lexical lifetime completes; and routes leading/trailing mismatches to distinct non-returning `KERNEL32!ExitProcess` paths (196 / 197). A compiler-only corruption option is disabled by default and addresses only the selected local object's compiler-known guard offset.
+
+`<image>.native-buffer-guards.json` records the profile, stable ownership/scope links, initialization/check/cleanup/fallback/corruption instruction ranges, failure-label offsets and source-input hashes. `Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1` verifies those ranges against the final AMD64 PE .text/import table and the inherited C4.3 frame/unwind verification.
+
+No payload read/write or initialization is enabled. The verifier confirms the descriptor LEA points to the exact planner payload start and that no payload load/store is emitted; it does not claim a payload access experiment. These software canaries do not provide memory isolation or universal overrun protection.
+
+Parent C4 #245 remains OPEN / NOT QUALIFIED. C4.4 source presence and workflow success alone will not alter its disposition; exact-head Windows execution, actual fault-injection results, independent downloaded-artifact hashes, PE/machine-code inspection and aggregate C4 acceptance are required.

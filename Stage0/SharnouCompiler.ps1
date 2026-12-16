@@ -9,6 +9,7 @@ param(
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
     [switch] $EnableA4BCallBoundaryProbe,
+    [switch] $EnableNativeBufferGuardTestIntrinsics,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -38,6 +39,18 @@ $script:NextSourceSymbolId = 1
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
+$script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardTestIntrinsics
+$script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
+    schema='sharnou.native-buffer-guard-profile.v1'
+    contract_version=1
+    guard_bytes=16
+    leading_words=@('D15EA5E0BADC0FF1','4C45414447554152')
+    trailing_words=@('A8F0C3D2496E1B75','545241494C475541')
+    leading_failure_exit_code=196
+    trailing_failure_exit_code=197
+    failure_api='KERNEL32!ExitProcess'
+    payload_touched=$false
+}
 $script:NativeSehLeafDefinitions = @()
 $script:A4BProbeDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
@@ -364,9 +377,17 @@ function Parse-Primary {
             else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
             if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
             else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
+            $isGuardTestIntrinsic = $isBuiltin -and [string]$target.Builtin -in @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing')
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
-                if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
+                if ($isGuardTestIntrinsic) {
+                    $arg = $callArguments[$argIndex]
+                    if (-not $script:NativeBufferGuardTestIntrinsicsEnabled -or $arg.Kind -cne 'Variable' -or -not ([string]$arg.Type).StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal) -or [int]$arg.SymbolId -le 0) {
+                        Throw-SourceError -Line $arg.Line -Column $arg.Column -Message 'Guard corruption test intrinsic requires an explicitly enabled, direct compiler-owned NativeBuffer local variable.'
+                    }
+                } elseif ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) {
+                    Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type)
+                }
             }
             $builtinName = ''
             $returnType = 'Integer'
@@ -429,6 +450,9 @@ function Parse-Primary {
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
         $node = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column
+        $node | Add-Member -NotePropertyName SymbolId -NotePropertyValue ([int]$symbol.SymbolId)
+        $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int]$symbol.OwnerScopeId)
+        $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$symbol.OwnerFunctionId)
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
             $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue ([int]$symbol.PointeeSymbolId)
@@ -724,7 +748,7 @@ function Collect-FunctionHeaders {
 }
 function Parse-BlockStatement {
     $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
-    Push-Scope; $script:BlockDepth++
+    Push-Scope; $scopeId = Get-CurrentLexicalScopeId; $script:BlockDepth++
     $statements = [System.Collections.Generic.List[object]]::new()
     while (-not (Test-CurrentText '}')) {
         $token = Get-CurrentToken
@@ -733,7 +757,9 @@ function Parse-BlockStatement {
     }
     $null = Expect-Text -Text '}' -Description "'}' to close a lexical block"
     $script:BlockDepth--; Pop-Scope
-    return (New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column)
+    $block = New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column
+    $block | Add-Member -NotePropertyName ScopeId -NotePropertyValue ([int]$scopeId)
+    return $block
 }
 function Parse-Statement {
     $token = Get-CurrentToken
@@ -749,12 +775,16 @@ function Parse-Statement {
         $null = Expect-Text -Text ')' -Description "')' after if condition"
         $thenBlock = Parse-BlockStatement
         $elseStatements = @()
+        $elseBlock = $null
         if (Test-CurrentText 'else') {
             Move-NextToken | Out-Null
             $elseBlock = Parse-BlockStatement
             $elseStatements = @($elseBlock.Statements)
         }
-        return (New-Statement -Kind 'If' -Expression $condition -Statements @($thenBlock.Statements) -ElseStatements $elseStatements -Line $token.Line -Column $token.Column)
+        $ifStatement = New-Statement -Kind 'If' -Expression $condition -Statements @($thenBlock.Statements) -ElseStatements $elseStatements -Line $token.Line -Column $token.Column
+        $ifStatement | Add-Member -NotePropertyName ThenScopeId -NotePropertyValue ([int]$thenBlock.ScopeId)
+        $ifStatement | Add-Member -NotePropertyName ElseScopeId -NotePropertyValue ([int]$(if ($null -ne $elseBlock) { $elseBlock.ScopeId } else { -1 }))
+        return $ifStatement
     }
     if ($token.Text -ceq 'while') {
         Move-NextToken | Out-Null
@@ -764,7 +794,9 @@ function Parse-Statement {
         Validate-ConstantArithmetic -Node $condition
         $null = Expect-Text -Text ')' -Description "')' after while condition"
         $body = Parse-BlockStatement
-        return (New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column)
+        $whileStatement = New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column
+        $whileStatement | Add-Member -NotePropertyName BodyScopeId -NotePropertyValue ([int]$body.ScopeId)
+        return $whileStatement
     }
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
@@ -863,7 +895,8 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context.RootScopeId = Get-CurrentLexicalScopeId
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
@@ -1129,6 +1162,8 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
             return
         }
+        'NativeBufferGuardCorruptLeading' { Emit-NativeBufferTestCorruption -Node $Node; return }
+        'NativeBufferGuardCorruptTrailing' { Emit-NativeBufferTestCorruption -Node $Node; return }
         'StringEqual' {
             Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
             $leftSlot = Get-TempSlotPosition -Depth $baseDepth
@@ -2035,6 +2070,140 @@ function Emit-PrintInteger {
     Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x01, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x02, 0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x42, 0x01, 0x0A))
     Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
 }
+
+function Add-NativeBufferGuardEvent {
+    param([string]$Kind,[object]$Object=$null,[string]$Side='',[int]$Start,[int]$End,[int]$ScopeId=-1,[string]$FailureLabel='',[object]$FrameOffset=$null)
+    if ($null -eq $script:ActiveContext -or $null -eq $script:ActiveContext.NativeBufferGuardEvents) { throw 'NativeBuffer guard event has no owning function context.' }
+    if ($End -le $Start -or $Start -lt [int]$script:ActiveContext.CodeStartOffset -or $End -gt $script:Code.Count) { throw "Invalid NativeBuffer guard event range: $Kind $Start..$End." }
+    $script:ActiveContext.NativeBufferGuardEvents.Add([pscustomobject][ordered]@{
+        kind=$Kind
+        source_symbol_id=if ($null -eq $Object) { $null } else { [int]$Object.source_symbol_id }
+        source_name=if ($null -eq $Object) { $null } else { [string]$Object.source_name }
+        owner_scope_id=if ($null -eq $Object) { $null } else { [int]$Object.owner_scope_id }
+        function_id=[string]$script:ActiveContext.FunctionId
+        side=if ([string]::IsNullOrEmpty($Side)) { $null } else { $Side }
+        frame_offset=$FrameOffset
+        scope_id=if ($ScopeId -lt 0) { $null } else { $ScopeId }
+        failure_label=if ([string]::IsNullOrEmpty($FailureLabel)) { $null } else { $FailureLabel }
+        code_start_offset=[int]$Start
+        code_end_offset=[int]$End
+    })
+}
+function Get-NativeBufferObjectBySymbol {
+    param([int]$SymbolId)
+    if ($null -eq $script:ActiveContext) { throw 'NativeBuffer lookup requires an active frame context.' }
+    $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq $SymbolId })
+    if ($matches.Count -ne 1) { throw "NativeBuffer symbol $SymbolId has no unique compiler-owned local object in frame $($script:ActiveContext.FunctionId)." }
+    return $matches[0]
+}
+function Emit-NativeBufferGuardInitialize {
+    param([object]$Object)
+    $start=$script:Code.Count
+    Emit-StoreImm64Frame -SlotPosition ([int]$Object.leading_guard_offset) -Value ([Convert]::ToUInt64([string]$script:NativeBufferGuardProfile.leading_words[0],16))
+    Emit-StoreImm64Frame -SlotPosition ([int]$Object.leading_guard_offset+8) -Value ([Convert]::ToUInt64([string]$script:NativeBufferGuardProfile.leading_words[1],16))
+    Add-NativeBufferGuardEvent -Kind 'guard_initialize' -Object $Object -Side 'leading' -Start $start -End $script:Code.Count -FrameOffset ([int]$Object.leading_guard_offset)
+    $start=$script:Code.Count
+    Emit-StoreImm64Frame -SlotPosition ([int]$Object.trailing_guard_offset) -Value ([Convert]::ToUInt64([string]$script:NativeBufferGuardProfile.trailing_words[0],16))
+    Emit-StoreImm64Frame -SlotPosition ([int]$Object.trailing_guard_offset+8) -Value ([Convert]::ToUInt64([string]$script:NativeBufferGuardProfile.trailing_words[1],16))
+    Add-NativeBufferGuardEvent -Kind 'guard_initialize' -Object $Object -Side 'trailing' -Start $start -End $script:Code.Count -FrameOffset ([int]$Object.trailing_guard_offset)
+}
+function Emit-NativeBufferGuardCheck {
+    param([object]$Object,[ValidateSet('leading','trailing')][string]$Side)
+    if ($Side -eq 'leading') {
+        $base=[int]$Object.leading_guard_offset
+        $words=$script:NativeBufferGuardProfile.leading_words
+        $failureLabel=[string]$script:ActiveContext.NativeBufferGuardLeadingFailureLabel
+    } else {
+        $base=[int]$Object.trailing_guard_offset
+        $words=$script:NativeBufferGuardProfile.trailing_words
+        $failureLabel=[string]$script:ActiveContext.NativeBufferGuardTrailingFailureLabel
+    }
+    $start=$script:Code.Count
+    for($i=0;$i -lt 2;$i++){
+        Emit-LoadRaxFrame -SlotPosition ($base+($i*8))
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xBB))
+        $script:Code.AddRange([BitConverter]::GetBytes([Convert]::ToUInt64([string]$words[$i],16)))
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x39,0xD8))
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failureLabel
+    }
+    Add-NativeBufferGuardEvent -Kind 'guard_verify' -Object $Object -Side $Side -Start $start -End $script:Code.Count -FrameOffset $base -FailureLabel $failureLabel
+}
+function Emit-NativeBufferDescriptorReset {
+    param([object]$Context)
+    foreach($object in $Context.NativeBufferLocalObjects){
+        $start=$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+        Emit-StoreRaxFrame -SlotPosition ([int]$object.descriptor_pointer_offset)
+        Emit-StoreRaxFrame -SlotPosition ([int]$object.descriptor_capacity_offset)
+        Add-NativeBufferGuardEvent -Kind 'descriptor_reset' -Object $object -Start $start -End $script:Code.Count
+    }
+}
+function Emit-NativeBufferDescriptorClear {
+    param([object]$Object)
+    $start=$script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-StoreRaxFrame -SlotPosition ([int]$Object.descriptor_pointer_offset)
+    Emit-StoreRaxFrame -SlotPosition ([int]$Object.descriptor_capacity_offset)
+    Add-NativeBufferGuardEvent -Kind 'descriptor_clear' -Object $Object -Start $start -End $script:Code.Count
+}
+function Emit-NativeBufferScopeCleanup {
+    param([int]$ScopeId)
+    if ($ScopeId -lt 0 -or $null -eq $script:ActiveContext) { return }
+    $objects=@($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.owner_scope_id -eq $ScopeId })
+    foreach($object in $objects){
+        $scopeStart=$script:Code.Count
+        Emit-NativeBufferGuardCheck -Object $object -Side 'leading'
+        Emit-NativeBufferGuardCheck -Object $object -Side 'trailing'
+        Emit-NativeBufferDescriptorClear -Object $object
+        Add-NativeBufferGuardEvent -Kind 'scope_cleanup' -Object $object -ScopeId $ScopeId -Start $scopeStart -End $script:Code.Count
+    }
+}
+function Emit-NativeBufferVerifyAllActive {
+    if ($null -eq $script:ActiveContext -or $script:ActiveContext.NativeBufferLocalObjects.Count -eq 0) { return }
+    foreach($object in $script:ActiveContext.NativeBufferLocalObjects){
+        $skip=New-UniqueLabel -Prefix 'nb_guard_inactive'
+        $start=$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xBD))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$object.descriptor_pointer_offset))
+        Emit-Bytes -Bytes ([byte[]]@(0x00))
+        Emit-JumpConditional -ConditionCode 0x84 -Label $skip
+        Emit-NativeBufferGuardCheck -Object $object -Side 'leading'
+        Emit-NativeBufferGuardCheck -Object $object -Side 'trailing'
+        Emit-NativeBufferDescriptorClear -Object $object
+        Mark-CodeLabel -Label $skip
+        Add-NativeBufferGuardEvent -Kind 'fallback_active_guard_cleanup' -Object $object -Start $start -End $script:Code.Count
+    }
+}
+function Emit-NativeBufferTestCorruption {
+    param([object]$Node)
+    if (-not $script:NativeBufferGuardTestIntrinsicsEnabled) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'NativeBuffer guard corruption is available only under the explicit test-only compiler switch.' }
+    if ($Node.Arguments.Count -ne 1 -or $Node.Arguments[0].Kind -cne 'Variable' -or [int]$Node.Arguments[0].SymbolId -le 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Test corruption requires one direct NativeBuffer local identifier.'
+    }
+    $object=Get-NativeBufferObjectBySymbol -SymbolId ([int]$Node.Arguments[0].SymbolId)
+    $leading=([string]$Node.Builtin -ceq 'NativeBufferGuardCorruptLeading')
+    $side=if($leading){'leading'}else{'trailing'}
+    $offset=if($leading){[int]$object.leading_guard_offset}else{[int]$object.trailing_guard_offset}
+    $start=$script:Code.Count
+    Emit-StoreImm64Frame -SlotPosition $offset -Value ([UInt64]0)
+    Add-NativeBufferGuardEvent -Kind 'test_only_corruption' -Object $object -Side $side -Start $start -End $script:Code.Count -FrameOffset $offset
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+}
+function Emit-NativeBufferGuardFailureStubs {
+    param([object]$Context)
+    if ($Context.NativeBufferLocalObjects.Count -eq 0) { return }
+    foreach($item in @(
+        [pscustomobject]@{Side='leading';Label=[string]$Context.NativeBufferGuardLeadingFailureLabel;Status=[int]$script:NativeBufferGuardProfile.leading_failure_exit_code},
+        [pscustomobject]@{Side='trailing';Label=[string]$Context.NativeBufferGuardTrailingFailureLabel;Status=[int]$script:NativeBufferGuardProfile.trailing_failure_exit_code}
+    )){
+        Mark-CodeLabel -Label $item.Label
+        if($item.Side -eq 'leading'){$Context.NativeBufferGuardLeadingFailureOffset=[int]$script:Code.Count}else{$Context.NativeBufferGuardTrailingFailureOffset=[int]$script:Code.Count}
+        Emit-Bytes -Bytes ([byte[]]@(0xB9));Emit-I32 -Value ([int]$item.Status)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x20))
+        Emit-CallIat -TargetRva ([UInt32]0x3080)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC))
+    }
+}
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
@@ -2058,6 +2227,7 @@ function Emit-Statement {
                 Emit-LeaRaxFrame -SlotPosition ([int]$bufferObject.payload_offset)
                 Emit-StoreRaxFrame -SlotPosition ([int]$bufferObject.descriptor_pointer_offset)
                 Emit-StoreImm64Frame -SlotPosition ([int]$bufferObject.descriptor_capacity_offset) -Value ([UInt64]$bufferObject.capacity_bytes)
+                Emit-NativeBufferGuardInitialize -Object $bufferObject
             }
             else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
@@ -2087,7 +2257,7 @@ function Emit-Statement {
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
-        'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }; return }
+        'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }; Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.ScopeId); return }
         'If' {
             $elseLabel = New-UniqueLabel -Prefix 'if_else'
             $doneLabel = New-UniqueLabel -Prefix 'if_done'
@@ -2096,13 +2266,16 @@ function Emit-Statement {
             if ($Statement.ElseStatements.Count -gt 0) {
                 Emit-JumpConditional -ConditionCode 0x84 -Label $elseLabel # jz else
                 foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+                Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.ThenScopeId)
                 Emit-Jump -Label $doneLabel
                 Mark-CodeLabel -Label $elseLabel
                 foreach ($child in $Statement.ElseStatements) { Emit-Statement -Statement $child }
+                Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.ElseScopeId)
                 Mark-CodeLabel -Label $doneLabel
             } else {
                 Emit-JumpConditional -ConditionCode 0x84 -Label $doneLabel
                 foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+                Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.ThenScopeId)
                 Mark-CodeLabel -Label $doneLabel
             }
             return
@@ -2115,6 +2288,7 @@ function Emit-Statement {
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)) # test eax,eax
             Emit-JumpConditional -ConditionCode 0x84 -Label $loopDone # jz done
             foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+            Emit-NativeBufferScopeCleanup -ScopeId ([int]$Statement.BodyScopeId)
             Emit-Jump -Label $loopStart
             Mark-CodeLabel -Label $loopDone
             return
@@ -2217,6 +2391,7 @@ function Set-FrameSize {
     $Context.NativeBufferFrameLayout = $null
     $Context.NativeBufferLocalObjects.Clear()
     if ($Context.NativeBufferRequests.Count -gt 0) {
+        if ($script:OutputKind -ne 'Executable') { throw 'NativeBuffer guard lifecycle v1 is supported only in executable images; DLL/leaf exports are excluded.' }
         $layout = New-SharnouNativeBufferFrameLayout -FunctionId ([string]$Context.FunctionId) -FrameBaseOffset ([long]$baseRequired) -Buffers ($Context.NativeBufferRequests.ToArray())
         $null = Test-SharnouNativeBufferFrameLayout -Layout $layout
         $Context.NativeBufferFrameLayout = $layout
@@ -2225,6 +2400,9 @@ function Set-FrameSize {
             $null = Test-SharnouNativeBufferLocalObject -Registry $script:NativeTypeRegistry -Layout $layout -Object $object
             $Context.NativeBufferLocalObjects.Add($object)
         }
+        $labelOwner = ([string]$Context.FunctionId -replace '[^A-Za-z0-9_]','_')
+        $Context.NativeBufferGuardLeadingFailureLabel = '__nb_guard_leading_fail_' + $labelOwner
+        $Context.NativeBufferGuardTrailingFailureLabel = '__nb_guard_trailing_fail_' + $labelOwner
         $required = [int][Math]::Max([long]$baseRequired,[long]$layout.frame_end_offset)
     }
     $extraPushCount = [int]$Context.SavedNonvolatileRegisters.Count
@@ -2238,6 +2416,7 @@ function Set-FrameSize {
     $Context.FrameSize = [int]$subAllocation
     $Context.TotalStackDeltaBytes = [int](8 * (1 + $extraPushCount) + $subAllocation)
     if (($Context.TotalStackDeltaBytes % 16) -ne 8) { throw 'Windows x64 stack-alignment invariant failed after nonvolatile pushes and local allocation.' }
+    if ($Context.NativeBufferLocalObjects.Count -gt 0 -and ([string]::IsNullOrEmpty($Context.NativeBufferGuardLeadingFailureLabel) -or [string]::IsNullOrEmpty($Context.NativeBufferGuardTrailingFailureLabel))) { throw 'NativeBuffer frame has no distinct leading/trailing guard-failure routes.' }
 }
 function Emit-StackProbe {
     param([int] $FrameSize)
@@ -2410,7 +2589,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2489,6 +2668,12 @@ if ($EnableInternalAbiTestIntrinsics) {
         ReturnType = 'Integer'
     }
 }
+if ($EnableNativeBufferGuardTestIntrinsics) {
+    $builtinDefinitions += @(
+        [pscustomobject]@{ Name='sh_test_native_buffer_corrupt_leading'; Builtin='NativeBufferGuardCorruptLeading'; ParameterTypes=@('NativeBuffer'); ReturnType='Integer' },
+        [pscustomobject]@{ Name='sh_test_native_buffer_corrupt_trailing'; Builtin='NativeBufferGuardCorruptTrailing'; ParameterTypes=@('NativeBuffer'); ReturnType='Integer' }
+    )
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 foreach($nativeEntry in $script:NativeImports.Values){
     $nativeSignature=$nativeEntry.Signature
@@ -2522,9 +2707,10 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
+$script:MainContext.RootScopeId = Get-CurrentLexicalScopeId
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
 $script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
@@ -2557,18 +2743,22 @@ if ($script:OutputKind -eq 'Executable') {
     $script:ActiveContext = $context
     Mark-CodeLabel -Label '__entry'
     Emit-Prologue -Context $context
+    Emit-NativeBufferDescriptorReset -Context $context
     Emit-ExecutableStartup
     foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
+    Emit-NativeBufferScopeCleanup -ScopeId ([int]$context.RootScopeId)
     Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0x31,0xC0))
     $context.NormalEpilogueStartOffset = $script:Code.Count
     $normalEntryEpilogue = Emit-Epilogue
     $context.NormalEpilogueEndOffset = $normalEntryEpilogue.EndOffset
     $context.FailureLabelOffset = $script:Code.Count
     Mark-CodeLabel -Label $context.RuntimeFailureLabel
+    Emit-NativeBufferVerifyAllActive
     Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0xB8,0x01,0x00,0x00,0x00))
     $context.FailureEpilogueStartOffset = $script:Code.Count
     $failureEntryEpilogue = Emit-Epilogue
     $context.FailureEpilogueEndOffset = $failureEntryEpilogue.EndOffset
+    Emit-NativeBufferGuardFailureStubs -Context $context
     $context.CodeEndOffset = $script:Code.Count
 }
 
@@ -2578,18 +2768,22 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     $script:ActiveContext = $context
     Mark-CodeLabel -Label $functionObject.Label
     Emit-Prologue -Context $context -Function $functionObject
+    Emit-NativeBufferDescriptorReset -Context $context
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
+    Emit-NativeBufferScopeCleanup -ScopeId ([int]$context.RootScopeId)
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
     $context.NormalEpilogueStartOffset = $script:Code.Count
     $normalEpilogue = Emit-Epilogue
     $context.NormalEpilogueEndOffset = $normalEpilogue.EndOffset
     $context.FailureLabelOffset = $script:Code.Count
     Mark-CodeLabel -Label $context.RuntimeFailureLabel
+    Emit-NativeBufferVerifyAllActive
     Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0)) # runtime failure returns zero to the host
     $context.FailureEpilogueStartOffset = $script:Code.Count
     $failureEpilogue = Emit-Epilogue
     $context.FailureEpilogueEndOffset = $failureEpilogue.EndOffset
+    Emit-NativeBufferGuardFailureStubs -Context $context
     $context.CodeEndOffset = $script:Code.Count
 }
 
@@ -2982,6 +3176,15 @@ foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
         sub_allocation_bytes = [int]$context.SubAllocationBytes
         native_buffer_frame_layout = $context.NativeBufferFrameLayout
         native_buffer_local_objects = @($context.NativeBufferLocalObjects.ToArray())
+        native_buffer_guard_profile = if ($context.NativeBufferLocalObjects.Count -gt 0) { $script:NativeBufferGuardProfile } else { $null }
+        native_buffer_guard_events = @($context.NativeBufferGuardEvents.ToArray())
+        native_buffer_guard_failure_labels = if ($context.NativeBufferLocalObjects.Count -gt 0) {
+            @(
+                [pscustomobject]@{ side='leading'; label=[string]$context.NativeBufferGuardLeadingFailureLabel; code_offset=[int]$context.NativeBufferGuardLeadingFailureOffset; exit_code=[int]$script:NativeBufferGuardProfile.leading_failure_exit_code },
+                [pscustomobject]@{ side='trailing'; label=[string]$context.NativeBufferGuardTrailingFailureLabel; code_offset=[int]$context.NativeBufferGuardTrailingFailureOffset; exit_code=[int]$script:NativeBufferGuardProfile.trailing_failure_exit_code }
+            )
+        } else { @() }
+        native_buffer_guard_test_intrinsics_enabled = [bool]$script:NativeBufferGuardTestIntrinsicsEnabled
         total_stack_delta_bytes = [int]$context.TotalStackDeltaBytes
         prologue_sha256 = $prologueDigest
         prologue_operations = @($context.PrologueOperations.ToArray())
@@ -3092,6 +3295,45 @@ try {
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
 }
+$nativeBufferGuardSidecarPath = $outputFullPath + '.native-buffer-guards.json'
+$nativeBufferGuardFunctions = @($script:FunctionContexts | Where-Object { $_.NativeBufferLocalObjects.Count -gt 0 } | ForEach-Object {
+    [pscustomobject][ordered]@{
+        function_id=[string]$_.FunctionId
+        root_scope_id=[int]$_.RootScopeId
+        local_objects=@($_.NativeBufferLocalObjects.ToArray())
+        events=@($_.NativeBufferGuardEvents.ToArray())
+        failure_labels=@(
+            [pscustomobject]@{side='leading';label=[string]$_.NativeBufferGuardLeadingFailureLabel;code_offset=[int]$_.NativeBufferGuardLeadingFailureOffset;exit_code=[int]$script:NativeBufferGuardProfile.leading_failure_exit_code},
+            [pscustomobject]@{side='trailing';label=[string]$_.NativeBufferGuardTrailingFailureLabel;code_offset=[int]$_.NativeBufferGuardTrailingFailureOffset;exit_code=[int]$script:NativeBufferGuardProfile.trailing_failure_exit_code}
+        )
+    }
+})
+$nativeBufferGuardRepoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$nativeBufferGuardSourcePaths=@(
+    [IO.Path]::GetFullPath($MyInvocation.MyCommand.Path),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferGuardProfile.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\Verify-A4C4NativeBufferGuardLifecycle.ps1'))
+)
+$nativeBufferGuardSourceHashes=@($nativeBufferGuardSourcePaths|ForEach-Object{
+    [pscustomobject][ordered]@{
+        path=[IO.Path]::GetRelativePath($nativeBufferGuardRepoRoot,[string]$_).Replace('\','/')
+        sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+})
+$nativeBufferGuardSidecar=[pscustomobject][ordered]@{
+    schema='sharnou.compiler.native-buffer-guard-lifecycle.v1'
+    contract_version=1
+    source_commit=$sourceCommit.ToLowerInvariant()
+    output_image_sha256=(Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    ownership_ledger_sha256=(Get-FileHash -LiteralPath $ownershipLedgerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    text_sha256=$textDigest
+    test_hook_enabled=[bool]$script:NativeBufferGuardTestIntrinsicsEnabled
+    profile=$script:NativeBufferGuardProfile
+    source_hashes=$nativeBufferGuardSourceHashes
+    functions=$nativeBufferGuardFunctions
+}
+[IO.File]::WriteAllText($nativeBufferGuardSidecarPath,($nativeBufferGuardSidecar|ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+$nativeBufferGuardSidecarSha=(Get-FileHash -LiteralPath $nativeBufferGuardSidecarPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $nativeBufferSidecarPath = $outputFullPath + '.native-buffers.json'
 $nativeBufferFunctions = @($script:FunctionContexts | Where-Object { $_.NativeBufferLocalObjects.Count -gt 0 } | ForEach-Object {
     [pscustomobject][ordered]@{
@@ -3113,7 +3355,9 @@ $nativeBufferSourcePaths = @(
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferLayout.psm1')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferObjectModel.psm1')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferLocalObject.v1.schema.json')),
-    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemory.v1.json'))
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemory.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferGuardProfile.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\Verify-A4C4NativeBufferGuardLifecycle.ps1'))
 )
 $nativeBufferSourceHashes = @($nativeBufferSourcePaths | ForEach-Object {
     [pscustomobject][ordered]@{
@@ -3132,6 +3376,8 @@ $nativeBufferSidecar = [pscustomobject][ordered]@{
     unwind_binary_sha256 = (Get-FileHash -LiteralPath $unwindBinaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
     unwind_manifest_sha256 = (Get-FileHash -LiteralPath $unwindManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
     unwind_linkmap_sha256 = (Get-FileHash -LiteralPath $unwindLinkMapPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    guard_lifecycle_sidecar_sha256 = $nativeBufferGuardSidecarSha
+    guard_test_intrinsics_enabled = [bool]$script:NativeBufferGuardTestIntrinsicsEnabled
     policy = [pscustomobject][ordered]@{
         element_types=@('U8','I32'); maximum_buffer_bytes=4096; guard_bytes=16
         frame_limit_bytes=0x100000; descriptor_size_bytes=16; descriptor_pass_by_value=$false

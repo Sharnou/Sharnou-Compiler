@@ -2953,3 +2953,32 @@ Generated files:
 Workflow run `49765323189` was observed for exact source SHA `99ca4aa21c28d7bbf92d5de3c3fe8ae78649c50d`; its initial status was QUEUED. No Windows test result or artifact has yet been inspected in this record. The expected fixture matrix is 15 positive/contract assertions and 27 negative rejections, but these remain planned counts until a real run confirms them.
 
 **Current classification:** A4-C.4.1 GENERATED / WINDOWS EXECUTION PENDING / NOT QUALIFIED. It is planner-only and does not yet add NativeBuffer source syntax, change the real compiler frame allocator, emit descriptor/guard instructions, or execute buffer borrowing. C4 remains NOT QUALIFIED; C5/C6/aggregate/A4-D gates remain unchanged.
+
+
+## 2026-12-16 — A4-C.4.4 guard lifecycle implementation candidate created; qualification pending
+
+### Evidence-backed predecessor state
+- C1 #241, C2 #243, C3 #244: ACCEPTED.
+- C4.1 planner #248: ACCEPTED for deterministic layout planning.
+- C4.2 object model #249: ACCEPTED for compiler-owned local semantic records.
+- C4.3 live frame integration #251: CLOSED / ACCEPTED at exact tested source SHA `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`; Windows x64 workflow #49776862028 SUCCESS; artifact #16988376857 ZIP digest independently recomputed and matched GitHub.
+- Parent C4 #245 remains OPEN / NOT QUALIFIED until its remaining guard lifecycle and corruption evidence is independently accepted.
+- C4.4 child #252 remains OPEN / NOT QUALIFIED while implementation and exact-head tests are in progress.
+- C5 #246 remains BLOCKED on full C4; C6 #247 remains BLOCKED on C1–C5; aggregate A4-C #224 remains DEFER / NOT ACCEPTED; A4-D #225 remains BLOCKED.
+
+### C4.4 implementation candidate scope
+Branch: `a4/a4-c4-buffer-guard-lifecycle-20261216`, based directly on the accepted #251 source head. The current candidate adds:
+- immutable v1 16-byte leading and trailing canary patterns (hex-string serialization, no JSON precision loss);
+- frame-relative initialization after descriptor materialization;
+- checks at explicit block, if/else, while-body, root-scope and generic runtime-failure paths;
+- separate non-returning ExitProcess failure routes, status 196 for leading and 197 for trailing mismatches;
+- descriptor zero/reset/clear tracking so fallback checks only objects whose constructors actually ran;
+- compiler-only test hooks gated behind `-EnableNativeBufferGuardTestIntrinsics`, requiring a direct local identifier and using its stable compiler symbol to select the exact guard offset;
+- versioned `.native-buffer-guards.json` evidence sidecar bound to the exact image, text, ownership ledger, profile schema and independent verifier.
+
+The new verifier independently reconstructs guard initialization, descriptor materialization order, both 64-bit comparisons, conditional failure targets, lexical cleanup, fallback activity checks, descriptor clearing, the exact ExitProcess IAT target and absence of payload loads/stores. The inherited C4.3 verifier continues to verify the real frame, descriptor, stack-probe, UNWIND_INFO, .pdata/.xdata and final PE boundaries.
+
+### Explicit evidence limit
+This child deliberately does not enable payload access, indexing, dereference, pointer arithmetic, native borrowing or payload initialization. Therefore it proves the descriptor points to the exact in-range planner payload start and proves no payload load/store was emitted; it does **not** claim an in-range payload-write experiment. The two actual mutation experiments target only the compiler-derived leading and trailing guard words. Guards remain software canaries, not memory isolation.
+
+No C4.4 acceptance or parent C4 disposition change is made until the exact-head Windows workflow passes, actual positive and corruption executables produce their expected process exit codes, inherited suites pass, the complete artifact is downloaded, and independent hashes/PE/machine-code/control-flow evidence are inspected.

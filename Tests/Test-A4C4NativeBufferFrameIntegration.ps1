@@ -28,7 +28,7 @@ function Reject-C43([string]$Name,[string]$Source,[string]$Expected) {
     $path = Join-Path $build ("negative-" + $safeName + '.sharnou')
     $outputPath = Join-Path $build ("negative-" + $safeName + '.exe')
     [IO.File]::WriteAllText($path,$Source,$utf8)
-    foreach ($candidate in @($outputPath,$outputPath+'.nc3b3a.json',$outputPath+'.unwindinfo.json',$outputPath+'.unwind-linkmap.json',$outputPath+'.native-buffers.json')) {
+    foreach ($candidate in @($outputPath,$outputPath+'.nc3b3a.json',$outputPath+'.unwindinfo.json',$outputPath+'.unwind-linkmap.json',$outputPath+'.native-buffers.json',$outputPath+'.native-buffer-guards.json')) {
         if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Force }
     }
     $caught = $null
@@ -37,12 +37,12 @@ function Reject-C43([string]$Name,[string]$Source,[string]$Expected) {
     if ($caught.IndexOf($Expected,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw "NativeBuffer negative '$Name' failed for the wrong reason. Expected '$Expected'; actual '$caught'."
     }
-    foreach ($candidate in @($outputPath,$outputPath+'.nc3b3a.json',$outputPath+'.unwindinfo.json',$outputPath+'.unwind-linkmap.json',$outputPath+'.native-buffers.json')) {
+    foreach ($candidate in @($outputPath,$outputPath+'.nc3b3a.json',$outputPath+'.unwindinfo.json',$outputPath+'.unwind-linkmap.json',$outputPath+'.native-buffers.json',$outputPath+'.native-buffer-guards.json')) {
         if (Test-Path -LiteralPath $candidate) { throw "Rejected source '$Name' left a generated artifact: $candidate" }
     }
     $script:Negative.Add($Name); Write-Host "PASS (source rejected): $Name"
 }
-foreach ($candidate in @($exe,$exe+'.nc3b3a.json',$exe+'.unwindinfo.bin',$exe+'.unwindinfo.json',$exe+'.unwind-linkmap.json',$exe+'.native-buffers.json',$exe+'.native-types.json')) {
+foreach ($candidate in @($exe,$exe+'.nc3b3a.json',$exe+'.unwindinfo.bin',$exe+'.unwindinfo.json',$exe+'.unwind-linkmap.json',$exe+'.native-buffers.json',$exe+'.native-buffer-guards.json',$exe+'.native-types.json')) {
     if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Force }
 }
 $compileLog = @(& $compiler -Source $positivePath -Output $exe 2>&1)
@@ -55,6 +55,10 @@ Assert-C43 (Test-Path -LiteralPath ($exe+'.native-buffers.json') -PathType Leaf)
 Assert-C43 (Test-Path -LiteralPath ($exe+'.nc3b3a.json') -PathType Leaf) 'ownership ledger exists for generated executable'
 Assert-C43 (Test-Path -LiteralPath ($exe+'.unwindinfo.json') -PathType Leaf) 'UNWIND_INFO manifest exists'
 Assert-C43 (Test-Path -LiteralPath ($exe+'.unwind-linkmap.json') -PathType Leaf) 'final PE exception link map exists'
+Assert-C43 (Test-Path -LiteralPath ($exe+'.native-buffer-guards.json') -PathType Leaf) 'compiler emits versioned NativeBuffer guard-lifecycle sidecar'
+$guardSidecar = Get-Content -LiteralPath ($exe+'.native-buffer-guards.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert-C43 (-not [bool]$guardSidecar.test_hook_enabled) 'ordinary C4.3 build keeps test-only guard mutation intrinsics disabled'
+Assert-C43 (@($guardSidecar.functions).Count -eq 2) 'guard lifecycle sidecar binds both frame-owning functions'
 & $verifier -ImagePath $exe -SidecarPath ($exe+'.native-buffers.json') -LedgerPath ($exe+'.nc3b3a.json') -UnwindManifestPath ($exe+'.unwindinfo.json') -UnwindBinaryPath ($exe+'.unwindinfo.bin') -LinkMapPath ($exe+'.unwind-linkmap.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
 $sidecar = Get-Content -LiteralPath ($exe+'.native-buffers.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-C43 ($sidecar.source_commit -ceq $sourceSha.ToLowerInvariant()) 'sidecar binds the exact candidate source SHA'

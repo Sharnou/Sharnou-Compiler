@@ -1628,3 +1628,12 @@ Latest observed exact-head Windows run: [49684641702](https://github.com/Sharnou
 - Workflow run #49765323189 targets the exact candidate commit and was observed as QUEUED. No Windows result/artifact is inspected yet; no qualification is claimed.
 - C4.1 does not yet integrate the compiler frame allocator, emit descriptors/guard instructions or perform native borrowing. C5 #246 remains blocked on C4 acceptance; C6 #247 remains blocked on C1–C5; A4-C #224 remains DEFER; A4-D #225 remains blocked.
 
+
+
+## 2026-12-16 — C4.4 guard lifecycle candidate implementation
+
+- C4.3 child #251 remains CLOSED / ACCEPTED at exact source SHA `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`, Windows workflow #49776862028, artifact #16988376857.
+- C4.4 child #252 remains OPEN / NOT QUALIFIED. Implementation branch `a4/a4-c4-buffer-guard-lifecycle-20261216` adds immutable guard v1 patterns, initialization, lexical checks, fallback checks, distinct failure routes and a compile-time-only targeted guard corruption hook.
+- Exact C4.4 test plan covers both if/else paths, repeated while-body lifetime, explicit/root scope cleanup, normal guard pass, leading-corruption exit 196, trailing-corruption exit 197, hook-disabled rejection, invalid hook operands, exact machine code/PE import and no payload loads/stores.
+- Guard bytes are canaries only. The implementation does not expose payload access and does not claim an in-range payload-write experiment or memory isolation.
+- No acceptance is assigned to #252 until its exact-head Windows run and downloaded artifact are independently inspected. Parent C4 #245 remains OPEN / NOT QUALIFIED. C5 #246 BLOCKED; C6 #247 BLOCKED; aggregate #224 DEFER; A4-D #225 BLOCKED.

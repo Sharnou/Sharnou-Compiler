@@ -1439,3 +1439,12 @@ Child issue #248, A4-C.4.1, has been generated on branch `a4/a4-c4-buffer-frame-
 
 The initial workflow run is #49765323189 against that exact SHA and was observed as QUEUED. No test pass is claimed before completion and artifact inspection. C4.1 is planner-only; the next C4 child must integrate its result into the compiler's real frame allocator and PE machine-code/ownership/unwind evidence. Do not expose buffer indexing, dereference, native borrowing or by-value aggregate passing.
 
+
+
+## A4-C.4.4 implementation candidate — 2026-12-16
+
+The next eligible C4 child is #252, guard initialization, lexical verification and controlled corruption probe. Its branch `a4/a4-c4-buffer-guard-lifecycle-20261216` starts from accepted C4.3 source head `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`.
+
+The candidate introduces versioned 16-byte leading/trailing guard values, initializes them after exact descriptor materialization, checks them on supported lexical exits and generic runtime-failure fallbacks, and routes mismatches to separate process exit codes. A compile-time-only corruption option selects one local guard by stable compiler symbol. The independent verifier inspects exact text bytes, branch targets, ExitProcess IAT slot, lexical event coverage and the no-payload-access boundary.
+
+#252 is still OPEN / NOT QUALIFIED pending exact-head Windows execution and artifact inspection. The full parent C4 #245 remains OPEN / NOT QUALIFIED; C5 #246 is blocked on full C4; C6 #247 is blocked on C1–C5; aggregate A4-C #224 remains DEFER; A4-D #225 remains BLOCKED.
