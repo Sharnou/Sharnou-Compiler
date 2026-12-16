@@ -247,6 +247,7 @@ jobs:
             Build/A4B-EmittedCallRuntime/
           if-no-files-found: warn
           retention-days: 30
+          include-hidden-files: true
 
       - name: Record the C4.4 qualification boundary
         if: always()
