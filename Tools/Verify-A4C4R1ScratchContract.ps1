@@ -152,7 +152,7 @@ if($d3dBody -notmatch '\$messageSlot\s*=\s*\$scratch\s*\+\s*0x110'){throw 'D3D11
 if('Emit-D3D11MessagePump' -notin $d3dCommands){throw 'D3D11RenderDemo no longer reaches Emit-D3D11MessagePump; re-audit the D3D11 scratch map.'}
 $threadBody=$threadFunctions[0].Body.Extent.Text
 if($threadBody -notmatch 'Emit-LeaRaxFrame\s+-SlotPosition\s+\$script:ActiveContext\.ScratchPosition'){throw 'ThreadSyncCore scratch address-taking changed; its zero-data-access classification must be re-audited.'}
-if($threadBody -notmatch 'Emit-CallIat\\s+-TargetRva\\s+\(\[UInt32\]0x30D0\)'){throw 'ThreadSyncCore no longer emits the pinned WaitForSingleObject call target before its frame exits.'}
+if($threadBody -notmatch 'Emit-CallIat\s+-TargetRva\\s+\(\[UInt32\]0x30D0\)'){throw 'ThreadSyncCore no longer emits the pinned WaitForSingleObject call target before its frame exits.'}
 $actualEmitterCases=@()
 foreach($clause in $switches[0].Clauses){
     $caseText=[string]$clause.Item1.Extent.Text
