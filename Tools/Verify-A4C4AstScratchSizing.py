@@ -341,6 +341,9 @@ def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_s
             length_constant=None
             if builtin=="MemoryFill":
                 req(len(args)==2,"MemoryFill AST must have exactly two arguments")
+                req(int(entry["scratch_byte_extent"])==4096 and
+                    int(entry["aligned_extent_bytes"])==4096,
+                    "MemoryFill contract maximum must remain 4096 bytes")
                 length=constant_value(args[0])
                 if length is not None and length[0]=="Integer" and 0<=int(length[1])<=4096:
                     length_constant=int(length[1])
@@ -360,9 +363,6 @@ def temp_expr(node, parser, context, base_depth=0, ast_path="expression", call_s
                             })
                     sizing_mode="constant_length"
                 else:
-                    req(int(entry["scratch_byte_extent"])==4096 and
-                        int(entry["aligned_extent_bytes"])==4096,
-                        "MemoryFill contract maximum must remain 4096 bytes")
                     sizing_mode="contract_maximum"
             call_kind="native_import" if mode=="native_import" else ("compile_time_intrinsic" if mode=="compile_time" else "builtin_intrinsic")
             target=""
