@@ -24,9 +24,13 @@ jobs:
           $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
           if($head -cne $env:GITHUB_SHA.ToLowerInvariant()){throw "Exact-head checkout mismatch: $head"}
           Write-Host "WINDOWS=$($os.Caption) BUILD=$($os.BuildNumber) HEAD=$head"
-      - name: Run AST scratch planner regression suite
+      - name: Verify preinstalled Python and run AST scratch planner regression suite
         shell: pwsh
         run: |
+          $ErrorActionPreference='Stop'
+          $python=Get-Command python -ErrorAction Stop
+          & $python.Source --version
+          if($LASTEXITCODE -ne 0){throw 'Preinstalled Python is unavailable.'}
           $ErrorActionPreference='Stop'
           $test=Join-Path $env:GITHUB_WORKSPACE 'Tests/Test-A4C4R1AstScratchPlanner.ps1'
           $log=Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-R1.2-AstScratchPlanner/ast-planner.log'
@@ -67,6 +71,7 @@ jobs:
             'Manifests/NativeTempContract.v1.json',
             'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
             'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/Verify-A4C4AstScratchSizing.py',
             'Tests/Test-A4C4R1AstScratchPlanner.ps1',
             'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
             'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
@@ -104,6 +109,7 @@ jobs:
             Manifests/NativeTempContract.v1.json
             Tools/Verify-A4C4NativeBufferFrameIntegration.ps1
             Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1
+            Tools/Verify-A4C4AstScratchSizing.py
             Tests/Test-A4C4R1AstScratchPlanner.ps1
             Tests/Test-A4C4NativeBufferFrameIntegration.ps1
             Tests/Test-A4C4NativeBufferGuardLifecycle.ps1

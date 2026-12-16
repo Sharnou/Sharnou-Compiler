@@ -21,6 +21,10 @@ function Build-R12 { param([string]$Name,[string]$Source)
     if(-not(Test-Path -LiteralPath $imagePath -PathType Leaf)){throw "Compiler did not emit $Name executable."}
     $ledger=Get-Content -LiteralPath ($imagePath+'.nc3b3a.json') -Raw -Encoding UTF8|ConvertFrom-Json
     if([int]$ledger.schema_version -ne 1){throw "$Name ownership ledger schema mismatch."}
+    $verifier=Join-Path $root 'Tools/Verify-A4C4AstScratchSizing.py'
+    $python=(Get-Command python -ErrorAction Stop).Source
+    & $python $verifier --source $sourcePath --pe $imagePath --metadata ($imagePath+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json')
+    if($LASTEXITCODE -ne 0){throw "Independent AST-to-PE verification failed for $Name."}
     return [pscustomobject]@{source=$sourcePath;image=$imagePath;ledger=$ledger}
 }
 function Get-R12Function { param([object]$Build,[string]$Name)

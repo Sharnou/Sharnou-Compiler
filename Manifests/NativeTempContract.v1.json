@@ -20,154 +20,237 @@
       "evaluation_mode": "direct",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Direct string length result."
+      "reason": "Direct string length result.",
+      "source_names": [
+        "sh_string_length"
+      ]
     },
     {
       "builtin": "StringIsNull",
       "evaluation_mode": "direct",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Direct null test."
+      "reason": "Direct null test.",
+      "source_names": [
+        "sh_string_is_null"
+      ]
     },
     {
       "builtin": "Log",
       "evaluation_mode": "direct",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Direct string output."
+      "reason": "Direct string output.",
+      "source_names": [
+        "sh_log"
+      ]
     },
     {
       "builtin": "NativeBufferGuardCorruptLeading",
       "evaluation_mode": "direct_no_eval",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Uses leading guard offset without evaluating/staging argument."
+      "reason": "Uses leading guard offset without evaluating/staging argument.",
+      "source_names": [
+        "sh_test_native_buffer_corrupt_leading"
+      ]
     },
     {
       "builtin": "NativeBufferGuardCorruptTrailing",
       "evaluation_mode": "direct_no_eval",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Uses trailing guard offset without evaluating/staging argument."
+      "reason": "Uses trailing guard offset without evaluating/staging argument.",
+      "source_names": [
+        "sh_test_native_buffer_corrupt_trailing"
+      ]
     },
     {
       "builtin": "StringEqual",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Two staged string pointer/length pairs."
+      "reason": "Two staged string pointer/length pairs.",
+      "source_names": [
+        "sh_string_equal"
+      ]
     },
     {
       "builtin": "AbiTestRbxClobber",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "No argument temporary."
+      "reason": "No argument temporary.",
+      "source_names": [
+        "sh_abi_test_rbx_clobber"
+      ]
     },
     {
       "builtin": "SpanReadByte",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Span pointer and index."
+      "reason": "Span pointer and index.",
+      "source_names": [
+        "sh_span_read_u8"
+      ]
     },
     {
       "builtin": "SpanReadByteAt",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Span pointer and index."
+      "reason": "Span pointer and index.",
+      "source_names": [
+        "sh_span_read_u8_at"
+      ]
     },
     {
       "builtin": "SpanWriteByte",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 3,
       "a4b_probe_extra_slot": false,
-      "reason": "Span pointer, index and value."
+      "reason": "Span pointer, index and value.",
+      "source_names": [
+        "sh_span_write_u8"
+      ]
     },
     {
       "builtin": "MemoryByteAt",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 1,
       "a4b_probe_extra_slot": false,
-      "reason": "Byte index staging."
+      "reason": "Byte index staging.",
+      "source_names": [
+        "sh_memory_byte_at"
+      ]
     },
     {
       "builtin": "MemoryFill",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Length and value staging."
+      "reason": "Length and value staging.",
+      "source_names": [
+        "sh_memory_fill"
+      ]
     },
     {
       "builtin": "FileExists",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Path plus handle slot."
+      "reason": "Path plus handle slot.",
+      "source_names": [
+        "sh_file_exists"
+      ]
     },
     {
       "builtin": "FileSize",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 3,
       "a4b_probe_extra_slot": false,
-      "reason": "Path, handle and size slot."
+      "reason": "Path, handle and size slot.",
+      "source_names": [
+        "sh_file_size"
+      ]
     },
     {
       "builtin": "AssetReadCount",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 4,
       "a4b_probe_extra_slot": false,
-      "reason": "Path, capacity, handle and bytes-transferred slots."
+      "reason": "Path, capacity, handle and bytes-transferred slots.",
+      "source_names": [
+        "sh_asset_read_count"
+      ]
     },
     {
       "builtin": "AssetReadByte",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 4,
       "a4b_probe_extra_slot": false,
-      "reason": "Path, index, handle and byte-result slots."
+      "reason": "Path, index, handle and byte-result slots.",
+      "source_names": [
+        "sh_asset_read_byte"
+      ]
     },
     {
       "builtin": "WindowProbe",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 3,
       "a4b_probe_extra_slot": false,
-      "reason": "Title, module instance and window slots."
+      "reason": "Title, module instance and window slots.",
+      "source_names": [
+        "sh_window_probe"
+      ]
     },
     {
       "builtin": "WindowPump",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "No local temporary."
+      "reason": "No local temporary.",
+      "source_names": [
+        "sh_window_pump_once"
+      ]
     },
     {
       "builtin": "ThreadSyncProbe",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Thread and mutex handle slots."
+      "reason": "Thread and mutex handle slots.",
+      "source_names": [
+        "sh_thread_sync_probe"
+      ]
     },
     {
       "builtin": "D3D11RenderDemo",
       "evaluation_mode": "staged",
       "fixed_high_water_slots": 2,
       "a4b_probe_extra_slot": false,
-      "reason": "Title and frame-count slots."
+      "reason": "Title and frame-count slots.",
+      "source_names": [
+        "sh_d3d11_render_demo"
+      ]
     },
     {
       "builtin": "NativeBufferCreate",
       "evaluation_mode": "compile_time",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
-      "reason": "Compile-time constructor; NativeBuffer layout owns descriptors/payload/guards."
+      "reason": "Compile-time constructor; NativeBuffer layout owns descriptors/payload/guards.",
+      "source_names": [
+        "sh_native_buffer_u8_read_only",
+        "sh_native_buffer_u8_write_only",
+        "sh_native_buffer_i32_read_write"
+      ],
+      "source_variants": [
+        {
+          "source_name": "sh_native_buffer_u8_read_only",
+          "element_type": "U8",
+          "access": "read_only"
+        },
+        {
+          "source_name": "sh_native_buffer_u8_write_only",
+          "element_type": "U8",
+          "access": "write_only"
+        },
+        {
+          "source_name": "sh_native_buffer_i32_read_write",
+          "element_type": "I32",
+          "access": "read_write"
+        }
+      ]
     },
     {
       "builtin": "NativeImport",
       "evaluation_mode": "native_import",
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": true,
-      "reason": "Stages typed native arguments; A4-B mode uses one extra caller-local canary."
+      "reason": "Stages typed native arguments; A4-B mode uses one extra caller-local canary.",
+      "source_names": []
     }
   ]
 }

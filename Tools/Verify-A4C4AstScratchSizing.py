@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Independent source-AST -> AMD64 PE frame verifier. Standard library only."""
+import argparse, hashlib, json, re, struct, sys
+from pathlib import Path
+MAX_FRAME=0x100000
+def req(ok,msg):
+    if not ok: raise ValueError(msg)
+def au(n,a): return (n+a-1)&~(a-1)
+TOK=re.compile(r'\s+|//[^\r\n]*|/\*[\s\S]*?\*/|(?P<str>"(?:\\.|[^"\\])*")|(?P<num>0[xX][0-9a-fA-F]+|[0-9]+)|(?P<id>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>==|!=|<=|>=|[{}(),;.=+\-*/%<>!&])')
+def lex(s):
+    out=[];p=0
+    while p<len(s):
+        m=TOK.match(s,p)
+        req(m is not None,f"unsupported source token at {p}: {s[p:p+20]!r}")
+        k=m.lastgroup;v=m.group()
+        if k not in (None,"str","num","id","op"): p=m.end();continue
+        if k is None: p=m.end();continue
+        out.append((k,v));p=m.end()
+    out.append(("eof","<eof>"));return out
+class Parser:
+    def __init__(self,s,temp):
+        self.t=lex(s);self.i=0;self.fs={};self.order=[];self.main=[];self.slots=0;self.buffers=[]
+        self.alias={}
+        for e in temp["entries"]:
+            for n in e.get("source_names",[]): req(n not in self.alias,"duplicate intrinsic alias "+n);self.alias[n]=(e,None)
+            for v in e.get("source_variants",[]): req(v["source_name"] not in self.alias,"duplicate intrinsic alias "+v["source_name"]);self.alias[v["source_name"]]=(e,v)
+        self.known={self.t[i+1][1] for i,x in enumerate(self.t[:-1]) if x==("id","fn") and self.t[i+1][0]=="id"}
+    def v(self):return self.t[self.i][1]
+    def pop(self):x=self.t[self.i];self.i+=1;return x
+    def eat(self,x):
+        if self.v()==x:self.pop();return True
+        return False
+    def ex(self,x):req(self.eat(x),f"expected {x!r}, got {self.v()!r} at token {self.i}")
+    def ident(self):
+        k,v=self.pop();req(k=="id",f"expected identifier, got {v!r}");return v
+    def typ(self):
+        x=self.ident()
+        if self.eat("<"):x+="<"+self.ident()+">";self.ex(">")
+        return x
+    def module(self):
+        while self.t[self.i][0]!="eof":
+            if self.v()=="fn":self.fn()
+            elif self.v()=="import":raise ValueError("imports excluded from bounded independent source grammar")
+            else:
+                x=self.stmt()
+                if x is not None:self.main.append(x)
+        return self
+    def fn(self):
+        self.ex("fn");name=self.ident();req(name not in self.fs,"duplicate function "+name);self.ex("(");params=[]
+        if self.v()!=")":
+            while True:
+                params.append((self.typ(),self.ident()))
+                if not self.eat(","):break
+        self.ex(")");self.ex("{")
+        old=(self.slots,self.buffers);self.slots=len(params);self.buffers=[];body=[];ret=None
+        while self.v()!="}":
+            req(self.t[self.i][0]!="eof","unterminated function "+name)
+            if self.v()=="return":
+                req(ret is None,"multiple function returns "+name);self.pop();ret=self.expr();self.ex(";")
+            else:
+                x=self.stmt()
+                if x is not None:body.append(x)
+        self.ex("}")
+        self.fs[name]={"name":name,"body":body,"return":ret,"slots":self.slots,"buffers":list(self.buffers)}
+        self.order.append(name);self.slots,self.buffers=old
+    def block(self):
+        self.ex("{");a=[]
+        while self.v()!="}":
+            req(self.t[self.i][0]!="eof","unterminated block")
+            x=self.stmt()
+            if x is not None:a.append(x)
+        self.ex("}");return a
+    def stmt(self):
+        k,v=self.t[self.i]
+        if v=="{":return {"k":"Block","s":self.block()}
+        req(k=="id",f"unsupported statement token {v!r}")
+        if v=="if":
+            self.pop();self.ex("(");c=self.expr();self.ex(")");t=self.block();e=self.block() if self.eat("else") else []
+            return {"k":"If","e":c,"t":t,"f":e}
+        if v=="while":
+            self.pop();self.ex("(");c=self.expr();self.ex(")");return {"k":"While","e":c,"s":self.block()}
+        if v=="print":
+            self.pop();self.ex("(");e=self.expr();self.ex(")");self.ex(";");return {"k":"Print","e":e}
+        if v=="let":
+            self.pop();n=self.ident();self.ex("=");e=self.expr();self.ex(";");slot=self.slots;self.slots+=1
+            var=e.get("variant") if e["k"]=="Call" else None
+            if var is not None:
+                req(e["builtin"]=="NativeBufferCreate" and len(e["a"])==1 and e["a"][0]["k"]=="Int","invalid NativeBuffer constructor AST")
+                cap=e["a"][0]["n"];req(1<=cap<=4096,"NativeBuffer capacity outside 1..4096")
+                width=1 if var["element_type"]=="U8" else 4;req(cap%width==0,"NativeBuffer capacity violates element width")
+                self.buffers.append({"name":n,"slot":slot,"cap":cap,"type":var["element_type"],"access":var["access"]})
+            return {"k":"Let","n":n,"slot":slot,"e":e}
+        req(v!="return","return inside nested lexical block is unsupported")
+        req(v not in ("else","import","fn"),"unexpected keyword "+v)
+        n=self.ident();self.ex("=");e=self.expr();self.ex(";");return {"k":"Assign","n":n,"e":e}
+    def expr(self):return self.cmp()
+    def cmp(self):
+        x=self.add()
+        while self.v() in ("==","!=","<",">","<=",">="):
+            op=self.pop()[1];x={"k":"Cmp","l":x,"r":self.add(),"op":op}
+        return x
+    def add(self):
+        x=self.mul()
+        while self.v() in ("+","+"):
+            op=self.pop()[1];x={"k":"Bin","l":x,"r":self.mul(),"op":op}
+        return x
+    def mul(self):
+        x=self.unary()
+        while self.v() in ("*","/","%"):
+            op=self.pop()[1];x={"k":"Bin","l":x,"r":self.unary(),"op":op}
+        return x
+    def unary(self):
+        if self.v() in ("-","+","!","&"):return {"k":"Unary","x":self.unary(),"op":self.pop()[1]}
+        return self.primary()
+    def primary(self):
+        k,v=self.pop()
+        if k=="num":return {"k":"Int","n":int(v,16) if v.lower().startswith("0x") else int(v)}
+        if k=="str":
+            try:return {"k":"Str","v":json.loads(v)}
+            except Exception as e:raise ValueError("invalid string literal") from e
+        if k=="id":
+            if v=="null":return {"k":"Null"}
+            if self.eat("("):
+                args=[]
+                if self.v()!=")":
+                    while True:
+                        args.append(self.expr())
+                        if not self.eat(","):break
+                self.ex(")")
+                if v in self.alias:
+                    e,var=self.alias[v];return {"k":"Call","name":v,"builtin":e["builtin"],"entry":e,"variant":var,"a":args}
+                req(v in self.known,"unknown/non-contract intrinsic call "+v)
+                return {"k":"Call","name":v,"builtin":None,"a":args}
+            return {"k":"Var","n":v}
+        if v=="(":x=self.expr();self.ex(")");return x
+        raise ValueError("unsupported expression "+v)
+def temp_expr(n,p,ctx):
+    k=n["k"]
+    if k in ("Int","Str","Var","Null"):return 0
+    if k=="Unary":return temp_expr(n["x"],p,ctx)
+    if k in ("Bin","Cmp"):return max(temp_expr(n["l"],p,ctx),1+temp_expr(n["r"],p+1,ctx))
+    if k=="Call":
+        b=n["builtin"];a=n["a"];h=0
+        if b is None:
+            req(n["name"] in p.known,"unresolved language call "+n["name"])
+            for i,x in enumerate(a):h=max(h,i+temp_expr(x,i,ctx),i+1)
+        else:
+            e=n["entry"];mode=e["evaluation_mode"]
+            if mode=="compile_time":
+                req(b=="NativeBufferCreate" and len(a)==1 and a[0]["k"]=="Int","invalid compile-time intrinsic")
+            elif mode=="direct_no_eval":
+                req(b in ("NativeBufferGuardCorruptLeading","NativeBufferGuardCorruptTrailing") and len(a)==1 and a[0]["k"]=="Var","invalid direct-no-eval intrinsic")
+            elif mode=="direct":
+                for x in a:h=max(h,temp_expr(x,0,ctx))
+            elif mode in ("staged","native_import"):
+                for i,x in enumerate(a):h=max(h,i+temp_expr(x,i,ctx),i+1)
+            else:raise ValueError("unsupported temp mode "+mode)
+            h=max(h,int(e["fixed_high_water_slots"]))
+        if b!="NativeBufferCreate" and ctx["buffers"]:h=max(h,1)
+        return h
+    raise ValueError("unsupported AST expression kind "+k)
+def temp_rows(rows,p,ctx):
+    h=0
+    for s in rows:
+        k=s["k"]
+        if k in ("Let","Assign","Print"):
+            e=s["e"]
+            if not (k=="Let" and e["k"]=="Call" and e["builtin"]=="NativeBufferCreate"):h=max(h,temp_expr(e,0,ctx))
+            else:temp_expr(e,0,ctx)
+        elif k=="Block":h=max(h,temp_rows(s["s"],p,ctx))
+        elif k=="If":h=max(h,temp_expr(s["e"],0,ctx),temp_rows(s["t"],p,ctx),temp_rows(s["f"],p,ctx))
+        elif k=="While":h=max(h,temp_expr(s["e"],0,ctx),temp_rows(s["s"],p,ctx))
+        else:raise ValueError("unsupported statement "+k)
+    return h
+def frame_plan(c,p):
+    ctx={"buffers":c["buffers"]}
+    ts=temp_rows(c["body"],p,ctx)
+    if c["return"] is not None:ts=max(ts,temp_expr(c["return"],0,ctx))
+    req(0<=ts<=1024,"temporary high-water exceeds contract")
+    raw=al=0
+    def call(n):
+        nonlocal raw,al
+        if n["k"]=="Call":
+            if n["builtin"] is not None:
+                raw=max(raw,int(n["entry"]["scratch_byte_extent"]));al=max(al,int(n["entry"]["aligned_extent_bytes"]))
+            for x in n["a"]:call(x)
+        elif n["k"]=="Unary":call(n["x"])
+        elif n["k"] in ("Bin","Cmp"):call(n["l"]);call(n["r"])
+    def rows(a):
+        for s in a:
+            if s["k"] in ("Let","Assign","Print"):call(s["e"])
+            elif s["k"]=="Block":rows(s["s"])
+            elif s["k"]=="If":call(s["e"]);rows(s["t"]);rows(s["f"])
+            elif s["k"]=="While":call(s["e"]);rows(s["s"])
+    rows(c["body"])
+    if c["return"] is not None:call(c["return"])
+    pos=0x80+c["slots"]*16+ts*16;end=pos+al
+    req(pos>=0x80 and end<=MAX_FRAME,"AST scratch interval exceeds 1 MiB")
+    bufs=[]
+    if c["buffers"]:
+        base=au(max(0x100,end),16);cur=base
+        for b in c["buffers"]:
+            width,align=(1,1) if b["type"]=="U8" else (4,4)
+            desc=0x80+b["slot"]*16
+            req(desc%16==0 and desc+16<=base,"NativeBuffer descriptor overlaps payload region")
+            payload=au(cur+16,align);leading=payload-16;trailing=payload+b["cap"];stop=trailing+16;nxt=au(stop,16)
+            req(nxt<=MAX_FRAME,"NativeBuffer frame exceeds 1 MiB")
+            bufs.append({"name":b["name"],"descriptor":desc,"leading":leading,"payload":payload,"trailing":trailing,"end":stop,"next":nxt})
+            cur=nxt
+        required=max(base,cur)
+    else:base=None;required=max(0xF8,end)
+    req(required<=MAX_FRAME,"required local frame extent exceeds 1 MiB")
+    return {"symbol":c["name"],"slots":c["slots"],"temps":ts,"scratch_pos":pos,"scratch_raw":raw,"scratch_aligned":al,"scratch_end":end,"required":required,"buffer_base":base,"buffers":bufs}
+class PE:
+    def __init__(self,path):
+        self.d=Path(path).read_bytes();d=self.d
+        req(d[:2]==b"MZ" and len(d)>0x100,"invalid DOS header")
+        pe=struct.unpack_from("<I",d,0x3c)[0];req(d[pe:pe+4]==b"PE\0\0","invalid PE signature")
+        machine,n,_,_,_,optsz,_=struct.unpack_from("<HHIIIHH",d,pe+4)
+        req(machine==0x8664,"PE is not AMD64");o=pe+24;req(struct.unpack_from("<H",d,o)[0]==0x20b,"PE is not PE32+")
+        self.headers=struct.unpack_from("<I",d,o+60)[0];nd=struct.unpack_from("<I",d,o+108)[0];req(nd>=4,"missing exception directory")
+        self.exc=struct.unpack_from("<II",d,o+112+24)
+        self.sec={}
+        sb=o+optsz
+        for i in range(n):
+            x=sb+i*40;name=d[x:x+8].split(b"\0")[0].decode();vs,va,rs,rp=struct.unpack_from("<IIII",d,x+8);self.sec[name]=(va,vs,rp,rs)
+        req(all(x in self.sec for x in (".text",".pdata",".xdata")),"missing PE sections")
+        req(self.exc[0]>0 and self.exc[1]>0 and self.exc[1]%12==0,"invalid exception directory")
+    def off(self,rva,size=1):
+        if rva<self.headers:req(rva+size<=len(self.d),"RVA beyond headers");return rva
+        for n,(va,vs,rp,rs) in self.sec.items():
+            if va<=rva and rva+size<=va+max(vs,rs):
+                o=rp+rva-va;req(o+size<=len(self.d),"RVA outside raw file");return o
+        raise ValueError("RVA not mapped: "+hex(rva))
+    def pdata(self):
+        off=self.off(*self.exc);a=[]
+        for i in range(0,self.exc[1],12):
+            b,e,u=struct.unpack_from("<III",self.d,off+i);req(b<e,"empty .pdata range");a.append({"b":b,"e":e,"u":u})
+        a.sort(key=lambda x:x["b"])
+        for x,y in zip(a,a[1:]):req(x["e"]<=y["b"],"overlapping .pdata ranges")
+        return a
+    def unwind(self,rva):
+        o=self.off(rva,4);v,prolog,count,fr=struct.unpack_from("<BBBB",self.d,o)
+        req(v&7==1 and v>>3==0,"unsupported UNWIND_INFO version/flags");req(prolog>0,"zero prologue")
+        w=list(struct.unpack_from("<"+"H"*count,self.d,o+4)) if count else []
+        i=0;push=[];alloc=[];setfp=0;ops=[]
+        while i<count:
+            x=w[i];i+=1;off=x&255;op=(x>>8)&15;info=x>>12;payload=[]
+            if op==0:push.append(info)
+            elif op==1:
+                if info==0:
+                    req(i<count,"truncated UWOP_ALLOC_LARGE");payload=[w[i]];i+=1;size=payload[0]*8
+                    req(0x88<=size<=0x7fff8,"noncanonical UWOP_ALLOC_LARGE OpInfo0")
+                elif info==1:
+                    req(i+1<count,"truncated UWOP_ALLOC_LARGE");payload=w[i:i+2];i+=2;size=payload[0]|(payload[1]<<16)
+                    req(size>=0x80000 and size%8==0,"noncanonical UWOP_ALLOC_LARGE OpInfo1")
+                else:raise ValueError("reserved UWOP_ALLOC_LARGE OpInfo")
+                alloc.append(size)
+            elif op==2:alloc.append(info*8+8)
+            elif op==3:setfp+=1
+            elif op in (4,8):req(i<count,"truncated unwind payload");payload=[w[i]];i+=1
+            elif op in (5,9):req(i+1<count,"truncated unwind far payload");payload=w[i:i+2];i+=2
+            elif op==10:pass
+            else:raise ValueError("unsupported UWOP opcode "+str(op))
+            ops.append((off,op,info,payload))
+        reg=fr&15;offset=(fr>>4)*16
+        req(reg==5 and offset==0xf0,"unwind frame register is not RBP+0xF0")
+        req(setfp==1 and push.count(5)==1 and len(alloc)==1,"unwind info lacks exactly one RBP push/frame allocation")
+        return {"prolog":prolog,"pushes":push,"alloc":alloc[0],"ops":ops}
+def verify_one(pe,pdata,row,plan):
+    trva,tvs,traw,trs=pe.sec[".text"];start=int(row["code_start_offset"]);end=int(row["code_end_offset"])
+    req(0<=start<end<=max(tvs,trs),plan["symbol"]+" code locator outside .text")
+    b=trva+start;e=trva+end;matches=[x for x in pdata if x["b"]==b]
+    req(len(matches)==1,plan["symbol"]+" .pdata mapping is not unique");rf=matches[0];req(rf["e"]==e,plan["symbol"]+" .pdata range disagrees with code locator")
+    u=pe.unwind(rf["u"]);n=len(u["pushes"])-1;computed=au(plan["required"]+8*n,16)-8*n
+    req(computed<=MAX_FRAME and computed>=plan["required"],"frame alignment/cap failure")
+    req(u["alloc"]==computed,f"{plan['symbol']} .xdata allocation {u['alloc']:#x} != AST-derived {computed:#x} (required={plan['required']:#x}, extra pushes={n})")
+    req((computed+8*n)%16==0 and (8*len(u["pushes"])+computed)%16==8,"Win64 stack alignment invariant failed")
+    off=pe.off(b,u["prolog"]);pro=pe.d[off:off+u["prolog"]];pat=b"\x48\x81\xec"+struct.pack("<I",computed)
+    at=pro.find(pat);req(at>=0,plan["symbol"]+" .text prologue SUB RSP immediate disagrees with .xdata")
+    req(pro.find(pat,at+1)<0,"duplicate SUB RSP frame immediate")
+    probe=False
+    if computed>=0x1000:
+        probe=True;cursor=0
+        seq=[b"\x49\x89\xe2",b"\x49\x81\xea"+struct.pack("<I",computed),b"\x48\x89\xe0",b"\x48\x2d\x00\x10\x00\x00",b"\x4c\x39\xd0",b"\x85\x00",b"\x4c\x89\xd0",b"\x85\x00",pat]
+        for fragment in seq:
+            at=pro.find(fragment,cursor);req(at>=0,plan["symbol"]+" missing/ reordered 4 KiB probe fragment "+fragment.hex());cursor=at+len(fragment)
+    return {"symbol":plan["symbol"],"slots":plan["slots"],"temp_high_water":plan["temps"],"scratch_position":plan["scratch_pos"],"scratch_raw":plan["scratch_raw"],"scratch_aligned":plan["scratch_aligned"],"required_local":plan["required"],"frame_size":computed,"pushes":u["pushes"],"probe_4k_verified":probe,"code_range":[start,end]}
+def main():
+    ap=argparse.ArgumentParser()
+    for x in ("source","pe","metadata","scratch-contract","temp-contract"):ap.add_argument("--"+x,required=True)
+    a=ap.parse_args()
+    rd=lambda p:json.loads(Path(p).read_text(encoding="utf-8-sig"))
+    sc,tc,meta=rd(a.scratch_contract),rd(a.temp_contract),rd(a.metadata)
+    req(sc.get("schema")=="sharnou.compiler.native-scratch-contract.v1" and sc.get("contract_version")==1,"bad #260 scratch contract schema")
+    audit=sc.get("audit",{})
+    req(audit.get("source_commit")=="59c2d654f81ce5ee3046bf5ae6e53ec622ac7781" and audit.get("source_git_blob_sha1")=="f481752b79b37406369a868fa2be23422661d2b8","scratch contract is not accepted R1.1 baseline")
+    req(audit.get("frame_limit_bytes")==MAX_FRAME and audit.get("scratch_base_alignment_bytes")==16,"scratch contract limit/alignment changed")
+    req(tc.get("schema")=="sharnou.compiler.native-temp-contract.v1" and tc.get("contract_version")==1,"bad temp contract schema")
+    req(tc.get("source_audit",{}).get("base_source_commit")==audit.get("source_commit") and tc.get("source_audit",{}).get("base_source_git_blob_sha1")==audit.get("source_git_blob_sha1"),"temp contract base does not match #260")
+    tids={x["builtin"] for x in tc["entries"]};sids={x["builtin"] for x in sc["emitter_cases"]+sc["special_dispatch"]}
+    req(tids==sids,"scratch/temp builtin sets differ")
+    p=Parser(Path(a.source).read_text(encoding="utf-8-sig"),tc).module();pe=PE(a.pe);pdata=pe.pdata()
+    loc={}
+    for r in meta.get("functions",[]):
+        s=r.get("symbol");req(isinstance(s,str) and s not in loc,"invalid/duplicate symbol locator");loc[s]=r
+    contexts=[{"name":"__entry","body":p.main,"return":None,"slots":p.slots,"buffers":p.buffers}]+[p.fs[n] for n in p.order]
+    req(set(loc)=={x["name"] for x in contexts},"source function set differs from code locators")
+    plans=[frame_plan(c,p) for c in contexts];results=[verify_one(pe,pdata,loc[x["symbol"]],x) for x in plans]
+    req(len(results)==len(pdata),".pdata count differs from AST function/entry count")
+    print(json.dumps({"schema":"sharnou.compiler.ast-to-pe-frame-verification.v1","source_sha256":hashlib.sha256(Path(a.source).read_bytes()).hexdigest(),"pe_sha256":hashlib.sha256(Path(a.pe).read_bytes()).hexdigest(),"functions":results,"function_count":len(results),"independent_ast_to_text_xdata_match":True,"ledger_used_only_for_code_range_mapping":True},sort_keys=True,separators=(",",":")))
+    print(f"PASS_A4_C4_AST_TO_PE functions={len(results)} large_probe_frames={sum(x['probe_4k_verified'] for x in results)}")
+if __name__=="__main__":
+    try:main()
+    except Exception as e:print("FAIL_A4_C4_AST_TO_PE: "+str(e),file=sys.stderr);sys.exit(2)
