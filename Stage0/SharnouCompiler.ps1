@@ -1453,14 +1453,21 @@ function New-CompilerNativeSignature {
         $typeName=[string]$ParameterTypeNames[$i];$property=$Manifest.types.PSObject.Properties[$typeName]
         if($null -eq $property){throw "Unknown native ABI type '$typeName'."}
         $descriptor=Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $property.Value
-        $sourceType=switch($descriptor.AbiClass){'Integer'{'Integer'}'Pointer'{'Pointer'}default{'Unsupported'}}
+        if($descriptor.Kind -ceq 'Handle'){$sourceType='Handle'}
+        elseif($descriptor.AbiClass -ceq 'Integer'){$sourceType='Integer'}
+        elseif($descriptor.AbiClass -ceq 'Pointer'){$sourceType='Pointer'}
+        else{$sourceType='Unsupported'}
         if($sourceType -eq 'Unsupported'){throw "Unsupported parameter type in $Module!$Name."}
         $parameters.Add([pscustomobject]@{Ordinal=$i;Name="arg$i";Type=$sourceType;CanonicalType=$descriptor.CanonicalType;TypeDescriptor=$descriptor;AbiClass=$descriptor.AbiClass;WidthBits=$descriptor.WidthBits;Signed=$descriptor.Signed})
     }
     $returnProperty=$Manifest.types.PSObject.Properties[$ReturnTypeName]
     if($null -eq $returnProperty){throw "Unknown native return type '$ReturnTypeName'."}
     $returnDescriptor=Get-SharnouWin64TypeDescriptor -TypeName $ReturnTypeName -TypeDefinition $returnProperty.Value
-    $returnSourceType=switch($returnDescriptor.AbiClass){'Integer'{'Integer'}'Pointer'{'Pointer'}'Void'{'Void'}default{'Unsupported'}}
+    if($returnDescriptor.Kind -ceq 'Handle'){$returnSourceType='Handle'}
+    elseif($returnDescriptor.AbiClass -ceq 'Integer'){$returnSourceType='Integer'}
+    elseif($returnDescriptor.AbiClass -ceq 'Pointer'){$returnSourceType='Pointer'}
+    elseif($returnDescriptor.AbiClass -ceq 'Void'){$returnSourceType='Void'}
+    else{$returnSourceType='Unsupported'}
     if($returnSourceType -eq 'Unsupported'){throw "Unsupported native return type in $Module!$Name."}
     return [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=$parameters.ToArray();ParameterCount=$parameters.Count;ReturnType=$returnSourceType;ReturnCanonicalType=$returnDescriptor.CanonicalType;ReturnWidthBits=$returnDescriptor.WidthBits;ReturnSigned=$returnDescriptor.Signed;ReturnDescriptor=$returnDescriptor;ImportModule=$Module;ImportName=$Name;ImportRva=$ImportRva}
 }
@@ -1618,7 +1625,7 @@ function Emit-Win64NativeImportCall {
     for($i=0;$i -lt $count;$i++){
         $argument=$Node.Arguments[$i];$parameter=$signature.Parameters[$i]
         if($argument.Type -cne $parameter.Type){Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i+1) of '$($Node.Name)' must be $($parameter.CanonicalType)."}
-        if($argument.Type -notin @('Integer','Pointer')){Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Unsupported native argument representation '$($argument.Type)'."}
+        if($argument.Type -notin @('Integer','Pointer','Handle','NativePointer<U8>','NativePointer<I32>')){Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Unsupported native argument representation '$($argument.Type)'."}
         Emit-IntegerExpression -Node $argument
         Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
     }
@@ -1633,8 +1640,8 @@ function Emit-IntegerExpression {
         'Variable' {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
-            if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
-            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: integer or pointer expression expected, found '$($Node.Type)'."
+            if (Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type) -or $Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: integer or typed pointer expression expected, found '$($Node.Type)'."
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }; return }
         'Comparison' {
@@ -1693,6 +1700,9 @@ function Emit-IntegerExpression {
                     Emit-StringExpression -Node $argument
                     Emit-StoreRaxFrame -SlotPosition $tempSlot
                     Emit-StoreEdxFrame -SlotPosition ($tempSlot + 8)
+                } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$argument.Type) -or $argument.Type -eq 'Pointer') {
+                    Emit-IntegerExpression -Node $argument
+                    Emit-StoreRaxFrame -SlotPosition $tempSlot
                 } else {
                     Emit-IntegerExpression -Node $argument
                     Emit-StoreEaxFrame -SlotPosition $tempSlot
@@ -1711,6 +1721,11 @@ function Emit-IntegerExpression {
                     Emit-LoadEaxFrame -SlotPosition ($tempSlot + 8)
                     Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex ($registerIndex + 1)
                     $registerIndex += 2
+                } elseif (Test-SharnouNativePointerSourceType -TypeName $parameterType -or $parameterType -eq 'Pointer') {
+                    if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Native pointer/handle argument does not fit the four Windows x64 integer argument registers.' }
+                    Emit-LoadRaxFrame -SlotPosition $tempSlot
+                    Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex $registerIndex
+                    $registerIndex++
                 } else {
                     if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer argument does not fit the four Windows x64 integer argument registers.' }
                     Emit-LoadEaxFrame -SlotPosition $tempSlot
@@ -1757,13 +1772,19 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message "Unsupported local storage type '$($Statement.Type)'." }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
@@ -2073,8 +2094,8 @@ $script:OutputKind = $OutputKind
 $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
-$script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeTypeRegistry = Read-SharnouNativeTypeIdentityRegistry -RepositoryRoot ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
+$script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
 $script:NativeA4BProbeApiNames = @()
 if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
