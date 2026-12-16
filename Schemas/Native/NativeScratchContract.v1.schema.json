@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/native/NativeScratchContract.v1.schema.json",
+  "title": "Sharnou compiler native scratch-use contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contract_version",
+    "purpose",
+    "audit",
+    "stack_probe_contract",
+    "emitter_cases",
+    "special_dispatch",
+    "emitter_case_ids",
+    "builtin_registry_identities",
+    "maximum_intrinsic_scratch_bytes",
+    "maximum_aligned_intrinsic_reservation_bytes",
+    "global_notes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.compiler.native-scratch-contract.v1"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_repository",
+        "source_commit",
+        "source_path",
+        "source_git_blob_sha1",
+        "audit_scope",
+        "scratch_base_formula",
+        "scratch_base_alignment_bytes",
+        "frame_limit_bytes",
+        "source_line_ranges"
+      ],
+      "properties": {
+        "source_repository": {
+          "const": "Sharnou/Sharnou-Compiler"
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "source_path": {
+          "const": "Stage0/SharnouCompiler.ps1"
+        },
+        "source_git_blob_sha1": {
+          "const": "f481752b79b37406369a868fa2be23422661d2b8"
+        },
+        "audit_scope": {
+          "type": "string"
+        },
+        "scratch_base_formula": {
+          "type": "string"
+        },
+        "scratch_base_alignment_bytes": {
+          "const": 16
+        },
+        "frame_limit_bytes": {
+          "const": 1048576
+        },
+        "source_line_ranges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "start",
+              "end"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "stack_probe_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "threshold_bytes",
+        "no_probe_condition",
+        "probe_condition",
+        "required_source_fixtures",
+        "note"
+      ],
+      "properties": {
+        "threshold_bytes": {
+          "const": 4096
+        },
+        "no_probe_condition": {
+          "type": "string"
+        },
+        "probe_condition": {
+          "type": "string"
+        },
+        "required_source_fixtures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 3
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "emitter_cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    "special_dispatch": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    "emitter_case_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "builtin_registry_identities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "maximum_intrinsic_scratch_bytes": {
+      "const": 4100
+    },
+    "maximum_aligned_intrinsic_reservation_bytes": {
+      "const": 4112
+    },
+    "global_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "builtin",
+        "dispatch",
+        "source_line",
+        "scratch_byte_extent",
+        "aligned_extent_bytes",
+        "regions",
+        "reason"
+      ],
+      "properties": {
+        "builtin": {
+          "type": "string"
+        },
+        "dispatch": {
+          "type": "string"
+        },
+        "source_line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "scratch_byte_extent": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "aligned_extent_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "start_offset_bytes",
+              "end_offset_exclusive_bytes",
+              "operation",
+              "alignment_bytes"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "start_offset_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end_offset_exclusive_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "operation": {
+                "type": "string"
+              },
+              "alignment_bytes": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "availability": {
+          "type": "string"
+        },
+        "address_taken": {
+          "type": "boolean"
+        },
+        "callee": {
+          "type": "string"
+        },
+        "callee_source_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "callee_behavior": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
