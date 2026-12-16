@@ -126,6 +126,8 @@ $largeLines = [System.Collections.Generic.List[string]]::new()
 for ($i=0; $i -lt 256; $i++) { $largeLines.Add(("let buffer_{0} = sh_native_buffer_u8_read_only(4096);" -f $i)) }
 Reject-C43 'frame_overflow' ($largeLines -join [Environment]::NewLine) '1 MiB'
 
+$rawLogPath=Join-Path $build 'compiler-and-runtime-raw.log'
+[IO.File]::WriteAllLines($rawLogPath,$script:RawLog.ToArray(),$utf8)
 $evidence = [pscustomobject][ordered]@{
     schema='sharnou.a4c4-native-buffer-frame-integration-evidence.v1'
     source_commit=$sourceSha.ToLowerInvariant()
@@ -145,8 +147,6 @@ $evidence = [pscustomobject][ordered]@{
     raw_log_sha256=(Get-FileHash -LiteralPath $rawLogPath -Algorithm SHA256).Hash.ToLowerInvariant()
     positive_fixture_sha256=(Get-FileHash -LiteralPath $positiveFixture -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-$rawLogPath=Join-Path $build 'compiler-and-runtime-raw.log'
-[IO.File]::WriteAllLines($rawLogPath,$script:RawLog.ToArray(),$utf8)
 $evidencePath=Join-Path $build 'a4c4-native-buffer-frame-integration-evidence.json'
 [IO.File]::WriteAllText($evidencePath,($evidence|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
 Write-Host ("A4-C.4.3 result: {0} positive checks + {1} negative rejections = {2}, 0 failures." -f $script:Positive.Count,$script:Negative.Count,$evidence.total_count)
