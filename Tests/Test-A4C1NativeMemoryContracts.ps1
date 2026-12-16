@@ -151,6 +151,15 @@ $manifestCopy.limits.maximumBufferBytes = 1048576
 [IO.File]::WriteAllText($tempManifest,($manifestCopy | ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
 Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects unbounded capacity policy'
 
+$manifestCopy = Copy-A4C1Object $manifest
+$manifestCopy.limits.maximumBufferBytes = 8192
+[IO.File]::WriteAllText($tempManifest,($manifestCopy | ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects capacity policy widened above 4096 bytes'
+
+Assert-A4C1Rejected {
+    Get-SharnouNativeMemoryTypeDescriptor -TypeName 'widened' -Definition $types.NativeBufferU8ReadOnly16 -MaximumBufferBytes 8192
+} 'descriptor validator rejects caller-widened capacity ceiling'
+
 $originalManifestText = [IO.File]::ReadAllText($manifestPath)
 $duplicateManifestText = $originalManifestText.Replace('"kind": "native_pointer"', '"kind": "native_pointer", "kind": "native_pointer"')
 [IO.File]::WriteAllText($tempManifest,$duplicateManifestText,[Text.UTF8Encoding]::new($false))
