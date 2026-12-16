@@ -37,8 +37,8 @@ $matrix = @(
 $manifestRows = [System.Collections.Generic.List[object]]::new()
 foreach ($case in $matrix) {
     [long]$localSlots = $case.Slots
-    [long]$tempBytes = 16L * [long]$case.Temps
-    [long]$scratchPosition = 0x80L + (16L * $localSlots) + $tempBytes
+    [long]$tempBytes = [long]16 * [long]$case.Temps
+    [long]$scratchPosition = [long]0x80 + ([long]16 * $localSlots) + $tempBytes
     [long]$scratchEnd = $scratchPosition + [long]$case.ScratchAligned
     [long]$requiredLocalBytes = 0
 
