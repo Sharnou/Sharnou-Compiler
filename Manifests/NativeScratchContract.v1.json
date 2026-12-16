@@ -465,6 +465,7 @@
   "emitter_case_ids": [
     "StringLength",
     "StringIsNull",
+    "Log",
     "NativeBufferGuardCorruptLeading",
     "NativeBufferGuardCorruptTrailing",
     "StringEqual",
