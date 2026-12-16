@@ -1628,3 +1628,39 @@ Latest observed exact-head Windows run: [49684641702](https://github.com/Sharnou
 - Workflow run #49765323189 targets the exact candidate commit and was observed as QUEUED. No Windows result/artifact is inspected yet; no qualification is claimed.
 - C4.1 does not yet integrate the compiler frame allocator, emit descriptors/guard instructions or perform native borrowing. C5 #246 remains blocked on C4 acceptance; C6 #247 remains blocked on C1–C5; A4-C #224 remains DEFER; A4-D #225 remains blocked.
 
+
+
+## A4-C.4 planner child ACCEPTED; next C4 object-model child generated — 2026-12-16
+
+The current A4-C status is:
+
+| Milestone | Disposition |
+|---|---|
+| A4-C.1 #241 | ACCEPTED |
+| A4-C.2 #243 | ACCEPTED |
+| A4-C.3 #244 | ACCEPTED |
+| A4-C.4 #245 | NEXT / ELIGIBLE as the parent C4 workstream; NOT QUALIFIED |
+| A4-C.5 #246 | BLOCKED on C4 acceptance |
+| A4-C.6 #247 | BLOCKED on C1–C5 acceptance |
+| A4-C #224 | DEFER / NOT ACCEPTED |
+| A4-D #225 | BLOCKED |
+
+### A4-C.4.1 deterministic layout-planner child #248 — ACCEPTED, planner-only
+
+- Branch: `a4/a4-c4-buffer-frame-layout-20261216`.
+- First repaired exact-head Windows execution: workflow [49765521377](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49765521377), tested source SHA `7c52996164825f32f82e11d0572aabce98edf640`, SUCCESS.
+- Current-branch exact-head reproduction: workflow [49765660180](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49765660180), tested source SHA `6f695dd96341911c2572d3dcbb50bc589d5cc951`, SUCCESS; job `153311305904`.
+- Both executions ran on Windows Server 2025 x64, PowerShell 7.6.10 Core / .NET 10.0.15. Exact checkout, source parser, planner matrix, artifact upload and boundary-summary steps all passed.
+- Result: 15 positive/contract assertions + 27 negative rejections = 42 total, 0 failures; classification `PASS_LAYOUT_PLANNER_ONLY`.
+- Final artifact [16983520657](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49765660180/artifacts/16983520657); ZIP SHA-256 recomputed from downloaded bytes and matched GitHub digest: `644fab6c6ddd5db68bed501d81276bea52826d21d3db8f5bd8f6252cf03003e4`.
+- Evidence member SHA-256: `c3fd2bb2cdad120afe403023f1f3be825300c1baae4ae794876f6120d09dc624`; layout record SHA-256: `9550c16906f7fff6b6c46e3644760e2675741db86095e2c6c602884c9e76de55`.
+- Windows checkout-normalized source hashes independently matched report: planner module `741ad9faf5ee4f0d23949f47905e9d1831dd1ca798f9a02ba23e10a9141d3d0d`; test `03f50cf86e29c24409bbc5f26f0fd6f3d02eae2cf87efb12800a3f5944d24697`.
+- A separate Python audit reconstructed all three descriptor/payload/leading-guard/trailing-guard/padding ranges from the input requests, verified symbol/function/scope ownership and element counts, and recomputed frame end `0x2280`, storage `4224` bytes, plus evidence/layout/member and ZIP hashes.
+- The first run [49765323189](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49765323189) failed because its exact-ceiling fixture started 16 bytes too early. The fixture was repaired to `0xFFFD0`; that failed attempt is not counted as passing evidence. The two subsequent same-code exact-head runs passed.
+- Child #248 is CLOSED / ACCEPTED for the isolated planner and its contract only. It does not enable NativeBuffer source construction, actual compiler frame allocation, descriptor or guard emission, guard initialization/checks, PE/unwind binding, memory access, borrowing, indexing/dereference or caller/probe runtime.
+
+### Next C4 child #249 generated
+
+Issue #249, **A4-C.4.2 — Compiler-owned NativeBuffer descriptor and local object model**, is OPEN / NOT QUALIFIED. Branch `a4/a4-c4-native-buffer-object-model-20261216` starts from the accepted planner head `6f695dd96341911c2572d3dcbb50bc589d5cc951`. It will bind existing C1 NativeBuffer type identities to stable compiler symbol/function/scope metadata and the #248 layout records, while preserving `PassByValue=false`, caller-frame ownership and synchronous/lexical lifetime metadata. No memory access or runtime buffer behavior is enabled.
+
+Parent C4 #245 remains OPEN / NOT QUALIFIED until the actual frame/unwind integration, guard lifecycle, emitted PE inspection and generated caller/probe experiments all pass. C5, C6, aggregate A4-C and A4-D remain blocked/deferred as above.
