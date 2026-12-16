@@ -46,8 +46,10 @@ jobs:
           $manifest = Join-Path $env:GITHUB_WORKSPACE 'Manifests/NativeScratchContract.v1.json'
           $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/test-report.json'
           $invokeArgs = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$test,'-RepositoryRoot',$env:GITHUB_WORKSPACE,'-ExpectedHeadSha',$env:GITHUB_SHA,'-VerifierPath',$verify,'-ManifestPath',$manifest,'-OutputPath',$output)
-          & $exe @invokeArgs *> (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/test.log')
-          if ($LASTEXITCODE -ne 0) { throw "Windows PowerShell 5.1 suite failed: $LASTEXITCODE" }
+          $logPath = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/test.log'
+          & $exe @invokeArgs *> $logPath
+          $suiteExit = $LASTEXITCODE
+          if ($suiteExit -ne 0) { Write-Host '--- Windows PowerShell 5.1 test log ---'; if (Test-Path $logPath) { Get-Content -LiteralPath $logPath }; throw "Windows PowerShell 5.1 suite failed: $suiteExit" }
           Copy-Item -LiteralPath ($output + '.positive.json') -Destination (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps51/verifier-report.json') -Force
 
       - name: Run PowerShell 7 exact-source and adversarial tests
@@ -60,8 +62,10 @@ jobs:
           $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/test-report.json'
           $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
           $invokeArgs = @('-NoLogo','-NoProfile','-File',$test,'-RepositoryRoot',$env:GITHUB_WORKSPACE,'-ExpectedHeadSha',$env:GITHUB_SHA,'-VerifierPath',$verify,'-ManifestPath',$manifest,'-OutputPath',$output)
-          & $pwsh @invokeArgs *> (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/test.log')
-          if ($LASTEXITCODE -ne 0) { throw "PowerShell 7 suite failed: $LASTEXITCODE" }
+          $logPath = Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/test.log'
+          & $pwsh @invokeArgs *> $logPath
+          $suiteExit = $LASTEXITCODE
+          if ($suiteExit -ne 0) { Write-Host '--- PowerShell 7 test log ---'; if (Test-Path $logPath) { Get-Content -LiteralPath $logPath }; throw "PowerShell 7 suite failed: $suiteExit" }
           Copy-Item -LiteralPath ($output + '.positive.json') -Destination (Join-Path $env:GITHUB_WORKSPACE 'artifacts/ps7/verifier-report.json') -Force
 
       - name: Package exact source and test evidence
