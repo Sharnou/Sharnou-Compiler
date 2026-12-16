@@ -74,6 +74,13 @@ function Get-SharnouNativeTypeIdentity {
     return $Registry.Identities[[string]$TypeName]
 }
 
+function Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$TypeName)
+    $resolver = Get-Command -Name 'Get-SharnouWin64TypeDescriptor' -ErrorAction Stop
+    return (& $resolver -TypeName $TypeName)
+}
+
 function Get-SharnouNativeTypeIdentityWin64CallPlan {
     [CmdletBinding()]
     param(
@@ -309,6 +316,7 @@ Export-ModuleMember -Function @(
     'Assert-SharnouNativeTypeKeys',
     'Get-SharnouNativeTypeIdentity',
     'Get-SharnouNativeTypeIdentityWin64CallPlan',
+    'Get-SharnouNativeTypeIdentityWin64AbiTypeDescriptor',
     'Read-SharnouNativeTypeIdentityRegistry',
     'Resolve-SharnouNativeMemorySignature',
     'Assert-SharnouNativeMemorySignatureArgumentTypes'
