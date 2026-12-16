@@ -1,0 +1,112 @@
+name: A4-C4 R1.2 AST-derived per-function scratch planner
+on:
+  push:
+    branches:
+      - a4/a4-c4-r1-2-ast-scratch-planner-20261216
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify Windows host and exact SHA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $os=Get-CimInstance Win32_OperatingSystem
+          if($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348){throw "Unexpected Windows runner"}
+          $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($head -cne $env:GITHUB_SHA.ToLowerInvariant()){throw "Exact-head checkout mismatch: $head"}
+          Write-Host "WINDOWS=$($os.Caption) BUILD=$($os.BuildNumber) HEAD=$head"
+      - name: Run AST scratch planner regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $test=Join-Path $env:GITHUB_WORKSPACE 'Tests/Test-A4C4R1AstScratchPlanner.ps1'
+          $log=Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-R1.2-AstScratchPlanner/ast-planner.log'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
+          & (Get-Command pwsh).Source -NoLogo -NoProfile -File $test *> $log
+          if($LASTEXITCODE -ne 0){Get-Content -LiteralPath $log;throw "AST planner test suite failed: $LASTEXITCODE"}
+          Get-Content -LiteralPath $log
+      - name: Run inherited C4.4 and stack-probe suites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $tests=@(
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          foreach($relative in $tests){
+            $test=Join-Path $env:GITHUB_WORKSPACE $relative
+            if(-not(Test-Path -LiteralPath $test -PathType Leaf)){throw "Missing required inherited test: $relative"}
+            $log=Join-Path $env:GITHUB_WORKSPACE ('Build/A4C4-R1.2-AstScratchPlanner/'+[IO.Path]::GetFileNameWithoutExtension($relative)+'.log')
+            New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
+            Write-Host "RUN=$relative"
+            & (Get-Command pwsh).Source -NoLogo -NoProfile -File $test *> $log
+            if($LASTEXITCODE -ne 0){Get-Content -LiteralPath $log;throw "$relative failed: $LASTEXITCODE"}
+            Get-Content -LiteralPath $log
+          }
+      - name: Build exact-head source and output manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE;$build=Join-Path $root 'Build/A4C4-R1.2-AstScratchPlanner'
+          $files=@(
+            'Stage0/SharnouCompiler.ps1',
+            'Manifests/NativeScratchContract.v1.json',
+            'Manifests/NativeTempContract.v1.json',
+            'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4R1AstScratchPlanner.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $sourceRows=@()
+          foreach($relative in $files){
+            $path=Join-Path $root $relative
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing source input: $relative"}
+            $item=Get-Item -LiteralPath $path
+            $sourceRows += [pscustomobject]@{path=$relative;size_bytes=[long]$item.Length;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()}
+          }
+          $generatedRows=@(Get-ChildItem -LiteralPath $build -Recurse -File|ForEach-Object{[pscustomobject]@{path=$_.FullName.Substring($root.Length+1).Replace('\','/');size_bytes=[long]$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})
+          $e=[ordered]@{
+            schema='sharnou.a4c4-r1.2-exact-head-evidence.v1'
+            candidate_commit=$env:GITHUB_SHA.ToLowerInvariant()
+            windows_caption=(Get-CimInstance Win32_OperatingSystem).Caption
+            powershell_version=[string]$PSVersionTable.PSVersion
+            source_manifest=$sourceRows;generated_files=$generatedRows
+            planner_tests='PASS_TEST_SCOPE_ONLY'
+            independent_ast_to_pe_verifier='NOT_YET_QUALIFIED'
+            stack_probe_boundary_matrix='NOT_YET_QUALIFIED'
+            parent_r1='DEFERRED'
+          }
+          [IO.File]::WriteAllText((Join-Path $build 'exact-head-evidence.json'),(ConvertTo-Json -InputObject $e -Depth 60),[Text.UTF8Encoding]::new($false))
+      - name: Upload exact-head sources, PE outputs and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C4-R1.2-AST-Scratch-${{ github.sha }}
+          path: |
+            Build/A4C4-R1.2-AstScratchPlanner/**
+            Stage0/SharnouCompiler.ps1
+            Manifests/NativeScratchContract.v1.json
+            Manifests/NativeTempContract.v1.json
+            Tools/Verify-A4C4NativeBufferFrameIntegration.ps1
+            Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1
+            Tests/Test-A4C4R1AstScratchPlanner.ps1
+            Tests/Test-A4C4NativeBufferFrameIntegration.ps1
+            Tests/Test-A4C4NativeBufferGuardLifecycle.ps1
+            Tests/Test-A4C4NativeBufferObjectModel.ps1
+            Tests/Test-StackProbe.ps1
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30

@@ -1,0 +1,135 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
+$build=Join-Path $root 'Build\A4C4-R1.2-AstScratchPlanner'
+$utf8=[Text.UTF8Encoding]::new($false)
+New-Item -ItemType Directory -Path $build -Force|Out-Null
+$checks=[System.Collections.Generic.List[object]]::new()
+function Assert-R12 { param([bool]$Condition,[string]$Name,[object]$Observed=$null,[object]$Expected=$null)
+    if(-not $Condition){throw "R1.2 AST scratch assertion failed: $Name; expected=[$Expected] observed=[$Observed]."}
+    $checks.Add([pscustomobject][ordered]@{name=$Name;observed=$Observed;expected=$Expected;result='PASS'})
+}
+function Build-R12 { param([string]$Name,[string]$Source)
+    $sourcePath=Join-Path $build ($Name+'.sharnou');$imagePath=Join-Path $build ($Name+'.exe')
+    [IO.File]::WriteAllText($sourcePath,$Source,$utf8)
+    foreach($suffix in @('','.nc3b3a.json','.unwindinfo.json','.unwindinfo.bin','.unwind-linkmap.json','.native-buffers.json','.native-buffer-guards.json')){$path=$imagePath+$suffix;if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+    & $compiler -Source $sourcePath -Output $imagePath
+    if($LASTEXITCODE -ne 0){throw "Compiler exit code $LASTEXITCODE for $Name."}
+    if(-not(Test-Path -LiteralPath $imagePath -PathType Leaf)){throw "Compiler did not emit $Name executable."}
+    $ledger=Get-Content -LiteralPath ($imagePath+'.nc3b3a.json') -Raw -Encoding UTF8|ConvertFrom-Json
+    if([int]$ledger.schema_version -ne 1){throw "$Name ownership ledger schema mismatch."}
+    return [pscustomobject]@{source=$sourcePath;image=$imagePath;ledger=$ledger}
+}
+function Get-R12Function { param([object]$Build,[string]$Name)
+    $rows=@($Build.ledger.functions|Where-Object{[string]$_.symbol -ceq $Name})
+    if($rows.Count -ne 1){throw "Expected one ledger function '$Name' in $($Build.source); got $($rows.Count)."}
+    return $rows[0]
+}
+$leaf=Build-R12 'leaf-zero-scratch' @'
+fn leaf() { return 7; }
+print(leaf());
+'@
+$lf=Get-R12Function $leaf 'leaf'
+Assert-R12 ([int]$lf.temp_high_water_slots -eq 0 -and [int]$lf.scratch_demand_bytes -eq 0 -and [int]$lf.scratch_aligned_demand_bytes -eq 0) 'zero-scratch leaf' ([pscustomobject]@{temp=$lf.temp_high_water_slots;scratch=$lf.scratch_demand_bytes}) '0/0'
+Assert-R12 ([int]$lf.scratch_position -eq 0x80 -and [int]$lf.required_local_bytes -eq 0xF8 -and [int]$lf.sub_allocation_bytes -eq 0x100) 'zero-scratch minimal aligned frame' ([pscustomobject]@{scratch=$lf.scratch_position;required=$lf.required_local_bytes;frame=$lf.sub_allocation_bytes}) '0x80/0xF8/0x100'
+Assert-R12 (([int]$lf.sub_allocation_bytes+(8*[int]$lf.extra_nonvolatile_push_order.Count))%16 -eq 0) 'frame alignment invariant' $lf.sub_allocation_bytes 'FrameSize + 8*N = 0 mod 16'
+Assert-R12 ([int]$lf.total_stack_delta_bytes%16 -eq 8 -and [int]$lf.pushed_nonvolatile_bytes -eq 8) 'mandatory RBP stack alignment invariant' ([pscustomobject]@{pushed=$lf.pushed_nonvolatile_bytes;total=$lf.total_stack_delta_bytes}) 'total delta = 8 mod 16'
+
+$nested=Build-R12 'nested-expression' @'
+fn nested() { return 1 + (2 * (3 + 4)); }
+print(nested());
+'@
+$nf=Get-R12Function $nested 'nested'
+Assert-R12 ([int]$nf.temp_high_water_slots -eq 3 -and [int]$nf.temporary_storage_bytes -eq 48) 'nested binary expression reuses slots and reserves peak depth three' ([pscustomobject]@{slots=$nf.temp_high_water_slots;bytes=$nf.temporary_storage_bytes}) '3/48'
+
+$seq=Build-R12 'sequential-intrinsics' @'
+fn sequential() {
+    let first = sh_memory_byte_at(7);
+    let second = sh_memory_fill(32, 1);
+    return first + second;
+}
+print(sequential());
+'@
+$sf=Get-R12Function $seq 'sequential'
+Assert-R12 ([int]$sf.scratch_demand_bytes -eq 4096 -and [int]$sf.scratch_aligned_demand_bytes -eq 4096) 'sequential intrinsic calls share max 4 KiB scratch extent' ([pscustomobject]@{raw=$sf.scratch_demand_bytes;aligned=$sf.scratch_aligned_demand_bytes}) '4096/4096'
+Assert-R12 ([int]$sf.temp_high_water_slots -eq 2) 'staged builtin args high-water equals two slots' $sf.temp_high_water_slots 2
+Assert-R12 ([int]$sf.scratch_plan.ast_call_site_count -eq 2) 'each call site is preserved in the AST scratch plan' $sf.scratch_plan.ast_call_site_count 2
+
+$branch=Build-R12 'mutually-exclusive-branches' @'
+fn branch_work() {
+    if (1) {
+        let left = sh_memory_fill(8, 1);
+    } else {
+        let right = sh_memory_byte_at(3);
+    }
+    return 0;
+}
+print(branch_work());
+'@
+$bf=Get-R12Function $branch 'branch_work'
+Assert-R12 ([int]$bf.scratch_demand_bytes -eq 4096 -and [int]$bf.scratch_plan.ast_call_site_count -eq 2) 'mutually-exclusive branches share scratch and retain both call sites' ([pscustomobject]@{scratch=$bf.scratch_demand_bytes;calls=$bf.scratch_plan.ast_call_site_count}) '4096/2'
+
+$asset=Build-R12 'asset-read-count' @'
+fn read_asset(path: string) { return sh_asset_read_count(path, 16); }
+print(read_asset("missing.bin"));
+'@
+$af=Get-R12Function $asset 'read_asset'
+Assert-R12 ([int]$af.scratch_demand_bytes -eq 4100 -and [int]$af.scratch_aligned_demand_bytes -eq 4112) 'AssetReadCount reserves exact raw/aligned transitive scratch regions' ([pscustomobject]@{raw=$af.scratch_demand_bytes;aligned=$af.scratch_aligned_demand_bytes}) '4100/4112'
+Assert-R12 ([int]$af.temp_high_water_slots -eq 4) 'AssetReadCount stages two arguments plus handle and count slots' $af.temp_high_water_slots 4
+
+$calls=Build-R12 'callee-frame-separated' @'
+fn scratch_callee() { return sh_memory_fill(32, 1); }
+fn scratch_caller() { return scratch_callee() + 1; }
+print(scratch_caller());
+'@
+$caller=Get-R12Function $calls 'scratch_caller';$callee=Get-R12Function $calls 'scratch_callee'
+Assert-R12 ([int]$callee.scratch_demand_bytes -eq 4096 -and [int]$caller.scratch_demand_bytes -eq 0) 'callee intrinsic scratch is not imported into caller frame' ([pscustomobject]@{caller=$caller.scratch_demand_bytes;callee=$callee.scratch_demand_bytes}) '0/4096'
+Assert-R12 ([int]$caller.temp_high_water_slots -eq 1) 'caller includes left-result expression slot only' $caller.temp_high_water_slots 1
+
+$nb=Build-R12 'nativebuffer-scratch-separation' @'
+let buffer = sh_native_buffer_u8_read_only(16);
+let value = sh_memory_fill(8, 1);
+print(value);
+'@
+$nbSidecar=Get-Content -LiteralPath ($nb.image+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
+$entry=@($nb.ledger.functions|Where-Object{$_.kind -ceq 'executable_entry'})[0]
+Assert-R12 ([int]$entry.scratch_demand_bytes -eq 4096) 'NativeBuffer-owning entry retains AST scratch demand' $entry.scratch_demand_bytes 4096
+Assert-R12 ([long]$entry.native_buffer_frame_layout.frame_base_offset -ge ([long]$entry.scratch_position+[long]$entry.scratch_aligned_demand_bytes)) 'NativeBuffer frame begins after AST scratch end' ([pscustomobject]@{scratchEnd=([long]$entry.scratch_position+[long]$entry.scratch_aligned_demand_bytes);frameBase=$entry.native_buffer_frame_layout.frame_base_offset}) 'buffer base >= scratch end'
+Assert-R12 ([bool]$entry.scratch_plan.native_buffer_storage_separate -and [bool]$entry.scratch_plan.outgoing_call_frames_separate) 'scratch plan keeps NativeBuffer and outgoing call storage separate' 'true/true' 'true/true'
+Assert-R12 (@($nbSidecar.functions).Count -eq 1) 'NativeBuffer frame sidecar contains the frame-owning function' @($nbSidecar.functions).Count 1
+
+$compilerText=Get-Content -LiteralPath $compiler -Raw -Encoding UTF8
+if($compilerText -match '\$Context\.ScratchPosition\s*\+\s*0x1010'){throw 'Unconditional ScratchPosition + 0x1010 reservation remains.'}
+Assert-R12 $true 'fixed 0x1010 scratch inflation removed' 'removed' 'removed'
+
+$baseContract=Get-Content -LiteralPath (Join-Path $root 'Manifests\NativeTempContract.v1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+$bad=ConvertFrom-Json (ConvertTo-Json -InputObject $baseContract -Depth 50)
+$bad.entries=@($bad.entries|Where-Object{$_.builtin -cne 'MemoryFill'})
+$badPath=Join-Path $build 'negative-missing-memoryfill-contract.json'
+[IO.File]::WriteAllText($badPath,(ConvertTo-Json -InputObject $bad -Depth 50),$utf8)
+$negativeSource=Join-Path $build 'negative-uncontracted-intrinsic.sharnou'
+$negativeImage=Join-Path $build 'negative-uncontracted-intrinsic.exe'
+[IO.File]::WriteAllText($negativeSource,("let value = sh_memory_fill(8, 1);"+[Environment]::NewLine+"print(value);"+[Environment]::NewLine),$utf8)
+$caught=$null
+try{& $compiler -Source $negativeSource -Output $negativeImage -NativeTempContractPath $badPath 2>&1|Out-Null}catch{$caught=[string]$_.Exception.Message}
+Assert-R12 ($null -ne $caught -and $caught -match 'temporary contract versus accepted R1\.1 builtin set') 'missing intrinsic temp identity fails closed before PE emission' $caught 'identity mismatch'
+if(Test-Path -LiteralPath $negativeImage){throw 'Rejected temp contract unexpectedly produced a PE image.'}
+
+$report=[ordered]@{
+ schema='sharnou.a4c4-r1.2-ast-scratch-planner-tests.v1'
+ candidate_source_commit=(git -C $root rev-parse HEAD).Trim().ToLowerInvariant()
+ powershell_version=[string]$PSVersionTable.PSVersion
+ compiler_sha256=(Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash.ToLowerInvariant()
+ scratch_contract_sha256=(Get-FileHash -LiteralPath (Join-Path $root 'Manifests\NativeScratchContract.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+ temporary_contract_sha256=(Get-FileHash -LiteralPath (Join-Path $root 'Manifests\NativeTempContract.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+ checks=@($checks.ToArray());check_count=$checks.Count;failures=0
+ ast_planner='PASS_TEST_SCOPE_ONLY';independent_ast_to_pe_verifier='NOT_YET_QUALIFIED'
+ stack_probe_boundary_matrix='NOT_YET_QUALIFIED';parent_r1='DEFERRED'
+}
+$reportPath=Join-Path $build 'r1.2-test-report.json'
+[IO.File]::WriteAllText($reportPath,(ConvertTo-Json -InputObject $report -Depth 60),$utf8)
+Write-Host "PASS_A4_C4_R1_2_AST_PLANNER checks=$($checks.Count) PS=$($PSVersionTable.PSVersion)"
+Write-Host "R1.2_REPORT=$reportPath"
