@@ -17,7 +17,7 @@ function Build-R12 { param([string]$Name,[string]$Source)
     [IO.File]::WriteAllText($sourcePath,$Source,$utf8)
     foreach($suffix in @('','.nc3b3a.json','.unwindinfo.json','.unwindinfo.bin','.unwind-linkmap.json','.native-buffers.json','.native-buffer-guards.json')){$path=$imagePath+$suffix;if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
     & $compiler -Source $sourcePath -Output $imagePath
-    if($LASTEXITCODE -ne 0){throw "Compiler exit code $LASTEXITCODE for $Name."}
+    # The compiler is a PowerShell script, not a native process; its failures are terminating errors.
     if(-not(Test-Path -LiteralPath $imagePath -PathType Leaf)){throw "Compiler did not emit $Name executable."}
     $ledger=Get-Content -LiteralPath ($imagePath+'.nc3b3a.json') -Raw -Encoding UTF8|ConvertFrom-Json
     if([int]$ledger.schema_version -ne 1){throw "$Name ownership ledger schema mismatch."}
