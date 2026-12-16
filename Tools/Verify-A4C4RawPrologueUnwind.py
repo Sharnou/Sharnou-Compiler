@@ -140,10 +140,16 @@ def decode_unwind(data: bytes, file_offset: int, unwind_rva: int,
     slots_start = file_offset + 4
     need(slots_start + slot_count * 2 <= xdata_raw_end,
          "truncated UNWIND_CODE slots")
-    slots = []
-    for index in range(slot_count):
-        code_offset, op_info = data[slots_start + index * 2:slots_start + index * 2 + 2]
-        slots.append((code_offset, op_info & 15, op_info >> 4, index))
+    # Preserve every complete little-endian USHORT. Operand slots are raw
+    # payload words and must not be decoded as another opcode/OpInfo tuple.
+    raw_slot_words = [
+        struct.unpack_from("<H", data, slots_start + index * 2)[0]
+        for index in range(slot_count)
+    ]
+    slots = [
+        (word & 0xFF, (word >> 8) & 0x0F, (word >> 12) & 0x0F, index)
+        for index, word in enumerate(raw_slot_words)
+    ]
 
     operations = []
     index = 0
@@ -160,17 +166,21 @@ def decode_unwind(data: bytes, file_offset: int, unwind_rva: int,
         elif opcode == 1:
             if info == 0:
                 need(index + 1 < slot_count, "UWOP_ALLOC_LARGE lacks its 16-bit operand")
-                raw_value = slots[index + 1][0] | (slots[index + 1][1] << 8)
+                raw_value = raw_slot_words[index + 1]
                 size = raw_value * 8
                 used_slots = 2
+                need(136 <= size <= 0x7FFF8,
+                     "UWOP_ALLOC_LARGE OpInfo=0 size is outside its canonical 136..0x7FFF8 range")
             elif info == 1:
                 need(index + 2 < slot_count, "UWOP_ALLOC_LARGE lacks its 32-bit operand")
                 raw_value = (
-                    slots[index + 1][0] | (slots[index + 1][1] << 8)
-                    | (slots[index + 2][0] << 16) | (slots[index + 2][1] << 24)
+                    raw_slot_words[index + 1]
+                    | (raw_slot_words[index + 2] << 16)
                 )
                 size = raw_value
                 used_slots = 3
+                need(0x80000 <= size <= 0xFFFFFFF8 and size % 8 == 0,
+                     "UWOP_ALLOC_LARGE OpInfo=1 size is outside its canonical 0x80000..0xFFFFFFF8 range")
             else:
                 raise VerifyError("UWOP_ALLOC_LARGE has invalid OpInfo")
             need(size > 0 and size % 8 == 0,

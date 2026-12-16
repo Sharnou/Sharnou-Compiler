@@ -5,6 +5,7 @@ on:
       - 'a4/a4-c4-r2-2-raw-prologue-unwind-20261216'
     paths:
       - 'Tools/Verify-A4C4RawPrologueUnwind.py'
+      - 'Tests/Test-A4C4AllocLargeDecoder.py'
       - 'Tools/Verify-A4C4RawPeUnwind.py'
       - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
       - 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou'
@@ -62,6 +63,18 @@ jobs:
         run: |
           python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py
           if($LASTEXITCODE -ne 0){throw 'Independent PE/prologue verifier Python syntax validation failed.'}
+      - name: Test raw UWOP_ALLOC_LARGE payload words in both independent decoders
+        shell: pwsh
+        run: |
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          python Tests/Test-A4C4AllocLargeDecoder.py --out (Join-Path $root 'alloc-large-decoder-regression.json')
+          if($LASTEXITCODE -ne 0){throw 'Raw UWOP_ALLOC_LARGE high-bit and malformed-encoding tests failed.'}
+          $alloc=Get-Content -LiteralPath (Join-Path $root 'alloc-large-decoder-regression.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if($alloc.positive_case_count -ne 7 -or $alloc.negative_case_count -ne 7 -or $alloc.decoders.Count -ne 2 -or $alloc.total_decoder_case_count -ne 28){throw 'UWOP_ALLOC_LARGE regression report has incomplete case coverage.'}
+          foreach($decoder in $alloc.decoders){
+            if($decoder.positive_passed -ne 7 -or $decoder.negative_rejected -ne 7){throw "Incomplete UWOP_ALLOC_LARGE coverage: $($decoder.decoder)"}
+          }
+          "UWOP_ALLOC_LARGE regression: 14 positive decodes and 14 malformed/noncanonical rejections across both decoders." >> $env:GITHUB_STEP_SUMMARY
       - name: Re-run accepted R2.1 raw PE decoder at the same exact head
         shell: pwsh
         run: |
@@ -106,6 +119,7 @@ jobs:
           $sourcePaths=@(
             'Tools/Verify-A4C4RawPrologueUnwind.py',
             'Tools/Verify-A4C4RawPeUnwind.py',
+            'Tests/Test-A4C4AllocLargeDecoder.py',
             'Stage0/SharnouCompiler.ps1',
             'Tools/NC3B3AOwnershipVerify.ps1',
             'Tools/NC3B3BUnwindInfoVerify.ps1',
