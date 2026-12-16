@@ -37,6 +37,7 @@ on:
       - 'Tests/Test-A4BEmittedCallRuntime.ps1'
       - 'Tests/A4/**'
       - '.github/workflows/a4-c2-compiler-memory-types.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
