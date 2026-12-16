@@ -8,8 +8,8 @@ foreach ($required in @($script:NativeBufferIdentityModule,$script:NativeBufferL
         throw "Required NativeBuffer object-model dependency is missing: $required"
     }
 }
-Import-Module -Name $script:NativeBufferIdentityModule -Force -ErrorAction Stop
-Import-Module -Name $script:NativeBufferLayoutModule -Force -ErrorAction Stop
+Import-Module -Name $script:NativeBufferIdentityModule -ErrorAction Stop
+Import-Module -Name $script:NativeBufferLayoutModule -ErrorAction Stop
 
 function Assert-SharnouNativeBufferObjectKeys {
     [CmdletBinding()]
