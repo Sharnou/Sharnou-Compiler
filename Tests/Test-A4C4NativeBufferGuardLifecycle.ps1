@@ -62,12 +62,13 @@ function Invoke-IndependentVerifiers([string]$Exe,[bool]$HookEnabled,[int]$Expec
     }
     & $baseVerifier -ImagePath $Exe -SidecarPath ($Exe+'.native-buffers.json') -LedgerPath ($Exe+'.nc3b3a.json') -UnwindManifestPath ($Exe+'.unwindinfo.json') -UnwindBinaryPath ($Exe+'.unwindinfo.bin') -LinkMapPath ($Exe+'.unwind-linkmap.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
     & $guardVerifier -ImagePath $Exe -GuardSidecarPath ($Exe+'.native-buffer-guards.json') -BufferSidecarPath ($Exe+'.native-buffers.json') -LedgerPath ($Exe+'.nc3b3a.json') -ExpectedHeadSha $sourceSha -RepositoryRoot $root
+    $imageLabel=[IO.Path]::GetFileNameWithoutExtension($Exe)
     $base=Get-Content -LiteralPath ($Exe+'.native-buffers.json') -Raw -Encoding UTF8|ConvertFrom-Json
     $guards=Get-Content -LiteralPath ($Exe+'.native-buffer-guards.json') -Raw -Encoding UTF8|ConvertFrom-Json
     $objectCount=(@($guards.functions|ForEach-Object{@($_.local_objects).Count}|Measure-Object -Sum).Sum)
-    Assert-C44 ($objectCount -eq $ExpectedObjects) "$Name has $ExpectedObjects object/guard links"
-    Assert-C44 ([bool]$guards.test_hook_enabled -eq $HookEnabled) "$Name hook mode is recorded exactly"
-    Assert-C44 ($base.guard_lifecycle_sidecar_sha256 -eq (Get-FileHash -LiteralPath ($Exe+'.native-buffer-guards.json') -Algorithm SHA256).Hash.ToLowerInvariant()) "$Name NativeBuffer sidecar binds guard lifecycle digest"
+    Assert-C44 ($objectCount -eq $ExpectedObjects) "$imageLabel has $ExpectedObjects object/guard links"
+    Assert-C44 ([bool]$guards.test_hook_enabled -eq $HookEnabled) "$imageLabel hook mode is recorded exactly"
+    Assert-C44 ($base.guard_lifecycle_sidecar_sha256 -eq (Get-FileHash -LiteralPath ($Exe+'.native-buffer-guards.json') -Algorithm SHA256).Hash.ToLowerInvariant()) "$imageLabel NativeBuffer sidecar binds guard lifecycle digest"
     return [pscustomobject]@{Base=$base;Guards=$guards;ObjectCount=$objectCount}
 }
 function Reject-Source([string]$Name,[string]$Text,[string]$Expected,[bool]$EnableHook=$false){
