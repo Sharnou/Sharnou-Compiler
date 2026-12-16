@@ -85,6 +85,12 @@ $bad = New-ContractCopy -InputContract $base
 $bad.maximum_intrinsic_scratch_bytes = 4099
 Invoke-ExpectedRejection -Name 'wrong-global-scratch-extent' -Contract $bad -ExpectedMessage 'Global maximum scratch extent'
 
+
+# NativeImport is an explicitly enumerated fast-path dispatch, not a switch case.
+$bad = New-ContractCopy -InputContract $base
+$bad.special_dispatch = @($bad.special_dispatch | Where-Object {$_.builtin -cne 'NativeImport'})
+Invoke-ExpectedRejection -Name 'nativeimport-special-dispatch-omitted' -Contract $bad -ExpectedMessage 'Special non-switch dispatch inventory is incomplete.'
+
 # The actual source switch identity set is closed.
 $bad = New-ContractCopy -InputContract $base
 $bad.emitter_case_ids = @($bad.emitter_case_ids | Where-Object {$_ -cne 'WindowProbe'})
