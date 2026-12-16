@@ -29,8 +29,10 @@ class Parser:
                 req(v["source_name"] not in self.alias,"duplicate intrinsic alias "+v["source_name"]);self.alias[v["source_name"]]=(e,v)
         self.modules=[]
         if root_path is None:
+            self.root_directory=None
             self.modules=[{"path":"<memory>","tokens":lex(s),"body_start":0,"is_root":True,"sha256":None}]
         else:
+            self.root_directory=Path(root_path).resolve().parent
             self._load_module_graph(Path(root_path),s)
         self.root_module=next(x for x in self.modules if x["is_root"])
         self.t=self.root_module["tokens"];self.i=self.root_module["body_start"]
@@ -82,8 +84,17 @@ class Parser:
         self.modules=modules
 
     def source_module_records(self):
-        return [{"path":module["path"],"sha256":module["sha256"],"is_root":module["is_root"]}
-                for module in self.modules]
+        records=[]
+        for module in self.modules:
+            path=module["path"]
+            if self.root_directory is not None:
+                absolute=Path(path)
+                try:
+                    path=absolute.relative_to(self.root_directory).as_posix()
+                except ValueError:
+                    path=__import__("os").path.relpath(str(absolute),str(self.root_directory)).replace("\\","/")
+            records.append({"path":str(path),"sha256":module["sha256"],"is_root":module["is_root"]})
+        return records
     def v(self):return self.t[self.i][1]
     def pop(self):x=self.t[self.i];self.i+=1;return x
     def eat(self,x):
@@ -325,15 +336,28 @@ class PE:
         self.sec={}
         sb=o+optsz
         for i in range(n):
-            x=sb+i*40;name=d[x:x+8].split(b"\0")[0].decode();vs,va,rs,rp=struct.unpack_from("<IIII",d,x+8);self.sec[name]=(va,vs,rp,rs)
+            x=sb+i*40
+            name=d[x:x+8].split(b"\0")[0].decode()
+            vs,va,rs,rp=struct.unpack_from("<IIII",d,x+8)
+            req(rp+rs<=len(d),f"section {name} raw range exceeds PE file")
+            req(name not in self.sec,f"duplicate PE section {name}")
+            self.sec[name]=(va,vs,rp,rs)
         req(all(x in self.sec for x in (".text",".pdata",".xdata")),"missing PE sections")
+        pdata_va,_,pdata_raw,pdata_size=self.sec[".pdata"]
+        req(self.exc[0]>=pdata_va and self.exc[0]+self.exc[1]<=pdata_va+pdata_size,
+            "exception directory is not fully backed by the .pdata raw section")
         req(self.exc[0]>0 and self.exc[1]>0 and self.exc[1]%12==0,"invalid exception directory")
     def off(self,rva,size=1):
-        if rva<self.headers:req(rva+size<=len(self.d),"RVA beyond headers");return rva
+        req(rva>=0 and size>=0,"negative RVA/size")
+        if rva<self.headers:
+            req(rva+size<=len(self.d),"RVA beyond headers")
+            return rva
         for n,(va,vs,rp,rs) in self.sec.items():
-            if va<=rva and rva+size<=va+max(vs,rs):
-                o=rp+rva-va;req(o+size<=len(self.d),"RVA outside raw file");return o
-        raise ValueError("RVA not mapped: "+hex(rva))
+            if va<=rva and rva+size<=va+rs:
+                o=rp+rva-va
+                req(o+size<=len(self.d),"RVA outside section raw data")
+                return o
+        raise ValueError("RVA not mapped to raw PE bytes: "+hex(rva))
     def pdata(self):
         off=self.off(*self.exc);a=[]
         for i in range(0,self.exc[1],12):
@@ -342,6 +366,8 @@ class PE:
         for x,y in zip(a,a[1:]):req(x["e"]<=y["b"],"overlapping .pdata ranges")
         return a
     def unwind(self,rva):
+        xva,_,_,xraw=self.sec[".xdata"]
+        req(rva>=xva and rva+4<=xva+xraw,"UNWIND_INFO RVA is outside .xdata raw section")
         o=self.off(rva,4);v,prolog,count,fr=struct.unpack_from("<BBBB",self.d,o)
         req(v&7==1 and v>>3==0,"unsupported UNWIND_INFO version/flags");req(prolog>0,"zero prologue")
         w=list(struct.unpack_from("<"+"H"*count,self.d,o+4)) if count else []
