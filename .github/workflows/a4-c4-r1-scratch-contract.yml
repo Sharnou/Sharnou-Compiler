@@ -17,7 +17,7 @@ jobs:
       - name: Checkout exact candidate
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Verify exact Windows host and candidate
@@ -73,7 +73,7 @@ jobs:
       - name: Upload complete evidence including hidden workflow source
         uses: actions/upload-artifact@v4
         with:
-          name: A4-C4-R1.1-\${{ github.sha }}
+          name: A4-C4-R1.1-${{ github.sha }}
           path: artifacts/a4c4-r1.1/
           if-no-files-found: error
           include-hidden-files: true
@@ -87,13 +87,13 @@ jobs:
       - name: Checkout exact candidate
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Download the complete source evidence artifact
         uses: actions/download-artifact@v4
         with:
-          name: A4-C4-R1.1-\${{ github.sha }}
+          name: A4-C4-R1.1-${{ github.sha }}
           path: artifacts/a4c4-r1.1
 
       - name: Independently replay artifact members and source identities
@@ -106,7 +106,7 @@ jobs:
       - name: Upload independent replay report
         uses: actions/upload-artifact@v4
         with:
-          name: A4-C4-R1.1-independent-replay-\${{ github.sha }}
+          name: A4-C4-R1.1-independent-replay-${{ github.sha }}
           path: artifacts/a4c4-r1.1-replay/
           if-no-files-found: error
           retention-days: 30
