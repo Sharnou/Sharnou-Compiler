@@ -807,11 +807,11 @@ function Parse-Statement {
             Set-PointerSymbolOrigin -Symbol $symbol -Expression $expression
         }
         if ($null -ne $nativeBufferRequest) {
-            $nativeBufferRequest | Add-Member -NotePropertyName symbol_id -NotePropertyValue ([int]$symbol.SymbolId)
-            $nativeBufferRequest | Add-Member -NotePropertyName name -NotePropertyValue ([string]$symbol.Name)
-            $nativeBufferRequest | Add-Member -NotePropertyName descriptor_offset -NotePropertyValue ([int](0x80 + ([int]$symbol.Slot * 16)))
-            $nativeBufferRequest | Add-Member -NotePropertyName owner_scope_id -NotePropertyValue ([int]$symbol.OwnerScopeId)
-            $nativeBufferRequest | Add-Member -NotePropertyName owner_function_id -NotePropertyValue ([string]$symbol.OwnerFunctionId)
+            $nativeBufferRequest.symbol_id = [int]$symbol.SymbolId
+            $nativeBufferRequest.name = [string]$symbol.Name
+            $nativeBufferRequest.descriptor_offset = [int](0x80 + ([int]$symbol.Slot * 16))
+            $nativeBufferRequest.owner_scope_id = [int]$symbol.OwnerScopeId
+            $nativeBufferRequest.owner_function_id = [string]$symbol.OwnerFunctionId
             $script:ActiveContext.NativeBufferRequests.Add($nativeBufferRequest)
         }
         return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -SymbolId $symbol.SymbolId -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
