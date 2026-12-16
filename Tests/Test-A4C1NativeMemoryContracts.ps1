@@ -161,6 +161,8 @@ $invalidUtf8 = [byte[]]@(0xC3,0x28) + $manifestBytes
 [IO.File]::WriteAllBytes($tempManifest,$invalidUtf8)
 Assert-A4C1Rejected { Read-SharnouNativeMemoryManifest -Path $tempManifest } 'manifest rejects malformed UTF-8'
 
+$negativeFixtureHash = (Get-FileHash $tempManifest -Algorithm SHA256).Hash.ToLowerInvariant()
+
 $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
 $sha = [Security.Cryptography.SHA256]::Create()
 try { $manifestHash = ([BitConverter]::ToString($sha.ComputeHash($manifestBytes))).Replace('-','').ToLowerInvariant() }
@@ -173,6 +175,11 @@ $report = [ordered]@{
     schema = 'sharnou.a4c1.native-memory-contract-evidence/1'
     source_head_sha = $sourceSha
     powershell_version = [string]$PSVersionTable.PSVersion
+    powershell_edition = [string]$PSVersionTable.PSEdition
+    framework_description = [Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
+    operating_system = [Environment]::OSVersion.VersionString
+    process_architecture = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+    negative_fixture_sha256 = $negativeFixtureHash
     manifest_sha256 = $manifestHash
     module_sha256 = $moduleHash
     test_sha256 = $testHash
