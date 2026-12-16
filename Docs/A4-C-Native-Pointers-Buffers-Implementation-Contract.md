@@ -72,3 +72,10 @@ C4.2 is object-model only. It does not add local source declaration syntax, allo
 Tracking issue: #251. This child integrates the accepted #248 deterministic layout planner and #249 local object model into Stage0's actual function/main stack-frame reservation. It adds only three closed local constructors (U8/read_only, U8/write_only, I32/read_write), validates compile-time capacities, reserves payload and guard extents through the real frame allocator and emits the 16-byte pointer/capacity descriptor. The ownership ledger carries the extended frame extent into the existing NC.3B.3A/3B/3C path, and a separate verifier inspects descriptor instructions, .pdata/.xdata and final PE bytes.
 
 C4.3 does not initialize or verify guards, nor expose data access, indexing, dereference, pointer arithmetic or native borrowing. The guard lifecycle and caller/probe corruption experiment remain separate downstream C4 work. A4-C.4 #245 remains OPEN / NOT QUALIFIED until the full parent acceptance matrix passes.
+
+
+## A4-C.4.3 — live frame / descriptor / unwind integration ACCEPTED
+
+Child #251 is CLOSED / ACCEPTED at exact tested source SHA `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`. Windows workflow #49776862028 passed its full exact-head sequence: C4.1 planner, C4.2 object model and independent replay, C4.3 frame/descriptor verifier, C3/C2, A4, Win64 ABI and A4-B regressions. The generated AMD64 PE32+ image contains six local NativeBuffer descriptors in two real frames, expanded to 4720 and 8800 bytes; the existing stack-probe and UWOP_ALLOC_LARGE path produces matching .pdata/.xdata metadata. Final PE SHA-256: `17f43f6dfd658b123b5ca80e89da16c3b66ec8b2dd77da93eee5be0c19ea35ed`; artifact #16988376857 ZIP SHA-256: `478ac7bd7264b378f4d8b713a3b26645e8a18843567d8bae42a7cf94fb1f3753`.
+
+C4.3 leaves guards reserved but uninitialized/unchecked. Child #252 covers deterministic guard initialization, lexical verification and a tightly gated corruption probe. Therefore parent C4 #245 remains OPEN / NOT QUALIFIED until guard lifecycle and its corruption experiment pass.

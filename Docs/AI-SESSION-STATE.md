@@ -2953,3 +2953,21 @@ Generated files:
 Workflow run `49765323189` was observed for exact source SHA `99ca4aa21c28d7bbf92d5de3c3fe8ae78649c50d`; its initial status was QUEUED. No Windows test result or artifact has yet been inspected in this record. The expected fixture matrix is 15 positive/contract assertions and 27 negative rejections, but these remain planned counts until a real run confirms them.
 
 **Current classification:** A4-C.4.1 GENERATED / WINDOWS EXECUTION PENDING / NOT QUALIFIED. It is planner-only and does not yet add NativeBuffer source syntax, change the real compiler frame allocator, emit descriptor/guard instructions, or execute buffer borrowing. C4 remains NOT QUALIFIED; C5/C6/aggregate/A4-D gates remain unchanged.
+
+
+## 2026-12-16 — A4-C.4.3 #251 ACCEPTED; C4.4 guard-lifecycle successor #252 generated
+
+Current A4-C state: C1 #241 ACCEPTED; C2 #243 ACCEPTED; C3 #244 ACCEPTED; C4.1 planner #248 ACCEPTED; C4.2 local object model #249 ACCEPTED; C4.3 live frame/descriptor/unwind integration #251 ACCEPTED. Parent C4 #245 remains OPEN / NOT QUALIFIED; C4.4 guard lifecycle #252 is NEXT / ELIGIBLE / NOT QUALIFIED; C5 #246 BLOCKED on full C4; C6 #247 BLOCKED on C1–C5; A4-C #224 DEFER / NOT ACCEPTED; A4-D #225 BLOCKED.
+
+### C4.3 exact-head evidence
+- Exact tested source SHA: `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`; Windows workflow [49776862028](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49776862028) SUCCESS, every step completed.
+- C4.3 integration tests: 10 positive +14 negative =24, 0 failures; generated executable ran with output `42`.
+- Six local buffer objects across main and one ordinary function. Real frame allocations 4720 and 8800 bytes; stack deltas 4728 and 8808. Both functions used stack probing and emitted matching UWOP_ALLOC_LARGE records.
+- Final AMD64 PE32+ executable, 6 sections, 2 runtime functions, .pdata/.xdata each 24 bytes; PE SHA-256 `17f43f6dfd658b123b5ca80e89da16c3b66ec8b2dd77da93eee5be0c19ea35ed`.
+- Artifact [16988376857](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49776862028/artifacts/16988376857), 160581 bytes; ZIP SHA-256 independently recomputed and matched GitHub: `478ac7bd7264b378f4d8b713a3b26645e8a18843567d8bae42a7cf94fb1f3753`.
+- Independent Python audit recomputed all six allocations, descriptor LEA/store and capacity store sequences, ownership/scope data, frame extents, PE exception directory, .pdata/.xdata, unwind stack allocations and downloaded member hashes.
+- Inherited C4.1 42/42; C4.2 106/106 and independent replay; C3 48 positive +13 negative; C2 58/58; A4 typed imports, Win64 ABI, A4-B planner 115/115 and A4-B emitted-call runtime (17 arities +4 nested calls) all passed.
+
+C4.3 does not initialize or verify guard contents and does not claim an overrun experiment. Issue #252, A4-C.4.4 guard initialization/lexical verification/controlled corruption probe, is OPEN / NOT QUALIFIED on branch `a4/a4-c4-buffer-guard-lifecycle-20261216`, based on accepted C4.3 source head above. Parent C4 remains unqualified until guard lifecycle and the guard-corruption caller/probe experiment are independently accepted.
+
+The first C4.3 verifier attempt exposed a mismatch between the verifier's assumed unwind field `allocation_bytes` and the actual encoded manifest field `stack_offset`; the verifier was corrected. The next exact run exposed raw-log evidence ordering (hashing before file creation); that ordering was corrected. Neither failed attempt is counted; the final complete exact-head run and artifact are the qualifying evidence.

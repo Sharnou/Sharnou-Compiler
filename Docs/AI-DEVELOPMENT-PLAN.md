@@ -1439,3 +1439,10 @@ Child issue #248, A4-C.4.1, has been generated on branch `a4/a4-c4-buffer-frame-
 
 The initial workflow run is #49765323189 against that exact SHA and was observed as QUEUED. No test pass is claimed before completion and artifact inspection. C4.1 is planner-only; the next C4 child must integrate its result into the compiler's real frame allocator and PE machine-code/ownership/unwind evidence. Do not expose buffer indexing, dereference, native borrowing or by-value aggregate passing.
 
+
+
+## A4-C status update — 2026-12-16
+
+C4.3 child #251 (live NativeBuffer frame reservation, descriptor emission and unwind binding) is CLOSED / ACCEPTED at exact tested source SHA `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`, Windows run [49776862028](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49776862028). It generated an AMD64 PE32+ executable with six NativeBuffer locals in two frames; 10 positive +14 negative checks passed, output `42`; actual frames 4720 / 8800 bytes were represented in stack-probe and UWOP_ALLOC_LARGE unwind metadata. Artifact [16988376857](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49776862028/artifacts/16988376857) ZIP SHA-256 independently matched: `478ac7bd7264b378f4d8b713a3b26645e8a18843567d8bae42a7cf94fb1f3753`. A separate Python audit reconstructed all six layouts and verified final PE/.pdata/.xdata/unwind bytes.
+
+Parent C4 #245 remains OPEN / NOT QUALIFIED because guard initialization, lexical guard checks and the controlled corruption probe are not complete. Next eligible child is #252 A4-C.4.4, guard initialization/lexical verification/controlled corruption probe. C5 #246 remains blocked on full C4; C6 #247 blocked on C1–C5; A4-C #224 DEFER; A4-D #225 BLOCKED.

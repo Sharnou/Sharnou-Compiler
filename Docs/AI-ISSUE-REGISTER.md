@@ -1628,3 +1628,11 @@ Latest observed exact-head Windows run: [49684641702](https://github.com/Sharnou
 - Workflow run #49765323189 targets the exact candidate commit and was observed as QUEUED. No Windows result/artifact is inspected yet; no qualification is claimed.
 - C4.1 does not yet integrate the compiler frame allocator, emit descriptors/guard instructions or perform native borrowing. C5 #246 remains blocked on C4 acceptance; C6 #247 remains blocked on C1–C5; A4-C #224 remains DEFER; A4-D #225 remains blocked.
 
+
+
+## 2026-12-16 — C4.3 acceptance and C4.4 successor
+
+- #251 A4-C.4.3 CLOSED / ACCEPTED at `fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0`; Windows exact-head run #49776862028 SUCCESS, 10 positive +14 negative =24/24, output 42; six emitted local buffers, actual 4720 / 8800-byte frames, stack probes and matching UNWIND_INFO/.pdata/.xdata.
+- Artifact #16988376857 downloaded; ZIP digest independently recomputed and matched: `478ac7bd7264b378f4d8b713a3b26645e8a18843567d8bae42a7cf94fb1f3753`. Independent Python audit verified the six planner layouts, descriptor machine-code sequences, PE and unwind metadata.
+- #245 remains OPEN / NOT QUALIFIED until the guard lifecycle/corruption probe gate completes. Created #252, A4-C.4.4 guard initialization and lexical verification, branch `a4/a4-c4-buffer-guard-lifecycle-20261216` from accepted #251 head.
+- #246 C5 remains blocked on full C4; #247 C6 blocked on C1–C5; #224 A4-C remains DEFER; #225 A4-D remains BLOCKED.
