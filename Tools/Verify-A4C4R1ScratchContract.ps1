@@ -37,6 +37,16 @@ function Assert-PropertySet {
     }
 }
 
+function Assert-ContractCaseProperties {
+    param([object]$Case,[string]$Context)
+    $required=@('builtin','dispatch','source_line','scratch_byte_extent','aligned_extent_bytes','regions','reason')
+    $optional=@('availability','address_taken','callee','callee_source_lines','callee_behavior')
+    $actual=@($Case.PSObject.Properties | ForEach-Object {[string]$_.Name})
+    foreach($name in $required){if($name -notin $actual){throw "$Context is missing required property '$name'."}}
+    foreach($name in $actual){if($name -notin ($required+$optional)){throw "$Context contains unsupported property '$name'."}}
+    Assert-PropertySet -Object $Case -Expected $actual -Context $Context
+}
+
 $root=[IO.Path]::GetFullPath($RepositoryRoot)
 $sourceRelative='Stage0/SharnouCompiler.ps1'
 $manifestRelative='Manifests/NativeScratchContract.v1.json'
@@ -179,10 +189,11 @@ $registryIdentities+= 'NativeImport'
 $actualRegistryIdentities=Get-SortedUnique -Values $registryIdentities
 Assert-ExactSet -Actual $actualRegistryIdentities -Expected @($contract.builtin_registry_identities) -Message 'The builtin registry identities differ from the closed inventory.'
 foreach($case in @($contract.emitter_cases)){
-    Assert-PropertySet -Object $case -Expected @('builtin','dispatch','source_line','scratch_byte_extent','aligned_extent_bytes','regions','reason') -Context "Emitter case $($case.builtin)"
+    Assert-ContractCaseProperties -Case $case -Context "Emitter case $($case.builtin)"
     if($case.builtin -notin $actualRegistryIdentities){throw "Emitter case '$($case.builtin)' is not present in the builtin registry."}
 }
 foreach($special in @($contract.special_dispatch)){
+    Assert-ContractCaseProperties -Case $special -Context "Special dispatch $($special.builtin)"
     if($special.builtin -notin $actualRegistryIdentities){throw "Special dispatch '$($special.builtin)' is not present in the builtin registry."}
 }
 Assert-ExactSet -Actual @($contract.special_dispatch | ForEach-Object {[string]$_.builtin}) -Expected @('NativeBufferCreate','NativeImport') -Message 'Special non-switch dispatch inventory is incomplete.'
