@@ -1,0 +1,519 @@
+{
+  "schema": "sharnou.compiler.native-scratch-contract.v1",
+  "contract_version": 1,
+  "purpose": "Closed source-audited per-intrinsic scratch-use inventory. This contract is not the AST-derived per-function scratch planner and does not modify frame allocation.",
+  "audit": {
+    "source_repository": "Sharnou/Sharnou-Compiler",
+    "source_commit": "59c2d654f81ce5ee3046bf5ae6e53ec622ac7781",
+    "source_path": "Stage0/SharnouCompiler.ps1",
+    "source_git_blob_sha1": "f481752b79b37406369a868fa2be23422661d2b8",
+    "audit_scope": "The exact Stage0 source blob at the accepted C4.4 head; all 20 Emit-BuiltinCall switch cases, NativeImport fast-path, NativeBufferCreate source construction, helper emissions and the thread worker leaf.",
+    "scratch_base_formula": "0x80 + (SlotCount * 16) + (TempSlots * 16)",
+    "scratch_base_alignment_bytes": 16,
+    "frame_limit_bytes": 1048576,
+    "source_line_ranges": [
+      {
+        "id": "builtin_registry",
+        "start": 2670,
+        "end": 2745
+      },
+      {
+        "id": "builtin_dispatch",
+        "start": 1142,
+        "end": 1462
+      },
+      {
+        "id": "file_helpers",
+        "start": 1112,
+        "end": 1140
+      },
+      {
+        "id": "window_pump",
+        "start": 1463,
+        "end": 1496
+      },
+      {
+        "id": "d3d11_scratch_layout",
+        "start": 1497,
+        "end": 1528
+      },
+      {
+        "id": "d3d11_render_body",
+        "start": 1530,
+        "end": 1705
+      },
+      {
+        "id": "thread_sync_emit",
+        "start": 1706,
+        "end": 1729
+      },
+      {
+        "id": "frame_allocator",
+        "start": 2453,
+        "end": 2488
+      },
+      {
+        "id": "stack_probe",
+        "start": 2489,
+        "end": 2518
+      },
+      {
+        "id": "thread_worker_leaf",
+        "start": 2872,
+        "end": 2876
+      }
+    ]
+  },
+  "stack_probe_contract": {
+    "threshold_bytes": 4096,
+    "no_probe_condition": "final SubAllocationBytes < 0x1000",
+    "probe_condition": "final SubAllocationBytes >= 0x1000",
+    "required_source_fixtures": [
+      "0x0FF8",
+      "0x1000",
+      "0x1008"
+    ],
+    "note": "This static inventory does not establish those source fixtures or qualify the stack-probe boundary; #250 owns that evidence."
+  },
+  "emitter_cases": [
+    {
+      "builtin": "StringLength",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1148,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "String pointer and byte length are read from the expression result; no ScratchPosition address is formed."
+    },
+    {
+      "builtin": "StringIsNull",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1153,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Checks the String pointer in the expression result; no scratch storage."
+    },
+    {
+      "builtin": "Log",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1161,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Delegates to Emit-PrintString using source argument and frame temporaries; no ScratchPosition storage."
+    },
+    {
+      "builtin": "NativeBufferGuardCorruptLeading",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1166,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Test-only intrinsic writes the compiler-owned leading guard slot from the NativeBuffer object model; it is not scratch storage.",
+      "availability": "EnableNativeBufferGuardTestIntrinsics"
+    },
+    {
+      "builtin": "NativeBufferGuardCorruptTrailing",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1167,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Test-only intrinsic writes the compiler-owned trailing guard slot from the NativeBuffer object model; it is not scratch storage.",
+      "availability": "EnableNativeBufferGuardTestIntrinsics"
+    },
+    {
+      "builtin": "StringEqual",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1168,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Uses argument temporary slots and bounded String pointer/length values; no ScratchPosition storage."
+    },
+    {
+      "builtin": "AbiTestRbxClobber",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1193,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Test-only register-clobber probe does not address ScratchPosition.",
+      "availability": "EnableInternalAbiTestIntrinsics"
+    },
+    {
+      "builtin": "SpanReadByte",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1201,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Reads through the caller-provided span pointer after bounds checks; pointer/length and index are held in argument temporaries, not ScratchPosition."
+    },
+    {
+      "builtin": "SpanReadByteAt",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1239,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Reads through the caller-provided span pointer after bounds checks; no ScratchPosition storage."
+    },
+    {
+      "builtin": "SpanWriteByte",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1271,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Writes through the caller-provided span pointer after bounds checks; no ScratchPosition storage."
+    },
+    {
+      "builtin": "MemoryByteAt",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1313,
+      "scratch_byte_extent": 4096,
+      "aligned_extent_bytes": 4096,
+      "regions": [
+        {
+          "name": "memory_byte_lookup_window",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 4096,
+          "operation": "One-byte load at ScratchPosition + index; source check requires 0 <= index < 0x1000.",
+          "alignment_bytes": 1
+        }
+      ],
+      "reason": "The largest admitted index is 4095, so the final byte ends at offset 4096."
+    },
+    {
+      "builtin": "MemoryFill",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1325,
+      "scratch_byte_extent": 4096,
+      "aligned_extent_bytes": 4096,
+      "regions": [
+        {
+          "name": "memory_fill_window",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 4096,
+          "operation": "REP STOSB writes length bytes; source check admits length <= 0x1000.",
+          "alignment_bytes": 1
+        }
+      ],
+      "reason": "The maximum admitted fill length is 4096 bytes."
+    },
+    {
+      "builtin": "FileExists",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1346,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Emit-CreateFileForPath receives the path frame slot and does not form a ScratchPosition address."
+    },
+    {
+      "builtin": "FileSize",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1358,
+      "scratch_byte_extent": 8,
+      "aligned_extent_bytes": 16,
+      "regions": [
+        {
+          "name": "get_file_size_ex_large_integer",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 8,
+          "operation": "GetFileSizeEx writes one 64-bit LARGE_INTEGER at ScratchPosition.",
+          "alignment_bytes": 8
+        }
+      ],
+      "reason": "The output LARGE_INTEGER occupies exactly eight bytes; the frame planner rounds the extent up to 16-byte alignment."
+    },
+    {
+      "builtin": "AssetReadCount",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1376,
+      "scratch_byte_extent": 4100,
+      "aligned_extent_bytes": 4112,
+      "regions": [
+        {
+          "name": "read_file_payload",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 4096,
+          "operation": "ReadFile destination buffer; runtime capacity is bounded to 0..4096 bytes.",
+          "alignment_bytes": 1
+        },
+        {
+          "name": "read_file_bytes_transferred",
+          "start_offset_bytes": 4096,
+          "end_offset_exclusive_bytes": 4100,
+          "operation": "DWORD output count at ScratchPosition + 0x1000.",
+          "alignment_bytes": 4
+        }
+      ],
+      "reason": "The largest payload is 4096 bytes followed by a 4-byte transferred-count output at offset 4096."
+    },
+    {
+      "builtin": "AssetReadByte",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1398,
+      "scratch_byte_extent": 4100,
+      "aligned_extent_bytes": 4112,
+      "regions": [
+        {
+          "name": "read_file_payload",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 4096,
+          "operation": "ReadFile destination buffer; index is bounded to 0..4095 and requested count is index + 1.",
+          "alignment_bytes": 1
+        },
+        {
+          "name": "read_file_bytes_transferred",
+          "start_offset_bytes": 4096,
+          "end_offset_exclusive_bytes": 4100,
+          "operation": "DWORD output count at ScratchPosition + 0x1000.",
+          "alignment_bytes": 4
+        }
+      ],
+      "reason": "The largest payload is 4096 bytes followed by a 4-byte transferred-count output at offset 4096."
+    },
+    {
+      "builtin": "WindowProbe",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1432,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Creates and destroys a window using temporary slots and constant data; does not form a ScratchPosition address."
+    },
+    {
+      "builtin": "WindowPump",
+      "dispatch": "Emit-WindowPumpCore",
+      "source_line": 1457,
+      "scratch_byte_extent": 48,
+      "aligned_extent_bytes": 48,
+      "regions": [
+        {
+          "name": "win32_msg",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 48,
+          "operation": "PeekMessageA, TranslateMessage and DispatchMessageA operate on one x64 MSG structure.",
+          "alignment_bytes": 8
+        }
+      ],
+      "reason": "The MSG record occupies 48 bytes in this compiler's x64 Windows ABI profile."
+    },
+    {
+      "builtin": "ThreadSyncProbe",
+      "dispatch": "Emit-BuiltinCall",
+      "source_line": 1458,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "Emit-ThreadSyncCore passes the ScratchPosition address as lpParameter, but the generated __sharnou_worker is a leaf that returns zero without reading or writing RCX. Caller waits for the worker before returning; therefore no scratch bytes are accessed.",
+      "address_taken": true,
+      "callee": "__sharnou_worker",
+      "callee_source_lines": [
+        2872,
+        2876
+      ],
+      "callee_behavior": "xor eax,eax; ret; no parameter dereference"
+    },
+    {
+      "builtin": "D3D11RenderDemo",
+      "dispatch": "Emit-D3D11RenderDemo",
+      "source_line": 1431,
+      "scratch_byte_extent": 644,
+      "aligned_extent_bytes": 656,
+      "regions": [
+        {
+          "name": "dxgi_swap_chain_desc",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 72,
+          "operation": "DXGI_SWAP_CHAIN_DESC including OutputWindow pointer and remaining descriptor fields.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "window_com_slots_and_feature",
+          "start_offset_bytes": 128,
+          "end_offset_exclusive_bytes": 188,
+          "operation": "Window/swapchain/device/context/back-buffer/RTV/factory pointer slots and feature-level DWORD.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "clear_color",
+          "start_offset_bytes": 192,
+          "end_offset_exclusive_bytes": 208,
+          "operation": "Four IEEE-754 float components.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "module_instance_handle",
+          "start_offset_bytes": 208,
+          "end_offset_exclusive_bytes": 216,
+          "operation": "GetModuleHandleA result.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "factory_guid",
+          "start_offset_bytes": 224,
+          "end_offset_exclusive_bytes": 240,
+          "operation": "IID_IDXGIFactory.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "texture2d_guid",
+          "start_offset_bytes": 240,
+          "end_offset_exclusive_bytes": 256,
+          "operation": "IID_ID3D11Texture2D.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "message_record",
+          "start_offset_bytes": 272,
+          "end_offset_exclusive_bytes": 320,
+          "operation": "48-byte x64 MSG consumed by the D3D11 message pump.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "qpc_start",
+          "start_offset_bytes": 336,
+          "end_offset_exclusive_bytes": 344,
+          "operation": "QueryPerformanceCounter output.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "qpc_end",
+          "start_offset_bytes": 344,
+          "end_offset_exclusive_bytes": 352,
+          "operation": "QueryPerformanceCounter output.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "qpc_frequency",
+          "start_offset_bytes": 352,
+          "end_offset_exclusive_bytes": 360,
+          "operation": "QueryPerformanceFrequency output.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "elapsed_ms",
+          "start_offset_bytes": 360,
+          "end_offset_exclusive_bytes": 364,
+          "operation": "DWORD elapsed-millisecond value.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "frame_count",
+          "start_offset_bytes": 364,
+          "end_offset_exclusive_bytes": 368,
+          "operation": "DWORD rendered-frame counter.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "bytes_written",
+          "start_offset_bytes": 368,
+          "end_offset_exclusive_bytes": 372,
+          "operation": "DWORD WriteFile output count.",
+          "alignment_bytes": 4
+        },
+        {
+          "name": "stdout_handle",
+          "start_offset_bytes": 376,
+          "end_offset_exclusive_bytes": 384,
+          "operation": "Standard-output HANDLE.",
+          "alignment_bytes": 8
+        },
+        {
+          "name": "formatted_output_buffer",
+          "start_offset_bytes": 512,
+          "end_offset_exclusive_bytes": 640,
+          "operation": "128-byte bounded compiler frame buffer passed to the fixed format-string path.",
+          "alignment_bytes": 16
+        },
+        {
+          "name": "formatted_output_length",
+          "start_offset_bytes": 640,
+          "end_offset_exclusive_bytes": 644,
+          "operation": "DWORD formatted output length.",
+          "alignment_bytes": 4
+        }
+      ],
+      "reason": "Highest accessed byte is 643 (exclusive extent 644 / 0x284); 16-byte aligned reservation is 0x290. This is the current solid-clear demo, not a geometry-renderer qualification."
+    },
+    {
+      "builtin": "NativeImport",
+      "dispatch": "Emit-BuiltinCall fast path; dynamically registered aliases share this identity",
+      "source_line": null,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "NativeImport dispatch uses typed argument temporaries and Win64 call staging; it does not address ScratchPosition."
+    }
+  ],
+  "special_dispatch": [
+    {
+      "builtin": "NativeBufferCreate",
+      "dispatch": "Parse-Primary/NativeBuffer frame planner",
+      "source_line": null,
+      "scratch_byte_extent": 0,
+      "aligned_extent_bytes": 0,
+      "regions": [],
+      "reason": "NativeBuffer constructor records are compiler-owned local-object requests; the accepted planner/object-model path reserves the descriptor, payload and guards separately. It does not consume scratch storage."
+    }
+  ],
+  "emitter_case_ids": [
+    "StringLength",
+    "StringIsNull",
+    "NativeBufferGuardCorruptLeading",
+    "NativeBufferGuardCorruptTrailing",
+    "StringEqual",
+    "AbiTestRbxClobber",
+    "SpanReadByte",
+    "SpanReadByteAt",
+    "SpanWriteByte",
+    "MemoryByteAt",
+    "MemoryFill",
+    "FileExists",
+    "FileSize",
+    "AssetReadCount",
+    "AssetReadByte",
+    "D3D11RenderDemo",
+    "WindowProbe",
+    "WindowPump",
+    "ThreadSyncProbe"
+  ],
+  "builtin_registry_identities": [
+    "StringLength",
+    "StringIsNull",
+    "StringEqual",
+    "Log",
+    "MemoryFill",
+    "MemoryByteAt",
+    "SpanReadByte",
+    "SpanReadByteAt",
+    "SpanWriteByte",
+    "FileExists",
+    "FileSize",
+    "AssetReadCount",
+    "AssetReadByte",
+    "WindowProbe",
+    "WindowPump",
+    "ThreadSyncProbe",
+    "D3D11RenderDemo",
+    "NativeBufferCreate",
+    "AbiTestRbxClobber",
+    "NativeBufferGuardCorruptLeading",
+    "NativeBufferGuardCorruptTrailing",
+    "NativeImport"
+  ],
+  "maximum_intrinsic_scratch_bytes": 4100,
+  "maximum_aligned_intrinsic_reservation_bytes": 4112,
+  "global_notes": [
+    "Sequential intrinsic calls within one function reuse the same fixed ScratchPosition base; the per-function AST planner in #261 must prove actual live overlap before taking a maximum.",
+    "Call-argument expressions are emitted before the containing builtin body; #261 must independently prove nested-call lifetime ordering from AST and emitter control flow.",
+    "NativeBuffer frame layout begins after the scratch reservation in the current compiler and must remain non-overlapping after the per-function planner changes.",
+    "A zero-byte record means no scratch bytes are accessed. It does not mean no temporary slots, stack arguments, native argument values or compiler-owned NativeBuffer frame allocation exist.",
+    "Source-level source ranges are audit navigation aids only. The exact Git blob identity is the governing input pin."
+  ]
+}
