@@ -18,6 +18,8 @@ $ErrorActionPreference = 'Stop'
 $script:Win64AbiModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
 if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { throw 'Required Sharnou Win64 ABI module is missing.' }
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
+$script:NativeBufferLayoutModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferLayout.psm1'))
+if (-not (Test-Path -LiteralPath $script:NativeBufferLayoutModulePath -PathType Leaf)) { throw 'Required Sharnou NativeBuffer frame-layout module is missing.' }
 $script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeTypeIdentity.psm1'))
 if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
 $script:NativeBufferObjectModelModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferObjectModel.psm1'))
@@ -26,6 +28,9 @@ if (-not (Test-Path -LiteralPath $script:NativeBufferObjectModelModulePath -Path
 # private dependency. Re-import the same pinned identity module afterwards so
 # Stage0's direct registry lookup remains visible in the compiler script scope.
 Import-Module -Name $script:NativeBufferObjectModelModulePath -Force -ErrorAction Stop
+# Expose the exact pinned C4.1 planner and C1/C2 identity APIs in Stage0 scope;
+# the object-model module's private dependency imports are not public commands.
+Import-Module -Name $script:NativeBufferLayoutModulePath -Force -ErrorAction Stop
 Import-Module -Name $script:NativeTypeIdentityModulePath -Force -ErrorAction Stop
 $script:NativeTypeRegistry = $null
 $script:NextLexicalScopeId = 1
