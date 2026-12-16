@@ -68,6 +68,7 @@ Assert-C2 ($handle.Kind -ceq 'Handle' -and $handle.CanonicalType -ceq 'HANDLE' -
 Assert-C2 ($integer.Kind -ceq 'Scalar' -and $integer.AbiClass -ceq 'Integer' -and $integer.WidthBits -eq 32 -and $pointerU8.Kind -cne $integer.Kind) 'NativePointer cannot collapse into 32-bit Integer identity'
 Assert-C2 ($pointerU8.Kind -cne $handle.Kind -and $pointerU8.CanonicalType -cne $handle.CanonicalType) 'NativePointer cannot collapse into HANDLE identity'
 Assert-C2 ($bufferU8.Kind -ceq 'NativeBuffer' -and $bufferU8.AbiClass -ceq 'Aggregate' -and $bufferU8.WidthBits -eq 128 -and -not $bufferU8.PassByValue -and $bufferU8.LocalOnly) 'NativeBuffer<U8> is local-only and prohibited as Win64 by-value argument'
+Assert-C2 (@($bufferU8.MemoryDescriptorVariants).Count -eq 2 -and @($bufferU8.PermittedAccessModes).Count -eq 2) 'NativeBuffer<U8> has one canonical identity with distinct reviewed access variants'
 Assert-C2 ($bufferI32.Kind -ceq 'NativeBuffer' -and $bufferI32.MemoryDescriptor.ElementType -ceq 'I32' -and -not $bufferI32.PassByValue) 'NativeBuffer<I32> preserves its own identity and is not pass-by-value'
 Assert-C2 ($registry.MemoryManifest.limits.maximumBufferBytes -eq 4096 -and $registry.MemoryManifest.limits.guardBytes -eq 16) 'Compiler registry preserves C1 4096-byte and 16-byte guard policy'
 
