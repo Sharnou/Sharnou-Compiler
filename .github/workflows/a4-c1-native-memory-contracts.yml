@@ -59,7 +59,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a4c1-native-memory-contract-${{ github.sha }}
+          name: a4c1-native-memory-contract-${{ env.EXPECTED_SOURCE_SHA }}
           path: Build/A4C1-NativeMemory/
           if-no-files-found: warn
           retention-days: 30
