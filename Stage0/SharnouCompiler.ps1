@@ -320,12 +320,21 @@ function Parse-Primary {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
         if ($name -ceq 'null') {
+            if (-not (Test-CurrentText '<')) {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Typed null requires the explicit form null<NativePointer<U8>> or null<NativePointer<I32>>.'
+            }
+            Move-NextToken | Out-Null
             $typeIndex = [ref]$script:TokenIndex
             $nullType = Read-FunctionParameterTypeFromTokenArray -Tokens $script:Tokens -Index $typeIndex
             if ($nullType -notin @('NativePointer<U8>','NativePointer<I32>')) {
-                Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Typed null requires an explicit NativePointer<U8> or NativePointer<I32> type.'
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Typed null supports only NativePointer<U8> or NativePointer<I32>.'
             }
             $script:TokenIndex = [int]$typeIndex.Value
+            $nullClose = Get-CurrentToken
+            if (-not (Test-CurrentText '>')) {
+                Throw-SourceError -Line $nullClose.Line -Column $nullClose.Column -Message 'Expected > after typed null pointer identity.'
+            }
+            Move-NextToken | Out-Null
             return (New-AstNode -Kind 'NullPointer' -Type $nullType -Line $token.Line -Column $token.Column)
         }
         if (Test-CurrentText '(') {
