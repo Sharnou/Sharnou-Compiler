@@ -30,14 +30,59 @@ function Assert-A4C1 {
     Write-Host "PASS: $Name"
 }
 
+$script:ExpectedRejectionFragments = @{
+    'pointer width truncation' = 'exactly eight bytes'
+    'pointer ABI alignment mismatch' = 'eight-byte ABI alignment'
+    'unsupported pointee type' = 'unsupported or non-canonical pointee'
+    'pointee width substitution' = 'incorrect pointee width'
+    'pointee alignment substitution' = 'incorrect pointee alignment'
+    'unregistered pointer access mode' = 'unsupported access mode'
+    'non-boolean nullability' = 'nullable must be a JSON boolean'
+    'pointer owner/provenance mismatch' = 'requires caller_frame'
+    'pointer lifetime mismatch' = 'requires caller_frame'
+    'asynchronous retention rejected' = 'requires caller_frame'
+    'unknown pointer field rejected' = 'missing or unknown properties'
+    'missing pointer field rejected' = 'missing or unknown properties'
+    'buffer element-width substitution' = 'incorrect element width'
+    'unsupported buffer element type' = 'unsupported or non-canonical element'
+    'buffer element-count/capacity mismatch' = 'does not equal the exact bounded capacity count'
+    'buffer element-count overflow' = 'does not equal the exact bounded capacity count'
+    'zero-capacity buffer' = 'capacity is outside'
+    'negative-capacity buffer' = 'capacity is outside'
+    'over-limit buffer capacity' = 'capacity is outside'
+    'dynamic/unbounded buffer extent' = 'fixed compile-time extent'
+    'nullable buffer rejected' = 'must be non-null'
+    'guard extent drift' = 'reserve exactly'
+    'buffer descriptor-size mismatch' = '16-byte pointer/byte-capacity descriptor'
+    'buffer owner/provenance mismatch' = 'requires caller_frame'
+    'unknown buffer field rejected' = 'missing or unknown properties'
+    'missing buffer guard field rejected' = 'missing or unknown properties'
+    'unregistered buffer access mode' = 'unsupported access mode'
+    'manifest rejects HANDLE as memory pointee' = 'unsupported or non-canonical pointee'
+    'manifest rejects unbounded capacity policy' = 'outside the fixed 1..4096 byte v1 policy'
+    'manifest rejects capacity policy widened above 4096 bytes' = 'outside the fixed 1..4096 byte v1 policy'
+    'descriptor validator rejects caller-widened capacity ceiling' = 'MaximumBufferBytes must be within 1..4096'
+    'manifest rejects duplicate JSON property names' = 'duplicate property'
+    'manifest rejects malformed UTF-8' = 'not valid UTF-8'
+}
+
 function Assert-A4C1Rejected {
     param([scriptblock]$Action,[string]$Name)
-    $rejected = $false
-    try { $null = & $Action } catch { $rejected = $true }
-    if (-not $rejected) { throw "A4-C.1 accepted invalid descriptor: $Name" }
+    if (-not $script:ExpectedRejectionFragments.ContainsKey($Name)) {
+        throw "A4-C.1 negative assertion has no expected diagnostic: $Name"
+    }
+    $caughtMessage = $null
+    try { $null = & $Action } catch { $caughtMessage = [string]$_.Exception.Message }
+    if ($null -eq $caughtMessage) {
+        throw "A4-C.1 accepted invalid descriptor: $Name"
+    }
+    $expectedFragment = [string]$script:ExpectedRejectionFragments[$Name]
+    if ($caughtMessage.IndexOf($expectedFragment,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        throw "A4-C.1 rejected '$Name' for an unexpected reason. Expected diagnostic fragment '$expectedFragment'; actual '$caughtMessage'."
+    }
     $script:NegativeNames.Add($Name)
     $script:Passed++
-    Write-Host "PASS (rejected): $Name"
+    Write-Host "PASS (rejected for expected diagnostic): $Name"
 }
 
 function Copy-A4C1Object {
@@ -82,6 +127,9 @@ $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
 $bad.pointeeWidthBytes = 4
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'pointee width substitution'
 $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
+$bad.pointeeAlignment = 4
+Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'pointee alignment substitution'
+$bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
 $bad.access = 'execute'
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'unregistered pointer access mode'
 $bad = Copy-A4C1Object $types.NativePointerU8ReadOnly
@@ -107,8 +155,17 @@ $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
 $bad.elementWidthBytes = 4
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'buffer element-width substitution'
 $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
+$bad.elementType = 'HANDLE'
+Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'unsupported buffer element type'
+$bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
 $bad.elementCount = 15
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'buffer element-count/capacity mismatch'
+$bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
+$bad.capacityBytes = -16
+Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'negative-capacity buffer'
+$bad = Copy-A4C1Object $types.NativeBufferI32ReadWrite4
+$bad.elementCount = [long]::MaxValue
+Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'buffer element-count overflow'
 $bad = Copy-A4C1Object $types.NativeBufferU8WriteOnly16
 $bad.capacityBytes = 0
 Assert-A4C1Rejected { Get-SharnouNativeMemoryTypeDescriptor -TypeName bad -Definition $bad } 'zero-capacity buffer'
