@@ -25,12 +25,12 @@ New-Item -ItemType Directory -Path $build -Force | Out-Null
 Import-Module -Name $identityModule -Force -ErrorAction Stop
 Import-Module -Name $abiModule -Force -Global -ErrorAction Stop
 
-$script:Positive = [System.Collections.Generic.List[string]]::new()
-$script:Negative = [System.Collections.Generic.List[string]]::new()
+$script:PositiveAssertions = [System.Collections.Generic.List[string]]::new()
+$script:NegativeAssertions = [System.Collections.Generic.List[string]]::new()
 function Assert-C2 {
     param([bool]$Condition,[string]$Name)
     if (-not $Condition) { throw "A4-C.2 positive assertion failed: $Name" }
-    $script:Positive.Add($Name)
+    $script:PositiveAssertions.Add($Name)
     Write-Host "PASS: $Name"
 }
 function Assert-C2Rejected {
@@ -41,7 +41,7 @@ function Assert-C2Rejected {
     if ($caught.IndexOf($ExpectedDiagnostic,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw "A4-C.2 rejected '$Name' for the wrong reason. Expected '$ExpectedDiagnostic'; actual '$caught'."
     }
-    $script:Negative.Add($Name)
+    $script:NegativeAssertions.Add($Name)
     Write-Host "PASS (expected rejection): $Name"
 }
 function Copy-C2Object {
@@ -224,7 +224,7 @@ foreach ($case in $negativeCases) {
     if ($outputText.IndexOf($case.Expected,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw "A4-C.2 fixture '$($case.File)' failed for an unexpected diagnostic. Expected '$($case.Expected)'. Actual: $outputText"
     }
-    $script:Negative.Add("source rejects $($case.File)")
+    $script:NegativeAssertions.Add("source rejects $($case.File)")
     Write-Host "PASS (source-located diagnostic): $($case.File)"
 }
 
@@ -239,19 +239,19 @@ $report = [ordered]@{
     signature_schema_sha256 = Get-C2Sha256 $schemaPath
     test_sha256 = Get-C2Sha256 $PSCommandPath
     native_type_audit_sha256 = Get-C2Sha256 $nativeAuditPath
-    positive_assertions = $script:Positive.Count
-    negative_assertions = $script:Negative.Count
-    total_assertions = $script:Positive.Count + $script:Negative.Count
+    positive_assertions = $script:PositiveAssertions.Count
+    negative_assertions = $script:NegativeAssertions.Count
+    total_assertions = $script:PositiveAssertions.Count + $script:NegativeAssertions.Count
     failed_assertions = 0
     native_memory_signatures = 4
     emitted_probe_imports = 0
     execution_status = 'DESCRIPTOR_ONLY'
     result = 'PASS_TYPE_IDENTITY_AND_SIGNATURE_BINDING'
-    positive_names = @($script:Positive.ToArray())
-    negative_names = @($script:Negative.ToArray())
+    positive_names = @($script:PositiveAssertions.ToArray())
+    negative_names = @($script:NegativeAssertions.ToArray())
 }
 [IO.File]::WriteAllText($evidencePath,($report | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:Positive.Count,$script:Negative.Count)
+Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:PositiveAssertions.Count,$script:NegativeAssertions.Count)
 Write-Host "Evidence: $evidencePath"
 
 $image = [IO.File]::ReadAllBytes($dll)
@@ -320,7 +320,7 @@ foreach ($case in $negativeCases) {
     if ($outputText.IndexOf($case.Expected,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
         throw "A4-C.2 fixture '$($case.File)' failed for an unexpected diagnostic. Expected '$($case.Expected)'. Actual: $outputText"
     }
-    $script:Negative.Add("source rejects $($case.File)")
+    $script:NegativeAssertions.Add("source rejects $($case.File)")
     Write-Host "PASS (source-located diagnostic): $($case.File)"
 }
 
@@ -334,17 +334,17 @@ $report = [ordered]@{
     signature_manifest_sha256 = Get-C2Sha256 $signatureManifest
     signature_schema_sha256 = Get-C2Sha256 $schemaPath
     test_sha256 = Get-C2Sha256 $PSCommandPath
-    positive_assertions = $script:Positive.Count
-    negative_assertions = $script:Negative.Count
-    total_assertions = $script:Positive.Count + $script:Negative.Count
+    positive_assertions = $script:PositiveAssertions.Count
+    negative_assertions = $script:NegativeAssertions.Count
+    total_assertions = $script:PositiveAssertions.Count + $script:NegativeAssertions.Count
     failed_assertions = 0
     native_memory_signatures = 4
     emitted_probe_imports = 0
     execution_status = 'DESCRIPTOR_ONLY'
     result = 'PASS_TYPE_IDENTITY_AND_SIGNATURE_BINDING'
-    positive_names = @($script:Positive.ToArray())
-    negative_names = @($script:Negative.ToArray())
+    positive_names = @($script:PositiveAssertions.ToArray())
+    negative_names = @($script:NegativeAssertions.ToArray())
 }
 [IO.File]::WriteAllText($evidencePath,($report | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:Positive.Count,$script:Negative.Count)
+Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:PositiveAssertions.Count,$script:NegativeAssertions.Count)
 Write-Host "Evidence: $evidencePath"
