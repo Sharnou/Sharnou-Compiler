@@ -1,0 +1,173 @@
+{
+  "schema": "sharnou.compiler.native-temp-contract.v1",
+  "contract_version": 1,
+  "purpose": "Closed temporary high-water rules for Stage0 emitter. AST recursion accounts argument staging and nesting. Win64 outgoing call frames and NativeBuffer storage are excluded.",
+  "source_audit": {
+    "base_source_commit": "59c2d654f81ce5ee3046bf5ae6e53ec622ac7781",
+    "base_source_git_blob_sha1": "f481752b79b37406369a868fa2be23422661d2b8",
+    "scope": "Emit-IntegerExpression, Emit-BuiltinCall, Emit-BuiltinArguments, Emit-Win64NativeImportCall, Emit-ThreadSyncCore and A4-B caller-local canary."
+  },
+  "policy": {
+    "slot_size_bytes": 16,
+    "slot_alignment_bytes": 16,
+    "maximum_temp_slots": 1024,
+    "outgoing_shadow_space_in_temp_contract": false,
+    "native_buffer_payload_in_temp_contract": false
+  },
+  "entries": [
+    {
+      "builtin": "StringLength",
+      "evaluation_mode": "direct",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Direct string length result."
+    },
+    {
+      "builtin": "StringIsNull",
+      "evaluation_mode": "direct",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Direct null test."
+    },
+    {
+      "builtin": "Log",
+      "evaluation_mode": "direct",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Direct string output."
+    },
+    {
+      "builtin": "NativeBufferGuardCorruptLeading",
+      "evaluation_mode": "direct_no_eval",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Uses leading guard offset without evaluating/staging argument."
+    },
+    {
+      "builtin": "NativeBufferGuardCorruptTrailing",
+      "evaluation_mode": "direct_no_eval",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Uses trailing guard offset without evaluating/staging argument."
+    },
+    {
+      "builtin": "StringEqual",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Two staged string pointer/length pairs."
+    },
+    {
+      "builtin": "AbiTestRbxClobber",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "No argument temporary."
+    },
+    {
+      "builtin": "SpanReadByte",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Span pointer and index."
+    },
+    {
+      "builtin": "SpanReadByteAt",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Span pointer and index."
+    },
+    {
+      "builtin": "SpanWriteByte",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 3,
+      "a4b_probe_extra_slot": false,
+      "reason": "Span pointer, index and value."
+    },
+    {
+      "builtin": "MemoryByteAt",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 1,
+      "a4b_probe_extra_slot": false,
+      "reason": "Byte index staging."
+    },
+    {
+      "builtin": "MemoryFill",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Length and value staging."
+    },
+    {
+      "builtin": "FileExists",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Path plus handle slot."
+    },
+    {
+      "builtin": "FileSize",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 3,
+      "a4b_probe_extra_slot": false,
+      "reason": "Path, handle and size slot."
+    },
+    {
+      "builtin": "AssetReadCount",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 4,
+      "a4b_probe_extra_slot": false,
+      "reason": "Path, capacity, handle and bytes-transferred slots."
+    },
+    {
+      "builtin": "AssetReadByte",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 4,
+      "a4b_probe_extra_slot": false,
+      "reason": "Path, index, handle and byte-result slots."
+    },
+    {
+      "builtin": "WindowProbe",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 3,
+      "a4b_probe_extra_slot": false,
+      "reason": "Title, module instance and window slots."
+    },
+    {
+      "builtin": "WindowPump",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "No local temporary."
+    },
+    {
+      "builtin": "ThreadSyncProbe",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Thread and mutex handle slots."
+    },
+    {
+      "builtin": "D3D11RenderDemo",
+      "evaluation_mode": "staged",
+      "fixed_high_water_slots": 2,
+      "a4b_probe_extra_slot": false,
+      "reason": "Title and frame-count slots."
+    },
+    {
+      "builtin": "NativeBufferCreate",
+      "evaluation_mode": "compile_time",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": false,
+      "reason": "Compile-time constructor; NativeBuffer layout owns descriptors/payload/guards."
+    },
+    {
+      "builtin": "NativeImport",
+      "evaluation_mode": "native_import",
+      "fixed_high_water_slots": 0,
+      "a4b_probe_extra_slot": true,
+      "reason": "Stages typed native arguments; A4-B mode uses one extra caller-local canary."
+    }
+  ]
+}

@@ -150,8 +150,11 @@ foreach($sideFunction in $sidecar.functions){
     if(-not $functionById.ContainsKey($id)){Stop-C43 "NativeBuffer sidecar function '$id' is absent from ownership ledger"}
     $fn=$functionById[$id];$layout=$sideFunction.frame_layout
     if($null -eq $layout -or [string]$layout.schema -cne 'sharnou.native-buffer-frame-layout.v1'){Stop-C43 "Function '$id' has no C4.1 planner layout"}
-    if([string]$layout.function_id -cne $id -or [int]$layout.frame_base_offset -ne ([int]$sideFunction.scratch_position+0x1010)){Stop-C43 "Planner base is not derived from the live scratch frame for $id"}
-    if([int]$fn.slot_count -ne [int]$sideFunction.slot_count -or [int]$fn.temp_slots -ne [int]$sideFunction.temp_slots -or [int]$fn.scratch_position -ne [int]$sideFunction.scratch_position){Stop-C43 "Source/temp/scratch ownership differs for $id"}
+    $scratchEnd=[long]$sideFunction.scratch_position+[long]$sideFunction.scratch_aligned_demand_bytes
+    $expectedBufferBase=[long][Math]::Max([long]0x100,$scratchEnd);$rem=$expectedBufferBase%16
+    if($rem -ne 0){$expectedBufferBase+=16-$rem}
+    if([string]$layout.function_id -cne $id -or [long]$layout.frame_base_offset -ne $expectedBufferBase){Stop-C43 "Planner base is not derived from the AST-planned scratch end for $id"}
+    if([int]$fn.slot_count -ne [int]$sideFunction.slot_count -or [int]$fn.temp_slots -ne [int]$sideFunction.temp_slots -or [int]$fn.temp_high_water_slots -ne [int]$sideFunction.temp_high_water_slots -or [int]$fn.scratch_position -ne [int]$sideFunction.scratch_position -or [int]$fn.scratch_demand_bytes -ne [int]$sideFunction.scratch_demand_bytes -or [int]$fn.scratch_aligned_demand_bytes -ne [int]$sideFunction.scratch_aligned_demand_bytes){Stop-C43 "AST temp/scratch ownership differs for $id"}
     $base=[long]$layout.frame_base_offset;$cursor=$base
     $requests=@($layout.requested_buffers);$allocations=@($layout.allocations)
     if($requests.Count -ne $allocations.Count -or $requests.Count -ne @($sideFunction.local_objects).Count){Stop-C43 "Planner requests, allocations and objects disagree for $id"}

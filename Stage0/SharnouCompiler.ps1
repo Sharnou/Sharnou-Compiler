@@ -11,7 +11,9 @@ param(
     [switch] $EnableA4BCallBoundaryProbe,
     [switch] $EnableNativeBufferGuardTestIntrinsics,
     [string] $UnwindHandlerMapPath = '',
-    [string] $UnwindScopeMapPath = ''
+    [string] $UnwindScopeMapPath = '',
+    [string] $NativeScratchContractPath = '',
+    [string] $NativeTempContractPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -221,11 +223,11 @@ function New-AstNode {
             column = [int]$Column
         })
     }
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; TypeDescriptor = $TypeDescriptor; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; TypeDescriptor = $TypeDescriptor; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; File = [string]$script:SourceDisplay; Line = $Line; Column = $Column }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1, [int]$SymbolId = -1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; SymbolId=$SymbolId; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; SymbolId=$SymbolId; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; File = [string]$script:SourceDisplay; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
@@ -896,7 +898,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $context.RootScopeId = Get-CurrentLexicalScopeId
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
@@ -1107,7 +1109,11 @@ function Register-DataConstant {
 }
 function Get-TempSlotPosition {
     param([int] $Depth)
-    return [int](0x80 + ([int]$script:ActiveContext.SlotCount * 16) + ($Depth * 16))
+    if ($null -eq $script:ActiveContext) { throw 'Temporary frame slot requested without an active frame context.' }
+    if ($Depth -lt 0 -or $Depth -ge [int]$script:ActiveContext.TempSlots) { throw "AST scratch planner underallocated temporary slots: depth=$Depth planned=$($script:ActiveContext.TempSlots) function=$($script:ActiveContext.FunctionId)." }
+    $position = [int](0x80 + ([int]$script:ActiveContext.SlotCount * 16) + ($Depth * 16))
+    if (($position + 16) -gt [int]$script:ActiveContext.ScratchPosition) { throw "Temporary slot overlaps the planned scratch region at 0x$('{0:X}' -f $position)." }
+    return $position
 }
 function Emit-CreateFileForPath {
     param([int] $PathSlot)
@@ -2450,12 +2456,185 @@ function Get-NonvolatilePopBytes {
         default { throw "Unsupported nonvolatile GPR pop: $Register" }
     }
 }
+
+function Get-A4C4ContractPath {
+ param([string]$Requested,[string]$RelativePath,[string]$Label)
+ if(-not [string]::IsNullOrWhiteSpace($Requested)){$p=[IO.Path]::GetFullPath($Requested)}else{$p=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot $RelativePath))}
+ if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw "Required $Label is missing: $p"};return $p
+}
+function Assert-A4C4SortedSet {
+ param([string[]]$Actual,[string[]]$Expected,[string]$Context)
+ $a=@($Actual|Sort-Object -Unique -CaseSensitive);$e=@($Expected|Sort-Object -Unique -CaseSensitive)
+ if(($a -join [char]31) -cne ($e -join [char]31)){$missing=@($e|Where-Object{$_ -notin $a});$extra=@($a|Where-Object{$_ -notin $e});throw "$Context identity mismatch. Missing=[$($missing -join ',')] Extra=[$($extra -join ',')]."}
+}
+function Initialize-A4C4ScratchPlanningContracts {
+ $sp=Get-A4C4ContractPath $NativeScratchContractPath '..\Manifests\NativeScratchContract.v1.json' 'accepted R1.1 scratch contract'
+ $tp=Get-A4C4ContractPath $NativeTempContractPath '..\Manifests\NativeTempContract.v1.json' 'R1.2 temporary contract'
+ try{$sc=Get-Content -LiteralPath $sp -Raw -Encoding UTF8|ConvertFrom-Json;$tc=Get-Content -LiteralPath $tp -Raw -Encoding UTF8|ConvertFrom-Json}catch{throw "Scratch-planning contract JSON invalid: $($_.Exception.Message)"}
+ if([string]$sc.schema -cne 'sharnou.compiler.native-scratch-contract.v1'-or [int]$sc.contract_version -ne 1){throw 'Unsupported accepted NativeScratchContract schema/version.'}
+ if([string]$sc.audit.source_commit -cne '59c2d654f81ce5ee3046bf5ae6e53ec622ac7781'-or [string]$sc.audit.source_git_blob_sha1 -cne 'f481752b79b37406369a868fa2be23422661d2b8'){throw 'NativeScratchContract does not identify the accepted R1.1 source baseline.'}
+ if([int]$sc.audit.frame_limit_bytes -ne 0x100000-or [int]$sc.audit.scratch_base_alignment_bytes -ne 16){throw 'Accepted scratch contract frame/alignment policy changed.'}
+ if([int]$sc.maximum_intrinsic_scratch_bytes -ne 4100-or [int]$sc.maximum_aligned_intrinsic_reservation_bytes -ne 4112){throw 'Accepted scratch contract global maximum changed.'}
+ if([string]$tc.schema -cne 'sharnou.compiler.native-temp-contract.v1'-or [int]$tc.contract_version -ne 1){throw 'Unsupported NativeTempContract schema/version.'}
+ if([string]$tc.source_audit.base_source_commit -cne '59c2d654f81ce5ee3046bf5ae6e53ec622ac7781'-or [string]$tc.source_audit.base_source_git_blob_sha1 -cne 'f481752b79b37406369a868fa2be23422661d2b8'){throw 'NativeTempContract is not pinned to the accepted pre-planner emitter source.'}
+ $sm=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal);$si=[Collections.Generic.List[string]]::new()
+ foreach($e in @($sc.emitter_cases)+@($sc.special_dispatch)){
+  $id=[string]$e.builtin;if([string]::IsNullOrWhiteSpace($id)-or $sm.ContainsKey($id)){throw "Duplicate/empty scratch builtin '$id'."}
+  $raw=[long]$e.scratch_byte_extent;$al=[long]$e.aligned_extent_bytes;$exp=[long]0;if($raw -gt 0){$exp=[long](Align-Up -Value ([int]$raw) -Alignment 16)}
+  if($raw -lt 0-or $al -lt 0-or $al -ne $exp){throw "Invalid scratch extent for '$id'."}
+  $maxEnd=[long]0;$regions=@($e.regions)
+  foreach($r in $regions){$st=[long]$r.start_offset_bytes;$en=[long]$r.end_offset_exclusive_bytes;if($st -lt 0-or $en -le $st-or $en -gt $raw){throw "Invalid scratch interval for '$id'."};if($en -gt $maxEnd){$maxEnd=$en}}
+  if(($raw -eq 0-and $regions.Count -ne 0)-or ($raw -gt 0-and $maxEnd -ne $raw)){throw "Scratch regions do not match declared extent for '$id'."}
+  $sm.Add($id,$e);$si.Add($id)
+ }
+ Assert-A4C4SortedSet $si.ToArray() @($sc.builtin_registry_identities|ForEach-Object{[string]$_}) 'R1.1 builtin registry'
+ $tm=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal);$ti=[Collections.Generic.List[string]]::new()
+ foreach($e in @($tc.entries)){
+  $id=[string]$e.builtin;$mode=[string]$e.evaluation_mode;$fixed=[long]$e.fixed_high_water_slots
+  if([string]::IsNullOrWhiteSpace($id)-or $tm.ContainsKey($id)){throw "Duplicate/empty temp builtin '$id'."}
+  if($mode -cnotin @('direct','direct_no_eval','staged','native_import','compile_time')){throw "Unknown temp evaluation mode '$mode' for '$id'."}
+  if($fixed -lt 0-or $fixed -gt 1024){throw "Invalid temp high-water for '$id'."}
+  if(($mode -ceq 'native_import') -ne ($id -ceq 'NativeImport')){throw "NativeImport temp contract rule invalid for '$id'."}
+  if(($mode -ceq 'compile_time') -ne ($id -ceq 'NativeBufferCreate')){throw "NativeBufferCreate temp contract rule invalid for '$id'."}
+  if([bool]$e.a4b_probe_extra_slot-and $mode -cne 'native_import'){throw "Only NativeImport may request A4-B extra temp ('$id')."}
+  $tm.Add($id,$e);$ti.Add($id)
+ }
+ Assert-A4C4SortedSet $ti.ToArray() $si.ToArray() 'R1.2 temporary contract versus accepted R1.1 builtin set'
+ foreach($id in @($script:Builtins.Values|ForEach-Object{[string]$_.Builtin}|Sort-Object -Unique -CaseSensitive)){if(-not $sm.ContainsKey($id)-or -not $tm.ContainsKey($id)){throw "Registered builtin '$id' has no scratch/temp contract."}}
+ $script:A4C4ScratchContractByBuiltin=$sm;$script:A4C4TempContractByBuiltin=$tm
+ $script:A4C4ScratchContractSha256=(Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
+ $script:A4C4TempContractSha256=(Get-FileHash -LiteralPath $tp -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+function Add-A4C4ScratchCallSite {
+ param([Collections.Generic.List[object]]$Rows,[object]$Node,[string]$Path,[string]$Kind,[string]$Builtin,[string]$Target,[int]$TempNeed,[long]$Raw,[long]$Aligned,[object]$Entry)
+ $regions=[Collections.Generic.List[object]]::new()
+ if($null -ne $Entry){foreach($r in @($Entry.regions)){$regions.Add([pscustomobject][ordered]@{name=[string]$r.name;start_offset_bytes=[int]$r.start_offset_bytes;end_offset_exclusive_bytes=[int]$r.end_offset_exclusive_bytes;operation=[string]$r.operation;alignment_bytes=[int]$r.alignment_bytes})}}
+ $Rows.Add([pscustomobject][ordered]@{ast_path=$Path;call_kind=$Kind;source_file=[string]$Node.File;line=[int]$Node.Line;column=[int]$Node.Column;source_name=[string]$Node.Name;builtin_identity=$Builtin;function_target=$Target;temp_slots_required_from_base=$TempNeed;scratch_byte_extent=[int]$Raw;scratch_aligned_extent_bytes=[int]$Aligned;frame_is_separate_for_language_function=[bool]($Kind -ceq 'language_function');regions=@($regions.ToArray())})
+}
+function Measure-A4C4AstExpressionTempSlots {
+ param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
+ if($null -eq $Node){throw "Null AST expression at $Path."}
+ switch -CaseSensitive ([string]$Node.Kind){
+  {$_ -in @('Integer','String','Variable','AddressOf','NullPointer')}{return 0}
+  'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
+  {$_ -in @('Binary','Comparison')}{
+   $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
+   $r=Measure-A4C4AstExpressionTempSlots $Node.Right ($BaseDepth+1) $Context ($Path+'.right') $CallSites
+   return [int][Math]::Max([long]$l,[long](1+$r))
+  }
+  'Call'{
+   $builtin=[string]$Node.Builtin;$kind='language_function';$target='';$entry=$null;$high=0;$argc=@($Node.Arguments).Count
+   if(-not [string]::IsNullOrEmpty($builtin)){
+    if(-not $script:A4C4ScratchContractByBuiltin.ContainsKey($builtin)-or -not $script:A4C4TempContractByBuiltin.ContainsKey($builtin)){throw "Unrecognized/uncontracted builtin '$builtin' at $Path."}
+    $entry=$script:A4C4ScratchContractByBuiltin[$builtin];$rule=$script:A4C4TempContractByBuiltin[$builtin]
+    $kind=if($builtin -ceq 'NativeImport'){'native_import'}elseif($builtin -ceq 'NativeBufferCreate'){'compile_time_intrinsic'}else{'builtin_intrinsic'}
+    $mode=[string]$rule.evaluation_mode
+    if($mode -ceq 'compile_time'){
+     if($builtin -cne 'NativeBufferCreate'-or $argc -ne 1){throw "Invalid compile-time intrinsic AST '$builtin' at $Path."}
+     $c=Get-ConstantValue -Node $Node.Arguments[0];if(-not $c.Known-or $c.Type -cne 'Integer'){throw "NativeBufferCreate capacity is not a compile-time integer at $Path."}
+    }elseif($mode -ceq 'direct_no_eval'){
+     if($builtin -notin @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing')-or $argc -ne 1-or $Node.Arguments[0].Kind -cne 'Variable'){throw "Invalid direct guard intrinsic AST '$builtin' at $Path."}
+    }elseif($mode -ceq 'direct'){
+     for($i=0;$i -lt $argc;$i++){$n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] $BaseDepth $Context ("$Path.arguments[$i]") $CallSites;$high=[Math]::Max([int]$high,[int]$n)}
+    }elseif($mode -in @('staged','native_import')){
+     for($i=0;$i -lt $argc;$i++){
+      $n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i) $Context ("$Path.arguments[$i]") $CallSites
+      $high=[Math]::Max([int]$high,[int]($i+$n));$high=[Math]::Max([int]$high,[int]($i+1))
+     }
+     if($mode -ceq 'native_import'){
+      if($null -eq $Node.Signature-or @($Node.Signature.Parameters).Count -ne $argc){throw "NativeImport '$($Node.Name)' has no matching typed signature at $Path."}
+      if([bool]$rule.a4b_probe_extra_slot-and $script:A4BCallBoundaryProbeEnabled-and $script:OutputKind -eq 'Executable'){$high=[Math]::Max([int]$high,[int]($argc+1))}
+     }
+    }else{throw "Unsupported temp evaluation mode '$mode' for '$builtin'."}
+    $high=[Math]::Max([int]$high,[int]$rule.fixed_high_water_slots)
+   }else{
+    if(-not $script:Functions.ContainsKey([string]$Node.Name)){throw "Call '$($Node.Name)' is not a known language function at $Path."}
+    $callee=$script:Functions[[string]$Node.Name];if(@($callee.Parameters).Count -ne $argc){throw "Language call '$($Node.Name)' argument count mismatch at $Path."}
+    $target=[string]$callee.Context.FunctionId;if([string]::IsNullOrEmpty($target)){$target='function:'+ [string]$callee.Index+':'+[string]$callee.Name}
+    for($i=0;$i -lt $argc;$i++){$n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i) $Context ("$Path.arguments[$i]") $CallSites;$high=[Math]::Max([int]$high,[int]($i+$n));$high=[Math]::Max([int]$high,[int]($i+1))}
+   }
+   if($builtin -cne 'NativeBufferCreate'-and $Context.NativeBufferRequests.Count -gt 0){$high=[Math]::Max([int]$high,1)}
+   $raw=if($null -eq $entry){0}else{[long]$entry.scratch_byte_extent};$al=if($null -eq $entry){0}else{[long]$entry.aligned_extent_bytes}
+   Add-A4C4ScratchCallSite $CallSites $Node $Path $kind $builtin $target $high $raw $al $entry
+   return [int]$high
+  }
+  default{throw "Unsupported AST expression kind '$($Node.Kind)' at $Path; planner fails closed."}
+ }
+}
+function Measure-A4C4AstStatementsTempSlots {
+ param([object[]]$Statements,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
+ $high=0
+ for($i=0;$i -lt @($Statements).Count;$i++){
+  $s=$Statements[$i];$p="$Path.statements[$i]";$need=0
+  switch -CaseSensitive ([string]$s.Kind){
+   {$_ -in @('Let','Assign','Print','Return')}{
+    if($null -ne $s.Expression){
+     if($s.Kind -eq 'Let'-and ([string]$s.Type).StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)){
+      if($s.Expression.Kind -cne 'Call'-or [string]$s.Expression.Builtin -cne 'NativeBufferCreate'){throw "NativeBuffer local at $p is not a compiler-owned constructor AST."}
+      $null=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.expression') $CallSites
+     }else{$need=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.expression') $CallSites}
+    }
+   }
+   'Block'{$need=Measure-A4C4AstStatementsTempSlots @($s.Statements) $Context ($p+'.block') $CallSites}
+   'If'{
+    $c=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.condition') $CallSites
+    $t=Measure-A4C4AstStatementsTempSlots @($s.Statements) $Context ($p+'.then') $CallSites
+    $e=Measure-A4C4AstStatementsTempSlots @($s.ElseStatements) $Context ($p+'.else') $CallSites
+    $need=[Math]::Max([int]$c,[int]$t);$need=[Math]::Max([int]$need,[int]$e)
+   }
+   'While'{
+    $c=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.condition') $CallSites
+    $b=Measure-A4C4AstStatementsTempSlots @($s.Statements) $Context ($p+'.body') $CallSites
+    $need=[Math]::Max([int]$c,[int]$b)
+   }
+   default{throw "Unsupported AST statement kind '$($s.Kind)' at $p; planner fails closed."}
+  }
+  $high=[Math]::Max([int]$high,[int]$need)
+ }
+ return [int]$high
+}
+function Measure-FunctionScratchDemand {
+ param([Parameter(Mandatory=$true)][object]$Context,[object[]]$BodyStatements,[object]$ReturnExpression=$null)
+ $calls=[Collections.Generic.List[object]]::new()
+ $temps=Measure-A4C4AstStatementsTempSlots $BodyStatements $Context 'body' $calls
+ if($null -ne $ReturnExpression){$r=Measure-A4C4AstExpressionTempSlots $ReturnExpression 0 $Context 'return' $calls;$temps=[Math]::Max([int]$temps,[int]$r)}
+ $raw=[long]0;$aligned=[long]0
+ foreach($c in $calls){if([long]$c.scratch_byte_extent -gt $raw){$raw=[long]$c.scratch_byte_extent};if([long]$c.scratch_aligned_extent_bytes -gt $aligned){$aligned=[long]$c.scratch_aligned_extent_bytes}}
+ if($temps -lt 0-or $temps -gt 1024){throw "AST temp high-water outside supported range: $temps."}
+ $scratchPos=[long](0x80+([long]$Context.SlotCount*16)+([long]$temps*16));$scratchEnd=$scratchPos+$aligned
+ if($scratchPos -lt 0x80-or $scratchPos -gt 0x100000-or $scratchEnd -gt 0x100000){throw "AST scratch extent exceeds 1 MiB: base=0x$('{0:X}'-f $scratchPos) end=0x$('{0:X}'-f $scratchEnd)."}
+ $rows=[Collections.Generic.List[object]]::new()
+ foreach($c in $calls){
+  $regions=[Collections.Generic.List[object]]::new()
+  foreach($r in @($c.regions)){$regions.Add([pscustomobject][ordered]@{name=[string]$r.name;start_offset_bytes=[int]$r.start_offset_bytes;end_offset_exclusive_bytes=[int]$r.end_offset_exclusive_bytes;absolute_start_offset=[long]($scratchPos+[long]$r.start_offset_bytes);absolute_end_offset_exclusive=[long]($scratchPos+[long]$r.end_offset_exclusive_bytes);operation=[string]$r.operation;alignment_bytes=[int]$r.alignment_bytes})}
+  $rows.Add([pscustomobject][ordered]@{ast_path=$c.ast_path;call_kind=$c.call_kind;source_file=$c.source_file;line=$c.line;column=$c.column;source_name=$c.source_name;builtin_identity=$c.builtin_identity;function_target=$c.function_target;temp_slots_required_from_base=$c.temp_slots_required_from_base;scratch_byte_extent=$c.scratch_byte_extent;scratch_aligned_extent_bytes=$c.scratch_aligned_extent_bytes;frame_is_separate_for_language_function=$c.frame_is_separate_for_language_function;regions=@($regions.ToArray())})
+ }
+ $plan=[pscustomobject][ordered]@{
+  schema='sharnou.compiler.ast-scratch-plan.v1';contract_version=1;function_id=[string]$Context.FunctionId;slot_count=[int]$Context.SlotCount
+  temp_high_water_slots=[int]$temps;temporary_storage_bytes=[int]($temps*16);scratch_position=[int]$scratchPos
+  scratch_byte_demand=[int]$raw;scratch_aligned_demand_bytes=[int]$aligned;scratch_end_offset=[long]$scratchEnd;frame_limit_bytes=0x100000
+  native_buffer_storage_separate=$true;outgoing_call_frames_separate=$true;scratch_contract_sha256=$script:A4C4ScratchContractSha256;temporary_contract_sha256=$script:A4C4TempContractSha256
+  ast_call_site_count=[int]$rows.Count;ast_call_sites=@($rows.ToArray())
+ }
+ $json=ConvertTo-Json -InputObject $plan -Depth 80 -Compress;$sha=[Security.Cryptography.SHA256]::Create()
+ try{$digest=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($json))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+ $plan|Add-Member -NotePropertyName plan_sha256 -NotePropertyValue $digest
+ return $plan
+}
+
 function Set-FrameSize {
-    param([object] $Context, [int] $NodeCount)
-    $Context.TempSlots = [Math]::Max(8, ($NodeCount + 8))
-    $Context.ScratchPosition = [int](0x80 + ([int]$Context.SlotCount * 16) + ([int]$Context.TempSlots * 16))
-    $baseRequired = [int]($Context.ScratchPosition + 0x1010)
-    $required = $baseRequired
+    param([object] $Context, [object[]] $BodyStatements, [object] $ReturnExpression = $null)
+    $plan=Measure-FunctionScratchDemand -Context $Context -BodyStatements $BodyStatements -ReturnExpression $ReturnExpression
+    $Context.TempSlots=[int]$plan.temp_high_water_slots
+    $Context.TempHighWaterSlots=[int]$plan.temp_high_water_slots
+    $Context.ScratchPosition=[int]$plan.scratch_position
+    $Context.ScratchDemandBytes=[int]$plan.scratch_byte_demand
+    $Context.ScratchAlignedDemandBytes=[int]$plan.scratch_aligned_demand_bytes
+    $Context.ScratchPlan=$plan
+    $scratchEnd=[long]$plan.scratch_end_offset
+    if($Context.NativeBufferRequests.Count -gt 0){$baseRequired=[int](Align-Up -Value ([int][Math]::Max([long]0x100,$scratchEnd)) -Alignment 0x10)}
+    else{$baseRequired=[int][Math]::Max([long]0xF8,$scratchEnd)}
+    $required=$baseRequired
     $Context.NativeBufferFrameLayout = $null
     $Context.NativeBufferLocalObjects.Clear()
     if ($Context.NativeBufferRequests.Count -gt 0) {
@@ -2479,6 +2658,7 @@ function Set-FrameSize {
         throw "Invalid unwindable stack allocation: required=$required extra_pushes=$extraPushCount allocation=$subAllocation."
     }
     if ($subAllocation -gt 0x100000) { throw "Function or main frame is too large: $subAllocation bytes." }
+    if ($required -gt 0x100000) { throw "Function or main frame required-local extent exceeds 1 MiB: $required bytes." }
     $Context.RequiredLocalBytes = $required
     $Context.SubAllocationBytes = [int]$subAllocation
     $Context.FrameSize = [int]$subAllocation
@@ -2775,22 +2955,23 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 $script:MainContext.RootScopeId = Get-CurrentLexicalScopeId
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
+Initialize-A4C4ScratchPlanningContracts
 $script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
 if ($script:OutputKind -eq 'Executable') {
     Initialize-ContextNonvolatileClobbers -Context $script:MainContext -Statements $script:MainStatements.ToArray()
-    Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
+    Set-FrameSize -Context $script:MainContext -BodyStatements $script:MainStatements.ToArray()
     $script:FunctionContexts.Add($script:MainContext)
 }
 foreach ($functionObject in $script:Functions.Values) {
     if ($null -eq $functionObject.Context) { throw "Function '$($functionObject.Name)' was declared but not parsed." }
     Initialize-ContextNonvolatileClobbers -Context $functionObject.Context -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression
-    Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression)
+    Set-FrameSize -Context $functionObject.Context -BodyStatements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression
     $script:FunctionContexts.Add($functionObject.Context)
 }
 
@@ -3245,7 +3426,11 @@ foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
         pushed_nonvolatile_bytes = [int](8 * (1 + $context.SavedNonvolatileRegisters.Count))
         slot_count = [int]$context.SlotCount
         temp_slots = [int]$context.TempSlots
+        temp_high_water_slots = [int]$context.TempHighWaterSlots
         scratch_position = [int]$context.ScratchPosition
+        scratch_demand_bytes = [int]$context.ScratchDemandBytes
+        scratch_aligned_demand_bytes = [int]$context.ScratchAlignedDemandBytes
+        scratch_plan = $context.ScratchPlan
         required_local_bytes = [int]$context.RequiredLocalBytes
         sub_allocation_bytes = [int]$context.SubAllocationBytes
         native_buffer_frame_layout = $context.NativeBufferFrameLayout
@@ -3414,7 +3599,11 @@ $nativeBufferFunctions = @($script:FunctionContexts | Where-Object { $_.NativeBu
         function_id = [string]$_.FunctionId
         slot_count = [int]$_.SlotCount
         temp_slots = [int]$_.TempSlots
+        temp_high_water_slots = [int]$_.TempHighWaterSlots
         scratch_position = [int]$_.ScratchPosition
+        scratch_demand_bytes = [int]$_.ScratchDemandBytes
+        scratch_aligned_demand_bytes = [int]$_.ScratchAlignedDemandBytes
+        scratch_plan = $_.ScratchPlan
         required_local_bytes = [int]$_.RequiredLocalBytes
         sub_allocation_bytes = [int]$_.SubAllocationBytes
         total_stack_delta_bytes = [int]$_.TotalStackDeltaBytes
