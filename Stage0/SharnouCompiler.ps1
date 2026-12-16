@@ -179,6 +179,21 @@ function New-AstNode {
     if ($null -eq $TypeDescriptor -and $null -ne $script:NativeTypeRegistry -and $script:NativeTypeRegistry.Identities.ContainsKey($Type)) {
         $TypeDescriptor = Get-SharnouNativeTypeIdentity -Registry $script:NativeTypeRegistry -TypeName $Type
     }
+    if ($null -ne $TypeDescriptor -and $null -ne $script:NativeTypeUsageRecords) {
+        $script:NativeTypeUsageRecords.Add([pscustomobject][ordered]@{
+            node_kind = $Kind
+            source_type = $Type
+            canonical_type = [string]$TypeDescriptor.CanonicalType
+            type_kind = [string]$TypeDescriptor.Kind
+            abi_class = [string]$TypeDescriptor.AbiClass
+            width_bits = [int]$TypeDescriptor.WidthBits
+            is_os_handle = [bool]$TypeDescriptor.IsOsHandle
+            pass_by_value = [bool]$TypeDescriptor.PassByValue
+            local_only = [bool]$TypeDescriptor.LocalOnly
+            line = [int]$Line
+            column = [int]$Column
+        })
+    }
     return [pscustomobject]@{ Kind = $Kind; Type = $Type; TypeDescriptor = $TypeDescriptor; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
@@ -2097,7 +2112,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2106,6 +2121,7 @@ $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeTypeRegistry = Read-SharnouNativeTypeIdentityRegistry -RepositoryRoot ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
+$script:NativeTypeUsageRecords = [System.Collections.Generic.List[object]]::new()
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
 $script:NativeA4BProbeApiNames = @()
@@ -2770,6 +2786,63 @@ try {
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
 }
+$nativeTypeAuditPath = $outputFullPath + '.native-types.json'
+$nativeTypeIdentitySummary = @($script:NativeTypeRegistry.Identities.Values | Sort-Object CanonicalType | ForEach-Object {
+    [pscustomobject][ordered]@{
+        canonical_type = [string]$_.CanonicalType
+        kind = [string]$_.Kind
+        abi_class = [string]$_.AbiClass
+        width_bits = [int]$_.WidthBits
+        signed = [bool]$_.Signed
+        is_os_handle = [bool]$_.IsOsHandle
+        pass_by_value = [bool]$_.PassByValue
+        local_only = [bool]$_.LocalOnly
+        permitted_access_modes = @($_.PermittedAccessModes)
+        memory_descriptors = @($_.MemoryDescriptorVariants | ForEach-Object {
+            [pscustomobject][ordered]@{
+                name = [string]$_.Name
+                access = [string]$_.Access
+                capacity_bytes = $_.CapacityBytes
+                element_count = $_.ElementCount
+                nullable = $_.Nullable
+                provenance = [string]$_.Provenance
+                owner = [string]$_.Owner
+                lifetime = [string]$_.Lifetime
+                borrow = [string]$_.Borrow
+            }
+        })
+    }
+})
+$nativeSignatureSummary = @($script:NativeTypeRegistry.Signatures.Values | Sort-Object Module,Symbol | ForEach-Object {
+    [pscustomobject][ordered]@{
+        module = [string]$_.Module
+        symbol = [string]$_.Symbol
+        alias = [string]$_.Alias
+        execution_status = [string]$_.ExecutionStatus
+        calling_convention = [string]$_.CallingConvention
+        parameters = @($_.Parameters | ForEach-Object {
+            [pscustomobject][ordered]@{
+                ordinal = [int]$_.Ordinal
+                type = [string]$_.Type
+                canonical_type = [string]$_.CanonicalType
+                abi_class = [string]$_.AbiClass
+                width_bits = [int]$_.WidthBits
+                signed = [bool]$_.Signed
+            }
+        })
+    }
+})
+$nativeTypeAudit = [ordered]@{
+    schema = 'sharnou.compiler.native-type-audit/1'
+    source_commit = $sourceCommit.ToLowerInvariant()
+    output_image_sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    memory_manifest_sha256 = (Get-FileHash -LiteralPath ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemory.v1.json'))) -Algorithm SHA256).Hash.ToLowerInvariant()
+    native_signature_manifest_sha256 = (Get-FileHash -LiteralPath ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemorySignatures.v1.json'))) -Algorithm SHA256).Hash.ToLowerInvariant()
+    identities = $nativeTypeIdentitySummary
+    signatures = $nativeSignatureSummary
+    ast_type_uses = @($script:NativeTypeUsageRecords.ToArray())
+}
+[IO.File]::WriteAllText($nativeTypeAuditPath,($nativeTypeAudit | ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
 $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
