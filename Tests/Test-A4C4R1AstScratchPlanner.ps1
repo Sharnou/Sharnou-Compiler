@@ -3,6 +3,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$python=(Get-Command python -ErrorAction Stop).Source
 $compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
 $build=Join-Path $root 'Build\A4C4-R1.2-AstScratchPlanner'
 $utf8=[Text.UTF8Encoding]::new($false)
