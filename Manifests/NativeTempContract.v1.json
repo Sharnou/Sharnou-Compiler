@@ -221,11 +221,7 @@
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": false,
       "reason": "Compile-time constructor; NativeBuffer layout owns descriptors/payload/guards.",
-      "source_names": [
-        "sh_native_buffer_u8_read_only",
-        "sh_native_buffer_u8_write_only",
-        "sh_native_buffer_i32_read_write"
-      ],
+      "source_names": [],
       "source_variants": [
         {
           "source_name": "sh_native_buffer_u8_read_only",
@@ -250,7 +246,12 @@
       "fixed_high_water_slots": 0,
       "a4b_probe_extra_slot": true,
       "reason": "Stages typed native arguments; A4-B mode uses one extra caller-local canary.",
-      "source_names": []
+      "source_names": [
+        "native_GetCurrentProcess",
+        "native_GetProcessId",
+        "native_GetCurrentProcessId",
+        "native_IsProcessorFeaturePresent"
+      ]
     }
   ]
 }

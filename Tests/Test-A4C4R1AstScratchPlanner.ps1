@@ -23,9 +23,10 @@ function Build-R12 { param([string]$Name,[string]$Source)
     if([int]$ledger.schema_version -ne 1){throw "$Name ownership ledger schema mismatch."}
     $verifier=Join-Path $root 'Tools/Verify-A4C4AstScratchSizing.py'
     $python=(Get-Command python -ErrorAction Stop).Source
-    & $python $verifier --source $sourcePath --pe $imagePath --metadata ($imagePath+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json')
+    $verificationReport=Join-Path $build ($Name+'.ast-to-pe-verification.json')
+    & $python $verifier --source $sourcePath --pe $imagePath --metadata ($imagePath+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json') --report $verificationReport
     if($LASTEXITCODE -ne 0){throw "Independent AST-to-PE verification failed for $Name."}
-    return [pscustomobject]@{source=$sourcePath;image=$imagePath;ledger=$ledger}
+    return [pscustomobject]@{source=$sourcePath;image=$imagePath;ledger=$ledger;verification_report=$verificationReport}
 }
 function Get-R12Function { param([object]$Build,[string]$Name)
     $rows=@($Build.ledger.functions|Where-Object{[string]$_.symbol -ceq $Name})
@@ -105,6 +106,12 @@ Assert-R12 ([long]$entry.native_buffer_frame_layout.frame_base_offset -ge ([long
 Assert-R12 ([bool]$entry.scratch_plan.native_buffer_storage_separate -and [bool]$entry.scratch_plan.outgoing_call_frames_separate) 'scratch plan keeps NativeBuffer and outgoing call storage separate' 'true/true' 'true/true'
 Assert-R12 (@($nbSidecar.functions).Count -eq 1) 'NativeBuffer frame sidecar contains the frame-owning function' @($nbSidecar.functions).Count 1
 
+$tamperOutput=Join-Path $build 'verifier-adversarial'
+$pythonTest=Join-Path $root 'Tests/Test-A4C4AstScratchVerifier.py'
+& $python $pythonTest --source $leaf.source --pe $leaf.image --metadata ($leaf.image+'.nc3b3a.json') --scratch-contract (Join-Path $root 'Manifests/NativeScratchContract.v1.json') --temp-contract (Join-Path $root 'Manifests/NativeTempContract.v1.json') --verifier (Join-Path $root 'Tools/Verify-A4C4AstScratchSizing.py') --output-dir $tamperOutput
+if($LASTEXITCODE -ne 0){throw 'Independent verifier metadata/text/xdata adversarial tests failed.'}
+Assert-R12 (Test-Path -LiteralPath (Join-Path $tamperOutput 'ast-to-pe-adversarial-report.json')) 'independent AST-to-PE tamper report emitted' 'present' 'present'
+
 $compilerText=Get-Content -LiteralPath $compiler -Raw -Encoding UTF8
 if($compilerText -match '\$Context\.ScratchPosition\s*\+\s*0x1010'){throw 'Unconditional ScratchPosition + 0x1010 reservation remains.'}
 Assert-R12 $true 'fixed 0x1010 scratch inflation removed' 'removed' 'removed'
@@ -121,6 +128,19 @@ $caught=$null
 try{& $compiler -Source $negativeSource -Output $negativeImage -NativeTempContractPath $badPath 2>&1|Out-Null}catch{$caught=[string]$_.Exception.Message}
 Assert-R12 ($null -ne $caught -and $caught -match 'temporary contract versus accepted R1\.1 builtin set') 'missing intrinsic temp identity fails closed before PE emission' $caught 'identity mismatch'
 if(Test-Path -LiteralPath $negativeImage){throw 'Rejected temp contract unexpectedly produced a PE image.'}
+
+
+# 254 maximum-capacity NativeBuffers deterministically exceed the 1 MiB frame cap.
+$capSource=Join-Path $build 'negative-frame-over-1mib.sharnou'
+$capImage=Join-Path $build 'negative-frame-over-1mib.exe'
+$capLines=[System.Collections.Generic.List[string]]::new()
+for($i=0;$i -lt 254;$i++){$capLines.Add(("let cap_{0} = sh_native_buffer_u8_read_only(4096);" -f $i))}
+[IO.File]::WriteAllLines($capSource,$capLines,$utf8)
+if(Test-Path -LiteralPath $capImage){Remove-Item -LiteralPath $capImage -Force}
+$capFailure=$null
+try{& $compiler -Source $capSource -Output $capImage 2>&1|Out-Null}catch{$capFailure=[string]$_.Exception.Message}
+Assert-R12 ($null -ne $capFailure -and $capFailure -match '1 MiB compiler frame limit') 'over-1MiB frame rejected before PE emission' $capFailure '1 MiB compiler frame limit'
+if(Test-Path -LiteralPath $capImage){throw 'Over-1MiB NativeBuffer fixture unexpectedly emitted a PE.'}
 
 $report=[ordered]@{
  schema='sharnou.a4c4-r1.2-ast-scratch-planner-tests.v1'

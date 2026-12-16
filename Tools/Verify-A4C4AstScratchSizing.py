@@ -101,7 +101,7 @@ class Parser:
         return x
     def add(self):
         x=self.mul()
-        while self.v() in ("+","+"):
+        while self.v() in ("+","-"):
             op=self.pop()[1];x={"k":"Bin","l":x,"r":self.mul(),"op":op}
         return x
     def mul(self):
@@ -110,7 +110,9 @@ class Parser:
             op=self.pop()[1];x={"k":"Bin","l":x,"r":self.unary(),"op":op}
         return x
     def unary(self):
-        if self.v() in ("-","+","!","&"):return {"k":"Unary","x":self.unary(),"op":self.pop()[1]}
+        if self.v() in ("-","+","!","&"):
+            operator=self.pop()[1]
+            return {"k":"Unary","x":self.unary(),"op":operator}
         return self.primary()
     def primary(self):
         k,v=self.pop()
@@ -243,20 +245,24 @@ class PE:
         o=self.off(rva,4);v,prolog,count,fr=struct.unpack_from("<BBBB",self.d,o)
         req(v&7==1 and v>>3==0,"unsupported UNWIND_INFO version/flags");req(prolog>0,"zero prologue")
         w=list(struct.unpack_from("<"+"H"*count,self.d,o+4)) if count else []
-        i=0;push=[];alloc=[];setfp=0;ops=[]
+        i=0;push=[];alloc=[];setfp=0;ops=[];alloc_encoding=None
         while i<count:
+            primary_index=i
             x=w[i];i+=1;off=x&255;op=(x>>8)&15;info=x>>12;payload=[]
             if op==0:push.append(info)
             elif op==1:
                 if info==0:
-                    req(i<count,"truncated UWOP_ALLOC_LARGE");payload=[w[i]];i+=1;size=payload[0]*8
+                    req(i<count,"truncated UWOP_ALLOC_LARGE");payload=[w[i]];payload_indices=[i];i+=1;size=payload[0]*8
                     req(0x88<=size<=0x7fff8,"noncanonical UWOP_ALLOC_LARGE OpInfo0")
                 elif info==1:
-                    req(i+1<count,"truncated UWOP_ALLOC_LARGE");payload=w[i:i+2];i+=2;size=payload[0]|(payload[1]<<16)
+                    req(i+1<count,"truncated UWOP_ALLOC_LARGE");payload=w[i:i+2];payload_indices=[i,i+1];i+=2;size=payload[0]|(payload[1]<<16)
                     req(size>=0x80000 and size%8==0,"noncanonical UWOP_ALLOC_LARGE OpInfo1")
                 else:raise ValueError("reserved UWOP_ALLOC_LARGE OpInfo")
                 alloc.append(size)
-            elif op==2:alloc.append(info*8+8)
+                alloc_encoding={"operation":op,"op_info":info,"primary_slot_index":primary_index,"payload_slot_indices":payload_indices,"size":size}
+            elif op==2:
+                alloc.append(info*8+8)
+                alloc_encoding={"operation":op,"op_info":info,"primary_slot_index":primary_index,"payload_slot_indices":[],"size":info*8+8}
             elif op==3:setfp+=1
             elif op in (4,8):req(i<count,"truncated unwind payload");payload=[w[i]];i+=1
             elif op in (5,9):req(i+1<count,"truncated unwind far payload");payload=w[i:i+2];i+=2
@@ -266,7 +272,11 @@ class PE:
         reg=fr&15;offset=(fr>>4)*16
         req(reg==5 and offset==0xf0,"unwind frame register is not RBP+0xF0")
         req(setfp==1 and push.count(5)==1 and len(alloc)==1,"unwind info lacks exactly one RBP push/frame allocation")
-        return {"prolog":prolog,"pushes":push,"alloc":alloc[0],"ops":ops}
+        if alloc_encoding is None:raise ValueError("UNWIND_INFO allocation encoding was not captured")
+        indices=alloc_encoding["payload_slot_indices"] if alloc_encoding["operation"]==1 else [alloc_encoding["primary_slot_index"]]
+        alloc_encoding["file_offsets"]=[o+4+index*2 for index in indices]
+        return {"prolog":prolog,"pushes":push,"alloc":alloc[0],"ops":ops,
+                "raw_slot_words":w,"unwind_file_offset":o,"allocation_encoding":alloc_encoding}
 def verify_one(pe,pdata,row,plan):
     trva,tvs,traw,trs=pe.sec[".text"];start=int(row["code_start_offset"]);end=int(row["code_end_offset"])
     req(0<=start<end<=max(tvs,trs),plan["symbol"]+" code locator outside .text")
@@ -276,16 +286,27 @@ def verify_one(pe,pdata,row,plan):
     req(computed<=MAX_FRAME and computed>=plan["required"],"frame alignment/cap failure")
     req(u["alloc"]==computed,f"{plan['symbol']} .xdata allocation {u['alloc']:#x} != AST-derived {computed:#x} (required={plan['required']:#x}, extra pushes={n})")
     req((computed+8*n)%16==0 and (8*len(u["pushes"])+computed)%16==8,"Win64 stack alignment invariant failed")
-    off=pe.off(b,u["prolog"]);pro=pe.d[off:off+u["prolog"]];pat=b"\x48\x81\xec"+struct.pack("<I",computed)
-    at=pro.find(pat);req(at>=0,plan["symbol"]+" .text prologue SUB RSP immediate disagrees with .xdata")
-    req(pro.find(pat,at+1)<0,"duplicate SUB RSP frame immediate")
+    off=pe.off(b,u["prolog"]);pro=pe.d[off:off+u["prolog"]]
+    subs=[]
+    for pos in range(len(pro)):
+        if pro[pos:pos+3]==b"\x48\x81\xec" and pos+7<=len(pro):
+            subs.append((struct.unpack_from("<I",pro,pos+3)[0],pos,7,"imm32"))
+        elif pro[pos:pos+3]==b"\x48\x83\xec" and pos+4<=len(pro):
+            immediate=struct.unpack_from("<b",pro,pos+3)[0]
+            req(immediate>0,plan["symbol"]+" has nonpositive short SUB RSP immediate")
+            subs.append((immediate,pos,4,"imm8"))
+    req(len(subs)==1,plan["symbol"]+" prologue must contain exactly one SUB RSP immediate")
+    text_frame,sub_offset,sub_length,sub_encoding=subs[0]
+    req(text_frame==computed,plan["symbol"]+" .text SUB RSP immediate differs from AST-derived frame")
+    req(text_frame==u["alloc"],plan["symbol"]+" .text SUB RSP immediate differs from .xdata unwind allocation")
+    alloc_instruction=pro[sub_offset:sub_offset+sub_length]
     probe=False
     if computed>=0x1000:
         probe=True;cursor=0
-        seq=[b"\x49\x89\xe2",b"\x49\x81\xea"+struct.pack("<I",computed),b"\x48\x89\xe0",b"\x48\x2d\x00\x10\x00\x00",b"\x4c\x39\xd0",b"\x85\x00",b"\x4c\x89\xd0",b"\x85\x00",pat]
+        seq=[b"\x49\x89\xe2",b"\x49\x81\xea"+struct.pack("<I",computed),b"\x48\x89\xe0",b"\x48\x2d\x00\x10\x00\x00",b"\x4c\x39\xd0",b"\x0f\x86",b"\x85\x00",b"\xe9",b"\x4c\x89\xd0",b"\x85\x00",alloc_instruction]
         for fragment in seq:
-            at=pro.find(fragment,cursor);req(at>=0,plan["symbol"]+" missing/ reordered 4 KiB probe fragment "+fragment.hex());cursor=at+len(fragment)
-    return {"symbol":plan["symbol"],"slots":plan["slots"],"temp_high_water":plan["temps"],"scratch_position":plan["scratch_pos"],"scratch_raw":plan["scratch_raw"],"scratch_aligned":plan["scratch_aligned"],"required_local":plan["required"],"frame_size":computed,"pushes":u["pushes"],"probe_4k_verified":probe,"code_range":[start,end]}
+            at=pro.find(fragment,cursor);req(at>=0,plan["symbol"]+" missing/reordered 4 KiB probe fragment "+fragment.hex());cursor=at+len(fragment)
+    return {"symbol":plan["symbol"],"slots":plan["slots"],"temp_high_water":plan["temps"],"scratch_position":plan["scratch_pos"],"scratch_raw":plan["scratch_raw"],"scratch_aligned":plan["scratch_aligned"],"required_local":plan["required"],"frame_size":computed,"text_frame_size":text_frame,"xdata_frame_size":u["alloc"],"sub_encoding":sub_encoding,"sub_file_offset":off+sub_offset+3,"sub_immediate_size":sub_length-3,"unwind_file_offset":u["unwind_file_offset"],"allocation_encoding":u["allocation_encoding"],"pushes":u["pushes"],"probe_4k_verified":probe,"code_range":[start,end]}
 def main():
     ap=argparse.ArgumentParser()
     for x in ("source","pe","metadata","scratch-contract","temp-contract"):ap.add_argument("--"+x,required=True)
