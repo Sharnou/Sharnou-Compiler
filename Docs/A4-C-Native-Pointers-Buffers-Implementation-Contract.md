@@ -65,3 +65,10 @@ Tracking issue: #249. The C4.2 child adds `Tools/SharnouNativeBufferObjectModel.
 The C1 manifest currently contains exactly three buffer descriptor variants: U8/read_only, U8/write_only and I32/read_write. The 16-byte capacity values in those manifest records are descriptor-template examples. Each concrete local instance's capacity is independently taken from the C4.1 planner and validated in the closed 1–4096 byte range. Both template and concrete capacity are retained separately in the object record.
 
 C4.2 is object-model only. It does not add local source declaration syntax, allocate payload/guards in the live compiler frame, emit descriptor/guard instructions, modify unwind metadata, or enable memory access or native borrowing. Actual frame/unwind and guard lifecycle work remains later C4 work.
+
+
+## A4-C.4.3 — live frame integration child
+
+Tracking issue: #251. This child integrates the accepted #248 deterministic layout planner and #249 local object model into Stage0's actual function/main stack-frame reservation. It adds only three closed local constructors (U8/read_only, U8/write_only, I32/read_write), validates compile-time capacities, reserves payload and guard extents through the real frame allocator and emits the 16-byte pointer/capacity descriptor. The ownership ledger carries the extended frame extent into the existing NC.3B.3A/3B/3C path, and a separate verifier inspects descriptor instructions, .pdata/.xdata and final PE bytes.
+
+C4.3 does not initialize or verify guards, nor expose data access, indexing, dereference, pointer arithmetic or native borrowing. The guard lifecycle and caller/probe corruption experiment remain separate downstream C4 work. A4-C.4 #245 remains OPEN / NOT QUALIFIED until the full parent acceptance matrix passes.
