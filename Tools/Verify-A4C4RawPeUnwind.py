@@ -61,11 +61,15 @@ def decode_unwind(data, off, rva, image, section_raw_end):
     need(prolog>0,"zero prologue size")
     frame_reg=frame&15; frame_off=(frame>>4)*16
     need((frame_reg==0 and frame_off==0) or frame_reg in NONVOL,"invalid frame register/offset")
-    slots=[]; cursor=off+4
+    cursor=off+4
     need(cursor+count*2<=section_raw_end and cursor+count*2<=len(data),"truncated UNWIND_CODE array")
-    for i in range(count):
-        co,opinfo=data[cursor+i*2:cursor+i*2+2]
-        slots.append((co,opinfo&15,opinfo>>4,i))
+    # Preserve full little-endian USHORT values. Operand words are opaque
+    # payload slots, not another CodeOffset/UnwindOp/OpInfo tuple.
+    raw_slot_words=[struct.unpack_from("<H",data,cursor+i*2)[0] for i in range(count)]
+    slots=[
+        (word&0xFF,(word>>8)&0x0F,(word>>12)&0x0F,i)
+        for i,word in enumerate(raw_slot_words)
+    ]
     operations=[]; i=0
     while i<count:
         co,op,info,slot=slots[i]
@@ -77,12 +81,16 @@ def decode_unwind(data, off, rva, image, section_raw_end):
         elif op==1:
             if info==0:
                 need(i+1<count,"UWOP_ALLOC_LARGE missing 16-bit operand slot")
-                raw=slots[i+1][0] | (slots[i+1][1]<<8)
+                raw=raw_slot_words[i+1]
                 size=raw*8; used=2
+                need(136<=size<=0x7FFF8,
+                     "UWOP_ALLOC_LARGE OpInfo=0 size is outside its canonical 136..0x7FFF8 range")
             elif info==1:
                 need(i+2<count,"UWOP_ALLOC_LARGE missing 32-bit operand slots")
-                raw=slots[i+1][0] | (slots[i+1][1]<<8) | (slots[i+2][0]<<16) | (slots[i+2][1]<<24)
+                raw=raw_slot_words[i+1] | (raw_slot_words[i+2]<<16)
                 size=raw; used=3
+                need(0x80000<=size<=0xFFFFFFF8 and size%8==0,
+                     "UWOP_ALLOC_LARGE OpInfo=1 size is outside its canonical 0x80000..0xFFFFFFF8 range")
             else: raise DecodeError("UWOP_ALLOC_LARGE has invalid OpInfo")
             need(size>0 and size%8==0,"UWOP_ALLOC_LARGE size is zero or not 8-byte aligned")
             operations.append({"opcode":"UWOP_ALLOC_LARGE","stack_bytes":size,"code_offset":co,"slots":used})

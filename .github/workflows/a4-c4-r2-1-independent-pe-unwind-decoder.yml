@@ -6,6 +6,7 @@ on:
     paths:
       - 'Tools/Verify-A4C4RawPeUnwind.py'
       - 'Tests/Test-A4C4RawPeUnwind.py'
+      - 'Tests/Test-A4C4RawPeAllocLarge.py'
       - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
       - 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou'
       - 'Stage0/SharnouCompiler.ps1'
@@ -40,8 +41,14 @@ jobs:
       - name: Run independent raw PE/.pdata/.xdata decoder and byte mutations
         shell: pwsh
         run: |
-          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tests/Test-A4C4RawPeAllocLarge.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed.' }
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          python Tests/Test-A4C4RawPeAllocLarge.py --out (Join-Path $root 'r2-1-alloc-large-regression.json')
+          if ($LASTEXITCODE -ne 0) { throw 'UWOP_ALLOC_LARGE high-bit/canonical-encoding regression failed.' }
+          $alloc=Get-Content -LiteralPath (Join-Path $root 'r2-1-alloc-large-regression.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($alloc.positive_case_count -ne 7 -or $alloc.negative_case_count -ne 7) { throw 'R2.1 allocation regression coverage is incomplete.' }
+          "R2.1 UWOP_ALLOC_LARGE: 7 positive and 7 malformed/noncanonical cases passed." >> $env:GITHUB_STEP_SUMMARY
           $root='Build/A4C4-NativeBufferGuardLifecycle'
           $images=@(
             (Join-Path $root 'GuardLifecyclePositive.exe'),
@@ -59,6 +66,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $root 'R2-1-Source') | Out-Null
           $sourcePaths=@(
             'Tools/Verify-A4C4RawPeUnwind.py',
+            'Tests/Test-A4C4RawPeAllocLarge.py',
             'Stage0/SharnouCompiler.ps1',
             'Tools/NC3B3AOwnershipVerify.ps1',
             'Tools/NC3B3BUnwindInfoVerify.ps1',
