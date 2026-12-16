@@ -58,6 +58,7 @@ $entryRva=ExportRva $b $ss.ToArray() $export 'c3_entry'
 Assert-C3 ($entryRva-eq [UInt32]([long]$text.Rva+[long]$entry.code_start_offset)) 'Export RVA matches c3_entry linked code start'
 $entryLen=[int]$entry.code_end_offset-[int]$entry.code_start_offset;$entryCode=[byte[]]::new($entryLen);[Array]::Copy($code,[int]$entry.code_start_offset,$entryCode,0,$entryLen)
 Assert-C3 ((ShaBytes $entryCode)-ceq [string]$entry.range_sha256) 'Exported function byte range hash recomputed independently'
+$calleeLen=[int]$calleeRow.code_end_offset-[int]$calleeRow.code_start_offset;$calleeCode=[byte[]]::new($calleeLen);[Array]::Copy($code,[int]$calleeRow.code_start_offset,$calleeCode,0,$calleeLen)
 
 # Independent frame/scope model from source declarations; no compiler lifetime report is consumed.
 $src=[IO.File]::ReadAllText($positive,[Text.Encoding]::UTF8);$lines=[IO.File]::ReadAllLines($positive,[Text.Encoding]::UTF8)
