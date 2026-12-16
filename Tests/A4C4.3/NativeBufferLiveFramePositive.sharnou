@@ -1,0 +1,15 @@
+// A4-C.4.3 positive frame, descriptor and unwind fixture.
+let input_one = sh_native_buffer_u8_read_only(1);
+let output_max = sh_native_buffer_u8_write_only(4096);
+let words = sh_native_buffer_i32_read_write(64);
+let input_quads = sh_native_buffer_u8_read_only(8 * 4);
+
+fn frame_probe() {
+    let scoped_input = sh_native_buffer_u8_read_only(128);
+    if (1) {
+        let nested_words = sh_native_buffer_i32_read_write(16);
+    }
+    return 7;
+}
+
+let probe_result = frame_probe();
