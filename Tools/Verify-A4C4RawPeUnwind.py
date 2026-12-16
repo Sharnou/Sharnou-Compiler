@@ -148,6 +148,9 @@ def self_test(path):
     reject("unsupported_unwind_flags",lambda b:b.__setitem__(u_off,(b[u_off]&7)|0x08))
     reject("unsupported_unwind_version",lambda b:b.__setitem__(u_off,(b[u_off]&0xf8)|2))
     reject("bad_prologue_extent",lambda b:b.__setitem__(u_off+1,0))
+    reject("unsupported_unwind_opcode",lambda b:b.__setitem__(u_off+5,(b[u_off+5]&0xf0)|0x0f))
+    reject("truncated_alloc_large_operand",lambda b:b.__setitem__(u_off+2,2))
+    reject("wrong_unwind_rva",lambda b:struct.pack_into("<I",b,p_off+8,0xffffffff))
     return cases
 
 def main():
