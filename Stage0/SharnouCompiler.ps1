@@ -18,6 +18,10 @@ $ErrorActionPreference = 'Stop'
 $script:Win64AbiModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
 if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { throw 'Required Sharnou Win64 ABI module is missing.' }
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
+$script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeTypeIdentity.psm1'))
+if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
+Import-Module -Name $script:NativeTypeIdentityModulePath -Force -ErrorAction Stop
+$script:NativeTypeRegistry = $null
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
@@ -171,8 +175,11 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [object] $Signature = $null, [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [object] $Signature = $null, [int] $Line = 1, [int] $Column = 1, [object]$TypeDescriptor = $null)
+    if ($null -eq $TypeDescriptor -and $null -ne $script:NativeTypeRegistry -and $script:NativeTypeRegistry.Identities.ContainsKey($Type)) {
+        $TypeDescriptor = Get-SharnouNativeTypeIdentity -Registry $script:NativeTypeRegistry -TypeName $Type
+    }
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; TypeDescriptor = $TypeDescriptor; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -193,7 +200,11 @@ function Declare-Variable {
     $scope = $script:Scopes[$script:Scopes.Count - 1]
     if ($scope.ContainsKey($Name)) { Throw-SourceError -Line $Line -Column $Column -Message ("Variable '{0}' is already declared in this scope." -f $Name) }
     $slot = [int]$script:ActiveContext.SlotCount
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot }
+    $typeDescriptor = $null
+    if ($null -ne $script:NativeTypeRegistry -and $script:NativeTypeRegistry.Identities.ContainsKey($Type)) {
+        $typeDescriptor = Get-SharnouNativeTypeIdentity -Registry $script:NativeTypeRegistry -TypeName $Type
+    }
+    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; TypeDescriptor = $typeDescriptor; Slot = $slot }
     $scope.Add($Name, $symbol)
     $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
     return $symbol
@@ -2021,6 +2032,7 @@ $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
+$script:NativeTypeRegistry = Read-SharnouNativeTypeIdentityRegistry -RepositoryRoot ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 $script:NativeImports = $script:NativeAbiManifest.Imports
 $script:NativeA4BProbeApiNames = @()
 if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
