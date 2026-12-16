@@ -23,7 +23,7 @@ foreach ($path in @($compiler,$verifier,$identityModule,$abiModule,$memoryManife
 
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 Import-Module -Name $identityModule -Force -ErrorAction Stop
-Import-Module -Name $abiModule -Force -ErrorAction Stop
+Import-Module -Name $abiModule -Force -Global -ErrorAction Stop
 
 $script:Positive = [System.Collections.Generic.List[string]]::new()
 $script:Negative = [System.Collections.Generic.List[string]]::new()
