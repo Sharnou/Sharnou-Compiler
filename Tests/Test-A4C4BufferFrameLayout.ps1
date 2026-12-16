@@ -1,3 +1,4 @@
+# A4-C.4.1: corrected boundary fixture; 0xFFFD0 + 0x30 bytes ends at 0x100000.
 [CmdletBinding()]
 param()
 Set-StrictMode -Version Latest
