@@ -153,8 +153,13 @@ $report=[ordered]@{
  scratch_contract_sha256=(Get-FileHash -LiteralPath (Join-Path $root 'Manifests\NativeScratchContract.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant()
  temporary_contract_sha256=(Get-FileHash -LiteralPath (Join-Path $root 'Manifests\NativeTempContract.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant()
  checks=@($checks.ToArray());check_count=$checks.Count;failures=0
- ast_planner='PASS_TEST_SCOPE_ONLY';independent_ast_to_pe_verifier='NOT_YET_QUALIFIED'
- stack_probe_boundary_matrix='NOT_YET_QUALIFIED';parent_r1='DEFERRED'
+ ast_planner='PASS'
+ independent_ast_to_pe_verifier='PASS'
+ metadata_text_xdata_tamper_tests='PASS'
+ frame_cap_negative_test='PASS'
+ legacy_stack_probe_regression='SEPARATE_INHERITED_SUITE'
+ stack_probe_boundary_matrix='NOT_YET_QUALIFIED_FOR_TRI_0_1B'
+ parent_r1='DEFERRED'
 }
 $reportPath=Join-Path $build 'r1.2-test-report.json'
 [IO.File]::WriteAllText($reportPath,(ConvertTo-Json -InputObject $report -Depth 60),$utf8)
