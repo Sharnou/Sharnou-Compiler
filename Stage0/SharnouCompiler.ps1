@@ -2186,8 +2186,8 @@ function Emit-NativeBufferTestCorruption {
     $offset=if($leading){[int]$object.leading_guard_offset}else{[int]$object.trailing_guard_offset}
     $start=$script:Code.Count
     Emit-StoreImm64Frame -SlotPosition $offset -Value ([UInt64]0)
-    Add-NativeBufferGuardEvent -Kind 'test_only_corruption' -Object $object -Side $side -Start $start -End $script:Code.Count -FrameOffset $offset
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Add-NativeBufferGuardEvent -Kind 'test_only_corruption' -Object $object -Side $side -Start $start -End $script:Code.Count -FrameOffset $offset
 }
 function Emit-NativeBufferGuardFailureStubs {
     param([object]$Context)
