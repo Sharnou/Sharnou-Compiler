@@ -2802,8 +2802,8 @@ $nativeTypeIdentitySummary = @($script:NativeTypeRegistry.Identities.Values | So
             [pscustomobject][ordered]@{
                 name = [string]$_.Name
                 access = [string]$_.Access
-                capacity_bytes = $_.CapacityBytes
-                element_count = $_.ElementCount
+                capacity_bytes = if ($_.PSObject.Properties['CapacityBytes']) { $_.CapacityBytes } else { $null }
+                element_count = if ($_.PSObject.Properties['ElementCount']) { $_.ElementCount } else { $null }
                 nullable = $_.Nullable
                 provenance = [string]$_.Provenance
                 owner = [string]$_.Owner
