@@ -22,6 +22,10 @@ $script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScri
 if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
 Import-Module -Name $script:NativeTypeIdentityModulePath -Force -ErrorAction Stop
 $script:NativeTypeRegistry = $null
+$script:NextLexicalScopeId = 1
+$script:ScopeStack = [System.Collections.Generic.List[int]]::new()
+$script:ScopeParents = [System.Collections.Generic.Dictionary[int,int]]::new()
+$script:NextSourceSymbolId = 1
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
@@ -157,7 +161,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>'.Contains([string]$ch)) {
+        if ('+-*/=();{},<>&'.Contains([string]$ch)) {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -202,15 +206,78 @@ function New-Statement {
 }
 function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
-function Push-Scope { $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)) }
-function Pop-Scope { if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }; $script:Scopes.RemoveAt($script:Scopes.Count - 1) }
+function Push-Scope {
+    $scopeId = [int]$script:NextLexicalScopeId
+    $script:NextLexicalScopeId++
+    $parentId = -1
+    if ($script:ScopeStack.Count -gt 0) { $parentId = [int]$script:ScopeStack[$script:ScopeStack.Count - 1] }
+    $script:ScopeParents.Add($scopeId,$parentId)
+    $script:ScopeStack.Add($scopeId)
+    $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal))
+}
+function Pop-Scope {
+    if ($script:Scopes.Count -le 0 -or $script:ScopeStack.Count -ne $script:Scopes.Count) { throw 'Internal lexical scope underflow or identity-stack mismatch.' }
+    $script:Scopes.RemoveAt($script:Scopes.Count - 1)
+    $script:ScopeStack.RemoveAt($script:ScopeStack.Count - 1)
+}
+function Get-CurrentLexicalScopeId {
+    if ($script:ScopeStack.Count -le 0) { throw 'Internal parser error: no active lexical scope identity.' }
+    return [int]$script:ScopeStack[$script:ScopeStack.Count - 1]
+}
+function Test-LexicalScopeDescendantOrSame {
+    param([int]$ScopeId,[int]$AncestorScopeId)
+    $cursor = [int]$ScopeId
+    while ($cursor -ge 0) {
+        if ($cursor -eq $AncestorScopeId) { return $true }
+        if (-not $script:ScopeParents.ContainsKey($cursor)) { return $false }
+        $cursor = [int]$script:ScopeParents[$cursor]
+    }
+    return $false
+}
+function Assert-PointerExpressionUse {
+    param([object]$Expression,[int]$UseScopeId,[string]$UseFunctionId)
+    if ($Expression.Type -notin @('NativePointer<U8>','NativePointer<I32>')) { return }
+    $origin = [string]$Expression.Provenance
+    if ($origin -ceq 'compiler_static_data') { return }
+    if ([string]$Expression.PointeeOwnerFunctionId -cne $UseFunctionId -or [string]$Expression.FrameId -cne $UseFunctionId) {
+        Throw-SourceError -Line $Expression.Line -Column $Expression.Column -Message 'Native pointer provenance belongs to a different function frame and cannot be borrowed here.'
+    }
+    if ($origin -notin @('compiler_local','borrowed_parameter')) {
+        Throw-SourceError -Line $Expression.Line -Column $Expression.Column -Message 'Native pointer has no compiler-verified provenance or lexical borrow lifetime.'
+    }
+    $pointeeScope = [int]$Expression.PointeeOwnerScopeId
+    if (-not (Test-LexicalScopeDescendantOrSame -ScopeId $UseScopeId -AncestorScopeId $pointeeScope)) {
+        Throw-SourceError -Line $Expression.Line -Column $Expression.Column -Message 'Native pointer use would outlive the lexical scope of its pointee.'
+    }
+}
+function Assert-PointerExpressionFitsDestination {
+    param([object]$Expression,[object]$Destination)
+    if ($Expression.Type -notin @('NativePointer<U8>','NativePointer<I32>')) { return }
+    Assert-PointerExpressionUse -Expression $Expression -UseScopeId ([int]$Destination.OwnerScopeId) -UseFunctionId ([string]$Destination.OwnerFunctionId)
+    if ([string]$Expression.Provenance -ceq 'compiler_local' -and [int]$Destination.OwnerScopeId -ne [int]$Expression.PointeeOwnerScopeId -and
+        -not (Test-LexicalScopeDescendantOrSame -ScopeId ([int]$Destination.OwnerScopeId) -AncestorScopeId ([int]$Expression.PointeeOwnerScopeId))) {
+        Throw-SourceError -Line $Expression.Line -Column $Expression.Column -Message 'Pointer assignment would let the pointer outlive the lexical scope of its pointee.'
+    }
+}
+function Set-PointerSymbolOrigin {
+    param([object]$Symbol,[object]$Expression)
+    if ($Expression.Type -notin @('NativePointer<U8>','NativePointer<I32>')) { return }
+    Assert-PointerExpressionFitsDestination -Expression $Expression -Destination $Symbol
+    $Symbol.PointerProvenance = [string]$Expression.Provenance
+    $Symbol.PointeeSymbolId = [int]$Expression.PointeeSymbolId
+    $Symbol.PointeeOwnerScopeId = [int]$Expression.PointeeOwnerScopeId
+    $Symbol.PointeeOwnerFunctionId = [string]$Expression.PointeeOwnerFunctionId
+    $Symbol.PointeeFrameId = [string]$Expression.FrameId
+    $Symbol.PointeeSlot = [int]$Expression.PointeeSlot
+    $Symbol.StaticDataValue = [string]$Expression.StaticDataValue
+}
 function Find-Variable {
     param([string] $Name)
     for ($i = $script:Scopes.Count - 1; $i -ge 0; $i--) { if ($script:Scopes[$i].ContainsKey($Name)) { return $script:Scopes[$i][$Name] } }
     return $null
 }
 function Declare-Variable {
-    param([string] $Name, [string] $Type, [int] $Line, [int] $Column)
+    param([string] $Name, [string] $Type, [int] $Line, [int] $Column, [ValidateSet('local','borrowed_parameter')][string]$Origin = 'local')
     if ($script:Scopes.Count -eq 0) { throw 'Internal parser error: no active lexical scope.' }
     $scope = $script:Scopes[$script:Scopes.Count - 1]
     if ($scope.ContainsKey($Name)) { Throw-SourceError -Line $Line -Column $Column -Message ("Variable '{0}' is already declared in this scope." -f $Name) }
@@ -219,7 +286,22 @@ function Declare-Variable {
     if ($null -ne $script:NativeTypeRegistry -and $script:NativeTypeRegistry.Identities.ContainsKey($Type)) {
         $typeDescriptor = Get-SharnouNativeTypeIdentity -Registry $script:NativeTypeRegistry -TypeName $Type
     }
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; TypeDescriptor = $typeDescriptor; Slot = $slot }
+    $ownerScopeId = Get-CurrentLexicalScopeId
+    $ownerFunctionId = [string]$script:ActiveContext.FunctionId
+    $isPointer = $Type -in @('NativePointer<U8>','NativePointer<I32>')
+    $pointerOrigin = if ($isPointer -and $Origin -ceq 'borrowed_parameter') { 'borrowed_parameter' } else { '' }
+    $symbol = [pscustomobject]@{
+        Name=$Name; Type=$Type; TypeDescriptor=$typeDescriptor; Slot=$slot
+        SymbolId=[int]$script:NextSourceSymbolId
+        OwnerScopeId=$ownerScopeId; OwnerFunctionId=$ownerFunctionId; FrameId=$ownerFunctionId
+        StorageKind='StackLocal'
+        PointerProvenance=$pointerOrigin; PointeeSymbolId=-1
+        PointeeOwnerScopeId=$(if ($pointerOrigin -ceq 'borrowed_parameter') { $ownerScopeId } else { -1 })
+        PointeeOwnerFunctionId=$(if ($pointerOrigin -ceq 'borrowed_parameter') { $ownerFunctionId } else { '' })
+        PointeeFrameId=$(if ($pointerOrigin -ceq 'borrowed_parameter') { $ownerFunctionId } else { '' })
+        PointeeSlot=-1; StaticDataValue=''
+    }
+    $script:NextSourceSymbolId++
     $scope.Add($Name, $symbol)
     $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
     return $symbol
@@ -237,6 +319,15 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
+        if ($name -ceq 'null') {
+            $typeIndex = [ref]$script:TokenIndex
+            $nullType = Read-FunctionParameterTypeFromTokenArray -Tokens $script:Tokens -Index $typeIndex
+            if ($nullType -notin @('NativePointer<U8>','NativePointer<I32>')) {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Typed null requires an explicit NativePointer<U8> or NativePointer<I32> type.'
+            }
+            $script:TokenIndex = [int]$typeIndex.Value
+            return (New-AstNode -Kind 'NullPointer' -Type $nullType -Line $token.Line -Column $token.Column)
+        }
         if (Test-CurrentText '(') {
             $null = Move-NextToken
             $callArguments = [System.Collections.Generic.List[object]]::new()
@@ -267,18 +358,81 @@ function Parse-Primary {
                 $returnType = [string]$target.ReturnType
                 if ($builtinName -eq 'NativeImport') { $callSignature = $target.Signature }
             }
+            for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
+                $argument = $callArguments[$argIndex]
+                if ($argument.Kind -eq 'NullPointer') {
+                    $parameter = $null
+                    if ($isBuiltin -and $builtinName -eq 'NativeImport' -and $null -ne $callSignature -and $argIndex -lt @($callSignature.Parameters).Count) {
+                        $parameter = $callSignature.Parameters[$argIndex]
+                    }
+                    if ($null -eq $parameter -or $null -eq $parameter.PSObject.Properties['Nullable'] -or -not [bool]$parameter.Nullable) {
+                        Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'Typed null is permitted only for a registered native-import parameter explicitly marked nullable.'
+                    }
+                } elseif ($argument.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
+                    Assert-PointerExpressionUse -Expression $argument -UseScopeId (Get-CurrentLexicalScopeId) -UseFunctionId ([string]$script:ActiveContext.FunctionId)
+                }
+            }
             if ($returnType -eq 'Void') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression." }
             return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
-        return (New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column)
+        $node = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column
+        if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
+            $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
+            $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue ([int]$symbol.PointeeSymbolId)
+            $node | Add-Member -NotePropertyName PointeeOwnerScopeId -NotePropertyValue ([int]$symbol.PointeeOwnerScopeId)
+            $node | Add-Member -NotePropertyName PointeeOwnerFunctionId -NotePropertyValue ([string]$symbol.PointeeOwnerFunctionId)
+            $node | Add-Member -NotePropertyName FrameId -NotePropertyValue ([string]$symbol.PointeeFrameId)
+            $node | Add-Member -NotePropertyName PointeeSlot -NotePropertyValue ([int]$symbol.PointeeSlot)
+            $node | Add-Member -NotePropertyName StaticDataValue -NotePropertyValue ([string]$symbol.StaticDataValue)
+        }
+        return $node
     }
     if ($token.Text -ceq '(') { Move-NextToken | Out-Null; $value = Parse-Expression; $null = Expect-Text -Text ')' -Description "')'"; return $value }
     Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected an integer, string, variable, function call, or parenthesized expression; found '{0}'." -f $token.Text)
 }
 function Parse-Unary {
     $token = Get-CurrentToken
+    if ($token.Text -ceq '&') {
+        $operator = Move-NextToken
+        $operand = Get-CurrentToken
+        if ($operand.Kind -eq 'String') {
+            Move-NextToken | Out-Null
+            $node = New-AstNode -Kind 'AddressOf' -Type 'NativePointer<U8>' -Value ([string]$operand.Value) -Line $operator.Line -Column $operator.Column
+            $node | Add-Member -NotePropertyName Provenance -NotePropertyValue 'compiler_static_data'
+            $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue -1
+            $node | Add-Member -NotePropertyName PointeeOwnerScopeId -NotePropertyValue -1
+            $node | Add-Member -NotePropertyName PointeeOwnerFunctionId -NotePropertyValue ''
+            $node | Add-Member -NotePropertyName FrameId -NotePropertyValue ''
+            $node | Add-Member -NotePropertyName PointeeSlot -NotePropertyValue -1
+            $node | Add-Member -NotePropertyName StaticDataValue -NotePropertyValue ([string]$operand.Value)
+            return $node
+        }
+        if ($operand.Kind -ne 'Identifier') {
+            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of requires a compiler-owned local variable or a string literal; computed expressions and arbitrary addresses are prohibited.'
+        }
+        Move-NextToken | Out-Null
+        $symbol = Find-Variable -Name ([string]$operand.Text)
+        if ($null -eq $symbol) {
+            Throw-SourceError -Line $operand.Line -Column $operand.Column -Message ("Address-of references undefined variable '{0}'." -f $operand.Text)
+        }
+        if ($symbol.Type -cne 'Integer') {
+            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Address-of supports only exact I32 local storage; '$($symbol.Type)' is not an addressable I32 object.")
+        }
+        if ([string]$symbol.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId) {
+            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of cannot reference storage owned by another function frame.'
+        }
+        $node = New-AstNode -Kind 'AddressOf' -Type 'NativePointer<I32>' -Name ([string]$symbol.Name) -Slot ([int]$symbol.Slot) -Line $operator.Line -Column $operator.Column
+        $node | Add-Member -NotePropertyName Provenance -NotePropertyValue 'compiler_local'
+        $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue ([int]$symbol.SymbolId)
+        $node | Add-Member -NotePropertyName PointeeOwnerScopeId -NotePropertyValue ([int]$symbol.OwnerScopeId)
+        $node | Add-Member -NotePropertyName PointeeOwnerFunctionId -NotePropertyValue ([string]$symbol.OwnerFunctionId)
+        $node | Add-Member -NotePropertyName FrameId -NotePropertyValue ([string]$symbol.FrameId)
+        $node | Add-Member -NotePropertyName PointeeSlot -NotePropertyValue ([int]$symbol.Slot)
+        $node | Add-Member -NotePropertyName StaticDataValue -NotePropertyValue ''
+        return $node
+    }
     if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
@@ -328,7 +482,7 @@ function Get-ConstantValue {
     param([object] $Node)
     if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
     if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
-    if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
+    if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call' -or $Node.Kind -eq 'AddressOf' -or $Node.Kind -eq 'NullPointer') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
     if ($Node.Kind -eq 'Unary') {
         $child = Get-ConstantValue -Node $Node.Operand
         if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
@@ -477,7 +631,7 @@ function Collect-FunctionHeaders {
         if ($null -ne $fnToken) {
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
             $nameToken = $tokens[$i]; $name = [string]$nameToken.Text; $i++
-            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
+            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '(') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '(' after function name." }; $i++
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
@@ -487,7 +641,7 @@ function Collect-FunctionHeaders {
                     $i = [int]$parameterIndex.Value
                     if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after its declared type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -569,11 +723,17 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'let') {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
-        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
+        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
+            if ($expression.Kind -eq 'NullPointer') {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Typed null cannot initialize local storage; it is accepted only as a direct argument to a registered nullable native-import parameter.'
+            }
+            Set-PointerSymbolOrigin -Symbol $symbol -Expression $expression
+        }
         return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if ($token.Text -ceq 'return') {
@@ -584,17 +744,23 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
     Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after assignment"
     if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
+    if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
+        if ($expression.Kind -eq 'NullPointer') {
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Typed null assignment is permitted only at a registered nullable native-import call site.'
+        }
+        Set-PointerSymbolOrigin -Symbol $symbol -Expression $expression
+    }
     return (New-Statement -Kind 'Assign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
 }
 function Parse-FunctionDeclaration {
-    $oldScopes = $script:Scopes; $oldContext = $script:ActiveContext; $oldFunction = $script:CurrentFunction; $oldBlockDepth = $script:BlockDepth
+    $oldScopes = $script:Scopes; $oldScopeStack = $script:ScopeStack; $oldContext = $script:ActiveContext; $oldFunction = $script:CurrentFunction; $oldBlockDepth = $script:BlockDepth
     if (Test-CurrentText 'export') { Move-NextToken | Out-Null }
     $fnToken = Move-NextToken
     if ($fnToken.Text -cne 'fn') { Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message "Expected 'fn' in function declaration." }
@@ -608,7 +774,7 @@ function Parse-FunctionDeclaration {
         while ($true) {
             $parameterType = Read-CurrentFunctionParameterType
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','handle','NativePointer','NativeBuffer','U8','I32','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','handle','NativePointer','NativeBuffer','U8','I32','print','let','fn','return','import','if','else','while','null') -contains $paramToken.Text) {
                 Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after its declared type.'
             }
             $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
@@ -624,12 +790,12 @@ function Parse-FunctionDeclaration {
         }
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
-    $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
+    $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
     $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $symbol = Declare-Variable -Name $paramSpecs[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column
+        $symbol = Declare-Variable -Name $paramSpecs[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -Origin 'borrowed_parameter'
         if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
     }
     $returnExpression = $null
@@ -647,7 +813,7 @@ function Parse-FunctionDeclaration {
     $null = Expect-Text -Text '}' -Description "'}' after function body"
     if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
-    $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
+    $script:Scopes = $oldScopes; $script:ScopeStack = $oldScopeStack; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
 }
 function Parse-Module {
     param([object] $Module)
@@ -1652,6 +1818,20 @@ function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
+        'NullPointer' { Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0)); return } # xor eax,eax; zero-extends the full RAX pointer value.
+        'AddressOf' {
+            if ([string]$Node.Provenance -ceq 'compiler_local') {
+                if ([string]$Node.FrameId -cne [string]$script:ActiveContext.FunctionId) { throw 'Address-of code generation crossed a function/frame ownership boundary.' }
+                Emit-LeaRaxFrame -SlotPosition ([int](0x80 + ([int]$Node.Slot * 16)))
+                return
+            }
+            if ([string]$Node.Provenance -ceq 'compiler_static_data') {
+                $staticItem = Register-DataConstant -Value ([string]$Node.StaticDataValue)
+                Emit-DataAddress -DataItem $staticItem
+                return
+            }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Address-of expression has unsupported or missing compiler provenance.'
+        }
         'Variable' {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }

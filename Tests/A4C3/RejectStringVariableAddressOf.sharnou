@@ -1,0 +1,5 @@
+fn bad_string(string value) {
+    let pointer = &value;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }

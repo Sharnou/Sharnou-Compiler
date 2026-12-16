@@ -1,0 +1,17 @@
+fn consume_i32(NativePointer<I32> input) {
+    let alias = input;
+    return 11;
+}
+
+export fn c3_entry(string left, string right) {
+    let local_value = 42;
+    let local_pointer = &local_value;
+    let pointer_alias = local_pointer;
+    let text_pointer = &"C3_STATIC_DATA_PROVENANCE_SENTINEL";
+    let result = consume_i32(pointer_alias);
+    {
+        let nested_alias = local_pointer;
+        let nested_result = consume_i32(nested_alias);
+    }
+    return result;
+}

@@ -1,0 +1,5 @@
+fn bad_handle(handle resource) {
+    let pointer = &resource;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }

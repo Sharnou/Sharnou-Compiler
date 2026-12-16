@@ -1,0 +1,5 @@
+fn bad_pointer_address(NativePointer<I32> pointer) {
+    let pointer_to_pointer = &pointer;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }
