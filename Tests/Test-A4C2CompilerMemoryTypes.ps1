@@ -132,6 +132,8 @@ foreach ($mutation in $mutations) {
 
 # Compile a DLL with typed pointers and a HANDLE parameter, then inspect its raw PE code.
 if (Test-Path -LiteralPath $dll) { Remove-Item -LiteralPath $dll -Force }
+if ($positive -isnot [string]) { throw "A4-C.2 positive fixture path variable is not a string; got $($positive.GetType().FullName): $positive" }
+if (-not (Test-Path -LiteralPath $positive -PathType Leaf)) { throw "A4-C.2 positive fixture path is missing or corrupted: $positive" }
 $compileSucceeded = $true
 $compileOutput = @()
 try {
@@ -239,101 +241,6 @@ $report = [ordered]@{
     signature_schema_sha256 = Get-C2Sha256 $schemaPath
     test_sha256 = Get-C2Sha256 $PSCommandPath
     native_type_audit_sha256 = Get-C2Sha256 $nativeAuditPath
-    positive_assertions = $script:PositiveAssertions.Count
-    negative_assertions = $script:NegativeAssertions.Count
-    total_assertions = $script:PositiveAssertions.Count + $script:NegativeAssertions.Count
-    failed_assertions = 0
-    native_memory_signatures = 4
-    emitted_probe_imports = 0
-    execution_status = 'DESCRIPTOR_ONLY'
-    result = 'PASS_TYPE_IDENTITY_AND_SIGNATURE_BINDING'
-    positive_names = @($script:PositiveAssertions.ToArray())
-    negative_names = @($script:NegativeAssertions.ToArray())
-}
-[IO.File]::WriteAllText($evidencePath,($report | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-Write-Host ("A4-C.2 compiler native memory types: {0} positive + {1} negative; PASS." -f $script:PositiveAssertions.Count,$script:NegativeAssertions.Count)
-Write-Host "Evidence: $evidencePath"
-
-$image = [IO.File]::ReadAllBytes($dll)
-$peOffset = [int][BitConverter]::ToUInt32($image,0x3C)
-$sectionCount = [int][BitConverter]::ToUInt16($image,$peOffset+6)
-$optionalSize = [int][BitConverter]::ToUInt16($image,$peOffset+20)
-$sectionTable = $peOffset + 24 + $optionalSize
-$textSection = $null
-for ($i=0; $i -lt $sectionCount; $i++) {
-    $header = $sectionTable + (40*$i)
-    $name = [Text.Encoding]::ASCII.GetString($image,$header,8).Trim([char[]]@(0))
-    if ($name -ceq '.text') {
-        $textSection = [pscustomobject]@{RawOffset=[int][BitConverter]::ToUInt32($image,$header+20);RawSize=[int][BitConverter]::ToUInt32($image,$header+16)}
-        break
-    }
-}
-Assert-C2 ($null -ne $textSection -and $textSection.RawOffset -ge 0 -and ($textSection.RawOffset+$textSection.RawSize) -le $image.Length) 'Independent PE reader maps .text within file bounds'
-$textBytes = [byte[]]$image[$textSection.RawOffset..($textSection.RawOffset+$textSection.RawSize-1)]
-function Contains-C2Bytes {
-    param([byte[]]$Haystack,[byte[]]$Needle)
-    if ($Needle.Length -gt $Haystack.Length) { return $false }
-    for ($offset=0; $offset -le ($Haystack.Length-$Needle.Length); $offset++) {
-        $match = $true
-        for ($j=0; $j -lt $Needle.Length; $j++) { if ($Haystack[$offset+$j] -ne $Needle[$j]) { $match=$false; break } }
-        if ($match) { return $true }
-    }
-    return $false
-}
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x48,0x89,0x8D))) 'Generated code contains 64-bit RCX parameter home'
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x48,0x89,0x95))) 'Generated code contains 64-bit RDX parameter home'
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x4C,0x89,0x85))) 'Generated code contains 64-bit R8 parameter home'
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x48,0x8B,0x85))) 'Generated code contains 64-bit local pointer reload'
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x48,0x89,0xC1))) 'Generated code contains 64-bit pointer forwarding into RCX'
-Assert-C2 (Contains-C2Bytes $textBytes ([byte[]]@(0x48,0x89,0xC2))) 'Generated code contains 64-bit pointer forwarding into RDX'
-
-# No probe module import or pointer runtime was added in this descriptor-only milestone.
-Assert-C2 (([Text.Encoding]::ASCII.GetString($image) -notmatch 'SharnouNativeMemoryProbe\.dll|native_memory_probe_')) 'Descriptor-only signature manifest does not add PE imports or probe aliases'
-
-# Invalid source types must fail before output image creation.
-$negativeCases = @(
-    [pscustomobject]@{File='RejectIntegerToNativePointer.sharnou';Expected='must be NativePointer<U8>'},
-    [pscustomobject]@{File='RejectHandleToNativePointer.sharnou';Expected='must be NativePointer<U8>'},
-    [pscustomobject]@{File='RejectWrongPointee.sharnou';Expected='must be NativePointer<I32>'},
-    [pscustomobject]@{File='RejectNativeBufferByValue.sharnou';Expected='NativeBuffer<T> is a compiler-local descriptor'},
-    [pscustomobject]@{File='RejectHandleToInteger.sharnou';Expected='must be Integer'},
-    [pscustomobject]@{File='RejectPointerPrint.sharnou';Expected='print does not accept native handle or memory-pointer'},
-    [pscustomobject]@{File='RejectPointerAssignment.sharnou';Expected='Assignment changes variable'}
-)
-foreach ($case in $negativeCases) {
-    $sourcePath = Join-Path $PSScriptRoot ('A4C2\' + $case.File)
-    if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Missing negative source fixture: $sourcePath" }
-    $outputPath = Join-Path $build ([IO.Path]::GetFileNameWithoutExtension($case.File) + '.dll')
-    if (Test-Path -LiteralPath $outputPath) { Remove-Item -LiteralPath $outputPath -Force }
-    $succeeded = $true
-    $output = @()
-    try {
-        $output = @(& $compiler -Source $sourcePath -Output $outputPath -OutputKind DynamicLibrary 2>&1)
-        $succeeded = $?
-    } catch {
-        $succeeded = $false
-        $output += [string]$_.Exception.Message
-    }
-    $outputText = $output -join [Environment]::NewLine
-    if ($succeeded) { throw "Invalid A4-C.2 fixture compiled successfully: $($case.File)" }
-    if (Test-Path -LiteralPath $outputPath -PathType Leaf) { throw "Invalid A4-C.2 fixture emitted an output image: $($case.File)" }
-    if ($outputText.IndexOf($case.Expected,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
-        throw "A4-C.2 fixture '$($case.File)' failed for an unexpected diagnostic. Expected '$($case.Expected)'. Actual: $outputText"
-    }
-    $script:NegativeAssertions.Add("source rejects $($case.File)")
-    Write-Host "PASS (source-located diagnostic): $($case.File)"
-}
-
-$sourceHead = (git -C $root rev-parse HEAD).Trim()
-$report = [ordered]@{
-    schema = 'sharnou.a4c2.compiler-memory-types-evidence/1'
-    source_head_sha = $sourceHead
-    powershell_version = [string]$PSVersionTable.PSVersion
-    module_sha256 = Get-C2Sha256 $identityModule
-    memory_manifest_sha256 = Get-C2Sha256 $memoryManifest
-    signature_manifest_sha256 = Get-C2Sha256 $signatureManifest
-    signature_schema_sha256 = Get-C2Sha256 $schemaPath
-    test_sha256 = Get-C2Sha256 $PSCommandPath
     positive_assertions = $script:PositiveAssertions.Count
     negative_assertions = $script:NegativeAssertions.Count
     total_assertions = $script:PositiveAssertions.Count + $script:NegativeAssertions.Count
