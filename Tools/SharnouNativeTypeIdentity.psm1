@@ -74,6 +74,18 @@ function Get-SharnouNativeTypeIdentity {
     return $Registry.Identities[[string]$TypeName]
 }
 
+function Get-SharnouNativeTypeIdentityWin64CallPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][object]$Signature,
+        [Parameter(Mandatory=$true)][int]$ArgumentCount
+    )
+    # The ABI planner is imported by this module when the identity registry is
+    # built. Invoke it in the same module session state to preserve its exports.
+    $planner = Get-Command -Name 'Get-SharnouWin64CallPlan' -ErrorAction Stop
+    return (& $planner -Signature $Signature -ArgumentCount $ArgumentCount)
+}
+
 function Assert-SharnouNativeMemorySignatureArgumentTypes {
     [CmdletBinding()]
     param(
@@ -296,6 +308,7 @@ function Read-SharnouNativeTypeIdentityRegistry {
 Export-ModuleMember -Function @(
     'Assert-SharnouNativeTypeKeys',
     'Get-SharnouNativeTypeIdentity',
+    'Get-SharnouNativeTypeIdentityWin64CallPlan',
     'Read-SharnouNativeTypeIdentityRegistry',
     'Resolve-SharnouNativeMemorySignature',
     'Assert-SharnouNativeMemorySignatureArgumentTypes'
