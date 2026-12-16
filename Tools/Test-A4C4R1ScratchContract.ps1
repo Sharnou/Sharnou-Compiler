@@ -94,7 +94,7 @@ Invoke-ExpectedRejection -Name 'nativeimport-special-dispatch-omitted' -Contract
 # The actual source switch identity set is closed.
 $bad = New-ContractCopy -InputContract $base
 $bad.emitter_case_ids = @($bad.emitter_case_ids | Where-Object {$_ -cne 'WindowProbe'})
-Invoke-ExpectedRejection -Name 'windowprobe-identity-omitted' -Contract $bad -ExpectedMessage 'emitter case inventory does not match'
+Invoke-ExpectedRejection -Name 'windowprobe-identity-omitted' -Contract $bad -ExpectedMessage 'audited Emit-BuiltinCall case inventory does not match'
 
 $report = [ordered]@{
     schema = 'sharnou.a4c4-r1.1-scratch-contract-tests.v1'
