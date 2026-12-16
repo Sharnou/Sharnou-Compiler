@@ -1,0 +1,177 @@
+name: A4-C.4.3-R2.2 raw prologue and unwind correspondence
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-r2-2-raw-prologue-unwind-20261216'
+    paths:
+      - 'Tools/Verify-A4C4RawPrologueUnwind.py'
+      - 'Tools/Verify-A4C4RawPeUnwind.py'
+      - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
+      - 'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1'
+      - 'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1'
+      - '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml'
+      - '.github/workflows/a4-c4-r2-1-independent-pe-unwind-decoder.yml'
+      - '.github/workflows/a4-c4-r2-2-raw-prologue-unwind.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a4-c4-r2-2-prologue-unwind-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Verify exact source and Windows x64
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual"}
+          if($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess){throw 'Windows x64 is required.'}
+          $os=Get-CimInstance Win32_OperatingSystem
+          if($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348){throw 'Windows Server 2022 build 20348 is required.'}
+          "Source SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Python: $(& python --version 2>&1)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Generate exact C4.4 positive and controlled-fault PE images
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4NativeBufferGuardLifecycle.ps1
+          if(-not $?){throw 'C4.4 exact-head image generation or inherited regressions failed.'}
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          foreach($name in @('GuardLifecyclePositive.exe','GuardLeadingCorruption.exe','GuardTrailingCorruption.exe')){
+            if(-not(Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)){throw "Missing exact-head PE image: $name"}
+          }
+      - name: Validate independent verifier syntax
+        shell: pwsh
+        run: |
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py
+          if($LASTEXITCODE -ne 0){throw 'Independent PE/prologue verifier Python syntax validation failed.'}
+      - name: Re-run accepted R2.1 raw PE decoder at the same exact head
+        shell: pwsh
+        run: |
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          $images=@(
+            (Join-Path $root 'GuardLifecyclePositive.exe'),
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          $args=@()
+          foreach($image in $images){$args+=@('--image',$image)}
+          $args+=@('--self-test','--expected-source-sha',$env:EXPECTED_SOURCE_SHA,'--out',(Join-Path $root 'r2-1-independent-unwind-replay.json'))
+          python Tools/Verify-A4C4RawPeUnwind.py @args
+          if($LASTEXITCODE -ne 0){throw 'Accepted R2.1 predecessor regression failed at the R2.2 exact head.'}
+      - name: Decode raw prologues and match every .pdata/.xdata operation
+        shell: pwsh
+        run: |
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          $positive=Join-Path $root 'GuardLifecyclePositive.exe'
+          $args=@(
+            '--image',$positive,
+            '--image',(Join-Path $root 'GuardLeadingCorruption.exe'),
+            '--image',(Join-Path $root 'GuardTrailingCorruption.exe'),
+            '--self-test',
+            '--expected-source-sha',$env:EXPECTED_SOURCE_SHA,
+            '--unwind-sidecar',($positive+'.unwindinfo.json'),
+            '--linkmap',($positive+'.unwind-linkmap.json'),
+            '--out',(Join-Path $root 'r2-2-independent-prologue-unwind-replay.json')
+          )
+          python Tools/Verify-A4C4RawPrologueUnwind.py @args
+          if($LASTEXITCODE -ne 0){throw 'Raw .text prologue / .pdata / .xdata correspondence or adversarial replay failed.'}
+          $report=Get-Content -LiteralPath (Join-Path $root 'r2-2-independent-prologue-unwind-replay.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if($report.images.Count -ne 3 -or -not [bool]$report.images[0].all_operations_match){throw 'R2.2 evidence report is incomplete or contains a mismatch.'}
+          if(-not [bool]$report.sidecar_co_mutation.raw_report_unchanged){throw 'Co-mutated sidecars influenced the raw-PE-derived result.'}
+          "R2.2 exact-head verifier accepted $($report.images.Count) PE images and rejected $($report.raw_mutation_count) raw-byte mutations." >> $env:GITHUB_STEP_SUMMARY
+      - name: Package complete source closure, original PEs, sidecars and raw replay
+        if: always()
+        shell: pwsh
+        run: |
+          $root='Build/A4C4-NativeBufferGuardLifecycle'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $sourcePaths=@(
+            'Tools/Verify-A4C4RawPrologueUnwind.py',
+            'Tools/Verify-A4C4RawPeUnwind.py',
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/NC3B3AOwnershipVerify.ps1',
+            'Tools/NC3B3BUnwindInfoVerify.ps1',
+            'Stage0/NC3B3BUnwindEncoder.ps1',
+            'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json',
+            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Manifests/Win64NativeMemory.v1.json',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml',
+            '.github/workflows/a4-c4-r2-1-independent-pe-unwind-decoder.yml',
+            '.github/workflows/a4-c4-r2-2-raw-prologue-unwind.yml',
+            'Docs/A4-C.4.4-NativeBufferGuardLifecycle.md',
+            'Docs/A4-C.4.3-Live-NativeBuffer-Frame-Integration.md'
+          )
+          $sourceRoot=Join-Path $root 'R2-2-Source/SourceInputs'
+          $records=foreach($path in $sourcePaths){
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "R2.2 source input missing: $path"}
+            $destination=Join-Path $sourceRoot $path
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+            Copy-Item -LiteralPath $path -Destination $destination -Force
+            [pscustomobject][ordered]@{
+              path=$path.Replace('\','/')
+              size_bytes=(Get-Item -LiteralPath $path).Length
+              sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+          }
+          $manifest=[pscustomobject][ordered]@{
+            schema='sharnou.r2-2-source-manifest.v1'
+            source_commit=$env:EXPECTED_SOURCE_SHA
+            files=@($records)
+          }
+          $manifestPath=Join-Path $root 'R2-2-Source/source-manifest.json'
+          [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+          $reportPath=Join-Path $root 'r2-2-independent-prologue-unwind-replay.json'
+          $reportSha=if(Test-Path -LiteralPath $reportPath){(Get-FileHash -LiteralPath $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
+          $verifierSha=(Get-FileHash -LiteralPath 'Tools/Verify-A4C4RawPrologueUnwind.py' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $identity=[pscustomobject][ordered]@{
+            source_commit=$env:EXPECTED_SOURCE_SHA
+            source_file_count=@($records).Count
+            verifier_sha256=$verifierSha
+            report_sha256=$reportSha
+            source_manifest_sha256=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          }
+          [IO.File]::WriteAllText((Join-Path $root 'R2-2-Source/source-identity.json'),($identity|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a4c4-r2-2-prologue-unwind-${{ github.sha }}
+          path: Build/A4C4-NativeBufferGuardLifecycle/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
