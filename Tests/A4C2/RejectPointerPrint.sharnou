@@ -1,0 +1,4 @@
+export fn reject_pointer_print(NativePointer<U8> bytes) {
+    print(bytes);
+    return 0;
+}
