@@ -279,12 +279,20 @@
     },
     {
       "builtin": "WindowProbe",
-      "dispatch": "Emit-BuiltinCall",
+      "dispatch": "Emit-BuiltinCall -> Emit-WindowPumpCore",
       "source_line": 1432,
-      "scratch_byte_extent": 0,
-      "aligned_extent_bytes": 0,
-      "regions": [],
-      "reason": "Creates and destroys a window using temporary slots and constant data; does not form a ScratchPosition address."
+      "scratch_byte_extent": 48,
+      "aligned_extent_bytes": 48,
+      "regions": [
+        {
+          "name": "win32_msg",
+          "start_offset_bytes": 0,
+          "end_offset_exclusive_bytes": 48,
+          "operation": "WindowProbe calls Emit-WindowPumpCore; the helper passes ScratchPosition as the x64 MSG pointer to PeekMessageA, TranslateMessage and DispatchMessageA.",
+          "alignment_bytes": 8
+        }
+      ],
+      "reason": "Transitive scratch use: the WindowProbe emitter creates/updates the hidden window and then calls Emit-WindowPumpCore, whose MSG storage occupies ScratchPosition+[0,48). A zero-scratch classification could allow frame overlap with the helper's MSG writes."
     },
     {
       "builtin": "WindowPump",
