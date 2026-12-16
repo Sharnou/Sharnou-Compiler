@@ -247,6 +247,166 @@
         "range_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "slot_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "temp_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "temp_high_water_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "scratch_position": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 1048576
+        },
+        "scratch_demand_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "scratch_aligned_demand_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "scratch_plan": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "contract_version",
+            "function_id",
+            "slot_count",
+            "temp_high_water_slots",
+            "temporary_storage_bytes",
+            "scratch_position",
+            "scratch_byte_demand",
+            "scratch_aligned_demand_bytes",
+            "scratch_end_offset",
+            "frame_limit_bytes",
+            "native_buffer_storage_separate",
+            "outgoing_call_frames_separate",
+            "scratch_contract_sha256",
+            "temporary_contract_sha256",
+            "ast_call_site_count",
+            "ast_call_sites",
+            "plan_sha256"
+          ],
+          "properties": {
+            "schema": {
+              "const": "sharnou.compiler.ast-scratch-plan.v1"
+            },
+            "contract_version": {
+              "const": 1
+            },
+            "function_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "slot_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "temp_high_water_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1024
+            },
+            "temporary_storage_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "scratch_position": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 1048576
+            },
+            "scratch_byte_demand": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1048576
+            },
+            "scratch_aligned_demand_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1048576
+            },
+            "scratch_end_offset": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 1048576
+            },
+            "frame_limit_bytes": {
+              "const": 1048576
+            },
+            "native_buffer_storage_separate": {
+              "const": true
+            },
+            "outgoing_call_frames_separate": {
+              "const": true
+            },
+            "scratch_contract_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "temporary_contract_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "ast_call_site_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ast_call_sites": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "native_buffer_frame_layout": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "native_buffer_local_objects": {
+          "type": "array"
+        },
+        "native_buffer_guard_profile": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "native_buffer_guard_events": {
+          "type": "array"
+        },
+        "native_buffer_guard_failure_labels": {
+          "type": "array"
+        },
+        "native_buffer_guard_test_intrinsics_enabled": {
+          "type": "boolean"
         }
       }
     },
