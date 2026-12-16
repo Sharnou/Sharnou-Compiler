@@ -785,13 +785,18 @@ function Parse-Statement {
             if (($capacity % [int]$expression.ElementWidthBytes) -ne 0) {
                 Throw-SourceError -Line $expression.Line -Column $expression.Column -Message "NativeBuffer capacity must be divisible by its $($expression.ElementWidthBytes)-byte element width."
             }
+            # C4.1 accepts only the canonical eight request fields. Width,
+            # alignment and element count are recomputed by the planner, not
+            # supplied by the parser as caller-controlled metadata.
             $nativeBufferRequest = [pscustomobject][ordered]@{
-                element_type=[string]$expression.ElementType
-                access=[string]$expression.Access
-                capacity_bytes=[int]$capacity
-                element_width_bytes=[int]$expression.ElementWidthBytes
-                element_alignment=[int]$expression.ElementAlignment
-                element_count=[int]($capacity / [int]$expression.ElementWidthBytes)
+                symbol_id = 0
+                name = ''
+                element_type = [string]$expression.ElementType
+                capacity_bytes = [int]$capacity
+                descriptor_offset = 0
+                owner_scope_id = 0
+                owner_function_id = ''
+                access = [string]$expression.Access
             }
         }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
