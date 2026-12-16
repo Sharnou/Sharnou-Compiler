@@ -547,11 +547,18 @@ def validate_metadata_record(row: dict, args) -> dict:
                         if item.get("builtin_identity") == "MemoryFill"]
         need(len(memory_fills) == 1, "expected one MemoryFill AST call site")
         fill = memory_fills[0]
-        need(fill.get("scratch_sizing_mode") == "constant_length" and
-             int(fill.get("scratch_length_constant", -1)) == 1 and
-             int(fill.get("scratch_byte_extent", -1)) == 1 and
-             int(fill.get("scratch_aligned_extent_bytes", -1)) == 0x10,
-             "MemoryFill AST call site does not prove one-byte constant specialization")
+        fill_evidence = {
+            "mode": fill.get("scratch_sizing_mode"),
+            "length": fill.get("scratch_length_constant"),
+            "raw": fill.get("scratch_byte_extent"),
+            "aligned": fill.get("scratch_aligned_extent_bytes"),
+        }
+        need(fill_evidence["mode"] == "constant_length" and
+             int(fill_evidence["length"] if fill_evidence["length"] is not None else -1) == 1 and
+             int(fill_evidence["raw"] if fill_evidence["raw"] is not None else -1) == 1 and
+             int(fill_evidence["aligned"] if fill_evidence["aligned"] is not None else -1) == 0x10,
+             "MemoryFill AST call site does not prove one-byte constant specialization: " +
+             json.dumps(fill_evidence, sort_keys=True))
     else:
         need(row.get("native_buffer_frame_layout") is None and
              len(row.get("native_buffer_local_objects", [])) == 0 and
