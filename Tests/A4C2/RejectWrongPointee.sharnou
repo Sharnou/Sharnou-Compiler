@@ -1,0 +1,7 @@
+fn accept_i32(NativePointer<I32> values) {
+    return 0;
+}
+
+export fn reject_wrong_pointee(NativePointer<U8> bytes) {
+    return accept_i32(bytes);
+}
