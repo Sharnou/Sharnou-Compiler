@@ -142,7 +142,8 @@ jobs:
             'Tests/A4/A4BProbeCalls.sharnou',
             'Tests/A4C3/PositivePointerConstruction.sharnou',
             'Examples/NC3B/RbxAbiProbe.sharnou',
-            'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json'
+            'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json',
+            'Schemas/NC3B/Function-Code-Ownership-Ledger-v1.schema.json'
           )
           $sourceRows=@()
           foreach($relative in $files){
@@ -206,6 +207,19 @@ jobs:
             Tests/A4C3/**
             Examples/NC3B/**
             Schemas/NC3B/**
+            Stage0/NC3B3BUnwindEncoder.ps1
+            Stage0/NC3B3CPeExceptionIntegrate.ps1
+            Stage0/A4BWin64CallBoundaryProbe.ps1
+            Manifests/Win64NativeMemory.v1.json
+            Manifests/Win64NativeMemorySignatures.v1.json
+            Manifests/Win64NativeImports.v1.json
+            Tools/SharnouNativeBufferLayout.psm1
+            Tools/SharnouNativeTypeIdentity.psm1
+            Tools/SharnouWin64Abi.psm1
+            Tools/SharnouPEVerify.ps1
+            Tools/NC3B3AOwnershipVerify.ps1
+            Tools/NC3B3BUnwindInfoVerify.ps1
+            Schemas/NC3B/Function-Code-Ownership-Ledger-v1.schema.json
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30

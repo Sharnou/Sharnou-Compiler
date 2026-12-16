@@ -524,7 +524,7 @@ def main():
       "independent_ast_to_text_xdata_match":True,"ledger_used_only_for_code_range_mapping":True}
     payload=json.dumps(report,sort_keys=True,separators=(",",":"))
     if a.report:
-        Path(a.report).write_text(json.dumps(report,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+        Path(a.report).write_text(json.dumps(report,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(payload)
     print(f"PASS_A4_C4_AST_TO_PE functions={len(results)} large_probe_frames={sum(x['probe_4k_verified'] for x in results)}")
 if __name__=="__main__":
