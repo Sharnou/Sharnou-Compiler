@@ -65,7 +65,7 @@ Assert-C43 ($sidecar.source_commit -ceq $sourceSha.ToLowerInvariant()) 'sidecar 
 Assert-C43 (@($sidecar.functions).Count -eq 2) 'main and ordinary function both own NativeBuffer frame records'
 $objectCount = (@($sidecar.functions | ForEach-Object { @($_.local_objects).Count } | Measure-Object -Sum).Sum)
 Assert-C43 ($objectCount -eq 6) 'six local NativeBuffer objects have compiler-owned object records'
-Assert-C43 (@($sidecar.functions | Where-Object { [int]$_.required_local_bytes -gt ([int]$_.scratch_position+0x1010) }).Count -eq 2) 'actual frame reservations extend beyond the base compiler scratch frame'
+Assert-C43 (@($sidecar.functions | Where-Object { [int]$_.required_local_bytes -gt ([int]$_.scratch_position+[int]$_.scratch_aligned_demand_bytes) }).Count -eq 2) 'NativeBuffer payload and guard regions extend beyond the AST-derived scratch extent'
 $runtimeOutput = @(& $exe 2>&1)
 $script:RawLog.Add('POSITIVE RUNTIME OUTPUT:')
 foreach ($line in $runtimeOutput) { $script:RawLog.Add([string]$line) }

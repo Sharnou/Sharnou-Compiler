@@ -164,10 +164,16 @@ for($i=0;$i -lt 2;$i++){
 if([int]$profile.leading_failure_exit_code -ne 196 -or [int]$profile.trailing_failure_exit_code -ne 197 -or [string]$profile.failure_api -cne 'KERNEL32!ExitProcess' -or -not [bool]$profile.payload_zero_initialized -or [bool]$profile.payload_user_access_enabled){Stop-Guard 'Guard failure behavior, payload zero-initialization or user-access boundary changed'}
 if([bool]$guard.test_hook_enabled -ne [bool]$buffer.guard_test_intrinsics_enabled){Stop-Guard 'Test-hook state disagrees between sidecars'}
 
+$guardSourceMap=@{}
 foreach($sourceRecord in $guard.source_hashes){
-    $path=Join-Path $RepositoryRoot ([string]$sourceRecord.path)
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){Stop-Guard "Guard source input missing: $($sourceRecord.path)"}
-    if((Hash-File $path) -cne [string]$sourceRecord.sha256){Stop-Guard "Guard source-input hash mismatch: $($sourceRecord.path)"}
+    $relative=[string]$sourceRecord.path;$path=Join-Path $RepositoryRoot $relative
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){Stop-Guard "Guard source input missing: $relative"}
+    if((Hash-File $path) -cne [string]$sourceRecord.sha256){Stop-Guard "Guard source-input hash mismatch: $relative"}
+    if($guardSourceMap.ContainsKey($relative)){Stop-Guard "Duplicate guard source provenance path: $relative"}
+    $guardSourceMap[$relative]=[string]$sourceRecord.sha256
+}
+foreach($required in @('Manifests/NativeScratchContract.v1.json','Manifests/NativeTempContract.v1.json')){
+    if(-not $guardSourceMap.ContainsKey($required)){Stop-Guard "Guard sidecar omits scratch contract provenance: $required"}
 }
 
 if($image.Length -lt 0x200 -or $image[0] -ne 0x4D -or $image[1] -ne 0x5A){Stop-Guard 'Output is not a PE image'}

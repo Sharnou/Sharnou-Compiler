@@ -73,10 +73,16 @@ if((Hash-File $LedgerPath) -cne [string]$unwind.source_ledger_sha256){Stop-C43 '
 if((Hash-File $UnwindBinaryPath) -cne [string]$unwind.binary_sha256){Stop-C43 'Raw UNWIND_INFO binary hash differs from encoder manifest'}
 if((Hash-File $LinkMapPath) -cne [string]$sidecar.unwind_linkmap_sha256){Stop-C43 'Final unwind link-map SHA-256 differs from NativeBuffer sidecar'}
 if((Hash-File $ImagePath) -cne [string]$link.pe_sha256){Stop-C43 'Final PE SHA-256 differs from the unwind link map'}
+$sourceHashMap=@{}
 foreach($sourceRecord in $sidecar.source_hashes){
-    $path=Join-Path $RepositoryRoot ([string]$sourceRecord.path)
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){Stop-C43 "Source input no longer exists: $($sourceRecord.path)"}
-    if((Hash-File $path) -cne [string]$sourceRecord.sha256){Stop-C43 "Source-input SHA-256 mismatch: $($sourceRecord.path)"}
+    $sourceRelative=[string]$sourceRecord.path;$path=Join-Path $RepositoryRoot $sourceRelative
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){Stop-C43 "Source input no longer exists: $sourceRelative"}
+    if((Hash-File $path) -cne [string]$sourceRecord.sha256){Stop-C43 "Source-input SHA-256 mismatch: $sourceRelative"}
+    if($sourceHashMap.ContainsKey($sourceRelative)){Stop-C43 "Duplicate source provenance path: $sourceRelative"}
+    $sourceHashMap[$sourceRelative]=[string]$sourceRecord.sha256
+}
+foreach($requiredContract in @('Manifests/NativeScratchContract.v1.json','Manifests/NativeTempContract.v1.json')){
+    if(-not $sourceHashMap.ContainsKey($requiredContract)){Stop-C43 "NativeBuffer sidecar omits scratch-planning contract provenance: $requiredContract"}
 }
 if($image.Length -lt 0x200 -or $image[0] -ne 0x4D -or $image[1] -ne 0x5A){Stop-C43 'Image is not a PE image'}
 $pe=[int](U32 $image 0x3C)
@@ -155,6 +161,7 @@ foreach($sideFunction in $sidecar.functions){
     if($rem -ne 0){$expectedBufferBase+=16-$rem}
     if([string]$layout.function_id -cne $id -or [long]$layout.frame_base_offset -ne $expectedBufferBase){Stop-C43 "Planner base is not derived from the AST-planned scratch end for $id"}
     if([int]$fn.slot_count -ne [int]$sideFunction.slot_count -or [int]$fn.temp_slots -ne [int]$sideFunction.temp_slots -or [int]$fn.temp_high_water_slots -ne [int]$sideFunction.temp_high_water_slots -or [int]$fn.scratch_position -ne [int]$sideFunction.scratch_position -or [int]$fn.scratch_demand_bytes -ne [int]$sideFunction.scratch_demand_bytes -or [int]$fn.scratch_aligned_demand_bytes -ne [int]$sideFunction.scratch_aligned_demand_bytes){Stop-C43 "AST temp/scratch ownership differs for $id"}
+    if([string]$sideFunction.scratch_plan.scratch_contract_sha256 -cne [string]$sourceHashMap['Manifests/NativeScratchContract.v1.json'] -or [string]$sideFunction.scratch_plan.temporary_contract_sha256 -cne [string]$sourceHashMap['Manifests/NativeTempContract.v1.json']){Stop-C43 "Scratch planner contract digest mismatch for $id"}
     $base=[long]$layout.frame_base_offset;$cursor=$base
     $requests=@($layout.requested_buffers);$allocations=@($layout.allocations)
     if($requests.Count -ne $allocations.Count -or $requests.Count -ne @($sideFunction.local_objects).Count){Stop-C43 "Planner requests, allocations and objects disagree for $id"}

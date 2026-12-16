@@ -3571,6 +3571,8 @@ $nativeBufferGuardRepoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')
 $nativeBufferGuardSourcePaths=@(
     [IO.Path]::GetFullPath($MyInvocation.MyCommand.Path),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferGuardProfile.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\NativeScratchContract.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\NativeTempContract.v1.json')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\Verify-A4C4NativeBufferGuardLifecycle.ps1'))
 )
 $nativeBufferGuardSourceHashes=@($nativeBufferGuardSourcePaths|ForEach-Object{
@@ -3620,6 +3622,8 @@ $nativeBufferSourcePaths = @(
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferLocalObject.v1.schema.json')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemory.v1.json')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\NativeBufferGuardProfile.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\NativeScratchContract.v1.json')),
+    [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\NativeTempContract.v1.json')),
     [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\Verify-A4C4NativeBufferGuardLifecycle.ps1'))
 )
 $nativeBufferSourceHashes = @($nativeBufferSourcePaths | ForEach-Object {
