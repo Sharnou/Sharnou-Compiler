@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$RepositoryRoot,
     [Parameter(Mandatory=$true)][string]$ExpectedHeadSha,
-    [Parameter(Mandatory=$true)][string]$OutputPath
+    [Parameter(Mandatory=$true)][string]$OutputPath,
+    [string]$ManifestPath=''
 )
 
 Set-StrictMode -Version Latest
@@ -42,6 +43,7 @@ $manifestRelative='Manifests/NativeScratchContract.v1.json'
 $schemaRelative='Schemas/Native/NativeScratchContract.v1.schema.json'
 $sourcePath=Join-Path $root $sourceRelative
 $manifestPath=Join-Path $root $manifestRelative
+if(-not [string]::IsNullOrWhiteSpace($ManifestPath)){$manifestPath=[IO.Path]::GetFullPath($ManifestPath)}
 $schemaPath=Join-Path $root $schemaRelative
 foreach($path in @($sourcePath,$manifestPath,$schemaPath)){
     if(-not (Test-Path -LiteralPath $path -PathType Leaf)){throw "Required scratch-contract input is missing: $path"}
@@ -88,6 +90,59 @@ $switches=@($ast.FindAll({
     $node.Condition.Extent.Text.Trim() -ceq '$Node.Builtin'
 },$true))
 if($switches.Count -ne 1){throw "Expected exactly one Emit-BuiltinCall switch on Node.Builtin; found $($switches.Count)."}
+
+function Get-AstCommandNames {
+    param([System.Management.Automation.Language.Ast]$InputAst)
+    $nodes=@($InputAst.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.CommandAst]
+    },$true))
+    return @($nodes | ForEach-Object {$_.GetCommandName()} | Where-Object {-not [string]::IsNullOrWhiteSpace($_)})
+}
+function Get-EmitterCaseClause {
+    param([string]$Name,[object[]]$Clauses)
+    foreach($clause in $Clauses){
+        $caseText=[string]$clause.Item1.Extent.Text
+        $caseName=$caseText.Trim().Trim("'").Trim('"')
+        if($caseName -ceq $Name){return $clause}
+    }
+    return $null
+}
+
+# Resolve transitive emitter paths from the parsed PowerShell AST. WindowProbe
+# does not reference ScratchPosition directly in its case body; it calls the
+# shared helper which does. This call edge is part of the scratch contract.
+$windowProbeClause=Get-EmitterCaseClause -Name 'WindowProbe' -Clauses $switches[0].Clauses
+$windowPumpClause=Get-EmitterCaseClause -Name 'WindowPump' -Clauses $switches[0].Clauses
+if($null -eq $windowProbeClause -or $null -eq $windowPumpClause){throw 'WindowProbe/WindowPump AST clauses are missing.'}
+$windowProbeCommands=Get-AstCommandNames -InputAst $windowProbeClause.Item2
+$windowPumpCommands=Get-AstCommandNames -InputAst $windowPumpClause.Item2
+if('Emit-WindowPumpCore' -notin $windowProbeCommands){throw 'WindowProbe no longer reaches Emit-WindowPumpCore; its scratch contract must be re-audited.'}
+if('Emit-WindowPumpCore' -notin $windowPumpCommands){throw 'WindowPump no longer reaches Emit-WindowPumpCore; its scratch contract must be re-audited.'}
+
+$functionNodes=@($ast.FindAll({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+},$true))
+$windowPumpFunctions=@($functionNodes | Where-Object {$_.Name -ceq 'Emit-WindowPumpCore'})
+$d3dFunctions=@($functionNodes | Where-Object {$_.Name -ceq 'Emit-D3D11RenderDemo'})
+$threadFunctions=@($functionNodes | Where-Object {$_.Name -ceq 'Emit-ThreadSyncCore'})
+if($windowPumpFunctions.Count -ne 1){throw "Expected exactly one Emit-WindowPumpCore implementation; found $($windowPumpFunctions.Count)."}
+if($d3dFunctions.Count -ne 1){throw "Expected exactly one Emit-D3D11RenderDemo implementation; found $($d3dFunctions.Count)."}
+if($threadFunctions.Count -ne 1){throw "Expected exactly one Emit-ThreadSyncCore implementation; found $($threadFunctions.Count)."}
+$windowPumpScratchRefs=@($windowPumpFunctions[0].Body.FindAll({
+    param($node)
+    $node -is [System.Management.Automation.Language.MemberExpressionAst] -and
+    $node.Member.Extent.Text.Trim() -ceq 'ScratchPosition'
+},$true))
+if($windowPumpScratchRefs.Count -lt 1){throw 'Emit-WindowPumpCore no longer derives its MSG address from ScratchPosition.'}
+$d3dBody=$d3dFunctions[0].Body.Extent.Text
+$d3dCommands=Get-AstCommandNames -InputAst $d3dFunctions[0].Body
+if($d3dBody -notmatch '\$messageSlot\s*=\s*\$scratch\s*\+\s*0x110'){throw 'D3D11 message slot no longer begins at scratch offset 0x110; re-audit its region map.'}
+if('Emit-D3D11MessagePump' -notin $d3dCommands){throw 'D3D11RenderDemo no longer reaches Emit-D3D11MessagePump; re-audit the D3D11 scratch map.'}
+$threadBody=$threadFunctions[0].Body.Extent.Text
+if($threadBody -notmatch 'Emit-LeaRaxFrame\s+-SlotPosition\s+\$script:ActiveContext\.ScratchPosition'){throw 'ThreadSyncCore scratch address-taking changed; its zero-data-access classification must be re-audited.'}
+if($threadBody -notmatch 'WaitForSingleObject'){throw 'ThreadSyncCore no longer joins the worker before its owning frame exits.'}
 $actualEmitterCases=@()
 foreach($clause in $switches[0].Clauses){
     $caseText=[string]$clause.Item1.Extent.Text
@@ -97,6 +152,17 @@ foreach($clause in $switches[0].Clauses){
 }
 if($actualEmitterCases.Count -ne (@($actualEmitterCases | Sort-Object -Unique -CaseSensitive)).Count){throw 'Duplicate Emit-BuiltinCall case identity detected.'}
 Assert-ExactSet -Actual $actualEmitterCases -Expected @($contract.emitter_case_ids) -Message 'The audited Emit-BuiltinCall case inventory does not match the source AST.'
+
+$windowProbeRecord=@($contract.emitter_cases | Where-Object {$_.builtin -ceq 'WindowProbe'})
+$windowPumpRecord=@($contract.emitter_cases | Where-Object {$_.builtin -ceq 'WindowPump'})
+if($windowProbeRecord.Count -ne 1 -or $windowPumpRecord.Count -ne 1){throw 'WindowProbe and WindowPump must each have exactly one scratch contract record.'}
+foreach($record in @($windowProbeRecord[0],$windowPumpRecord[0])){
+    if([long]$record.scratch_byte_extent -ne 48 -or [long]$record.aligned_extent_bytes -ne 48){throw "$($record.builtin) must reserve the shared 48-byte x64 MSG scratch object."}
+    if(@($record.regions).Count -ne 1){throw "$($record.builtin) must have exactly one MSG scratch region."}
+    $msgRegion=@($record.regions)[0]
+    if([string]$msgRegion.name -cne 'win32_msg' -or [long]$msgRegion.start_offset_bytes -ne 0 -or [long]$msgRegion.end_offset_exclusive_bytes -ne 48 -or [long]$msgRegion.alignment_bytes -ne 8){throw "$($record.builtin) MSG scratch interval must be [0,48), aligned to 8 bytes."}
+}
+if([string]$windowProbeRecord[0].dispatch -cne 'Emit-BuiltinCall -> Emit-WindowPumpCore'){throw 'WindowProbe transitive dispatch is not bound to Emit-WindowPumpCore.'}
 if(@($contract.emitter_cases).Count -ne $actualEmitterCases.Count){throw 'Every emitter case must have exactly one scratch contract record.'}
 
 # Parse the literal registry construction block, including optional compiler-test
@@ -182,6 +248,9 @@ $report=[ordered]@{
     recomputed_maximum_intrinsic_scratch_bytes=$computedMaximum
     recomputed_maximum_aligned_reservation_bytes=$computedAlignedMaximum
     thread_sync_worker_noop_verified=$true
+    window_probe_transitive_scratch_verified=$true
+    window_pump_shared_helper_scratch_reference_count=$windowPumpScratchRefs.Count
+    d3d11_message_helper_path_verified=$true
     all_interval_checks_passed=$true
     frame_allocator_modified=$false
     stack_probe_threshold_qualified=$false
