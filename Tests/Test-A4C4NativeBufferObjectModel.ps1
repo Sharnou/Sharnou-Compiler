@@ -24,9 +24,10 @@ if ($sourceSha -notmatch '^[a-fA-F0-9]{40}$') { throw 'EXPECTED_SOURCE_SHA must 
 
 New-Item -ItemType Directory -Path $build -Force | Out-Null
 New-Item -ItemType Directory -Path $sourceInputPath -Force | Out-Null
-Import-Module -Name $identityModule -Force -ErrorAction Stop
-Import-Module -Name $layoutModule -Force -ErrorAction Stop
+Import-Module -Name $identityModule -Force -Global -ErrorAction Stop
+Import-Module -Name $layoutModule -Force -Global -ErrorAction Stop
 Import-Module -Name $objectModule -Force -ErrorAction Stop
+if (-not (Get-Command -Name Read-SharnouNativeTypeIdentityRegistry -CommandType Function -ErrorAction SilentlyContinue)) { throw 'The compiler-owned identity registry reader was not exported into the test session.' }
 
 $script:Positive = [System.Collections.Generic.List[string]]::new()
 $script:Negative = [System.Collections.Generic.List[string]]::new()
