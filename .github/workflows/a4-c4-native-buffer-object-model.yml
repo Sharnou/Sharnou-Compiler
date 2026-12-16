@@ -1,9 +1,9 @@
-name: A4-C.4.2 compiler-owned NativeBuffer local object model
+name: A4-C.4.3 live NativeBuffer frame and Win64 unwind integration
 
 on:
   push:
     branches:
-      - 'a4/a4-c4-native-buffer-object-model-20261216'
+      - 'a4/a4-c4-frame-unwind-integration-20261216'
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/SharnouNativeTypeIdentity.psm1'
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   windows-exact-head:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 60
     env:
       EXPECTED_SOURCE_SHA: ${{ github.sha }}
@@ -65,6 +65,7 @@ jobs:
             'Tools/SharnouNativeBufferLayout.psm1',
             'Tools/SharnouNativeBufferObjectModel.psm1',
             'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4LiveFrameUnwind.ps1',
             'Tests/Test-A4C4BufferFrameLayout.ps1',
             'Tests/Test-A4C2CompilerMemoryTypes.ps1',
             'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
@@ -89,6 +90,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Independent C4.2 Python verifier has a syntax error.' }
           Write-Host 'PASS: independent C4.2 replay verifier syntax'
 
+          $c43Fixture = Get-Content -LiteralPath 'Tests/A4C4.3/NativeBufferLiveFramePositive.sharnou' -Raw -Encoding ASCII
+          if ($c43Fixture -match '[^\x00-\x7F]') { throw 'A4-C.4.3 fixture must be ASCII.' }
+          if ($c43Fixture -notmatch 'sh_native_buffer_u8_read_only' -or $c43Fixture -notmatch 'sh_native_buffer_u8_write_only' -or $c43Fixture -notmatch 'sh_native_buffer_i32_read_write') { throw 'A4-C.4.3 fixture is missing an admitted constructor profile.' }
+          Write-Host 'PASS: C4.3 fixture encoding and constructor inventory'
+
+
+
+      - name: A4-C.4.3 live NativeBuffer frame, descriptor and unwind integration
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C4LiveFrameUnwind.ps1
+          if (-not $?) { throw 'A4-C.4.3 live frame/unwind regression failed.' }
 
       - name: A4-C.4.2 compiler-owned local object model and adversarial fixtures
         shell: pwsh
@@ -149,8 +162,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a4c4-native-buffer-object-model-${{ github.sha }}
+          name: a4c4-live-frame-unwind-${{ github.sha }}
           path: |
+            Build/A4C4-LiveFrameUnwind/
             Build/A4C4-NativeBufferObjectModel/
             Build/A4C4-BufferLayout/
             Build/A4C2-CompilerMemoryTypes/
@@ -165,10 +179,11 @@ jobs:
         shell: pwsh
         run: |
           @(
-            '## A4-C.4.2 candidate evidence'
+            '## A4-C.4.3 candidate evidence'
             ''
             "Source SHA: $env:EXPECTED_SOURCE_SHA"
-            'This candidate tests the compiler-owned NativeBuffer local-object model, C1 descriptor binding, C4.1 layout linkage and adversarial record verification.'
-            'It does not reserve payload/guard storage in the live frame allocator, change UNWIND_INFO/.pdata/.xdata, emit descriptor or guard instructions, perform native borrowing, or expose indexing/dereference.'
-            'A green workflow is candidate evidence only. Independent artifact download, member hash recomputation, object/layout reconstruction and exact-head review remain mandatory.'
+            'This candidate adds compiler-owned local NativeBuffer source declarations, C4.1 planner integration, C4.2 semantic object binding, real frame reservation and 16-byte descriptor pointer/capacity stores.'
+            'It records the actual final frame sizes and links them to the NC.3B.3A ownership ledger, NC.3B.3B unwind manifest and NC.3B.3C PE exception link map.'
+            'Payload/guard bytes are reserved but not initialized or checked; NativeBuffer indexing, dereference, arithmetic, pass-by-value and native borrowing remain unsupported.'
+            'A green workflow is candidate evidence only. Downloaded artifact and final PE/prologue/unwind bytes must be independently inspected before acceptance.'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
