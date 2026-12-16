@@ -155,6 +155,9 @@ jobs:
           if ($exitCode -eq 0) { throw 'The 0x100010 source unexpectedly compiled successfully.' }
           if (Test-Path -LiteralPath $exe) { throw 'The rejected >1 MiB fixture emitted a PE executable.' }
           Write-Host "PASS over-1-MiB source rejection: exit=$exitCode; no PE emitted."
+          # The compiler's non-zero exit is the expected negative-test result.
+          # Clear the native exit status so the Actions PowerShell wrapper returns success.
+          exit 0
 
       - name: Run the updated R1.2 AST scratch planner regression
         shell: pwsh
@@ -269,10 +272,11 @@ jobs:
           }
           Write-Host "SHA-256 manifest replay passed: $($sumLines.Count) files."
 
-      - name: Upload exact-head R1.3 evidence archive
+      - name: Upload exact-head R1.3 evidence archive (including partial failure diagnostics)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: A4-C4-R1.3-Stack-Probe-${{ github.sha }}
           path: artifacts/a4-c4-r1-3/
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 6
