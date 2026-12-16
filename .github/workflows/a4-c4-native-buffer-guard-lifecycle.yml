@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   windows-exact-head:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 60
     env:
       EXPECTED_SOURCE_SHA: ${{ github.sha }}
@@ -59,7 +59,10 @@ jobs:
           $actual = (git rev-parse HEAD).Trim()
           if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual" }
           if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) { throw 'A4-C.4.4 requires a 64-bit Windows runner and process.' }
+          $osInfo = Get-CimInstance -ClassName Win32_OperatingSystem
+          if ($osInfo.Caption -notmatch 'Windows Server 2022' -or [int]$osInfo.BuildNumber -ne 20348) { throw "A4-C.4.4 requires Windows Server 2022 build 20348; got $($osInfo.Caption) build $($osInfo.BuildNumber)." }
           "Candidate SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "Windows OS: $($osInfo.Caption) build $($osInfo.BuildNumber)" >> $env:GITHUB_STEP_SUMMARY
           "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
           "Runtime: $([Environment]::Version)" >> $env:GITHUB_STEP_SUMMARY
 
