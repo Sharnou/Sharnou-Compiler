@@ -310,6 +310,7 @@ def verify_one(pe,pdata,row,plan):
 def main():
     ap=argparse.ArgumentParser()
     for x in ("source","pe","metadata","scratch-contract","temp-contract"):ap.add_argument("--"+x,required=True)
+    ap.add_argument("--report",help="optional JSON verification report output path")
     a=ap.parse_args()
     rd=lambda p:json.loads(Path(p).read_text(encoding="utf-8-sig"))
     sc,tc,meta=rd(a.scratch_contract),rd(a.temp_contract),rd(a.metadata)
@@ -329,7 +330,17 @@ def main():
     req(set(loc)=={x["name"] for x in contexts},"source function set differs from code locators")
     plans=[frame_plan(c,p) for c in contexts];results=[verify_one(pe,pdata,loc[x["symbol"]],x) for x in plans]
     req(len(results)==len(pdata),".pdata count differs from AST function/entry count")
-    print(json.dumps({"schema":"sharnou.compiler.ast-to-pe-frame-verification.v1","source_sha256":hashlib.sha256(Path(a.source).read_bytes()).hexdigest(),"pe_sha256":hashlib.sha256(Path(a.pe).read_bytes()).hexdigest(),"functions":results,"function_count":len(results),"independent_ast_to_text_xdata_match":True,"ledger_used_only_for_code_range_mapping":True},sort_keys=True,separators=(",",":")))
+    report={"schema":"sharnou.compiler.ast-to-pe-frame-verification.v1",
+      "source_sha256":hashlib.sha256(Path(a.source).read_bytes()).hexdigest(),
+      "pe_sha256":hashlib.sha256(Path(a.pe).read_bytes()).hexdigest(),
+      "scratch_contract_sha256":hashlib.sha256(Path(a.scratch_contract).read_bytes()).hexdigest(),
+      "temp_contract_sha256":hashlib.sha256(Path(a.temp_contract).read_bytes()).hexdigest(),
+      "functions":results,"function_count":len(results),
+      "independent_ast_to_text_xdata_match":True,"ledger_used_only_for_code_range_mapping":True}
+    payload=json.dumps(report,sort_keys=True,separators=(",",":"))
+    if a.report:
+        Path(a.report).write_text(json.dumps(report,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+    print(payload)
     print(f"PASS_A4_C4_AST_TO_PE functions={len(results)} large_probe_frames={sum(x['probe_4k_verified'] for x in results)}")
 if __name__=="__main__":
     try:main()
