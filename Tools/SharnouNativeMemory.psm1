@@ -204,8 +204,11 @@ function Get-SharnouNativeMemoryTypeDescriptor {
         if (($Definition.elementCount -isnot [int] -and $Definition.elementCount -isnot [long]) -or [long]$Definition.elementCount -lt 1) {
             throw "Native buffer '$TypeName' elementCount must be a positive integer."
         }
-        if (([long]$Definition.elementCount * [long]$element.WidthBytes) -ne $capacity) {
-            throw "Native buffer '$TypeName' elementCount does not match capacityBytes."
+        # Compare against the bounded quotient instead of multiplying an attacker-controlled
+        # Int64 elementCount, so count validation cannot depend on overflow behavior.
+        $expectedElementCount = [long]($capacity / [long]$element.WidthBytes)
+        if ([long]$Definition.elementCount -ne $expectedElementCount) {
+            throw "Native buffer '$TypeName' elementCount does not equal the exact bounded capacity count."
         }
         if (($Definition.guardBytes -isnot [int] -and $Definition.guardBytes -isnot [long]) -or [long]$Definition.guardBytes -ne $RequiredGuardBytes) {
             throw "Native buffer '$TypeName' must reserve exactly $RequiredGuardBytes guard bytes."
