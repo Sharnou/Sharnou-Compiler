@@ -43,7 +43,7 @@ fn nested() { return 1 + (2 * (3 + 4)); }
 print(nested());
 '@
 $nf=Get-R12Function $nested 'nested'
-Assert-R12 ([int]$nf.temp_high_water_slots -eq 3 -and [int]$nf.temporary_storage_bytes -eq 48) 'nested binary expression reuses slots and reserves peak depth three' ([pscustomobject]@{slots=$nf.temp_high_water_slots;bytes=$nf.temporary_storage_bytes}) '3/48'
+Assert-R12 ([int]$nf.temp_high_water_slots -eq 3 -and [int]$nf.scratch_plan.temporary_storage_bytes -eq 48) 'nested binary expression reuses slots and reserves peak depth three' ([pscustomobject]@{slots=$nf.temp_high_water_slots;bytes=$nf.temporary_storage_bytes}) '3/48'
 
 $seq=Build-R12 'sequential-intrinsics' @'
 fn sequential() {
