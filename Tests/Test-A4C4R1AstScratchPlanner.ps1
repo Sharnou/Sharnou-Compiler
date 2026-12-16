@@ -73,7 +73,7 @@ $bf=Get-R12Function $branch 'branch_work'
 Assert-R12 ([int]$bf.scratch_demand_bytes -eq 4096 -and [int]$bf.scratch_plan.ast_call_site_count -eq 2) 'mutually-exclusive branches share scratch and retain both call sites' ([pscustomobject]@{scratch=$bf.scratch_demand_bytes;calls=$bf.scratch_plan.ast_call_site_count}) '4096/2'
 
 $asset=Build-R12 'asset-read-count' @'
-fn read_asset(path: string) { return sh_asset_read_count(path, 16); }
+fn read_asset(string path) { return sh_asset_read_count(path, 16); }
 print(read_asset("missing.bin"));
 '@
 $af=Get-R12Function $asset 'read_asset'
