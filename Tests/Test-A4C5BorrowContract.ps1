@@ -83,8 +83,8 @@ function New-C5AstArguments {
 
 $memoryHash = (Get-FileHash -LiteralPath $memoryPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $descriptorSignatureHash = (Get-FileHash -LiteralPath $descriptorSignaturesPath -Algorithm SHA256).Hash.ToLowerInvariant()
-Assert-C5Positive ($memoryHash -ceq 'd88fbc6a9429c2ca1f7e083282db57134e45bec2') 'accepted C1 memory manifest remains byte-identical'
-Assert-C5Positive ($descriptorSignatureHash -ceq '60ceb329532bc009636d653623fa7c3b05cc0d43') 'accepted C2 DESCRIPTOR_ONLY signature manifest remains byte-identical'
+Assert-C5Positive ($memoryHash -ceq '377b976b9cfcccf0a54378af34c2e5180771ed7606f413abf55b6753ee3f3703') 'accepted C1 memory manifest remains byte-identical'
+Assert-C5Positive ($descriptorSignatureHash -ceq '34289ee7adb87b03b1d11d3048f474f96ffa835cfc718d22dde27416da9ae253') 'accepted C2 DESCRIPTOR_ONLY signature manifest remains byte-identical'
 
 $schemaRaw = [IO.File]::ReadAllText($schemaPath,[Text.UTF8Encoding]::new($false,$true))
 $schemaDocument = [System.Text.Json.JsonDocument]::Parse($schemaRaw)
