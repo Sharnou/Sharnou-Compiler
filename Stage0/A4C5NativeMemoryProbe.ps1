@@ -106,6 +106,14 @@ function Get-A4C5NativeMemoryProbeExports {
     # ReadU8Span: checksum all bytes within [0, capacity_bytes), leave the
     # caller's storage unchanged, and return the bounded byte count in EAX.
     $read = New-A4C5ProbeBuilder
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x48,0x81,0xFA,0x00,0x10,0x00,0x00)) # cmp rdx,4096
+    Add-A4C5ProbeBranch $read ([byte[]]@(0x0F,0x87)) 'invalid'
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x48,0x85,0xD2)) # test rdx,rdx
+    Add-A4C5ProbeBranch $read ([byte[]]@(0x0F,0x84)) 'done'
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x48,0x85,0xC9)) # test rcx,rcx
+    Add-A4C5ProbeBranch $read ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x49,0x89,0xCA,0x49,0x01,0xD2)) # r10=rcx; r10+=rdx
+    Add-A4C5ProbeBranch $read ([byte[]]@(0x0F,0x82)) 'invalid' # jc
     Add-A4C5ProbeBytes $read ([byte[]]@(0x45,0x31,0xC0))       # xor r8d,r8d
     Add-A4C5ProbeBytes $read ([byte[]]@(0x45,0x31,0xC9))       # xor r9d,r9d
     Mark-A4C5ProbeLabel $read 'loop'
@@ -117,11 +125,21 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBranch $read ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $read 'done'
     Add-A4C5ProbeBytes $read ([byte[]]@(0x89,0xD0,0xC3))       # mov eax,edx; ret
+    Mark-A4C5ProbeLabel $read 'invalid'
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x31,0xC0,0xC3))       # xor eax,eax; ret
     $readBytes=Complete-A4C5ProbeBuilder $read
 
     # WriteU8Span: deterministic pattern (index*13 + 0x5A) mod 256.
     # The loop tests index < length before every store and never reads payload.
     $write = New-A4C5ProbeBuilder
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x48,0x81,0xFA,0x00,0x10,0x00,0x00)) # cmp rdx,4096
+    Add-A4C5ProbeBranch $write ([byte[]]@(0x0F,0x87)) 'invalid'
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x48,0x85,0xD2)) # test rdx,rdx
+    Add-A4C5ProbeBranch $write ([byte[]]@(0x0F,0x84)) 'done'
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x48,0x85,0xC9)) # test rcx,rcx
+    Add-A4C5ProbeBranch $write ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x49,0x89,0xCA,0x49,0x01,0xD2))
+    Add-A4C5ProbeBranch $write ([byte[]]@(0x0F,0x82)) 'invalid'
     Add-A4C5ProbeBytes $write ([byte[]]@(0x45,0x31,0xC0))      # xor r8d,r8d
     Mark-A4C5ProbeLabel $write 'loop'
     Add-A4C5ProbeBytes $write ([byte[]]@(0x4C,0x3B,0xC2))      # cmp r8,rdx
@@ -134,13 +152,23 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBranch $write ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $write 'done'
     Add-A4C5ProbeBytes $write ([byte[]]@(0x89,0xD0,0xC3))      # mov eax,edx; ret
+    Mark-A4C5ProbeLabel $write 'invalid'
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x31,0xC0,0xC3))
     $writeBytes=Complete-A4C5ProbeBuilder $write
 
     # TransformI32Span: require a byte count divisible by four, then perform
     # one checked 4-byte load/store per iteration. Return processed bytes.
     $transform = New-A4C5ProbeBuilder
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x48,0x81,0xFA,0x00,0x10,0x00,0x00))
+    Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x87)) 'invalid'
     Add-A4C5ProbeBytes $transform ([byte[]]@(0xF6,0xC2,0x03))  # test dl,3
     Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x85)) 'invalid'
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x48,0x85,0xD2))
+    Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x84)) 'done'
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x48,0x85,0xC9))
+    Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x49,0x89,0xCA,0x49,0x01,0xD2))
+    Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x82)) 'invalid'
     Add-A4C5ProbeBytes $transform ([byte[]]@(0x45,0x31,0xC0)) # xor r8d,r8d
     Mark-A4C5ProbeLabel $transform 'loop'
     Add-A4C5ProbeBytes $transform ([byte[]]@(0x4C,0x3B,0xC2)) # cmp r8,rdx
@@ -160,6 +188,18 @@ function Get-A4C5NativeMemoryProbeExports {
     $copy = New-A4C5ProbeBuilder
     Add-A4C5ProbeBytes $copy ([byte[]]@(0x49,0x3B,0xD1))       # cmp rdx,r9
     Add-A4C5ProbeBytes $copy ([byte[]]@(0x49,0x0F,0x47,0xD1)) # cmova rdx,r9
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x48,0x81,0xFA,0x00,0x10,0x00,0x00))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x87)) 'invalid'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x48,0x85,0xD2))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x84)) 'done'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x48,0x85,0xC9))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x4D,0x85,0xC0))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x49,0x89,0xCA,0x49,0x01,0xD2))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x82)) 'invalid'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x4D,0x89,0xC3,0x49,0x01,0xD3))
+    Add-A4C5ProbeBranch $copy ([byte[]]@(0x0F,0x82)) 'invalid'
     Add-A4C5ProbeBytes $copy ([byte[]]@(0x31,0xC0))            # xor eax,eax
     Mark-A4C5ProbeLabel $copy 'loop'
     Add-A4C5ProbeBytes $copy ([byte[]]@(0x48,0x3B,0xC2))       # cmp rax,rdx
@@ -170,6 +210,8 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBranch $copy ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $copy 'done'
     Add-A4C5ProbeBytes $copy ([byte[]]@(0xC3))                 # ret (EAX holds count)
+    Mark-A4C5ProbeLabel $copy 'invalid'
+    Add-A4C5ProbeBytes $copy ([byte[]]@(0x31,0xC0,0xC3))
     $copyBytes=Complete-A4C5ProbeBuilder $copy
 
     # MergeThreeBuffers: stack arguments are read as full 64-bit pointer/length
@@ -181,6 +223,22 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x49,0x0F,0x47,0xD1))     # cmova rdx,r9
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x49,0x3B,0xD3))           # cmp rdx,r11
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x49,0x0F,0x47,0xD3))     # cmova rdx,r11
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x48,0x81,0xFA,0x00,0x10,0x00,0x00))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x87)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x48,0x85,0xD2))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x84)) 'done'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x48,0x85,0xC9))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x4D,0x85,0xC0))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x4D,0x85,0xD2))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x84)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x49,0x89,0xCB,0x49,0x01,0xD3))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x82)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x4D,0x89,0xC3,0x49,0x01,0xD3))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x82)) 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x4D,0x89,0xD3,0x49,0x01,0xD3))
+    Add-A4C5ProbeBranch $merge ([byte[]]@(0x0F,0x82)) 'invalid'
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x31,0xC0))                # xor eax,eax
     Mark-A4C5ProbeLabel $merge 'loop'
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x48,0x3B,0xC2))          # cmp rax,rdx
@@ -193,14 +251,16 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBranch $merge ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $merge 'done'
     Add-A4C5ProbeBytes $merge ([byte[]]@(0x89,0xD0,0xC3))           # mov eax,edx; ret
+    Mark-A4C5ProbeLabel $merge 'invalid'
+    Add-A4C5ProbeBytes $merge ([byte[]]@(0x31,0xC0,0xC3))
     $mergeBytes=Complete-A4C5ProbeBuilder $merge
 
     $readSingle = [byte[]]@(0x0F,0xB6,0x01,0xC3) # movzx eax,byte [rcx]; ret
     $readWriteSingle = [byte[]]@(0x8B,0x01,0x83,0xC0,0x07,0x89,0x01,0xB8,0x01,0x00,0x00,0x00,0xC3)
 
     return @(
-        (New-A4C5ProbeLeaf -Symbol 'SharnouProbeReadU8Span' -Label '__sharnou_c5_probe_read_u8_span' -Bytes $readBytes -Operation 'bounds_checked_u8_read_checksum' -ReturnContract 'DWORD bytes_read; EAX equals min(capacity_bytes,4096)' -Arguments $spanArguments),
-        (New-A4C5ProbeLeaf -Symbol 'SharnouProbeWriteU8Span' -Label '__sharnou_c5_probe_write_u8_span' -Bytes $writeBytes -Operation 'bounds_checked_u8_write_pattern_13x_plus_5a' -ReturnContract 'DWORD bytes_written; EAX equals min(capacity_bytes,4096)' -Arguments $spanArguments),
+        (New-A4C5ProbeLeaf -Symbol 'SharnouProbeReadU8Span' -Label '__sharnou_c5_probe_read_u8_span' -Bytes $readBytes -Operation 'bounds_checked_u8_read_checksum' -ReturnContract 'DWORD bytes_read; capacity_bytes above 4096 returns zero; otherwise EAX equals capacity_bytes' -Arguments $spanArguments),
+        (New-A4C5ProbeLeaf -Symbol 'SharnouProbeWriteU8Span' -Label '__sharnou_c5_probe_write_u8_span' -Bytes $writeBytes -Operation 'bounds_checked_u8_write_pattern_13x_plus_5a' -ReturnContract 'DWORD bytes_written; capacity_bytes above 4096 returns zero; otherwise EAX equals capacity_bytes' -Arguments $spanArguments),
         (New-A4C5ProbeLeaf -Symbol 'SharnouProbeTransformI32Span' -Label '__sharnou_c5_probe_transform_i32_span' -Bytes $transformBytes -Operation 'bounds_checked_i32_add_0x01020304' -ReturnContract 'DWORD bytes_processed; non-divisible byte lengths return zero' -Arguments $spanArguments),
         (New-A4C5ProbeLeaf -Symbol 'SharnouProbeCopyU8Pair' -Label '__sharnou_c5_probe_copy_u8_pair' -Bytes $copyBytes -Operation 'bounds_checked_u8_copy_min_capacity' -ReturnContract 'DWORD bytes_copied; EAX equals min(source,destination)' -Arguments $pairArguments),
         (New-A4C5ProbeLeaf -Symbol 'SharnouProbeMergeThreeBuffers' -Label '__sharnou_c5_probe_merge_three_buffers' -Bytes $mergeBytes -Operation 'bounds_checked_u8_pairwise_sum_stack_arguments' -ReturnContract 'DWORD bytes_written; EAX equals min(sourceA,sourceB,destination)' -Arguments $mergeArguments),
