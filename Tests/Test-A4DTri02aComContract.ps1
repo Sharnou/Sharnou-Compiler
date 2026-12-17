@@ -32,8 +32,14 @@ function New-ComClone {
 }
 function Find-ComMethod {
  param($Object,[string]$ContractId)
- $found=@($Object.methods | Where-Object { $_.contractId -ceq $ContractId })
+ $found=@($Object.methods | Where-Object { $_['contractId'] -ceq $ContractId })
  if ($found.Count -ne 1) { throw "Fixture cannot resolve method $ContractId." }
+ return $found[0]
+}
+function Find-ComInterface {
+ param($Object,[string]$InterfaceName)
+ $found=@($Object.interfaces | Where-Object { $_['name'] -ceq $InterfaceName })
+ if ($found.Count -ne 1) { throw "Fixture cannot resolve interface $InterfaceName." }
  return $found[0]
 }
 function Save-ComMutation {
@@ -44,7 +50,7 @@ function Save-ComMutation {
 function Invoke-ComReject {
  param([string]$Name,[scriptblock]$Mutate)
  $copy=New-ComClone $script:Baseline
- & $Mutate $copy
+ try { & $Mutate $copy } catch { throw "Fixture mutation '$Name' failed before semantic validation: $($_.Exception.Message)" }
  $path=Join-Path $script:TempRoot ($Name+'.json')
  Save-ComMutation $copy $path
  $rejected=$false
@@ -61,16 +67,16 @@ try {
  $script:Positive++
  $script:Cases.Add([pscustomobject]@{case='canonical_manifest_and_schema';expected='PASS';actual='PASS';passed=$true})
 
- Invoke-ComReject 'wrong_rtv_iid' { param($x) ($x.interfaces | Where-Object name -CEQ 'ID3D11RenderTargetView')[0].iid='b0e06fe0-8192-4e1a-b1ca-36d7410268af' }
- Invoke-ComReject 'malformed_guid' { param($x) ($x.interfaces | Where-Object name -CEQ 'ID3D11Device')[0].iid='not-a-guid' }
- Invoke-ComReject 'duplicate_iid' { param($x) ($x.interfaces | Where-Object name -CEQ 'ID3D11Device')[0].iid=($x.interfaces | Where-Object name -CEQ 'IUnknown')[0].iid }
- Invoke-ComReject 'broken_dxgi_inheritance_base' { param($x) ($x.interfaces | Where-Object name -CEQ 'IDXGISwapChain')[0].inheritedSlotCount=7 }
+ Invoke-ComReject 'wrong_rtv_iid' { param($x) (Find-ComInterface $x 'ID3D11RenderTargetView')['iid']='b0e06fe0-8192-4e1a-b1ca-36d7410268af' }
+ Invoke-ComReject 'malformed_guid' { param($x) (Find-ComInterface $x 'ID3D11Device')['iid']='not-a-guid' }
+ Invoke-ComReject 'duplicate_iid' { param($x) (Find-ComInterface $x 'ID3D11Device')['iid']=(Find-ComInterface $x 'IUnknown')['iid'] }
+ Invoke-ComReject 'broken_dxgi_inheritance_base' { param($x) (Find-ComInterface $x 'IDXGISwapChain')['inheritedSlotCount']=7 }
  Invoke-ComReject 'incorrect_vtable_slot' { param($x) (Find-ComMethod $x 'IDXGISwapChain.Present').slot=9 }
  Invoke-ComReject 'non_slot_aligned_byte_offset' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').byteOffset+=1 }
  Invoke-ComReject 'wrong_direct_method_ordinal' { param($x) (Find-ComMethod $x 'ID3D11DeviceContext.DrawIndexed').directMethodOrdinal+=1 }
  Invoke-ComReject 'missing_ps_set_shader' { param($x) $x.methods=@($x.methods | Where-Object contractId -CNE 'ID3D11DeviceContext.PSSetShader') }
  Invoke-ComReject 'wrong_ps_set_shader_slot' { param($x) (Find-ComMethod $x 'ID3D11DeviceContext.PSSetShader').slot=11 }
- Invoke-ComReject 'unregistered_interface' { param($x) $x.interfaces[0].name='ID3D11ArbitraryInterface' }
+ Invoke-ComReject 'unregistered_interface' { param($x) $x.interfaces[0]['name']='ID3D11ArbitraryInterface' }
  Invoke-ComReject 'unregistered_method' { param($x) $copy=New-ComClone $x.methods[0]; $copy.contractId='IUnknown.ArbitraryMethod'; $copy.name='ArbitraryMethod'; $x.methods+=,$copy }
  Invoke-ComReject 'unsigned_hresult' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').return.signed=$false }
  Invoke-ComReject 'raw_void_pp_output' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2]; $p.type='void**'; $p.shape='raw_void_pp' }
@@ -83,8 +89,8 @@ try {
  Invoke-ComReject 'wrong_this_register' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').abi.thisRegister='RDX' }
  Invoke-ComReject 'wrong_register_argument_placement' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateInputLayout').parameters[0].abiLocation.register='R8' }
  Invoke-ComReject 'wrong_stack_argument_placement' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateInputLayout').parameters[3].abiLocation.callerStackOffsetBytes=40 }
- Invoke-ComReject 'unknown_root_property' { param($x) $x.unreviewedCapability=$true }
- Invoke-ComReject 'unknown_nested_property' { param($x) $x.interfaces[0].unknown=$true }
+ Invoke-ComReject 'unknown_root_property' { param($x) $x['unreviewedCapability']=$true }
+ Invoke-ComReject 'unknown_nested_property' { param($x) $x.interfaces[0]['unknown']=$true }
  Invoke-ComReject 'duplicate_method_entry' { param($x) $x.methods+=,(New-ComClone $x.methods[0]) }
  Invoke-ComReject 'map_output_wrong_type' { param($x) $p=(Find-ComMethod $x 'ID3D11DeviceContext.Map').parameters[4]; $p.type='ComOut<ID3D11Buffer>'; $p.shape='typed_com_out_cell'; $p.pointerDepth=2; $p.targetInterface='ID3D11Buffer'; $p.cellSizeBytes=8; $p.cellAlignmentBytes=8; $p.initialValue='null'; $p.direction='out' }
  Invoke-ComReject 'addref_wrong_return_type' { param($x) $m=Find-ComMethod $x 'IUnknown.AddRef'; $m.return.type='HRESULT'; $m.return.signed=$true }
