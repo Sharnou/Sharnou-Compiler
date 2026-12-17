@@ -517,7 +517,7 @@
     {
       "contractId": "IDXGISwapChain.GetBuffer.Texture2D",
       "interface": "IDXGISwapChain",
-      "name": "GetBuffer.Texture2D",
+      "name": "GetBuffer",
       "slot": 9,
       "directMethodOrdinal": 1,
       "byteOffset": 72,
