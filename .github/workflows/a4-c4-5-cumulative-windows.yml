@@ -317,6 +317,22 @@ jobs:
                 $report.ast_per_function_planner_qualified -ne $false -or $report.stack_probe_boundary_qualified -ne $false) {
               throw "R1.1 $hostName report is incomplete or overclaims downstream qualification."
             }
+            $auditOutput = $output + '.positive.json'
+            if (-not (Test-Path -LiteralPath $auditOutput -PathType Leaf)) { throw "R1.1 positive source-audit report is missing under $hostName." }
+            $audit = Get-Content -LiteralPath $auditOutput -Raw -Encoding UTF8 | ConvertFrom-Json
+            $candidateStage0Blob = (git rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim().ToLowerInvariant()
+            $helpers = @($audit.audited_emitter_helpers | ForEach-Object { [string]$_.function })
+            if ($audit.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or
+                $audit.recomputed_source_git_blob_sha1 -cne 'f481752b79b37406369a868fa2be23422661d2b8' -or
+                $audit.recomputed_candidate_source_git_blob_sha1 -cne $candidateStage0Blob -or
+                $audit.accepted_r1_2_source_commit -cne '2ca73ae9eca76057f8aecae050057c61954a30c3' -or
+                $audit.accepted_r1_2_source_git_blob_sha1 -cne 'a49673174fb8f4e8552f5e5bac9698dcdabe3d8e' -or
+                $audit.source_audit_relation -cne 'R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER' -or
+                $audit.audited_emitter_helper_count -le 0 -or
+                'Emit-BuiltinCall' -notin $helpers -or 'Emit-WindowPumpCore' -notin $helpers -or
+                'Get-TempSlotPosition' -notin $helpers) {
+              throw "R1.1 $hostName source provenance reconciliation is incomplete or not bound to accepted R1.2."
+            }
           }
 
       - name: Replay R1.2 AST-derived scratch planner regression
