@@ -669,40 +669,112 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $build = Join-Path $env:GITHUB_WORKSPACE 'Build'
-          $sectionPath = Join-Path $build 'A4C4-Cumulative-RawSections/pe-sections-manifest.json'
+          $sectionRoot = Join-Path $build 'A4C4-Cumulative-RawSections'
+          $sectionPath = Join-Path $sectionRoot 'pe-sections-manifest.json'
           if (-not (Test-Path -LiteralPath $sectionPath -PathType Leaf)) { throw 'Raw PE section manifest is missing.' }
           $sectionManifest = Get-Content -LiteralPath $sectionPath -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($sectionManifest.candidate_sha -cne $env:EXPECTED_SOURCE_SHA) { throw 'Section manifest is not bound to exact candidate SHA.' }
           $rows = [System.Collections.Generic.List[object]]::new()
           foreach ($record in $sectionManifest.images) {
-            $image = Join-Path $build ($record.image.Replace('/','\'))
+            $image = Join-Path $build ($record.image.Replace('/','\\'))
             $unwindPath = $image + '.unwindinfo.json'
             $linkmapPath = $image + '.unwind-linkmap.json'
             $hasUnwind = Test-Path -LiteralPath $unwindPath -PathType Leaf
             $hasLinkmap = Test-Path -LiteralPath $linkmapPath -PathType Leaf
             if (-not $hasUnwind -and -not $hasLinkmap) { continue }
             if (-not $hasUnwind -or -not $hasLinkmap) { throw "Incomplete unwind sidecar pair for $($record.image)." }
+
             $rawHash = (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()
             $link = Get-Content -LiteralPath $linkmapPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $enc = Get-Content -LiteralPath $unwindPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($link.pe_sha256 -cne $rawHash -or $record.image_sha256 -cne $rawHash) { throw "Final PE digest does not match link map/section manifest: $($record.image)." }
+
             $pairs = @(
               @{ key='text'; link=$link.text_section },
               @{ key='pdata'; link=$link.pdata_section },
               @{ key='xdata'; link=$link.xdata_section }
             )
+            $sectionEvidence = [ordered]@{}
             foreach ($pair in $pairs) {
               $section = $record.sections.($pair.key)
               $linkSection = $pair.link
               if (-not [bool]$section.present -or $null -eq $linkSection) { throw "Raw PE/linkmap .$($pair.key) section is missing: $($record.image)." }
+
+              # First reconcile section geometry. Hash comparisons below deliberately
+              # use separate raw-file and virtual-content scopes.
               if ([long]$linkSection.rva -ne [long]$section.virtual_address -or
                   [long]$linkSection.virtual_size -ne [long]$section.virtual_size -or
                   [long]$linkSection.raw_pointer -ne [long]$section.raw_pointer -or
-                  [long]$linkSection.raw_size -ne [long]$section.raw_size -or
-                  $linkSection.sha256 -cne $section.sha256) {
-                throw "Final link map .$($pair.key) fields differ from extracted raw PE bytes: $($record.image)."
+                  [long]$linkSection.raw_size -ne [long]$section.raw_size) {
+                throw "Final link-map .$($pair.key) geometry differs from extracted raw PE: $($record.image)."
+              }
+
+              # The package-path payload contains the complete SizeOfRawData range,
+              # including alignment padding. Its full digest belongs to the raw
+              # section manifest, not to the virtual-content link-map digest.
+              $packagePath = [string]$section.package_path
+              if ([string]::IsNullOrWhiteSpace($packagePath)) { throw "Raw PE .$($pair.key) package path is missing: $($record.image)." }
+              $sectionFile = Join-Path $sectionRoot $packagePath.Replace('/','\\')
+              if (-not (Test-Path -LiteralPath $sectionFile -PathType Leaf)) { throw "Extracted raw PE .$($pair.key) section file is missing: $sectionFile" }
+              $rawSectionBytes = [IO.File]::ReadAllBytes($sectionFile)
+              $rawSize = [long]$section.raw_size
+              $virtualSize = [long]$section.virtual_size
+              if ($rawSectionBytes.LongLength -ne $rawSize) {
+                throw "Extracted .$($pair.key) raw section length differs from raw_size: $($record.image)."
+              }
+              if ($virtualSize -le 0 -or $virtualSize -gt $rawSectionBytes.LongLength -or $virtualSize -gt [int]::MaxValue) {
+                throw "Invalid .$($pair.key) virtual-content extent: image=$($record.image); virtual_size=$virtualSize; raw_size=$rawSize."
+              }
+
+              $hasher = [Security.Cryptography.SHA256]::Create()
+              try {
+                $rawSectionHash = ([BitConverter]::ToString($hasher.ComputeHash($rawSectionBytes))).Replace('-','').ToLowerInvariant()
+                $virtualBytes = [byte[]]::new([int]$virtualSize)
+                [Array]::Copy($rawSectionBytes, 0, $virtualBytes, 0, [int]$virtualSize)
+                $virtualContentHash = ([BitConverter]::ToString($hasher.ComputeHash($virtualBytes))).Replace('-','').ToLowerInvariant()
+              }
+              finally {
+                $hasher.Dispose()
+              }
+              if ($rawSectionHash -cne [string]$section.sha256) {
+                throw "Complete padded raw .$($pair.key) section digest differs from raw-section manifest: $($record.image)."
+              }
+
+              if ($pair.key -ceq 'text') {
+                if ($null -eq $enc.PSObject.Properties['text_sha256'] -or
+                    $null -eq $enc.PSObject.Properties['text_size_bytes']) {
+                  throw "Encoder sidecar lacks .text virtual-content digest/size: $($record.image)."
+                }
+                if ([string]$enc.text_sha256 -cne $virtualContentHash -or
+                    [long]$enc.text_size_bytes -ne $virtualSize) {
+                  throw "Encoder sidecar .text virtual-content digest/size differs from extracted PE bytes: $($record.image)."
+                }
+                $hashAuthority = 'PRE_INTEGRATION_ENCODER_SIDECAR'
+                $linkHash = $null
+              }
+              else {
+                if ($null -eq $linkSection.PSObject.Properties['sha256'] -or
+                    [string]$linkSection.sha256 -cne $virtualContentHash) {
+                  throw "Final link-map .$($pair.key) virtual-content digest differs from extracted PE bytes: $($record.image)."
+                }
+                $hashAuthority = 'FINAL_LINKMAP_VIRTUAL_CONTENT'
+                $linkHash = [string]$linkSection.sha256
+              }
+
+              $sectionEvidence[$pair.key] = [ordered]@{
+                package_path = $packagePath
+                raw_size = $rawSize
+                raw_section_sha256 = $rawSectionHash
+                raw_manifest_sha256 = [string]$section.sha256
+                virtual_size = $virtualSize
+                virtual_content_sha256 = $virtualContentHash
+                linkmap_sha256 = $linkHash
+                virtual_hash_authority = $hashAuthority
               }
             }
+
+            # PE Exception DataDirectory is separately reconciled by RVA and size;
+            # final link-map/raw-PE values are authoritative, never encoder flags.
             $rawDirectory = $record.exception_directory
             $linkDirectory = $link.exception_directory
             if ($null -eq $linkDirectory -or [long]$linkDirectory.rva -ne [long]$rawDirectory.rva -or
@@ -719,13 +791,8 @@ jobs:
               image = $record.image
               candidate_sha = $env:EXPECTED_SOURCE_SHA
               image_sha256 = $rawHash
-              raw_sections = $record.sections
+              section_hash_scopes = $sectionEvidence
               raw_exception_directory = $rawDirectory
-              final_linkmap_sections = @{
-                text = $link.text_section
-                pdata = $link.pdata_section
-                xdata = $link.xdata_section
-              }
               final_linkmap_exception_directory = $linkDirectory
               encoder_sidecar_phase = 'PRE_PE_EXCEPTION_INTEGRATION'
               encoder_phase_flags = @{
@@ -739,20 +806,22 @@ jobs:
           }
           if ($rows.Count -lt 10) { throw "Expected at least ten final unwind sidecar/link-map reconciliations; got $($rows.Count)." }
           $report = [ordered]@{
-            schema = 'sharnou.a4c4.cumulative-preintegration-sidecar-reconciliation.v1'
+            schema = 'sharnou.a4c4.cumulative-preintegration-sidecar-reconciliation.v2'
             candidate_sha = $env:EXPECTED_SOURCE_SHA
             encoder_sidecar_phase = 'PRE_PE_EXCEPTION_INTEGRATION'
-            semantics = 'The unwind encoder sidecar is a pre-link snapshot. Its emission flags describe the encoder stage only; the final link map and raw PE bytes establish final .text/.pdata/.xdata and Exception DataDirectory state.'
+            raw_hash_scope = 'Complete extracted section file: SizeOfRawData bytes including file-alignment padding.'
+            virtual_hash_scope = 'First VirtualSize bytes of the extracted section file: offsets 0 through VirtualSize-1.'
+            semantics = 'The encoder sidecar .text digest is compared to .text virtual content. Final link-map .pdata/.xdata digests are compared to their virtual content. Complete padded raw-section digests are independently checked against the raw-section manifest. The final link map and raw PE bytes establish final section geometry and Exception DataDirectory state.'
             image_count = $rows.Count
             failures = 0
             rows = @($rows.ToArray())
             authority = 'FINAL_RAW_PE_FILE_BYTES'
-            result = 'ALL_FINAL_LINKMAP_SECTIONS_MATCH_RAW_PE'
+            result = 'RAW_SECTION_INTEGRITY_AND_VIRTUAL_CONTENT_RECONCILED'
           }
           $output = Join-Path $build 'A4C4-Cumulative-RawSections/preintegration-sidecar-reconciliation.json'
           [IO.File]::WriteAllText($output,(ConvertTo-Json -InputObject $report -Depth 50),[Text.UTF8Encoding]::new($false))
-          Write-Host "PASS pre-integration sidecar reconciliation: images=$($rows.Count); raw .text/.pdata/.xdata and exception-directory bytes remain authoritative."
-
+          Write-Host "PASS pre-integration sidecar reconciliation: images=$($rows.Count); raw-section integrity, virtual-content hashes, geometry and exception directories reconciled."
+        
       - name: Package complete cumulative source closure, runtime outputs and replay evidence
         if: always()
         shell: pwsh
