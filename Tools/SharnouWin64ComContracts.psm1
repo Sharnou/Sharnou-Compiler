@@ -220,9 +220,12 @@ function Test-SharnouWin64ComContract {
             $pair=@($groups[$groupName])
             if ($pair.Count -ne 2 -or $pair[0].abiRole -cne 'data_pointer' -or $pair[1].abiRole -cne 'length_bytes' -or $pair[1].abiIndex -ne ($pair[0].abiIndex+1)) { throw "$id bounded argument group '$groupName' is not a pointer/length pair." }
         }
-        foreach ($parameter in @($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' -and $_.requestedIidFrom -ceq 'riid' -and $_.targetInterface -cne 'T' })) {
-            $iidParameter=@($method.parameters | Where-Object { $_.name -ceq 'riid' })
-            if ($iidParameter.Count -ne 1 -or $iidParameter[0].interface -cne $parameter.targetInterface -or $iidParameter[0].type -cne "IID<$($parameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
+        $comOutParameters=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' })
+        foreach ($outParameter in $comOutParameters) {
+            if ($outParameter.Contains('requestedIidFrom') -and $outParameter.requestedIidFrom -ceq 'riid' -and $outParameter.targetInterface -cne 'T') {
+                $iidParameter=@($method.parameters | Where-Object { $_.name -ceq 'riid' })
+                if ($iidParameter.Count -ne 1 -or $iidParameter[0].interface -cne $outParameter.targetInterface -or $iidParameter[0].type -cne "IID<$($outParameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
+            }
         }
         $effects=@($method.ownershipEffects | ForEach-Object { [string]$_ })
         if ($id -notin @('IUnknown.AddRef','IUnknown.Release') -and 'borrows_this' -notin $effects) { throw "$id must model the implicit this pointer as a borrowed reference." }
