@@ -119,7 +119,7 @@ function Get-A4C5NativeMemoryProbeExports {
     Mark-A4C5ProbeLabel $read 'loop'
     Add-A4C5ProbeBytes $read ([byte[]]@(0x4C,0x3B,0xC2))       # cmp r8,rdx
     Add-A4C5ProbeBranch $read ([byte[]]@(0x0F,0x83)) 'done'   # jae done
-    Add-A4C5ProbeBytes $read ([byte[]]@(0x4C,0x0F,0xB6,0x14,0x01)) # movzx r10d,byte [rcx+r8]
+    Add-A4C5ProbeBytes $read ([byte[]]@(0x4E,0x0F,0xB6,0x14,0x01)) # movzx r10d,byte [rcx+r8]
     Add-A4C5ProbeBytes $read ([byte[]]@(0x45,0x01,0xD1))       # add r9d,r10d
     Add-A4C5ProbeBytes $read ([byte[]]@(0x49,0xFF,0xC0))       # inc r8
     Add-A4C5ProbeBranch $read ([byte[]]@(0xE9)) 'loop'
@@ -147,7 +147,7 @@ function Get-A4C5NativeMemoryProbeExports {
     Add-A4C5ProbeBytes $write ([byte[]]@(0x45,0x89,0xC2))      # mov r10d,r8d
     Add-A4C5ProbeBytes $write ([byte[]]@(0x45,0x6B,0xD2,0x0D)) # imul r10d,r10d,13
     Add-A4C5ProbeBytes $write ([byte[]]@(0x41,0x80,0xC2,0x5A)) # add r10b,0x5A
-    Add-A4C5ProbeBytes $write ([byte[]]@(0x4C,0x88,0x14,0x01)) # mov byte [rcx+r8],r10b
+    Add-A4C5ProbeBytes $write ([byte[]]@(0x4E,0x88,0x14,0x01)) # mov byte [rcx+r8],r10b
     Add-A4C5ProbeBytes $write ([byte[]]@(0x49,0xFF,0xC0))      # inc r8
     Add-A4C5ProbeBranch $write ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $write 'done'
@@ -173,9 +173,9 @@ function Get-A4C5NativeMemoryProbeExports {
     Mark-A4C5ProbeLabel $transform 'loop'
     Add-A4C5ProbeBytes $transform ([byte[]]@(0x4C,0x3B,0xC2)) # cmp r8,rdx
     Add-A4C5ProbeBranch $transform ([byte[]]@(0x0F,0x83)) 'done'
-    Add-A4C5ProbeBytes $transform ([byte[]]@(0x4C,0x8B,0x14,0x01)) # mov r10d,[rcx+r8]
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x4E,0x8B,0x14,0x01)) # mov r10d,[rcx+r8]
     Add-A4C5ProbeBytes $transform ([byte[]]@(0x41,0x81,0xC2,0x04,0x03,0x02,0x01)) # add r10d,0x01020304
-    Add-A4C5ProbeBytes $transform ([byte[]]@(0x4C,0x89,0x14,0x01)) # mov [rcx+r8],r10d
+    Add-A4C5ProbeBytes $transform ([byte[]]@(0x4E,0x89,0x14,0x01)) # mov [rcx+r8],r10d
     Add-A4C5ProbeBytes $transform ([byte[]]@(0x49,0x83,0xC0,0x04)) # add r8,4
     Add-A4C5ProbeBranch $transform ([byte[]]@(0xE9)) 'loop'
     Mark-A4C5ProbeLabel $transform 'done'
