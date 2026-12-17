@@ -955,8 +955,34 @@ def verify_c4(root: Path, expected: str, source: Path) -> dict[str, Any]:
              and report.get("stack_probe_boundary_qualified") is False,
              f"C4 R1.1 {label}: source-only contract report incomplete/overclaims")
         positive = candidate_report(root, expected, rel + ".positive.json")
-        need(positive.get("source_audit_relation") == "R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER",
-             f"C4 R1.1 {label}: source audit lineage relation missing")
+        expected_source_audit_relation = (
+            "R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_AND_C5_3"
+        )
+        need(
+            positive.get("source_audit_relation") == expected_source_audit_relation,
+            f"C4 R1.1 {label}: source audit lineage relation mismatch: "
+            f"{positive.get('source_audit_relation')!r}",
+        )
+        need(
+            positive.get("accepted_c5_3_source_commit")
+            == "a31dac9b469e292c8e55bf911495f9b7cc49b9de",
+            f"C4 R1.1 {label}: accepted C5.3 source commit mismatch",
+        )
+        need(
+            positive.get("accepted_c5_3_source_git_blob_sha1")
+            == "cca19caad57bd04a2d822331e350949bde9643d2",
+            f"C4 R1.1 {label}: accepted C5.3 Stage0 Git blob mismatch",
+        )
+        need(
+            positive.get("c5_3_emit_builtin_call_reconciliation")
+            == "PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH",
+            f"C4 R1.1 {label}: C5.3 Emit-BuiltinCall reconciliation missing",
+        )
+        need(
+            positive.get("c5_3_emit_win64_place_native_call_reconciliation")
+            == "PASS_EXACT_C5_3_CALLSITE_INSTRUMENTATION",
+            f"C4 R1.1 {label}: C5.3 Emit-Win64PlaceNativeCall reconciliation missing",
+        )
         candidate_stage0_blob = git_blob_sha1((source / "Stage0/SharnouCompiler.ps1").read_bytes())
         helpers = {str(row.get("function")) for row in positive.get("audited_emitter_helpers", [])}
         need(positive.get("recomputed_source_git_blob_sha1") == "f481752b79b37406369a868fa2be23422661d2b8"
