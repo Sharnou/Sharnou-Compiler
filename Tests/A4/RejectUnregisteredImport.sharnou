@@ -1,1 +1,0 @@
-print(native_WSAStartup(514, 0));

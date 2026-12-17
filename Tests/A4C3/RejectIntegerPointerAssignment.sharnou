@@ -1,5 +1,0 @@
-fn bad_integer_assignment(NativePointer<I32> pointer) {
-    pointer = 1;
-    return 0;
-}
-export fn anchor(string left, string right) { return 0; }

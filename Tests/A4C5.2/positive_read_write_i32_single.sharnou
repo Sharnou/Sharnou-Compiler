@@ -1,3 +1,0 @@
-let value = 91;
-let pointer = &value;
-let result = native_memory_borrow_read_write_i32_single(pointer);

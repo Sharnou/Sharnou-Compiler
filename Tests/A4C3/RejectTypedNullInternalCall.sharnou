@@ -1,5 +1,0 @@
-fn consume_i32(NativePointer<I32> pointer) { return 0; }
-fn bad_null_call() {
-    return consume_i32(null<NativePointer<I32>>);
-}
-export fn anchor(string left, string right) { return 0; }

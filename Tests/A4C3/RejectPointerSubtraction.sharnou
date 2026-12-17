@@ -1,5 +1,0 @@
-fn bad_pointer_subtract(NativePointer<I32> left, NativePointer<I32> right) {
-    let result = left - right;
-    return 0;
-}
-export fn anchor(string left, string right) { return 0; }

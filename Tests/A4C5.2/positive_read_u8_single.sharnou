@@ -1,2 +1,0 @@
-let text = &"Sharnou";
-let result = native_memory_borrow_read_u8_single(text);

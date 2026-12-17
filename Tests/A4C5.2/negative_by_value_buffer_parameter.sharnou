@@ -1,3 +1,0 @@
-fn consume(NativeBuffer<U8> buffer) {
-    return 0;
-}

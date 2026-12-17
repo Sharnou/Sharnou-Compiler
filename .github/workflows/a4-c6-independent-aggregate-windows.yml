@@ -942,8 +942,12 @@ jobs:
           $package = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/Extracted'
           $verifier = Join-Path $package 'Source/Repository/Tools/Verify-A4C6IndependentAggregate.py'
           $report = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/independent-aggregate-replay.json'
-          python -m py_compile $verifier
-          if ($LASTEXITCODE -ne 0) { throw 'Downloaded verifier Python syntax check failed.' }
+          # Do not write bytecode into the immutable extracted Source/Repository tree.
+          # The aggregate verifier enforces an exact source-member closure; py_compile
+          # or importlib bytecode caching would otherwise create unmanifested __pycache__ files.
+          $env:PYTHONDONTWRITEBYTECODE = '1'
+          python -c "from pathlib import Path; import sys; compile(Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[1], 'exec')" $verifier
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded verifier in-memory Python syntax check failed.' }
           python $verifier --package-root $package --repo-root $env:GITHUB_WORKSPACE --expected-head $env:EXPECTED_SOURCE_SHA --report $report
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Downloaded artifact independent aggregate replay failed.' }
           $r = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json

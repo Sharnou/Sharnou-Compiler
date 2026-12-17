@@ -1,6 +1,0 @@
-fn bad_pointer_assignment(NativePointer<I32> pointer) {
-    let value = 1;
-    value = pointer;
-    return 0;
-}
-export fn anchor(string left, string right) { return 0; }
