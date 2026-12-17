@@ -302,8 +302,8 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
             $expectedBorrowClauses=@($expectedBorrowIfNodes[0].Clauses)
             if($expectedBorrowClauses.Count -ne 1 -or $null -ne $expectedBorrowIfNodes[0].ElseClause){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch has an unexpected clause shape.'}
             $expectedBorrowClause=$expectedBorrowClauses[0]
-            $expectedBorrowConditionSignature=Get-AstTokenSignature -InputAst $expectedBorrowClause.Condition -Tokens $expectedBorrowTokens
-            $expectedBorrowStatements=@($expectedBorrowClause.Body.Statements)
+            $expectedBorrowConditionSignature=Get-AstTokenSignature -InputAst $expectedBorrowClause.Item1 -Tokens $expectedBorrowTokens
+            $expectedBorrowStatements=@($expectedBorrowClause.Item2.Statements)
             if($expectedBorrowStatements.Count -ne 2){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch must contain exactly two statements.'}
             $expectedBorrowStatementSignatures=@($expectedBorrowStatements | ForEach-Object {Get-AstTokenSignature -InputAst $_ -Tokens $expectedBorrowTokens})
 
@@ -313,9 +313,9 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
                 $dispatchClauses=@($dispatchNode.Clauses)
                 if($dispatchClauses.Count -ne 1 -or $null -ne $dispatchNode.ElseClause){continue}
                 $dispatchClause=$dispatchClauses[0]
-                $dispatchConditionSignature=Get-AstTokenSignature -InputAst $dispatchClause.Condition -Tokens $c53Tokens
+                $dispatchConditionSignature=Get-AstTokenSignature -InputAst $dispatchClause.Item1 -Tokens $c53Tokens
                 if($dispatchConditionSignature -cne $expectedBorrowConditionSignature){continue}
-                $dispatchStatements=@($dispatchClause.Body.Statements)
+                $dispatchStatements=@($dispatchClause.Item2.Statements)
                 if($dispatchStatements.Count -ne $expectedBorrowStatementSignatures.Count){continue}
                 $statementsMatch=$true
                 for($statementIndex=0;$statementIndex -lt $dispatchStatements.Count;$statementIndex++){
