@@ -65,7 +65,7 @@ jobs:
           $ErrorActionPreference='Stop'
           $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
           if($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $actual"}
-          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -notmatch '2022'){throw "C5.4 requires windows-2022; got $env:ImageOS"}
+          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22'){throw "C5.4 requires windows-2022; got $env:ImageOS"}
           foreach($accepted in @('462e46d5aa5d3877ad3982fc90e3bf246f852ed6','a31dac9b469e292c8e55bf911495f9b7cc49b9de')){
             git cat-file -e "$accepted^{commit}"
             if($LASTEXITCODE -ne 0){throw "Accepted C5 base missing: $accepted"}
