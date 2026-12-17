@@ -147,7 +147,7 @@ function Get-C54ExportTable {
             }
         }
         throw ("RVA 0x{0:X8} is not raw-backed." -f $Rva)
-    }
+    }.GetNewClosure()
     $exportRva=[UInt32][BitConverter]::ToUInt32($b,$opt+112)
     $exportOffset=& $map $exportRva 40
     $numberOfFunctions=[int][BitConverter]::ToUInt32($b,$exportOffset+20)
