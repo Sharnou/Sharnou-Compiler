@@ -85,6 +85,13 @@ def git_blob_sha1(data: bytes) -> str:
     return hashlib.sha1(header + data).hexdigest()
 
 
+def normalize_windows_checkout_source(data: bytes, where: str) -> bytes:
+    """Normalize Git checkout CRLF without accepting other byte changes."""
+    normalized = data.replace(b"\r\n", b"\n")
+    need(b"\r" not in normalized, f"{where}: contains a bare carriage return")
+    return normalized
+
+
 def load_json(path: Path) -> Any:
     def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
@@ -1450,11 +1457,34 @@ def verify_a4b(root: Path, expected: str) -> dict[str, Any]:
     need(observed_stdout_values[-1] == 1, "A4-B stdout mixed HANDLE/DWORD result is not one")
     generated_source = resolve_build_reference(root, "Build/A4B-AlternativeExecution/A4BAlternativeCalls.sharnou")
     source_fixture = resolve_package_path(root, "Source/Repository/Tests/A4/A4BProbeExports.sharnou")
-    probe_definition = resolve_package_path(root, "Source/Repository/Stage0/A4BWin64CallBoundaryProbe.ps1")
-    need(sha256_file(generated_source) == report.get("generated_source_sha256")
-         and sha256_file(source_fixture) == report.get("dll_fixture_sha256")
-         and sha256_file(probe_definition) == report.get("probe_definition_sha256"),
-         "A4-B generated source/fixture/probe-definition hashes do not reconcile with packaged bytes")
+    source_probe_definition = resolve_package_path(
+        root, "Source/Repository/Stage0/A4BWin64CallBoundaryProbe.ps1"
+    )
+    # The A4-B runner hashes its inputs from the Windows checkout.  That
+    # checkout snapshot is packaged separately because Git's canonical blobs
+    # may use LF while the Windows worktree uses CRLF.
+    runtime_source_fixture = resolve_package_path(
+        root, "RuntimeSource/Repository/Tests/A4/A4BProbeExports.sharnou"
+    )
+    runtime_probe_definition = resolve_package_path(
+        root, "RuntimeSource/Repository/Stage0/A4BWin64CallBoundaryProbe.ps1"
+    )
+    need(
+        normalize_windows_checkout_source(runtime_source_fixture.read_bytes(), "A4-B runtime fixture")
+        == normalize_windows_checkout_source(source_fixture.read_bytes(), "A4-B Git fixture"),
+        "A4-B runtime fixture differs from its Git source beyond CRLF checkout normalization",
+    )
+    need(
+        normalize_windows_checkout_source(runtime_probe_definition.read_bytes(), "A4-B runtime probe definition")
+        == normalize_windows_checkout_source(source_probe_definition.read_bytes(), "A4-B Git probe definition"),
+        "A4-B runtime probe definition differs from its Git source beyond CRLF checkout normalization",
+    )
+    need(
+        sha256_file(generated_source) == report.get("generated_source_sha256")
+        and sha256_file(runtime_source_fixture) == report.get("dll_fixture_sha256")
+        and sha256_file(runtime_probe_definition) == report.get("probe_definition_sha256"),
+        "A4-B generated source/Windows-checkout fixture/probe-definition hashes do not reconcile with packaged bytes",
+    )
     need(report.get("runner_os") == "Windows" and report.get("runner_image") == "win22"
          and str(report.get("windows_build")) == "20348"
          and report.get("process_architecture") == "X64",
