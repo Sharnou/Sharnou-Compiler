@@ -543,6 +543,7 @@ def main() -> int:
     parser.add_argument("--dll", type=Path, required=True)
     parser.add_argument("--runtime-evidence", type=Path, required=True)
     parser.add_argument("--source-root", type=Path, required=True)
+    parser.add_argument("--runtime-source-root", type=Path)
     parser.add_argument("--callers-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--c54-verifier", type=Path, required=True)
@@ -560,7 +561,8 @@ def main() -> int:
         c54 = load_module(args.c54_verifier, "c5_4_verifier_for_c5_5")
         # Baseline DLL and all seven live C5.4 caller/runtime records.
         dll_report = c54.verify_probe_dll(args.dll)
-        runtime_report = c54.verify_runtime(args.runtime_evidence, args.dll, args.source_root)
+        runtime_source_root = args.runtime_source_root or args.source_root
+        runtime_report = c54.verify_runtime(args.runtime_evidence, args.dll, runtime_source_root)
         runtime_evidence = json.loads(args.runtime_evidence.read_text(encoding="utf-8"))
         require(runtime_evidence.get("candidate_sha", "").lower() == args.expected_head.lower(),
                 "C5.4 runtime evidence candidate SHA differs from C5.5 exact head")

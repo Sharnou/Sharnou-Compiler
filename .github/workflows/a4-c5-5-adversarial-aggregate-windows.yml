@@ -216,8 +216,9 @@ jobs:
           $root=$env:GITHUB_WORKSPACE
           $package=Join-Path $root 'artifacts/a4-c5-5-adversarial-aggregate'
           $sourceRoot=Join-Path $package 'Source/Repository'
+          $runtimeSourceRoot=Join-Path $package 'RuntimeSource/Repository'
           $evidenceRoot=Join-Path $package 'Evidence'
-          New-Item -ItemType Directory -Path $sourceRoot,$evidenceRoot -Force|Out-Null
+          New-Item -ItemType Directory -Path $sourceRoot,$runtimeSourceRoot,$evidenceRoot -Force|Out-Null
           $tracked=@(git ls-files)
           if($LASTEXITCODE -ne 0 -or $tracked.Count -eq 0){throw 'Unable to enumerate the exact tracked source closure.'}
           $sourceRows=[Collections.Generic.List[object]]::new()
@@ -263,6 +264,39 @@ jobs:
           if($sourceRows.Count -lt 50){throw "Source closure unexpectedly small: $($sourceRows.Count) files."}
           $sourceManifest=[ordered]@{schema='sharnou.a4c5-5.source-closure.v1';candidate_sha=$env:GITHUB_SHA;file_count=$sourceRows.Count;files=@($sourceRows.ToArray())}
           [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject $sourceManifest -Depth 40),[Text.UTF8Encoding]::new($false))
+          # Preserve the exact Windows checkout bytes consumed by the C5.4 runtime
+          # and C5.3 manifest sidecars. The immutable Git-blob closure above remains
+          # separate and is verified independently.
+          $runtimePaths=@(
+            'Stage0/SharnouCompiler.ps1',
+            'Stage0/A4C5NativeMemoryProbe.ps1',
+            'Tools/SharnouPEVerify.ps1',
+            'Manifests/Win64NativeMemoryBorrowSignatures.v1.json',
+            'Tests/A4C5.4/ProbeLibraryAnchor.sharnou'
+          )
+          $runtimeRows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $runtimePaths){
+            $src=Join-Path $root $relative
+            if(-not(Test-Path -LiteralPath $src -PathType Leaf)){throw "Runtime-source snapshot member is missing: $relative"}
+            $dst=Join-Path $runtimeSourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
+            $runtimeBytes=[IO.File]::ReadAllBytes($src)
+            [IO.File]::WriteAllBytes($dst,$runtimeBytes)
+            $runtimeRows.Add([pscustomobject]@{
+              path=$relative.Replace('\','/')
+              size_bytes=$runtimeBytes.Length
+              sha256=(Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $runtimeManifest=[ordered]@{
+            schema='sharnou.a4c5-5.runtime-source-snapshot.v1'
+            candidate_sha=$env:GITHUB_SHA
+            origin='Windows 2022 checkout working-tree bytes used by C5.4 runtime evidence and C5.3 sidecars'
+            file_count=$runtimeRows.Count
+            files=@($runtimeRows.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'runtime-source-manifest.json'),(ConvertTo-Json -InputObject $runtimeManifest -Depth 20),[Text.UTF8Encoding]::new($false))
+
 
           $copies=@(
             [pscustomobject]@{From='Build/A4C5.1-BorrowContract';To='A4C5.1'},
@@ -289,6 +323,8 @@ jobs:
             caller_mutations=@('return_count_over_capacity','i32_non_four_byte_return')
             inherited_regression_count=19
             checksum_manifest='SHA256SUMS.txt'
+            exact_git_source_manifest='source-manifest.json'
+            runtime_source_snapshot_manifest='runtime-source-manifest.json'
           }
           [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 20),[Text.UTF8Encoding]::new($false))
 
@@ -303,7 +339,8 @@ jobs:
             --runtime-evidence (Join-Path $pkgEvidence 'c5-4-runtime-evidence.json') `
             --source-root $pkgRepo `
             --callers-root (Join-Path $pkgEvidence 'callers') `
-            --manifest (Join-Path $sourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
             --c54-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
             --c53-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5BorrowCallLowering.py') `
             --expected-head $env:GITHUB_SHA `
@@ -328,7 +365,8 @@ jobs:
             --runtime-evidence (Join-Path $pkgEvidence 'c5-4-runtime-evidence.json') `
             --source-root $pkgRepo `
             --callers-root (Join-Path $pkgEvidence 'callers') `
-            --manifest (Join-Path $sourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
             --c54-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
             --c53-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5BorrowCallLowering.py') `
             --expected-head $env:GITHUB_SHA `
@@ -426,6 +464,7 @@ jobs:
             throw 'Downloaded C5.5 package metadata is inconsistent with the requested exact-head qualification.'
           }
           $repo=Join-Path $package 'Source/Repository'
+          $runtimeSourceRoot=Join-Path $package 'RuntimeSource/Repository'
           $evidence=Join-Path $package 'Evidence/A4C5.4'
           $tool=Join-Path $repo 'Tools/Verify-A4C5AdversarialBorrowBoundary.py'
           $report=Join-Path $env:RUNNER_TEMP 'c5-5-independent-artifact-replay.json'
@@ -434,7 +473,8 @@ jobs:
             --runtime-evidence (Join-Path $evidence 'c5-4-runtime-evidence.json') `
             --source-root $repo `
             --callers-root (Join-Path $evidence 'callers') `
-            --manifest (Join-Path $repo 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
             --c54-verifier (Join-Path $repo 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
             --c53-verifier (Join-Path $repo 'Tools/Verify-A4C5BorrowCallLowering.py') `
             --expected-head $env:EXPECTED_SOURCE_SHA `
