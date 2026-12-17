@@ -5,7 +5,8 @@ param(
     [ValidateSet('Executable', 'DynamicLibrary')]
     [string] $ImageKind = 'Executable',
     [switch] $AllowA4BProbeImports,
-    [switch] $AllowC5BorrowImports
+    [switch] $AllowC5BorrowImports,
+    [switch] $RequireC5ProbeDll
 )
 
 Set-StrictMode -Version Latest
@@ -20,6 +21,12 @@ function Fail-PE {
 }
 if (($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $ImageKind -ne 'Executable') {
     Fail-PE 'Compiler probe imports are valid only for an executable test profile.'
+}
+if ($RequireC5ProbeDll -and $ImageKind -ne 'DynamicLibrary') {
+    Fail-PE '-RequireC5ProbeDll is valid only for DynamicLibrary verification.'
+}
+if ($RequireC5ProbeDll -and ($AllowA4BProbeImports -or $AllowC5BorrowImports)) {
+    Fail-PE 'The C5.4 no-import DLL profile cannot be combined with executable probe-import profiles.'
 }
 if ($AllowA4BProbeImports -and $AllowC5BorrowImports) {
     Fail-PE 'A4-B call-boundary probe imports and C5 native-memory probe imports are mutually exclusive profiles.'
@@ -117,6 +124,7 @@ if (($sectionCount -ne $legacySectionCount -and -not $hasUnwindSections) -or $op
 $fileCharacteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($pe + 22))
 if ($ImageKind -eq 'DynamicLibrary') {
     if (($fileCharacteristics -band 0x2000) -eq 0) { Fail-PE 'IMAGE_FILE_DLL is not set for DynamicLibrary verification.' }
+    if ($RequireC5ProbeDll -and $fileCharacteristics -ne 0x2022) { Fail-PE 'C5.4 DLL COFF characteristics must equal 0x2022.' }
 } elseif (($fileCharacteristics -band 0x2000) -ne 0) {
     Fail-PE 'IMAGE_FILE_DLL is set but Executable verification was requested.'
 }
@@ -454,6 +462,9 @@ if ($AllowA4BProbeImports) {
     if ($ordinalBase -ne 1 -or $numberOfFunctions -eq 0 -or $numberOfFunctions -gt 4096 -or $numberOfNames -ne $numberOfFunctions) {
         Fail-PE 'DLL export counts or ordinal base violate the canonical Sharnou export profile.'
     }
+    if ($RequireC5ProbeDll -and ($numberOfFunctions -ne 7 -or $numberOfNames -ne 7)) {
+        Fail-PE 'C5.4 probe DLL must expose exactly seven named exports and seven function RVAs.'
+    }
     $expectedFunctionsRva = $exportRva + 40
     $expectedNamesRva = $expectedFunctionsRva + (4 * $numberOfFunctions)
     $expectedOrdinalsRva = $expectedNamesRva + (4 * $numberOfNames)
@@ -464,7 +475,18 @@ if ($AllowA4BProbeImports) {
     Assert-RvaRangeWithin -Rva $namesRva -Size (4 * $numberOfNames) -RegionRva $exportRva -RegionSize $exportSize -Description 'Export name pointer table'
     Assert-RvaRangeWithin -Rva $ordinalsRva -Size (2 * $numberOfNames) -RegionRva $exportRva -RegionSize $exportSize -Description 'Export ordinal table'
     $moduleName = Read-AsciiZWithinRange -Rva $moduleNameRva -RegionRva $exportRva -RegionSize $exportSize -Sections $sections.ToArray() -Bytes $bytes -Description 'Export DLL name'
-    if ($moduleName -cne 'Sharnou.dll') { Fail-PE 'DLL export name must be the canonical Sharnou.dll identity.' }
+    $expectedModuleName = if ($RequireC5ProbeDll) { 'SharnouNativeMemoryProbe.dll' } else { 'Sharnou.dll' }
+    if ($moduleName -cne $expectedModuleName) { Fail-PE "DLL export name must be the canonical $expectedModuleName identity." }
+    $expectedC5Exports = @(
+        'SharnouProbeCopyU8Pair',
+        'SharnouProbeMergeThreeBuffers',
+        'SharnouProbeReadU8Single',
+        'SharnouProbeReadU8Span',
+        'SharnouProbeReadWriteI32Single',
+        'SharnouProbeTransformI32Span',
+        'SharnouProbeWriteU8Span'
+    )
+    $parsedExportNames = [System.Collections.Generic.List[string]]::new()
     $stringCursor = $moduleNameRva + [UInt64]$moduleName.Length + 1
     $lastName = $null
     $functionTargets = [System.Collections.Generic.HashSet[UInt32]]::new()
@@ -472,7 +494,54 @@ if ($AllowA4BProbeImports) {
         $nameRva = [UInt64](Read-U32 -Bytes $bytes -Offset ((Convert-RvaToOffset -Rva $namesRva -Size (4 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length) + (4 * $index)))
         if ($nameRva -ne $stringCursor) { Fail-PE 'Export strings are overlapping, reordered, or contain unaccounted gaps.' }
         $exportName = Read-AsciiZWithinRange -Rva $nameRva -RegionRva $exportRva -RegionSize $exportSize -Sections $sections.ToArray() -Bytes $bytes -Description 'Export name'
-        if ($exportName -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Fail-PE 'Export name is not a permitted ASCII identifier.' }
+        if ($exportName -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127} -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
+            Fail-PE 'Export name pointer table is not strictly ordinal-sorted or contains a duplicate.'
+        }
+        $ordinalOffset = Convert-RvaToOffset -Rva $ordinalsRva -Size (2 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
+        $ordinalIndex = [UInt64](Read-U16 -Bytes $bytes -Offset ($ordinalOffset + (2 * $index)))
+        if ($ordinalIndex -ne [UInt64]$index) { Fail-PE 'Export name-to-ordinal mapping is invalid, duplicated, or nondeterministic.' }
+        $functionOffset = Convert-RvaToOffset -Rva $functionsRva -Size (4 * $numberOfFunctions) -Sections $sections.ToArray() -FileSize $bytes.Length
+        $functionRva = [UInt32](Read-U32 -Bytes $bytes -Offset ($functionOffset + (4 * $ordinalIndex)))
+        if ($functionRva -eq 0 -or $functionRva -lt $text.Rva -or $functionRva -ge ($text.Rva + $text.VirtualSize)) {
+            Fail-PE 'Export function RVA is null or does not resolve inside executable .text.'
+        }
+        if (-not $functionTargets.Add($functionRva)) { Fail-PE 'Multiple named exports alias the same function RVA in the canonical profile.' }
+        $null = Convert-RvaToOffset -Rva $functionRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $stringCursor += [UInt64]$exportName.Length + 1
+        $lastName = $exportName
+    }
+    if ($stringCursor -ne ($exportRva + $exportSize)) { Fail-PE 'Export directory contains trailing or unreferenced bytes.' }
+    if ($RequireC5ProbeDll) {
+        if (($parsedExportNames.ToArray() -join '|') -cne ($expectedC5Exports -join '|')) {
+            Fail-PE 'C5.4 DLL exports do not equal the exact seven registered symbols in ordinal-sorted order.'
+        }
+    }
+    $entryOffset = Convert-RvaToOffset -Rva $entryRva -Size 6 -Sections $sections.ToArray() -FileSize $bytes.Length
+    $expectedDllMain = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
+    for ($j = 0; $j -lt $expectedDllMain.Length; $j++) {
+        if ($bytes[$entryOffset + $j] -ne $expectedDllMain[$j]) { Fail-PE 'DLL entrypoint must be the loader-lock-safe TRUE stub.' }
+    }
+}
+$relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
+$pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
+$blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
+if ($blockSize -ne 12 -or $relocSize -ne 12) { Fail-PE 'Expected one 12-byte base-relocation block.' }
+$entry = Read-U16 -Bytes $bytes -Offset ($relocOffset + 8)
+$padding = Read-U16 -Bytes $bytes -Offset ($relocOffset + 10)
+$relocType = $entry -shr 12
+$relocTarget = $pageRva + [UInt64]($entry -band 0x0FFF)
+if ($relocType -ne 10 -or $relocTarget -ne $rdata.Rva -or $padding -ne 0) { Fail-PE 'Base relocation does not contain one DIR64 relocation for the .rdata anchor.' }
+$anchorOffset = Convert-RvaToOffset -Rva $rdata.Rva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+$anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
+if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
+
+if ($ImageKind -eq 'DynamicLibrary') {
+    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
+} else {
+    Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
+}
+) { Fail-PE 'Export name is not a permitted ASCII identifier.' }
+        $parsedExportNames.Add($exportName)
         if ($null -ne $lastName -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
             Fail-PE 'Export name pointer table is not strictly ordinal-sorted or contains a duplicate.'
         }
