@@ -6,10 +6,12 @@ param(
     [Parameter(Mandatory=$true)][string]$UnwindManifestPath,
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
     [string]$ExpectedHeadSha='',
-    [switch]$AllowA4BProbeImports
+    [switch]$AllowA4BProbeImports,
+    [switch]$AllowC5BorrowImports
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+if($AllowA4BProbeImports -and $AllowC5BorrowImports){throw 'A4-B and C5 import profiles are mutually exclusive.'}
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
 . $handlerDataModule
@@ -92,6 +94,7 @@ $optional=$pe+24
 if($optionalSize -lt 240 -or ($optional+$optionalSize) -gt $image.Length) { Stop-NC3B3C 'incomplete PE32+ optional header' }
 if((Read-NC3B3CU16 -Bytes $image -Offset $optional) -ne 0x020B) { Stop-NC3B3C 'image is not PE32+' }
 $imageKind=[string]$ledger.image_kind
+if(($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $imageKind -cne 'Executable'){Stop-NC3B3C 'Compiler probe import profiles are restricted to executable images.'}
 $legacyCount=if($imageKind -ceq 'DynamicLibrary'){5}elseif($imageKind -ceq 'Executable'){4}else{Stop-NC3B3C "unsupported ledger image_kind '$imageKind'"}
 if($sectionCount -ne $legacyCount) { Stop-NC3B3C "expected pristine $legacyCount-section legacy PE; found $sectionCount (already integrated or malformed)" }
 $sectionTable=$optional+$optionalSize
@@ -355,6 +358,7 @@ try {
     if(-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { Stop-NC3B3C 'existing PE verifier is missing' }
     if($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
     elseif($AllowA4BProbeImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowA4BProbeImports }
+    elseif($AllowC5BorrowImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowC5BorrowImports }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
     [IO.File]::WriteAllText($tempMap,$linkMapJson,[Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $tempImage -Destination $imagePathFull -Force

@@ -4,7 +4,8 @@ param(
     [string] $Path,
     [ValidateSet('Executable', 'DynamicLibrary')]
     [string] $ImageKind = 'Executable',
-    [switch] $AllowA4BProbeImports
+    [switch] $AllowA4BProbeImports,
+    [switch] $AllowC5BorrowImports
 )
 
 Set-StrictMode -Version Latest
@@ -17,8 +18,11 @@ function Fail-PE {
     param([string] $Message)
     throw "PE verification failed: $Message"
 }
-if ($AllowA4BProbeImports -and $ImageKind -ne 'Executable') {
-    Fail-PE 'A4-B probe imports are valid only for an explicitly selected executable test profile.'
+if (($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $ImageKind -ne 'Executable') {
+    Fail-PE 'Compiler probe imports are valid only for an executable test profile.'
+}
+if ($AllowA4BProbeImports -and $AllowC5BorrowImports) {
+    Fail-PE 'A4-B call-boundary probe imports and C5 native-memory probe imports are mutually exclusive profiles.'
 }
 function Read-U16 {
     param([byte[]] $Bytes, [int] $Offset)
@@ -375,10 +379,33 @@ if ($AllowA4BProbeImports) {
     if ($foundDlls.Count -ne 5) { Fail-PE 'A4-B test profile must contain exactly five import DLL descriptors.' }
     if ($foundImports.Count -ne 47) { Fail-PE 'A4-B test profile must contain exactly the 29 baseline APIs plus 18 probe exports.' }
     if (-not $foundDlls.Contains('Sharnou.dll')) { Fail-PE 'A4-B test profile is missing its compiler-owned Sharnou.dll probe dependency.' }
+    if ($foundDlls.Contains('SharnouNativeMemoryProbe.dll')) { Fail-PE 'C5 native-memory probe dependency is forbidden in the A4-B profile.' }
+} elseif ($AllowC5BorrowImports) {
+    if ($foundDlls.Count -ne 5) { Fail-PE 'C5.3 profile must contain exactly four Windows system DLLs plus SharnouNativeMemoryProbe.dll.' }
+    if ($foundImports.Count -ne 36) { Fail-PE 'C5.3 profile must contain exactly the 29 baseline APIs plus seven closed native-memory probe imports.' }
+    if (-not $foundDlls.Contains('SharnouNativeMemoryProbe.dll')) { Fail-PE 'C5.3 profile is missing SharnouNativeMemoryProbe.dll.' }
+    if ($foundDlls.Contains('Sharnou.dll')) { Fail-PE 'A4-B probe dependency is forbidden in the C5.3 profile.' }
+    $expectedC5Symbols=@(
+        'SharnouProbeReadU8Span',
+        'SharnouProbeWriteU8Span',
+        'SharnouProbeTransformI32Span',
+        'SharnouProbeCopyU8Pair',
+        'SharnouProbeMergeThreeBuffers',
+        'SharnouProbeReadU8Single',
+        'SharnouProbeReadWriteI32Single'
+    )
+    $c5Identities=@($foundImportIdentities | Where-Object { $_.StartsWith('SharnouNativeMemoryProbe.dll!',[StringComparison]::OrdinalIgnoreCase) })
+    if ($c5Identities.Count -ne 7) { Fail-PE 'C5.3 profile contains an unexpected or duplicated native-memory probe identity.' }
+    foreach($symbol in $expectedC5Symbols){
+        if(-not $foundImportIdentities.Contains('SharnouNativeMemoryProbe.dll!'+$symbol)){
+            Fail-PE "C5.3 profile is missing exact closed import 'SharnouNativeMemoryProbe.dll!$symbol'."
+        }
+    }
 } else {
     if ($foundDlls.Count -ne 4) { Fail-PE 'Production executable profile must contain exactly four Windows system DLL descriptors.' }
     if ($foundImports.Count -ne 29) { Fail-PE 'Production executable profile must contain exactly the 29 compiler-owned baseline APIs.' }
     if ($foundDlls.Contains('Sharnou.dll')) { Fail-PE 'Sharnou.dll probe dependency is forbidden outside the explicit A4-B test profile.' }
+    if ($foundDlls.Contains('SharnouNativeMemoryProbe.dll')) { Fail-PE 'C5 native-memory probe dependency is forbidden outside the explicit C5.3 profile.' }
 }
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
 foreach ($identity in @('KERNEL32.dll!GetCurrentProcess','KERNEL32.dll!GetProcessId','KERNEL32.dll!GetCurrentProcessId','KERNEL32.dll!IsProcessorFeaturePresent')) {

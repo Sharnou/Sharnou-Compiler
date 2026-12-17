@@ -41,6 +41,10 @@ $script:NativeTypeRegistry = $null
 $script:NativeMemoryBorrowRegistry = $null
 $script:NativeMemoryBorrowAliases = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
 $script:NativeMemoryBorrowCalls = [System.Collections.Generic.List[object]]::new()
+$script:NativeMemoryBorrowImportEntries = [System.Collections.Generic.List[object]]::new()
+$script:NativeMemoryBorrowImportBySymbol = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+$script:C5BorrowImportsActive = $false
+$script:C5BorrowCallsiteRecords = [System.Collections.Generic.List[object]]::new()
 $script:NextLexicalScopeId = 1
 $script:ScopeStack = [System.Collections.Generic.List[int]]::new()
 $script:ScopeParents = [System.Collections.Generic.Dictionary[int,int]]::new()
@@ -1185,6 +1189,7 @@ function Emit-BuiltinArguments {
 }
 function Emit-BuiltinCall {
     param([object] $Node)
+    if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNodeKind -ceq 'NativeMemoryBorrowCall') { Emit-Win64NativeMemoryBorrowCall -Node $Node; return }
     if ($Node.Builtin -eq 'NativeImport') { Emit-Win64NativeImportCall -Node $Node; return }
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
@@ -1852,8 +1857,8 @@ function Load-SharnouNativeAbiManifest {
 }
 function Get-Win64CallPlan {param([object]$Signature,[int]$ArgumentCount);return (Get-SharnouWin64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount)}
 function Emit-Win64PlaceNativeCall {
-    param([object]$Signature,[int]$BaseDepth,[int]$ArgumentCount)
-    $plan=Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount
+    param([object]$Signature,[int]$BaseDepth,[int]$ArgumentCount,[object]$CallPlan=$null,[System.Collections.IDictionary]$CallsiteRecord=$null)
+    $plan=if($null -eq $CallPlan){Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount}else{$CallPlan}
     $verifyA4BCallBoundary = [bool]($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable')
     $callFrameSize = [int]$plan.FrameSize
     $nonVolatileRegisters = @(
@@ -1879,6 +1884,7 @@ function Emit-Win64PlaceNativeCall {
         Emit-Bytes -Bytes ([byte[]]@(0x49,0xBA));$script:Code.AddRange([BitConverter]::GetBytes([UInt64]$callerLocalCanaryValue)) # mov r10,imm64
         Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $callerLocalCanarySlot) # mov [rbp+slot],r10
     }
+    if($null -ne $CallsiteRecord){$CallsiteRecord['frameAllocationOffset']=[int]$script:Code.Count;$CallsiteRecord['callFrameSize']=[int]$callFrameSize}
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $callFrameSize
     if($verifyA4BCallBoundary){
         foreach($register in $nonVolatileRegisters){
@@ -1908,7 +1914,9 @@ function Emit-Win64PlaceNativeCall {
             $script:Code.AddRange([BitConverter]::GetBytes([UInt64]$value))
         }
     }
+    if($null -ne $CallsiteRecord){$CallsiteRecord['callInstructionOffset']=[int]$script:Code.Count}
     Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
+    if($null -ne $CallsiteRecord){$CallsiteRecord['callInstructionEndOffset']=[int]$script:Code.Count}
     if($verifyA4BCallBoundary){
         $restoreFailureLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_failure'
         $restoreDoneLabel=New-UniqueLabel -Prefix 'a4b_nonvolatile_restore_done'
@@ -1942,12 +1950,14 @@ function Emit-Win64PlaceNativeCall {
         Emit-Jump -Label (Get-ActiveFailureLabel)
         Mark-CodeLabel -Label $restoreDoneLabel
     }else{
+        if($null -ne $CallsiteRecord){$CallsiteRecord['frameReleaseOffset']=[int]$script:Code.Count}
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $callFrameSize
     }
     switch([string]$plan.ReturnExtension){
         'SignExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
         'ZeroExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
     }
+    if($null -ne $CallsiteRecord){$CallsiteRecord['returnNormalizationEndOffset']=[int]$script:Code.Count}
 }
 function Emit-Win64NativeImportCall {
     param([object]$Node)
@@ -1964,6 +1974,199 @@ function Emit-Win64NativeImportCall {
     }
     Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $count
     $script:TempDepth=$baseDepth
+}
+
+function Emit-Win64NativeMemoryBorrowCall {
+    param([Parameter(Mandatory=$true)][object]$Node)
+    if ([string]$Node.AstNodeKind -cne 'NativeMemoryBorrowCall' -or
+        [string]$Node.NativeMemoryBorrowModule -cne 'SharnouNativeMemoryProbe.dll' -or
+        -not $script:NativeMemoryBorrowImportBySymbol.ContainsKey([string]$Node.NativeMemoryBorrowSymbol)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 call is not bound to the closed native-memory probe import registry.'
+    }
+    if ($script:OutputKind -ne 'Executable' -or $script:A4BCallBoundaryProbeEnabled) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 calls require executable output and cannot share the A4-B probe IAT profile.'
+    }
+
+    $borrowPlan = Get-SharnouNativeMemoryBorrowCallPlan -Registry $script:NativeMemoryBorrowRegistry -Module ([string]$Node.NativeMemoryBorrowModule) -Symbol ([string]$Node.NativeMemoryBorrowSymbol)
+    $sourceArguments = @($Node.NativeMemoryBorrowArguments)
+    if ([int]$borrowPlan.LogicalParameterCount -ne $sourceArguments.Count -or
+        [int]$borrowPlan.AbiArgumentCount -ne @($borrowPlan.Arguments).Count -or
+        [int]$borrowPlan.AbiArgumentCount -lt 1 -or [int]$borrowPlan.AbiArgumentCount -gt 6 -or
+        [int]$borrowPlan.FrameSize -lt 0x20 -or ([int]$borrowPlan.FrameSize % 16) -ne 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 ABI planner produced an invalid logical/expanded argument or outgoing-frame shape.'
+    }
+
+    $import = $script:NativeMemoryBorrowImportBySymbol[[string]$Node.NativeMemoryBorrowSymbol]
+    $baseDepth = [int]$script:TempDepth
+    $argumentRecords = [System.Collections.Generic.List[object]]::new()
+    foreach ($placement in $borrowPlan.Arguments) {
+        $sourceMatches = @($sourceArguments | Where-Object { [string]$_.sourceParameter -ceq [string]$placement.SourceParameter })
+        if ($sourceMatches.Count -ne 1) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 ABI slot '$($placement.SourceParameter)' does not map to exactly one semantically bound source argument."
+        }
+        $source = $sourceMatches[0]
+        $tempSlot = Get-TempSlotPosition -Depth ($baseDepth + [int]$placement.Ordinal)
+        $tempDisp = [int](Get-FrameDisp -SlotPosition $tempSlot)
+        $stageStart = [int]$script:Code.Count
+        $sourceDisp = $null
+        $capacity = $null
+        switch ([string]$placement.Role) {
+            'data_pointer' {
+                if ([string]$placement.SourceKind -ceq 'native_buffer') {
+                    if ($null -eq $source.dataPointer -or [string]$source.dataPointer.storageKind -cne 'NativeBufferPayload') {
+                        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 buffer '$($placement.SourceParameter)' has no bound compiler-owned payload address."
+                    }
+                    $sourceSlotPosition = [int]$source.dataPointer.payloadOffset
+                    $sourceDisp = [int](Get-FrameDisp -SlotPosition $sourceSlotPosition)
+                    Emit-LeaRaxFrame -SlotPosition $sourceSlotPosition
+                    $stagingKind = 'NativeBufferPayloadAddress'
+                }
+                elseif ([string]$placement.SourceKind -ceq 'native_pointer') {
+                    if ($null -eq $source.dataPointer -or
+                        [string]$source.dataPointer.provenance -notin @('compiler_local','compiler_static_data','borrowed_parameter')) {
+                        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 pointer '$($placement.SourceParameter)' has no compiler-verified address provenance."
+                    }
+                    $pointerSlot = [int]$source.dataPointer.pointerVariableSlot
+                    if ($pointerSlot -lt 0) {
+                        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 pointer '$($placement.SourceParameter)' has an invalid compiler local slot."
+                    }
+                    $sourceSlotPosition = [int](0x80 + ($pointerSlot * 16))
+                    $sourceDisp = [int](Get-FrameDisp -SlotPosition $sourceSlotPosition)
+                    Emit-LoadRaxFrame -SlotPosition $sourceSlotPosition
+                    $stagingKind = 'NativePointerVariableValue'
+                }
+                else {
+                    Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 data-pointer slot has unsupported logical source kind '$($placement.SourceKind)'."
+                }
+                Emit-StoreRaxFrame -SlotPosition $tempSlot
+            }
+            'length_bytes' {
+                if ([string]$placement.SourceKind -cne 'native_buffer' -or
+                    $null -eq $source.capacityBytes -or [int]$source.capacityBytes -lt 1 -or [int]$source.capacityBytes -gt 4096) {
+                    Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 length slot '$($placement.SourceParameter)' is not sourced from a bounded NativeBuffer capacity."
+                }
+                $capacity = [int]$source.capacityBytes
+                Emit-Bytes -Bytes ([byte[]]@(0xB8))
+                Emit-I32 -Value $capacity
+                Emit-StoreRaxFrame -SlotPosition $tempSlot
+                $stagingKind = 'NativeBufferCapacityImmediate'
+            }
+            default {
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 encountered unapproved ABI role '$($placement.Role)'."
+            }
+        }
+        $stageEnd = [int]$script:Code.Count
+        $argumentRecords.Add([pscustomobject][ordered]@{
+            ordinal=[int]$placement.Ordinal
+            sourceParameter=[string]$placement.SourceParameter
+            sourceKind=[string]$placement.SourceKind
+            role=[string]$placement.Role
+            canonicalType=[string]$placement.CanonicalType
+            location=[string]$placement.Location
+            register=[string]$placement.Register
+            stackOffset=[int]$placement.StackOffset
+            stagingKind=$stagingKind
+            stagingStartOffset=$stageStart
+            stagingEndOffset=$stageEnd
+            sourceFrameDisplacement=$sourceDisp
+            temporaryFrameDisplacement=$tempDisp
+            payloadOffset=if ([string]$placement.SourceKind -ceq 'native_buffer' -and [string]$placement.Role -ceq 'data_pointer') { [int]$source.dataPointer.payloadOffset } else { $null }
+            pointerVariableSlot=if ([string]$placement.SourceKind -ceq 'native_pointer' -and [string]$placement.Role -ceq 'data_pointer') { [int]$source.dataPointer.pointerVariableSlot } else { $null }
+            capacityBytes=$capacity
+            descriptor=[string]$source.descriptor
+            access=[string]$source.access
+            elementType=[string]$source.elementType
+            elementWidthBytes=[int]$source.elementWidthBytes
+            ownerFunctionId=[string]$source.ownerFunctionId
+            declaredScopeId=[string]$source.declaredScopeId
+            sourceSymbolId=[string]$source.sourceSymbolId
+        })
+    }
+
+    $callsite = [ordered]@{
+        astNodeKind='NativeMemoryBorrowCall'
+        module=[string]$import.Module
+        symbol=[string]$import.Symbol
+        alias=[string]$import.Alias
+        functionId=[string]$Node.FunctionId
+        sourceFile=[string]$Node.File
+        line=[int]$Node.Line
+        column=[int]$Node.Column
+        iatOffset=[int]$import.ImportOffset
+        iatCanonicalRva=[UInt32]$import.ImportRva
+        callStartOffset=[int]$argumentRecords[0].stagingStartOffset
+        argumentStaging=@($argumentRecords.ToArray())
+        abiArgumentCount=[int]$borrowPlan.AbiArgumentCount
+        logicalArgumentCount=[int]$borrowPlan.LogicalParameterCount
+        shadowSpaceBytes=[int]$borrowPlan.ShadowSpaceBytes
+        stackArgumentCount=[int]$borrowPlan.StackArgumentCount
+        stackArgumentBytes=[int]$borrowPlan.StackArgumentBytes
+        callSiteAlignment=[int]$borrowPlan.CallSiteAlignment
+        frameSize=[int]$borrowPlan.FrameSize
+        placements=@($borrowPlan.Arguments)
+        returnContract=$borrowPlan.ReturnContract
+        returnCheck=$null
+        failureLabel=[string]$script:ActiveContext.RuntimeFailureLabel
+    }
+    if ([string]$callsite.functionId -cne [string]$script:ActiveContext.FunctionId) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 code generation crossed the semantic borrow owner function.'
+    }
+    $callSignature = [pscustomobject]@{ ImportRva=[UInt32]$import.ImportRva }
+    Emit-Win64PlaceNativeCall -Signature $callSignature -CallPlan $borrowPlan.CallPlan -BaseDepth $baseDepth -ArgumentCount ([int]$borrowPlan.AbiArgumentCount) -CallsiteRecord $callsite
+
+    $returnMaximum = [string]$borrowPlan.ReturnContract.maximum
+    if ($returnMaximum -cne 'not_applicable') {
+        $capacityNames = @([regex]::Matches($returnMaximum,'([A-Za-z][A-Za-z0-9]*)\.capacity_bytes') | ForEach-Object { [string]$_.Groups[1].Value })
+        if ($capacityNames.Count -eq 0) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 byte-count return contract has no registered NativeBuffer capacity sources.'
+        }
+        $maximumBytes = [long]::MaxValue
+        foreach ($capacityName in $capacityNames) {
+            $matches = @($sourceArguments | Where-Object { [string]$_.sourceParameter -ceq $capacityName -and $null -ne $_.capacityBytes })
+            if ($matches.Count -ne 1) {
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C5.3 return bound '$capacityName.capacity_bytes' does not resolve to one bound source buffer."
+            }
+            $maximumBytes = [Math]::Min($maximumBytes,[long]$matches[0].capacityBytes)
+        }
+        $divisor = [int]$borrowPlan.ReturnContract.divisibleBy
+        if ($maximumBytes -lt 1 -or $maximumBytes -gt 4096 -or $divisor -lt 1 -or
+            ($divisor -band ($divisor - 1)) -ne 0) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C5.3 return-count bounds or element divisor are outside the supported power-of-two contract.'
+        }
+        $checkStart = [int]$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0x3D))
+        Emit-I32 -Value $maximumBytes
+        Emit-JumpConditional -ConditionCode 0x87 -Label (Get-ActiveFailureLabel)
+        if ($divisor -gt 1) {
+            Emit-Bytes -Bytes ([byte[]]@(0xA9))
+            Emit-I32 -Value ($divisor - 1)
+            Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+        }
+        $callsite.returnCheck=[pscustomobject][ordered]@{
+            kind='bounded_byte_count'
+            maximumBytes=[long]$maximumBytes
+            capacityParameters=@($capacityNames)
+            divisibleBy=$divisor
+            mask=($divisor-1)
+            startOffset=$checkStart
+            endOffset=[int]$script:Code.Count
+            failureLabel=[string]$script:ActiveContext.RuntimeFailureLabel
+        }
+    }
+    else {
+        $callsite.returnCheck=[pscustomobject][ordered]@{
+            kind='unbounded_scalar_value'
+            maximumBytes=$null
+            capacityParameters=@()
+            divisibleBy=$null
+            mask=$null
+            startOffset=[int]$script:Code.Count
+            endOffset=[int]$script:Code.Count
+            failureLabel=$null
+        }
+    }
+    $callsite.codeEndOffset=[int]$script:Code.Count
+    $script:C5BorrowCallsiteRecords.Add([pscustomobject]$callsite)
 }
 
 function Emit-IntegerExpression {
@@ -2581,6 +2784,11 @@ function Measure-A4C4AstExpressionTempSlots {
      }
      if($mode -ceq 'native_import'){
       if($null -eq $Node.Signature-or @($Node.Signature.Parameters).Count -ne $argc){throw "NativeImport '$($Node.Name)' has no matching typed signature at $Path."}
+      if($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNodeKind -ceq 'NativeMemoryBorrowCall'){
+       $c5Plan=Get-SharnouNativeMemoryBorrowCallPlan -Registry $script:NativeMemoryBorrowRegistry -Module ([string]$Node.NativeMemoryBorrowModule) -Symbol ([string]$Node.NativeMemoryBorrowSymbol)
+       if([int]$c5Plan.LogicalParameterCount -ne $argc -or [int]$c5Plan.AbiArgumentCount -lt $argc -or [int]$c5Plan.AbiArgumentCount -gt 6){throw "C5 native borrow call '$($Node.Name)' has an invalid expanded Win64 argument count at $Path."}
+       $high=[Math]::Max([int]$high,[int]$c5Plan.AbiArgumentCount)
+      }
       if([bool]$rule.a4b_probe_extra_slot-and $script:A4BCallBoundaryProbeEnabled-and $script:OutputKind -eq 'Executable'){$high=[Math]::Max([int]$high,[int]($argc+1))}
      }
     }else{throw "Unsupported temp evaluation mode '$mode' for '$builtin'."}
@@ -3100,7 +3308,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'), ($outputFullPath + '.c5-borrow-calls.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -3120,6 +3328,15 @@ foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Value
 # The C5 validator imports its shared ABI dependency inside its own manifest-loader
 # scope. Restore Stage0's direct Win64 ABI command exports for the main parser/emitter.
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
+$script:NativeMemoryBorrowImportOrder = @('SharnouProbeReadU8Span','SharnouProbeWriteU8Span','SharnouProbeTransformI32Span','SharnouProbeCopyU8Pair','SharnouProbeMergeThreeBuffers','SharnouProbeReadU8Single','SharnouProbeReadWriteI32Single')
+for ($borrowImportIndex=0; $borrowImportIndex -lt $script:NativeMemoryBorrowImportOrder.Count; $borrowImportIndex++) {
+    $borrowImportSymbol=[string]$script:NativeMemoryBorrowImportOrder[$borrowImportIndex]
+    $borrowImportSignature=Resolve-SharnouNativeMemoryBorrowSignature -Registry $script:NativeMemoryBorrowRegistry -Module 'SharnouNativeMemoryProbe.dll' -Symbol $borrowImportSymbol
+    $borrowImportOffset=[int](0x1A0+($borrowImportIndex*8))
+    $borrowImportEntry=[pscustomobject][ordered]@{Module=[string]$borrowImportSignature.Module;Symbol=$borrowImportSymbol;Alias=[string]$borrowImportSignature.Alias;ImportOffset=$borrowImportOffset;ImportRva=[UInt32](0x3000+$borrowImportOffset);Ordinal=$borrowImportIndex}
+    $script:NativeMemoryBorrowImportEntries.Add($borrowImportEntry)
+    $script:NativeMemoryBorrowImportBySymbol.Add($borrowImportSymbol,$borrowImportEntry)
+}
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
 foreach ($borrowAlias in $script:NativeMemoryBorrowAliases.Keys) {
@@ -3254,14 +3471,16 @@ foreach ($functionObject in $script:Functions.Values) {
 $script:C5NativeMemoryBorrowAuditCalls = @()
 if ($script:NativeMemoryBorrowCalls.Count -gt 0) {
     $script:C5NativeMemoryBorrowAuditCalls = @(Bind-SharnouNativeMemoryBorrowCalls -Contexts ($script:FunctionContexts.ToArray()))
-    if (-not $C5BorrowAstOnly) {
+    if ($script:OutputKind -ne 'Executable' -or $script:A4BCallBoundaryProbeEnabled) {
         $firstCall = $script:NativeMemoryBorrowCalls[0]
-        Throw-SourceError -Line $firstCall.Line -Column $firstCall.Column -Message 'C5.2 semantic binding passed, but native borrow PE emission remains disabled until C5.3; use -C5BorrowAstOnly for the pre-emission AST audit.'
+        Throw-SourceError -Line $firstCall.Line -Column $firstCall.Column -Message 'C5.3 borrow emission requires executable output and excludes the independent A4-B test IAT profile.'
     }
+    $script:C5BorrowImportsActive = $true
 } elseif ($C5BorrowAstOnly) {
     throw '-C5BorrowAstOnly requires at least one registered C5 native-memory borrow call.'
 }
 if ($C5BorrowAstOnly) {
+    $script:C5BorrowImportsActive = $false
     $auditPath = $outputFullPath + '.c5-borrow-ast.json'
     $sourceCommitForAudit = [string]$env:SHARNOU_EXACT_HEAD_SHA
     if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommitForAudit = [string]$env:EXPECTED_SOURCE_SHA }
@@ -3291,6 +3510,7 @@ if ($C5BorrowAstOnly) {
     return
 }
 $script:Code = [System.Collections.Generic.List[byte]]::new()
+$script:C5BorrowCallsiteRecords = [System.Collections.Generic.List[object]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
 $script:CodeLabelOwners = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
@@ -3403,7 +3623,7 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0x1000 } else { 0x800 }
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:A4BCallBoundaryProbeEnabled -or $script:C5BorrowImportsActive) { 0x1000 } else { 0x800 }
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
@@ -3532,7 +3752,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } elseif ($script:A4BCallBoundaryProbeEnabled) { 0xDC } else { 0xC8 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } elseif ($script:A4BCallBoundaryProbeEnabled -or $script:C5BorrowImportsActive) { 0xDC } else { 0xC8 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
 if ($script:OutputKind -eq 'Executable') {
@@ -3547,6 +3767,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess','GetProcessId','GetCurrentProcessId','IsProcessorFeaturePresent') }
  )
+if ($script:A4BCallBoundaryProbeEnabled -and $script:C5BorrowImportsActive) { throw 'A4-B probe imports and C5.3 borrow imports cannot share the closed compiler import table.' }
 if ($script:A4BCallBoundaryProbeEnabled) {
     $importSets += [pscustomobject]@{
         Descriptor = 0xB4
@@ -3555,15 +3776,25 @@ if ($script:A4BCallBoundaryProbeEnabled) {
         Dll = 'Sharnou.dll'
         Names = @($script:NativeA4BProbeApiNames)
     }
+} elseif ($script:C5BorrowImportsActive) {
+    $importSets += [pscustomobject]@{
+        Descriptor = 0xB4
+        Lookup = 0x640
+        Iat = 0x1A0
+        Dll = 'SharnouNativeMemoryProbe.dll'
+        Names = @($script:NativeMemoryBorrowImportEntries | ForEach-Object { [string]$_.Symbol })
+    }
 }
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
     if ($set.Dll -eq 'Sharnou.dll') {
-        # Lookup tables occupy 0x500-0x6C8 and the descriptor block occupies
-        # 0x700-0x7DC; keep test-only import strings after both structures.
+        # Lookup tables occupy 0x500-0x6C8 and descriptors occupy 0x700-0x7DC.
         if ($nameCursor -gt 0x7E0) { throw 'A4-B probe import-name base exceeds its reserved non-overlapping region.' }
         $nameCursor = 0x7E0
+    } elseif ($set.Dll -eq 'SharnouNativeMemoryProbe.dll') {
+        if ($nameCursor -gt 0x800) { throw 'C5.3 probe import-name base overlaps the closed lookup/descriptor regions.' }
+        $nameCursor = 0x800
     }
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
@@ -3576,11 +3807,17 @@ foreach ($set in $importSets) {
     }
 }
 $probeDllNameOffset = [int]0
+$c5BorrowDllNameOffset = [int]0
 if ($script:A4BCallBoundaryProbeEnabled -and $script:OutputKind -eq 'Executable') {
     $probeDllNameOffset = $nameCursor
     Set-AsciiZ -Buffer $idata -Offset $probeDllNameOffset -Value 'Sharnou.dll'
     $nameCursor += [Text.Encoding]::ASCII.GetByteCount('Sharnou.dll') + 1
     if ($nameCursor -gt $idata.Length) { throw 'A4-B probe import names exceed the expanded test-only .idata payload.' }
+} elseif ($script:C5BorrowImportsActive -and $script:OutputKind -eq 'Executable') {
+    $c5BorrowDllNameOffset = $nameCursor
+    Set-AsciiZ -Buffer $idata -Offset $c5BorrowDllNameOffset -Value 'SharnouNativeMemoryProbe.dll'
+    $nameCursor += [Text.Encoding]::ASCII.GetByteCount('SharnouNativeMemoryProbe.dll') + 1
+    if ($nameCursor -gt $idata.Length) { throw 'C5.3 closed probe import names exceed .idata storage.' }
 }
 Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
@@ -3595,6 +3832,11 @@ foreach ($set in $importSets) {
         'Sharnou.dll' {
             if (-not $script:A4BCallBoundaryProbeEnabled -or $probeDllNameOffset -le 0) { throw 'A4-B probe DLL import is not enabled.' }
             $nameOffset = $probeDllNameOffset
+        }
+        'SharnouNativeMemoryProbe.dll' {
+            if (-not $script:C5BorrowImportsActive -or $c5BorrowDllNameOffset -le 0) { throw 'C5.3 native-memory probe DLL import is not enabled.' }
+            if ($set.Names.Count -ne 7 -or (@($set.Names | Sort-Object -CaseSensitive) -join '|') -cne (@($script:NativeMemoryBorrowImportOrder | Sort-Object -CaseSensitive) -join '|')) { throw 'C5.3 probe import list differs from the closed seven-symbol registry.' }
+            $nameOffset = $c5BorrowDllNameOffset
         }
         default { throw "Internal linker error: unsupported import DLL '$($set.Dll)'" }
     }
@@ -3660,7 +3902,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
     Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70))
-    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C8 } else { 0x130 })
+    Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if ($script:A4BCallBoundaryProbeEnabled) { 0x1C8 } elseif ($script:C5BorrowImportsActive) { 0x168 } else { 0x130 })
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -3690,6 +3932,7 @@ try {
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
     if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
     elseif ($script:A4BCallBoundaryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowA4BProbeImports }
+    elseif ($script:C5BorrowImportsActive) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowC5BorrowImports }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
@@ -3863,6 +4106,8 @@ try {
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
     if ($script:OutputKind -eq 'Executable' -and $script:A4BCallBoundaryProbeEnabled) {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowA4BProbeImports
+    } elseif ($script:OutputKind -eq 'Executable' -and $script:C5BorrowImportsActive) {
+        & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowC5BorrowImports
     } else {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
     }
@@ -3972,6 +4217,77 @@ $nativeBufferSidecar = [pscustomobject][ordered]@{
     functions = $nativeBufferFunctions
 }
 [IO.File]::WriteAllText($nativeBufferSidecarPath,($nativeBufferSidecar | ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+$c5BorrowCallsiteSidecarPath=$outputFullPath+'.c5-borrow-calls.json'
+if($script:C5BorrowImportsActive){
+    $contextByFunctionId=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    foreach($context in $script:FunctionContexts){$contextByFunctionId.Add([string]$context.FunctionId,$context)}
+    $c5Calls=[Collections.Generic.List[object]]::new()
+    foreach($record in $script:C5BorrowCallsiteRecords){
+        $ownerId=[string]$record.functionId
+        if(-not $contextByFunctionId.ContainsKey($ownerId)){throw "C5.3 callsite has no compiler-owned function context: $ownerId"}
+        $owner=$contextByFunctionId[$ownerId]
+        foreach($offsetPair in @(
+            [pscustomobject]@{Name='functionCodeStartOffset';Value=[int]$owner.CodeStartOffset},
+            [pscustomobject]@{Name='functionCodeEndOffset';Value=[int]$owner.CodeEndOffset},
+            [pscustomobject]@{Name='failureLabelOffset';Value=[int]$owner.FailureLabelOffset}
+        )){
+            $record | Add-Member -NotePropertyName $offsetPair.Name -NotePropertyValue $offsetPair.Value -Force
+        }
+        $record | Add-Member -NotePropertyName iatRva -NotePropertyValue ([UInt32]([long]$idataRva+[long]$record.iatOffset)) -Force
+        if([int]$record.callInstructionOffset -lt [int]$owner.CodeStartOffset -or
+           [int]$record.codeEndOffset -gt [int]$owner.CodeEndOffset -or
+           [int]$record.failureLabelOffset -lt [int]$owner.CodeStartOffset -or
+           [int]$record.failureLabelOffset -ge [int]$owner.CodeEndOffset){
+            throw "C5.3 emitted callsite or failure edge escapes its owning function: $ownerId"
+        }
+        $c5Calls.Add($record)
+    }
+    if($c5Calls.Count -ne $script:NativeMemoryBorrowCalls.Count -or $c5Calls.Count -lt 1){
+        throw 'C5.3 emitted callsite count differs from the semantically bound AST call count.'
+    }
+    $c5ImportRows=@($script:NativeMemoryBorrowImportEntries | ForEach-Object {
+        [pscustomobject][ordered]@{
+            module=[string]$_.Module
+            symbol=[string]$_.Symbol
+            alias=[string]$_.Alias
+            ordinal=[int]$_.Ordinal
+            iat_offset=[int]$_.ImportOffset
+            iat_rva=[UInt32]([long]$idataRva+[long]$_.ImportOffset)
+            canonical_import_rva=[UInt32]$_.ImportRva
+        }
+    })
+    $c5CallsiteSidecar=[pscustomobject][ordered]@{
+        schema='sharnou.compiler.native-memory-borrow-call-lowering.v1'
+        contract_version=1
+        source_commit=$sourceCommit.ToLowerInvariant()
+        output_kind='Executable'
+        machine='AMD64'
+        optional_header_magic='PE32+'
+        calling_convention='MICROSOFT_X64_UNIFIED'
+        borrow_manifest_sha256=(Get-FileHash -LiteralPath $script:NativeMemoryBorrowManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        output_image_sha256=(Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        text_rva=[UInt32]0x1000
+        text_size_bytes=[int]$codeBytes.Length
+        text_sha256=$textDigest
+        import_directory_rva=[UInt32]([long]$idataRva+[long]$descriptorBase)
+        import_directory_size=[int]$importDirectorySize
+        iat_directory_rva=[UInt32]([long]$idataRva+[long]0x70)
+        iat_directory_size=0x168
+        probe_module='SharnouNativeMemoryProbe.dll'
+        allowed_probe_symbol_count=7
+        import_count=36
+        imports=$c5ImportRows
+        callsite_count=$c5Calls.Count
+        calls=@($c5Calls.ToArray())
+        executable_import_activation=$true
+        native_probe_runtime_executed=$false
+        probe_dll_pe_emitted=$false
+        machine_code_lowering=$true
+    }
+    [IO.File]::WriteAllText($c5BorrowCallsiteSidecarPath,($c5CallsiteSidecar|ConvertTo-Json -Depth 64),[Text.UTF8Encoding]::new($false))
+} elseif(Test-Path -LiteralPath $c5BorrowCallsiteSidecarPath) {
+    Remove-Item -LiteralPath $c5BorrowCallsiteSidecarPath -Force
+}
 $nativeTypeAuditPath = $outputFullPath + '.native-types.json'
 $nativeTypeIdentitySummary = @($script:NativeTypeRegistry.Identities.Values | Sort-Object CanonicalType | ForEach-Object {
     [pscustomobject][ordered]@{
