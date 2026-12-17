@@ -1,0 +1,2126 @@
+{
+  "schema": "sharnou.native.win64-d3d11-com-contracts.v1",
+  "contractVersion": 1,
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSizeBytes": 8,
+    "endianness": "little"
+  },
+  "callingConvention": {
+    "id": "MICROSOFT_X64_UNIFIED",
+    "thisRegister": "RCX",
+    "thisAbiIndex": 0,
+    "explicitArgumentRegisters": [
+      "RDX",
+      "R8",
+      "R9"
+    ],
+    "shadowSpaceBytes": 32,
+    "callSiteStackAlignmentBytes": 16,
+    "argumentSlotBytes": 8,
+    "firstStackArgumentCallerOffsetBytes": 32,
+    "firstStackArgumentCalleeEntryOffsetBytes": 40,
+    "stackOffsetFormula": "caller=0x20+8*(abiIndex-4); calleeEntry=0x28+8*(abiIndex-4)"
+  },
+  "typeIdentities": [
+    {
+      "name": "NativeStructRef<T>",
+      "representation": "typed_data_pointer",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "byValueAllowed": false,
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B",
+      "distinctFrom": [
+        "HANDLE",
+        "NativePointer<U8>",
+        "NativePointer<I32>",
+        "NativeBuffer<U8>",
+        "NativeBuffer<I32>",
+        "Integer",
+        "code_pointer"
+      ]
+    },
+    {
+      "name": "ComRef<T>",
+      "representation": "typed_com_interface_pointer",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "byValueAllowed": false,
+      "ownership": "owned_or_borrowed_state_is_explicit",
+      "distinctFrom": [
+        "HANDLE",
+        "NativePointer<U8>",
+        "NativePointer<I32>",
+        "NativeBuffer<U8>",
+        "NativeBuffer<I32>",
+        "Integer",
+        "code_pointer"
+      ]
+    },
+    {
+      "name": "ComOut<T>",
+      "representation": "compiler_owned_output_cell",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "initialValue": "null",
+      "byValueAllowed": false,
+      "requestedIidMustMatchTarget": true,
+      "rawVoidPointerToPointerAllowed": false
+    },
+    {
+      "name": "NativeStructArrayRef<T>",
+      "representation": "bounded_typed_struct_array_pointer",
+      "widthBytes": 8,
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "ComRefArray<T>",
+      "representation": "bounded_typed_com_interface_pointer_array",
+      "widthBytes": 8,
+      "onlyRegisteredMethods": true
+    },
+    {
+      "name": "NativeU32ArrayRef",
+      "representation": "bounded_u32_array_pointer",
+      "widthBytes": 8
+    },
+    {
+      "name": "NativeFloat4Ref",
+      "representation": "pointer_to_exactly_four_float32_values",
+      "widthBytes": 8
+    },
+    {
+      "name": "NativeBuffer<U8>",
+      "representation": "A4-C-bounded-buffer",
+      "abiUse": "only_as_explicit_pointer_and_length_pair"
+    },
+    {
+      "name": "NativeBuffer<I32>",
+      "representation": "A4-C-bounded-buffer",
+      "abiUse": "only_as_explicit_pointer_and_length_pair"
+    },
+    {
+      "name": "HANDLE",
+      "representation": "opaque_os_resource_handle",
+      "widthBytes": 8
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "IUnknown",
+      "iid": "00000000-0000-0000-c000-000000000046",
+      "parent": null,
+      "inheritance": "single",
+      "inheritedSlotCount": 0,
+      "ownMethodCount": 3,
+      "firstOwnSlot": 0,
+      "totalSlotCount": 3,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "IDXGIObject",
+      "iid": "aec22fb8-76f3-4639-9be0-28eb43a67a2e",
+      "parent": "IUnknown",
+      "inheritance": "single",
+      "inheritedSlotCount": 3,
+      "ownMethodCount": 4,
+      "firstOwnSlot": 3,
+      "totalSlotCount": 7,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "IDXGIDeviceSubObject",
+      "iid": "3d3e0379-f9de-4d58-bb6c-18d62992f1a6",
+      "parent": "IDXGIObject",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 8,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "IDXGISwapChain",
+      "iid": "310d36a0-d2e7-4c0a-aa04-6a9d23b8886a",
+      "parent": "IDXGIDeviceSubObject",
+      "inheritance": "single",
+      "inheritedSlotCount": 8,
+      "ownMethodCount": 10,
+      "firstOwnSlot": 8,
+      "totalSlotCount": 18,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11Device",
+      "iid": "db6f6ddb-ac77-4e88-8253-819df9bbf140",
+      "parent": "IUnknown",
+      "inheritance": "single",
+      "inheritedSlotCount": 3,
+      "ownMethodCount": 40,
+      "firstOwnSlot": 3,
+      "totalSlotCount": 43,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11DeviceChild",
+      "iid": "1841e5c8-16b0-489b-bcc8-44cfb0d5deae",
+      "parent": "IUnknown",
+      "inheritance": "single",
+      "inheritedSlotCount": 3,
+      "ownMethodCount": 4,
+      "firstOwnSlot": 3,
+      "totalSlotCount": 7,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11View",
+      "iid": "839d1216-bb2e-412b-b7f4-a9dbebe08ed1",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 8,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11Resource",
+      "iid": "dc8e63f3-d12b-4952-b47b-5e45026a862d",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 3,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 10,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11Buffer",
+      "iid": "48570b85-d1ee-4fcd-a250-eb350722b037",
+      "parent": "ID3D11Resource",
+      "inheritance": "single",
+      "inheritedSlotCount": 10,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 10,
+      "totalSlotCount": 11,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11Texture2D",
+      "iid": "6f15aaf2-d208-4e89-9ab4-489535d34f9c",
+      "parent": "ID3D11Resource",
+      "inheritance": "single",
+      "inheritedSlotCount": 10,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 10,
+      "totalSlotCount": 11,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11RenderTargetView",
+      "iid": "dfdba067-0b8d-4865-875b-d7b4516cc164",
+      "parent": "ID3D11View",
+      "inheritance": "single",
+      "inheritedSlotCount": 8,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 8,
+      "totalSlotCount": 9,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11DepthStencilView",
+      "iid": "9fdac92a-1876-48c3-afad-25b94f84a9b6",
+      "parent": "ID3D11View",
+      "inheritance": "single",
+      "inheritedSlotCount": 8,
+      "ownMethodCount": 1,
+      "firstOwnSlot": 8,
+      "totalSlotCount": 9,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11InputLayout",
+      "iid": "e4819ddc-4cf0-4025-bd26-5de82a3e07b7",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 0,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 7,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11VertexShader",
+      "iid": "3b301d64-d678-4289-8897-22f8928b72f3",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 0,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 7,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11PixelShader",
+      "iid": "ea82e40d-51dc-4f33-93d4-db7c9125ae8c",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 0,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 7,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    },
+    {
+      "name": "ID3D11DeviceContext",
+      "iid": "c0bfa96c-e089-44fb-8eaf-26f8796190da",
+      "parent": "ID3D11DeviceChild",
+      "inheritance": "single",
+      "inheritedSlotCount": 7,
+      "ownMethodCount": 108,
+      "firstOwnSlot": 7,
+      "totalSlotCount": 115,
+      "pointerSizeBytes": 8,
+      "byteOffsetFormula": "slot * 8"
+    }
+  ],
+  "nativeStructReferences": [
+    {
+      "name": "D3D11_BUFFER_DESC",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_SUBRESOURCE_DATA",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_TEXTURE2D_DESC",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_INPUT_ELEMENT_DESC",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_VIEWPORT",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    },
+    {
+      "name": "D3D11_MAPPED_SUBRESOURCE",
+      "passedBy": "pointer_only",
+      "pointerWidthBytes": 8,
+      "fieldLayout": "NOT_DEFINED_IN_TRI_0_2A",
+      "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+    }
+  ],
+  "methods": [
+    {
+      "contractId": "IUnknown.QueryInterface",
+      "interface": "IUnknown",
+      "name": "QueryInterface",
+      "slot": 0,
+      "directMethodOrdinal": 0,
+      "byteOffset": 0,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "riid",
+          "type": "REFIID",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "registered_iid_value"
+        },
+        {
+          "name": "ppvObject",
+          "type": "ComOut<T>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "T",
+          "requestedIidFrom": "riid",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "IUnknown.AddRef",
+      "interface": "IUnknown",
+      "name": "AddRef",
+      "slot": 1,
+      "directMethodOrdinal": 1,
+      "byteOffset": 8,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [],
+      "return": {
+        "type": "ULONG",
+        "widthBits": 32,
+        "signed": false
+      },
+      "ownershipEffects": [
+        "acquires_this_ref"
+      ]
+    },
+    {
+      "contractId": "IUnknown.Release",
+      "interface": "IUnknown",
+      "name": "Release",
+      "slot": 2,
+      "directMethodOrdinal": 2,
+      "byteOffset": 16,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [],
+      "return": {
+        "type": "ULONG",
+        "widthBits": 32,
+        "signed": false
+      },
+      "ownershipEffects": [
+        "releases_this_ref"
+      ]
+    },
+    {
+      "contractId": "IDXGISwapChain.Present",
+      "interface": "IDXGISwapChain",
+      "name": "Present",
+      "slot": 8,
+      "directMethodOrdinal": 0,
+      "byteOffset": 64,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "SyncInterval",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "Flags",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "IDXGISwapChain.GetBuffer.Texture2D",
+      "interface": "IDXGISwapChain",
+      "name": "GetBuffer.Texture2D",
+      "slot": 9,
+      "directMethodOrdinal": 1,
+      "byteOffset": 72,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "Buffer",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "riid",
+          "type": "IID<ID3D11Texture2D>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "registered_iid_value",
+          "interface": "ID3D11Texture2D"
+        },
+        {
+          "name": "ppSurface",
+          "type": "ComOut<ID3D11Texture2D>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11Texture2D",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreateBuffer",
+      "interface": "ID3D11Device",
+      "name": "CreateBuffer",
+      "slot": 3,
+      "directMethodOrdinal": 0,
+      "byteOffset": 24,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pDesc",
+          "type": "NativeStructRef<D3D11_BUFFER_DESC>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+        },
+        {
+          "name": "pInitialData",
+          "type": "NativeStructRef<D3D11_SUBRESOURCE_DATA>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B",
+          "nullable": true
+        },
+        {
+          "name": "ppBuffer",
+          "type": "ComOut<ID3D11Buffer>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11Buffer",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreateTexture2D",
+      "interface": "ID3D11Device",
+      "name": "CreateTexture2D",
+      "slot": 5,
+      "directMethodOrdinal": 2,
+      "byteOffset": 40,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pDesc",
+          "type": "NativeStructRef<D3D11_TEXTURE2D_DESC>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+        },
+        {
+          "name": "pInitialData",
+          "type": "NativeStructRef<D3D11_SUBRESOURCE_DATA>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B",
+          "nullable": true
+        },
+        {
+          "name": "ppTexture2D",
+          "type": "ComOut<ID3D11Texture2D>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11Texture2D",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreateRenderTargetView",
+      "interface": "ID3D11Device",
+      "name": "CreateRenderTargetView",
+      "slot": 9,
+      "directMethodOrdinal": 6,
+      "byteOffset": 72,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pResource",
+          "type": "ComRef<ID3D11Resource>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Resource",
+          "pointerDepth": 1,
+          "byValue": false
+        },
+        {
+          "name": "pDesc",
+          "type": "NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B",
+          "nullable": true
+        },
+        {
+          "name": "ppRTView",
+          "type": "ComOut<ID3D11RenderTargetView>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11RenderTargetView",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreateInputLayout",
+      "interface": "ID3D11Device",
+      "name": "CreateInputLayout",
+      "slot": 11,
+      "directMethodOrdinal": 8,
+      "byteOffset": 88,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pInputElementDescs",
+          "type": "NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "bounded_struct_array_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "countParameter": "NumElements",
+          "maximumCount": 16,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+        },
+        {
+          "name": "NumElements",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 1,
+          "maximum": 16
+        },
+        {
+          "name": "pShaderBytecode",
+          "type": "NativeBufferDataRef<U8>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "data_pointer"
+        },
+        {
+          "name": "BytecodeLength",
+          "type": "U64",
+          "abiIndex": 4,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 32,
+            "calleeEntryStackOffsetBytes": 40
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_length",
+          "widthBits": 64,
+          "signed": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "length_bytes",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        {
+          "name": "ppInputLayout",
+          "type": "ComOut<ID3D11InputLayout>",
+          "abiIndex": 5,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 40,
+            "calleeEntryStackOffsetBytes": 48
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11InputLayout",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreateVertexShader",
+      "interface": "ID3D11Device",
+      "name": "CreateVertexShader",
+      "slot": 12,
+      "directMethodOrdinal": 9,
+      "byteOffset": 96,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pShaderBytecode",
+          "type": "NativeBufferDataRef<U8>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "data_pointer"
+        },
+        {
+          "name": "BytecodeLength",
+          "type": "U64",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_length",
+          "widthBits": 64,
+          "signed": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "length_bytes",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        {
+          "name": "pClassLinkage",
+          "type": "NullOnly<ID3D11ClassLinkage>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "null_only_interface_slot",
+          "mustBeNull": true
+        },
+        {
+          "name": "ppVertexShader",
+          "type": "ComOut<ID3D11VertexShader>",
+          "abiIndex": 4,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 32,
+            "calleeEntryStackOffsetBytes": 40
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11VertexShader",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11Device.CreatePixelShader",
+      "interface": "ID3D11Device",
+      "name": "CreatePixelShader",
+      "slot": 15,
+      "directMethodOrdinal": 12,
+      "byteOffset": 120,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pShaderBytecode",
+          "type": "NativeBufferDataRef<U8>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "data_pointer"
+        },
+        {
+          "name": "BytecodeLength",
+          "type": "U64",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "bounded_buffer_length",
+          "widthBits": 64,
+          "signed": false,
+          "logicalType": "NativeBuffer<U8>",
+          "abiGroup": "shaderBytecode",
+          "abiRole": "length_bytes",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        {
+          "name": "pClassLinkage",
+          "type": "NullOnly<ID3D11ClassLinkage>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "null_only_interface_slot",
+          "mustBeNull": true
+        },
+        {
+          "name": "ppPixelShader",
+          "type": "ComOut<ID3D11PixelShader>",
+          "abiIndex": 4,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 32,
+            "calleeEntryStackOffsetBytes": 40
+          },
+          "direction": "out",
+          "shape": "typed_com_out_cell",
+          "targetInterface": "ID3D11PixelShader",
+          "pointerDepth": 2,
+          "cellSizeBytes": 8,
+          "cellAlignmentBytes": 8,
+          "initialValue": "null",
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "acquires_typed_out_ref_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.VSSetConstantBuffers",
+      "interface": "ID3D11DeviceContext",
+      "name": "VSSetConstantBuffers",
+      "slot": 7,
+      "directMethodOrdinal": 0,
+      "byteOffset": 56,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "StartSlot",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 0,
+          "maximum": 13
+        },
+        {
+          "name": "NumBuffers",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "name": "ppConstantBuffers",
+          "type": "ComRefArray<ID3D11Buffer>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "bounded_com_ref_array",
+          "pointerDepth": 2,
+          "byValue": false,
+          "countParameter": "NumBuffers",
+          "maximumCount": 1,
+          "interface": "ID3D11Buffer",
+          "ownership": "retained_by_pipeline"
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:ppConstantBuffers"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.PSSetShader",
+      "interface": "ID3D11DeviceContext",
+      "name": "PSSetShader",
+      "slot": 9,
+      "directMethodOrdinal": 2,
+      "byteOffset": 72,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pPixelShader",
+          "type": "ComRef<ID3D11PixelShader>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11PixelShader",
+          "pointerDepth": 1,
+          "byValue": false,
+          "nullable": true
+        },
+        {
+          "name": "ppClassInstances",
+          "type": "NullOnlyArray<ID3D11ClassInstance>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "null_only_array",
+          "mustBeNull": true,
+          "maximumCount": 0
+        },
+        {
+          "name": "NumClassInstances",
+          "type": "UINT",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "constant": 0
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:pPixelShader"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.VSSetShader",
+      "interface": "ID3D11DeviceContext",
+      "name": "VSSetShader",
+      "slot": 11,
+      "directMethodOrdinal": 4,
+      "byteOffset": 88,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pVertexShader",
+          "type": "ComRef<ID3D11VertexShader>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11VertexShader",
+          "pointerDepth": 1,
+          "byValue": false,
+          "nullable": true
+        },
+        {
+          "name": "ppClassInstances",
+          "type": "NullOnlyArray<ID3D11ClassInstance>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "null_only_array",
+          "mustBeNull": true,
+          "maximumCount": 0
+        },
+        {
+          "name": "NumClassInstances",
+          "type": "UINT",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "constant": 0
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:pVertexShader"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.DrawIndexed",
+      "interface": "ID3D11DeviceContext",
+      "name": "DrawIndexed",
+      "slot": 12,
+      "directMethodOrdinal": 5,
+      "byteOffset": 96,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "IndexCount",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "StartIndexLocation",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "BaseVertexLocation",
+          "type": "INT",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": true
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.Map",
+      "interface": "ID3D11DeviceContext",
+      "name": "Map",
+      "slot": 14,
+      "directMethodOrdinal": 7,
+      "byteOffset": 112,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pResource",
+          "type": "ComRef<ID3D11Resource>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Resource",
+          "pointerDepth": 1,
+          "byValue": false
+        },
+        {
+          "name": "Subresource",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "MapType",
+          "type": "D3D11_MAP",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "enumeration": "D3D11_MAP"
+        },
+        {
+          "name": "MapFlags",
+          "type": "UINT",
+          "abiIndex": 4,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 32,
+            "calleeEntryStackOffsetBytes": 40
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        },
+        {
+          "name": "pMappedResource",
+          "type": "NativeStructRef<D3D11_MAPPED_SUBRESOURCE>",
+          "abiIndex": 5,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 40,
+            "calleeEntryStackOffsetBytes": 48
+          },
+          "direction": "out",
+          "shape": "native_struct_ref_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+        }
+      ],
+      "return": {
+        "type": "HRESULT",
+        "widthBits": 32,
+        "signed": true
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "creates_mapping_lease_on_success"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.Unmap",
+      "interface": "ID3D11DeviceContext",
+      "name": "Unmap",
+      "slot": 15,
+      "directMethodOrdinal": 8,
+      "byteOffset": 120,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pResource",
+          "type": "ComRef<ID3D11Resource>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Resource",
+          "pointerDepth": 1,
+          "byValue": false
+        },
+        {
+          "name": "Subresource",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "consumes_mapping_lease"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.IASetInputLayout",
+      "interface": "ID3D11DeviceContext",
+      "name": "IASetInputLayout",
+      "slot": 17,
+      "directMethodOrdinal": 10,
+      "byteOffset": 136,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pInputLayout",
+          "type": "ComRef<ID3D11InputLayout>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11InputLayout",
+          "pointerDepth": 1,
+          "byValue": false,
+          "nullable": true
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:pInputLayout"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.IASetVertexBuffers",
+      "interface": "ID3D11DeviceContext",
+      "name": "IASetVertexBuffers",
+      "slot": 18,
+      "directMethodOrdinal": 11,
+      "byteOffset": 144,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "StartSlot",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 0,
+          "maximum": 0
+        },
+        {
+          "name": "NumBuffers",
+          "type": "UINT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 1,
+          "maximum": 1
+        },
+        {
+          "name": "ppVertexBuffers",
+          "type": "ComRefArray<ID3D11Buffer>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "bounded_com_ref_array",
+          "pointerDepth": 2,
+          "byValue": false,
+          "countParameter": "NumBuffers",
+          "maximumCount": 1,
+          "interface": "ID3D11Buffer",
+          "ownership": "retained_by_pipeline"
+        },
+        {
+          "name": "pStrides",
+          "type": "NativeU32ArrayRef",
+          "abiIndex": 4,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 32,
+            "calleeEntryStackOffsetBytes": 40
+          },
+          "direction": "in",
+          "shape": "bounded_u32_array_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "countParameter": "NumBuffers",
+          "maximumCount": 1,
+          "abiRole": "strides"
+        },
+        {
+          "name": "pOffsets",
+          "type": "NativeU32ArrayRef",
+          "abiIndex": 5,
+          "abiLocation": {
+            "kind": "stack",
+            "callerStackOffsetBytes": 40,
+            "calleeEntryStackOffsetBytes": 48
+          },
+          "direction": "in",
+          "shape": "bounded_u32_array_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "countParameter": "NumBuffers",
+          "maximumCount": 1,
+          "abiRole": "offsets"
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:ppVertexBuffers"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.IASetIndexBuffer",
+      "interface": "ID3D11DeviceContext",
+      "name": "IASetIndexBuffer",
+      "slot": 19,
+      "directMethodOrdinal": 12,
+      "byteOffset": 152,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pIndexBuffer",
+          "type": "ComRef<ID3D11Buffer>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Buffer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "nullable": true
+        },
+        {
+          "name": "Format",
+          "type": "DXGI_FORMAT",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "allowed": [
+            "R16_UINT",
+            "R32_UINT"
+          ]
+        },
+        {
+          "name": "Offset",
+          "type": "UINT",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:pIndexBuffer"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.IASetPrimitiveTopology",
+      "interface": "ID3D11DeviceContext",
+      "name": "IASetPrimitiveTopology",
+      "slot": 24,
+      "directMethodOrdinal": 17,
+      "byteOffset": 192,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "Topology",
+          "type": "D3D11_PRIMITIVE_TOPOLOGY",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "allowed": [
+            "TRIANGLELIST"
+          ]
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.OMSetRenderTargets",
+      "interface": "ID3D11DeviceContext",
+      "name": "OMSetRenderTargets",
+      "slot": 33,
+      "directMethodOrdinal": 26,
+      "byteOffset": 264,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "NumViews",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 1,
+          "maximum": 1
+        },
+        {
+          "name": "ppRenderTargetViews",
+          "type": "ComRefArray<ID3D11RenderTargetView>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "bounded_com_ref_array",
+          "pointerDepth": 2,
+          "byValue": false,
+          "countParameter": "NumViews",
+          "maximumCount": 1,
+          "interface": "ID3D11RenderTargetView",
+          "ownership": "retained_by_pipeline"
+        },
+        {
+          "name": "pDepthStencilView",
+          "type": "NullOnly<ID3D11DepthStencilView>",
+          "abiIndex": 3,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R9"
+          },
+          "direction": "in",
+          "shape": "null_only_interface_slot",
+          "mustBeNull": true
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "retains_pipeline_ref:ppRenderTargetViews"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.RSSetViewports",
+      "interface": "ID3D11DeviceContext",
+      "name": "RSSetViewports",
+      "slot": 44,
+      "directMethodOrdinal": 37,
+      "byteOffset": 352,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "NumViewports",
+          "type": "UINT",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "scalar",
+          "widthBits": 32,
+          "signed": false,
+          "minimum": 1,
+          "maximum": 1
+        },
+        {
+          "name": "pViewports",
+          "type": "NativeStructArrayRef<D3D11_VIEWPORT>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "bounded_struct_array_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "countParameter": "NumViewports",
+          "maximumCount": 1,
+          "layoutQualification": "DEFERRED_TO_TRI_0_2B"
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.CopyResource",
+      "interface": "ID3D11DeviceContext",
+      "name": "CopyResource",
+      "slot": 47,
+      "directMethodOrdinal": 40,
+      "byteOffset": 376,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pDstResource",
+          "type": "ComRef<ID3D11Resource>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Resource",
+          "pointerDepth": 1,
+          "byValue": false
+        },
+        {
+          "name": "pSrcResource",
+          "type": "ComRef<ID3D11Resource>",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11Resource",
+          "pointerDepth": 1,
+          "byValue": false
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.ClearRenderTargetView",
+      "interface": "ID3D11DeviceContext",
+      "name": "ClearRenderTargetView",
+      "slot": 50,
+      "directMethodOrdinal": 43,
+      "byteOffset": 400,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [
+        {
+          "name": "pRenderTargetView",
+          "type": "ComRef<ID3D11RenderTargetView>",
+          "abiIndex": 1,
+          "abiLocation": {
+            "kind": "register",
+            "register": "RDX"
+          },
+          "direction": "in",
+          "shape": "typed_com_ref",
+          "interface": "ID3D11RenderTargetView",
+          "pointerDepth": 1,
+          "byValue": false
+        },
+        {
+          "name": "ColorRGBA",
+          "type": "NativeFloat4Ref",
+          "abiIndex": 2,
+          "abiLocation": {
+            "kind": "register",
+            "register": "R8"
+          },
+          "direction": "in",
+          "shape": "fixed_float4_pointer",
+          "pointerDepth": 1,
+          "byValue": false,
+          "elementType": "FLOAT",
+          "elementWidthBits": 32,
+          "elementCount": 4
+        }
+      ],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this"
+      ]
+    },
+    {
+      "contractId": "ID3D11DeviceContext.ClearState",
+      "interface": "ID3D11DeviceContext",
+      "name": "ClearState",
+      "slot": 110,
+      "directMethodOrdinal": 103,
+      "byteOffset": 880,
+      "abi": {
+        "callingConvention": "MICROSOFT_X64_UNIFIED",
+        "thisRegister": "RCX",
+        "thisAbiIndex": 0,
+        "shadowSpaceBytes": 32,
+        "stackAlignmentBytes": 16,
+        "argumentSlotBytes": 8,
+        "explicitArgumentPlacement": "RDX,R8,R9,then caller stack at 0x20 + 8*(index-4)"
+      },
+      "parameters": [],
+      "return": {
+        "type": "void",
+        "widthBits": 0,
+        "signed": null
+      },
+      "ownershipEffects": [
+        "borrows_this",
+        "releases_pipeline_refs"
+      ]
+    }
+  ],
+  "sdkSources": {
+    "repository": "microsoft/win32metadata",
+    "repositoryCommit": "91b85c95305645db8495f88c016dde0a1f324aab",
+    "repositoryCommitUrl": "https://github.com/microsoft/win32metadata/commit/91b85c95305645db8495f88c016dde0a1f324aab",
+    "headers": [
+      {
+        "path": "generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h",
+        "gitBlobSha1": "073a230d38e7ddd0ac00603ffb9950ba672c527a",
+        "authority": "generated Windows SDK COM interface declarations",
+        "url": "https://github.com/microsoft/win32metadata/blob/91b85c95305645db8495f88c016dde0a1f324aab/generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h"
+      },
+      {
+        "path": "generation/WinSDK/RecompiledIdlHeaders/shared/dxgi.h",
+        "gitBlobSha1": "ca732a2232a195ee837eec168320fcb32f031525",
+        "authority": "generated Windows SDK DXGI COM interface declarations",
+        "url": "https://github.com/microsoft/win32metadata/blob/91b85c95305645db8495f88c016dde0a1f324aab/generation/WinSDK/RecompiledIdlHeaders/shared/dxgi.h"
+      }
+    ],
+    "note": "IUnknown IID is the standard COM identity. No exact unknwn.h blob is asserted in this source pin; IUnknown is independently pinned by its well-known IID and three-method base contract."
+  },
+  "corrections": [
+    {
+      "id": "TRI02A-CORR-001",
+      "subject": "ID3D11DeviceContext::PSSetShader",
+      "resolution": "Added at slot 9; required for the initial pixel-shader pipeline."
+    },
+    {
+      "id": "TRI02A-CORR-002",
+      "subject": "IID_ID3D11RenderTargetView",
+      "resolution": "Pinned to dfdba067-0b8d-4865-875b-d7b4516cc164; the substituted shader-resource-view IID is rejected."
+    }
+  ],
+  "exclusions": [
+    "No compiler source-language type-checker or code-generator change.",
+    "No COM/vtable instruction emission or invocation.",
+    "No NativeStructRef<T> field size, offset, padding or concrete structure layout qualification; deferred to TRI-0.2B.",
+    "No arbitrary void**, pointer-to-pointer, interface reinterpretation, unregistered COM interface or unregistered vtable slot.",
+    "No aggregate/structure-by-value ABI, callback, function-pointer invocation, async retention, floating-point ABI or variadic ABI.",
+    "No D3D11 device creation, resource creation, shader compilation, draw call, GPU capture, geometry-rendering or Engine shipped-dependency qualification."
+  ],
+  "qualificationBoundary": {
+    "milestone": "TRI-0.2A",
+    "kind": "CONTRACT_ONLY",
+    "implementationChangesAllowed": false,
+    "nativeRuntimeRequired": false,
+    "layoutQualification": "DEFERRED_TO_TRI_0_2B",
+    "comDispatchQualification": "DEFERRED_TO_TRI_0_2C_AND_TRI_0_2D",
+    "geometryDrawQualification": "DEFERRED_TO_TRI_0_2E"
+  }
+}

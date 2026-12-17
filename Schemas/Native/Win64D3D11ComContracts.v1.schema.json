@@ -1,0 +1,684 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/native/win64-d3d11-com-contracts.v1.schema.json",
+  "title": "Sharnou Win64 D3D11/DXGI COM contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contractVersion",
+    "target",
+    "callingConvention",
+    "typeIdentities",
+    "interfaces",
+    "nativeStructReferences",
+    "methods",
+    "sdkSources",
+    "corrections",
+    "exclusions",
+    "qualificationBoundary"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.native.win64-d3d11-com-contracts.v1"
+    },
+    "contractVersion": {
+      "const": 1
+    },
+    "target": {
+      "$ref": "#/$defs/target"
+    },
+    "callingConvention": {
+      "$ref": "#/$defs/callingConvention"
+    },
+    "typeIdentities": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "$ref": "#/$defs/typeIdentity"
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "minItems": 16,
+      "items": {
+        "$ref": "#/$defs/interface"
+      }
+    },
+    "nativeStructReferences": {
+      "type": "array",
+      "minItems": 7,
+      "items": {
+        "$ref": "#/$defs/nativeStruct"
+      }
+    },
+    "methods": {
+      "type": "array",
+      "minItems": 25,
+      "items": {
+        "$ref": "#/$defs/method"
+      }
+    },
+    "sdkSources": {
+      "$ref": "#/$defs/sdkSources"
+    },
+    "corrections": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "subject",
+          "resolution"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "qualificationBoundary": {
+      "$ref": "#/$defs/qualificationBoundary"
+    }
+  },
+  "$defs": {
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "format",
+        "pointerSizeBytes",
+        "endianness"
+      ],
+      "properties": {
+        "architecture": {
+          "const": "AMD64"
+        },
+        "format": {
+          "const": "PE32+"
+        },
+        "pointerSizeBytes": {
+          "const": 8
+        },
+        "endianness": {
+          "const": "little"
+        }
+      }
+    },
+    "callingConvention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "thisRegister",
+        "thisAbiIndex",
+        "explicitArgumentRegisters",
+        "shadowSpaceBytes",
+        "callSiteStackAlignmentBytes",
+        "argumentSlotBytes",
+        "firstStackArgumentCallerOffsetBytes",
+        "firstStackArgumentCalleeEntryOffsetBytes",
+        "stackOffsetFormula"
+      ],
+      "properties": {
+        "id": {
+          "const": "MICROSOFT_X64_UNIFIED"
+        },
+        "thisRegister": {
+          "const": "RCX"
+        },
+        "thisAbiIndex": {
+          "const": 0
+        },
+        "explicitArgumentRegisters": {
+          "const": [
+            "RDX",
+            "R8",
+            "R9"
+          ]
+        },
+        "shadowSpaceBytes": {
+          "const": 32
+        },
+        "callSiteStackAlignmentBytes": {
+          "const": 16
+        },
+        "argumentSlotBytes": {
+          "const": 8
+        },
+        "firstStackArgumentCallerOffsetBytes": {
+          "const": 32
+        },
+        "firstStackArgumentCalleeEntryOffsetBytes": {
+          "const": 40
+        },
+        "stackOffsetFormula": {
+          "type": "string"
+        }
+      }
+    },
+    "typeIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "representation"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "representation": {
+          "type": "string"
+        },
+        "widthBytes": {
+          "type": "integer"
+        },
+        "alignmentBytes": {
+          "type": "integer"
+        },
+        "byValueAllowed": {
+          "type": "boolean"
+        },
+        "layoutQualification": {
+          "type": "string"
+        },
+        "distinctFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "initialValue": {
+          "type": "string"
+        },
+        "requestedIidMustMatchTarget": {
+          "type": "boolean"
+        },
+        "rawVoidPointerToPointerAllowed": {
+          "type": "boolean"
+        },
+        "abiUse": {
+          "type": "string"
+        },
+        "onlyRegisteredMethods": {
+          "type": "boolean"
+        }
+      }
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "iid",
+        "parent",
+        "inheritance",
+        "inheritedSlotCount",
+        "ownMethodCount",
+        "firstOwnSlot",
+        "totalSlotCount",
+        "pointerSizeBytes",
+        "byteOffsetFormula"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "iid": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inheritance": {
+          "const": "single"
+        },
+        "inheritedSlotCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ownMethodCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "firstOwnSlot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalSlotCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pointerSizeBytes": {
+          "const": 8
+        },
+        "byteOffsetFormula": {
+          "const": "slot * 8"
+        }
+      }
+    },
+    "nativeStruct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "passedBy",
+        "pointerWidthBytes",
+        "fieldLayout",
+        "layoutQualification"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "passedBy": {
+          "const": "pointer_only"
+        },
+        "pointerWidthBytes": {
+          "const": 8
+        },
+        "fieldLayout": {
+          "const": "NOT_DEFINED_IN_TRI_0_2A"
+        },
+        "layoutQualification": {
+          "const": "DEFERRED_TO_TRI_0_2B"
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "register",
+            "stack"
+          ]
+        },
+        "register": {
+          "enum": [
+            "RCX",
+            "RDX",
+            "R8",
+            "R9"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "callerStackOffsetBytes": {
+          "type": "integer",
+          "minimum": 32
+        },
+        "calleeEntryStackOffsetBytes": {
+          "type": "integer",
+          "minimum": 40
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "abiIndex",
+        "abiLocation",
+        "direction",
+        "shape"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "abiIndex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "abiLocation": {
+          "$ref": "#/$defs/location"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "inout"
+          ]
+        },
+        "shape": {
+          "type": "string"
+        },
+        "pointerDepth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byValue": {
+          "type": "boolean"
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "targetInterface": {
+          "type": "string"
+        },
+        "requestedIidFrom": {
+          "type": "string"
+        },
+        "initialValue": {
+          "type": "string"
+        },
+        "cellSizeBytes": {
+          "type": "integer"
+        },
+        "cellAlignmentBytes": {
+          "type": "integer"
+        },
+        "mustBeNull": {
+          "type": "boolean"
+        },
+        "countParameter": {
+          "type": "string"
+        },
+        "maximumCount": {
+          "type": "integer"
+        },
+        "layoutQualification": {
+          "type": "string"
+        },
+        "logicalType": {
+          "type": "string"
+        },
+        "abiGroup": {
+          "type": "string"
+        },
+        "abiRole": {
+          "type": "string"
+        },
+        "widthBits": {
+          "type": "integer"
+        },
+        "signed": {
+          "type": "boolean"
+        },
+        "minimum": {
+          "type": "integer"
+        },
+        "maximum": {
+          "type": "integer"
+        },
+        "constant": {
+          "type": "integer"
+        },
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "elementType": {
+          "type": "string"
+        },
+        "elementWidthBits": {
+          "type": "integer"
+        },
+        "elementCount": {
+          "type": "integer"
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "enumeration": {
+          "type": "string"
+        }
+      }
+    },
+    "return": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "widthBits",
+        "signed"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "HRESULT",
+            "ULONG",
+            "void"
+          ]
+        },
+        "widthBits": {
+          "enum": [
+            0,
+            32
+          ]
+        },
+        "signed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "interface",
+        "name",
+        "slot",
+        "directMethodOrdinal",
+        "byteOffset",
+        "abi",
+        "parameters",
+        "return",
+        "ownershipEffects"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string"
+        },
+        "interface": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directMethodOrdinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byteOffset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "abi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "callingConvention",
+            "thisRegister",
+            "thisAbiIndex",
+            "shadowSpaceBytes",
+            "stackAlignmentBytes",
+            "argumentSlotBytes",
+            "explicitArgumentPlacement"
+          ],
+          "properties": {
+            "callingConvention": {
+              "const": "MICROSOFT_X64_UNIFIED"
+            },
+            "thisRegister": {
+              "const": "RCX"
+            },
+            "thisAbiIndex": {
+              "const": 0
+            },
+            "shadowSpaceBytes": {
+              "const": 32
+            },
+            "stackAlignmentBytes": {
+              "const": 16
+            },
+            "argumentSlotBytes": {
+              "const": 8
+            },
+            "explicitArgumentPlacement": {
+              "type": "string"
+            }
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/parameter"
+          }
+        },
+        "return": {
+          "$ref": "#/$defs/return"
+        },
+        "ownershipEffects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "sdkSources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "repositoryCommit",
+        "repositoryCommitUrl",
+        "headers",
+        "note"
+      ],
+      "properties": {
+        "repository": {
+          "const": "microsoft/win32metadata"
+        },
+        "repositoryCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "repositoryCommitUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "headers": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "gitBlobSha1",
+              "authority",
+              "url"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "gitBlobSha1": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "authority": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "qualificationBoundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "milestone",
+        "kind",
+        "implementationChangesAllowed",
+        "nativeRuntimeRequired",
+        "layoutQualification",
+        "comDispatchQualification",
+        "geometryDrawQualification"
+      ],
+      "properties": {
+        "milestone": {
+          "const": "TRI-0.2A"
+        },
+        "kind": {
+          "const": "CONTRACT_ONLY"
+        },
+        "implementationChangesAllowed": {
+          "const": false
+        },
+        "nativeRuntimeRequired": {
+          "const": false
+        },
+        "layoutQualification": {
+          "const": "DEFERRED_TO_TRI_0_2B"
+        },
+        "comDispatchQualification": {
+          "const": "DEFERRED_TO_TRI_0_2C_AND_TRI_0_2D"
+        },
+        "geometryDrawQualification": {
+          "const": "DEFERRED_TO_TRI_0_2E"
+        }
+      }
+    }
+  }
+}

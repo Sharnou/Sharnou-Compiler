@@ -1,0 +1,1198 @@
+name: TRI-0.2A contract qualification with inherited A4-C aggregate replay (Windows Server 2022)
+
+on:
+  push:
+    branches:
+      - 'a4-d/tri-0-2a-com-contract-20261217'
+    paths:
+      - 'Stage0/**'
+      - 'Tools/**'
+      - 'Manifests/**'
+      - 'Schemas/Native/**'
+      - 'Tests/**'
+      - '.github/workflows/a4-c4-5-cumulative-windows.yml'
+      - '.github/workflows/a4-c5-5-adversarial-aggregate-windows.yml'
+      - '.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-d-tri-0-2a-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-aggregate:
+    name: Windows Server 2022 exact-head TRI-0.2A plus A4-C aggregate and independent reproduction
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+      C4_1_ACCEPTED_SHA: 6f695dd96341911c2572d3dcbb50bc589d5cc951
+      C4_2_ACCEPTED_SHA: d412e0d8fefc8915310fec8b2e3edacbb5a86f11
+      C4_3_ACCEPTED_SHA: fc2464a7b4a15c3b5a72ed1ce0c2dcddf02b33d0
+      C4_4_ACCEPTED_SHA: 59c2d654f81ce5ee3046bf5ae6e53ec622ac7781
+      R1_3_BASE_SHA: 3825fd2a226716bc062f13c96435c9a47327c618
+      R2_BASE_SHA: 5b5eda9c4c6661a7072f65c3b96995cb801140da
+      R2_1_ACCEPTED_SHA: a58a2bb4b0d7b673a1f28e3d5df891172afa14fc
+      R2_2_ACCEPTED_SHA: 8fef59c8a87ecef1042827f03af9b030e5b56766
+      C5_1_ACCEPTED_SHA: a96d11d62ede18d326d9e504ac139ebca8e3c17c
+      C5_2_ACCEPTED_SHA: 462e46d5aa5d3877ad3982fc90e3bf246f852ed6
+      C5_3_ACCEPTED_SHA: a31dac9b469e292c8e55bf911495f9b7cc49b9de
+      C5_4_ACCEPTED_SHA: 34f845250356394da721751b3bc2b8dbc4aaa8c9
+
+    steps:
+      - name: Checkout exact candidate with complete Git history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact head, Windows Server 2022, and accepted C4/C5 lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (git rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant() -or
+              $head -cne $env:SHARNOU_EXACT_HEAD_SHA.ToLowerInvariant()) {
+            throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$head"
+          }
+          if ($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22' -or
+              -not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) {
+            throw "C6 requires a Windows x64 process on windows-2022; observed $env:RUNNER_OS / $env:ImageOS"
+          }
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348) {
+            throw "C6 requires Windows Server 2022 build 20348; observed $($os.Caption) / $($os.BuildNumber)"
+          }
+          $accepted = [ordered]@{
+            C4_1 = $env:C4_1_ACCEPTED_SHA
+            C4_2 = $env:C4_2_ACCEPTED_SHA
+            C4_3 = $env:C4_3_ACCEPTED_SHA
+            C4_4 = $env:C4_4_ACCEPTED_SHA
+            R1_3 = $env:R1_3_BASE_SHA
+            R2_BASE = $env:R2_BASE_SHA
+            C5_1 = $env:C5_1_ACCEPTED_SHA
+            C5_2 = $env:C5_2_ACCEPTED_SHA
+            C5_3 = $env:C5_3_ACCEPTED_SHA
+            C5_4 = $env:C5_4_ACCEPTED_SHA
+          }
+          foreach ($entry in $accepted.GetEnumerator()) {
+            git cat-file -e "$($entry.Value)^{commit}"
+            if ($LASTEXITCODE -ne 0) { throw "Accepted predecessor commit is unavailable: $($entry.Key)=$($entry.Value)" }
+            git merge-base --is-ancestor $entry.Value $head
+            if ($LASTEXITCODE -ne 0) { throw "Candidate is not a descendant of accepted $($entry.Key) head $($entry.Value)" }
+          }
+          foreach ($sha in @($env:R2_1_ACCEPTED_SHA,$env:R2_2_ACCEPTED_SHA)) {
+            git cat-file -e "$sha^{commit}"
+            if ($LASTEXITCODE -ne 0) { throw "Historical R2 decoder commit is unavailable: $sha" }
+          }
+          $mergeBase = (git merge-base $env:R2_1_ACCEPTED_SHA $env:R2_2_ACCEPTED_SHA).Trim()
+          if ($mergeBase -cne '903e1a1bc6a668fb8ce1d2178771bd3a1ca0beb6') {
+            throw "Historical R2 decoder merge base changed: $mergeBase"
+          }
+          git merge-base --is-ancestor $env:R2_1_ACCEPTED_SHA $env:R2_2_ACCEPTED_SHA
+          $r21AncestorOfR22 = ($LASTEXITCODE -eq 0)
+          git merge-base --is-ancestor $env:R2_2_ACCEPTED_SHA $env:R2_1_ACCEPTED_SHA
+          $r22AncestorOfR21 = ($LASTEXITCODE -eq 0)
+          if ($r21AncestorOfR22 -or $r22AncestorOfR21) {
+            throw 'Historical R2.1/R2.2 graph changed; reconcile it before C6 qualification.'
+          }
+          $rawR21Blob = (git rev-parse "$($env:R2_1_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py").Trim()
+          $rawR22Blob = (git rev-parse "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py").Trim()
+          if ($rawR21Blob -cne 'dbd38804465e1a359b603e1aa8ab7fb752a1fa05' -or
+              $rawR22Blob -cne '08c478f2b98a5fe18188a724c28c4344cb7c92ee') {
+            throw 'Historical accepted R2.1/R2.2 raw decoder blobs changed.'
+          }
+          $integratedBlob = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPeUnwind.py').Trim().ToLowerInvariant()
+          if ($integratedBlob -cne 'b952ec782154d2433f585343103c6315eab16dff') {
+            throw "Integrated C4 raw PE decoder source identity changed: $integratedBlob"
+          }
+          $r22PrologueBlob = (git rev-parse "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPrologueUnwind.py").Trim()
+          if ($r22PrologueBlob -cne 'cf0405d6d8fddb0ec1d5b72e0db67024678dfe9d') {
+            throw 'Accepted R2.2 raw-prologue verifier source identity changed.'
+          }
+          "C6 candidate: $head" >> $env:GITHUB_STEP_SUMMARY
+          "Windows image/build: $env:ImageOS / $($os.BuildNumber); process architecture: $([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)" >> $env:GITHUB_STEP_SUMMARY
+          "Accepted C4/C5 predecessor ancestry and historical R2 compatible source lineage: PASS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Provision hosted Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run TRI-0.2A strict Win64 COM contract and adversarial suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reportRoot = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-0.2A'
+          New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
+          $report = Join-Path $reportRoot 'contract-test-report.json'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Tests/Test-A4DTri02aComContract.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { throw "TRI-0.2A contract suite failed (exit=$code)." }
+          $result = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($result.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $result.result -cne 'PASS_TRI_0_2A_COM_CONTRACT' -or $result.failures -ne 0 -or $result.negative_rejections -lt 25 -or $result.native_runtime_executed -ne $false -or $result.geometry_draw_executed -ne $false) {
+            throw 'TRI-0.2A report is stale, incomplete, failed, or overclaims out-of-scope runtime behavior.'
+          }
+          $reportSha = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant()
+          "TRI-0.2A candidate: $env:EXPECTED_SOURCE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "TRI-0.2A contract result: $($result.result); cases: $($result.total_cases); failures: $($result.failures)" >> $env:GITHUB_STEP_SUMMARY
+          "TRI-0.2A report SHA-256: $reportSha" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Package TRI-0.2A exact Git-source and Windows test evidence
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $root = $env:GITHUB_WORKSPACE
+          $package = Join-Path $root 'artifacts/TRI-0.2A-Contract-Evidence'
+          if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
+          $sourceRoot = Join-Path $package 'Source'
+          New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
+          $paths = @(
+            'Manifests/Win64D3D11ComContracts.v1.json',
+            'Schemas/Native/Win64D3D11ComContracts.v1.schema.json',
+            'Tools/SharnouWin64ComContracts.psm1',
+            'Tests/Test-A4DTri02aComContract.ps1',
+            '.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml',
+            'Docs/TRI-0.2A-Win64-D3D11-DXGI-COM-Contract.md'
+          )
+          $rows = [Collections.Generic.List[object]]::new()
+          foreach ($relative in $paths) {
+            $source = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "TRI-0.2A evidence source missing: $relative" }
+            $blob = (git -C $root rev-parse "HEAD:$relative").Trim().ToLowerInvariant()
+            if ($LASTEXITCODE -ne 0 -or $blob -notmatch '^[a-f0-9]{40}$') { throw "Cannot resolve exact Git blob for $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($destination)) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination
+            $file = Get-Item -LiteralPath $destination
+            $rows.Add([pscustomobject][ordered]@{
+              path = $relative
+              git_blob_sha1 = $blob
+              size_bytes = [long]$file.Length
+              sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $testReport = Join-Path $root 'Build/TRI-0.2A/contract-test-report.json'
+          Copy-Item -LiteralPath $testReport -Destination (Join-Path $package 'contract-test-report.json')
+          $sourceManifest = [ordered]@{
+            schema = 'sharnou.tri-0-2a.source-manifest.v1'
+            candidate_commit = $env:EXPECTED_SOURCE_SHA
+            files = @($rows.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject $sourceManifest -Depth 20),[Text.UTF8Encoding]::new($false))
+          $info = [ordered]@{
+            schema = 'sharnou.tri-0-2a.contract-evidence.v1'
+            candidate_commit = $env:EXPECTED_SOURCE_SHA
+            result = 'PASS_TRI_0_2A_COM_CONTRACT'
+            qualification = 'CONTRACT_ONLY'
+            source_file_count = $rows.Count
+            inherited_a4c6_replay = 'REQUIRED_IN_SAME_WORKFLOW'
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 10),[Text.UTF8Encoding]::new($false))
+          $sumPath = Join-Path $package 'SHA256SUMS.txt'
+          $files = @(Get-ChildItem -LiteralPath $package -Recurse -File -Force | Where-Object { $_.FullName -cne $sumPath } | Sort-Object { $_.FullName.Substring($package.Length + 1).Replace('\','/') })
+          $sums = [Collections.Generic.List[string]]::new()
+          foreach ($file in $files) {
+            $relative = $file.FullName.Substring($package.Length + 1).Replace('\','/')
+            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sums.Add("$digest  $relative")
+          }
+          [IO.File]::WriteAllLines($sumPath,$sums.ToArray(),[Text.ASCIIEncoding]::new())
+          $archive = Join-Path $root 'artifacts/TRI-0.2A-Contract-Evidence.zip'
+          if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+          [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+          $archiveSha = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "TRI-0.2A evidence archive SHA-256: $archiveSha" >> $env:GITHUB_STEP_SUMMARY
+          "TRI-0.2A source Git-blob records: $($rows.Count)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Emit C4.4 guard lifecycle images at the exact C6 candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { throw "C4 guard lifecycle fixture generation failed: exit=$code" }
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          foreach ($name in @('GuardLifecyclePositive.exe','GuardLeadingCorruption.exe','GuardTrailingCorruption.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)) {
+              throw "C4 guard lifecycle PE missing: $name"
+            }
+          }
+
+      - name: Replay R1.1 scratch contract under Windows PowerShell 5.1 and PowerShell 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-Cumulative'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $test = Join-Path $env:GITHUB_WORKSPACE 'Tools/Test-A4C4R1ScratchContract.ps1'
+          $verifier = Join-Path $env:GITHUB_WORKSPACE 'Tools/Verify-A4C4R1ScratchContract.ps1'
+          $manifest = Join-Path $env:GITHUB_WORKSPACE 'Manifests/NativeScratchContract.v1.json'
+          foreach ($hostName in @('powershell.exe','pwsh.exe')) {
+            $hostPath = (Get-Command $hostName -ErrorAction Stop).Source
+            $label = if ($hostName -ceq 'powershell.exe') { 'powershell51' } else { 'powershell7' }
+            $output = Join-Path $root ("r1-1-contract-$label.json")
+            $log = Join-Path $root ("r1-1-contract-$label.log")
+            & $hostPath -NoLogo -NoProfile -ExecutionPolicy Bypass -File $test -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -VerifierPath $verifier -ManifestPath $manifest -OutputPath $output *> $log
+            $code = $LASTEXITCODE
+            if ($code -ne 0) { Get-Content -LiteralPath $log; throw "R1.1 contract replay failed under $hostName (exit=$code)." }
+            $report = Get-Content -LiteralPath $output -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($report.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $report.negative_fixture_count -ne 6 -or
+                $report.ast_per_function_planner_qualified -ne $false -or $report.stack_probe_boundary_qualified -ne $false) {
+              throw "R1.1 $hostName report is incomplete or overclaims downstream qualification."
+            }
+            $auditPath = $output + '.positive.json'
+            if (-not (Test-Path -LiteralPath $auditPath -PathType Leaf)) { throw "R1.1 source audit missing under $hostName." }
+            $audit = Get-Content -LiteralPath $auditPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $candidateStage0Blob = (git rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim().ToLowerInvariant()
+            $helpers = @($audit.audited_emitter_helpers | ForEach-Object { [string]$_.function })
+            if ($audit.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or
+                $audit.recomputed_source_git_blob_sha1 -cne 'f481752b79b37406369a868fa2be23422661d2b8' -or
+                $audit.recomputed_candidate_source_git_blob_sha1 -cne $candidateStage0Blob -or
+                $audit.accepted_r1_2_source_commit -cne '2ca73ae9eca76057f8aecae050057c61954a30c3' -or
+                $audit.accepted_r1_2_source_git_blob_sha1 -cne 'a49673174fb8f4e8552f5e5bac9698dcdabe3d8e' -or
+                $audit.accepted_c5_3_source_commit -cne 'a31dac9b469e292c8e55bf911495f9b7cc49b9de' -or
+                $audit.accepted_c5_3_source_git_blob_sha1 -cne 'cca19caad57bd04a2d822331e350949bde9643d2' -or
+                $audit.c5_3_emit_builtin_call_reconciliation -cne 'PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH' -or
+                $audit.c5_3_emit_win64_place_native_call_reconciliation -cne 'PASS_EXACT_C5_3_CALLSITE_INSTRUMENTATION' -or
+                $audit.source_audit_relation -cne 'R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_AND_C5_3' -or
+                $audit.audited_emitter_helper_count -le 0 -or
+                'Emit-BuiltinCall' -notin $helpers -or 'Emit-WindowPumpCore' -notin $helpers -or
+                'Get-TempSlotPosition' -notin $helpers) {
+              throw "R1.1 $hostName source provenance reconciliation is incomplete."
+            }
+          }
+
+      - name: Replay R1.2 AST-derived scratch planner regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-R1.2-AstScratchPlanner'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $log = Join-Path $root 'r1-2-ast-scratch-planner.log'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Tests/Test-A4C4R1AstScratchPlanner.ps1' *> $log
+          if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $log; throw 'R1.2 AST scratch planner regression failed.' }
+          $report = Get-Content -LiteralPath (Join-Path $root 'r1.2-test-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($report.candidate_source_commit -cne $env:EXPECTED_SOURCE_SHA -or $report.failures -ne 0 -or $report.check_count -le 0) {
+            throw 'R1.2 AST scratch planner report is not bound to the exact candidate or contains failures.'
+          }
+
+      - name: Generate and compile all seven real-source R1.3 stack boundary images
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $fixtureRoot = Join-Path $env:GITHUB_WORKSPACE 'Tests/A4-C4-R1.3/Fixtures'
+          if (Test-Path -LiteralPath $fixtureRoot -PathType Container) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1' -OutputDirectory $fixtureRoot
+          if ($LASTEXITCODE -ne 0) { throw 'R1.3 real-source fixture generator failed.' }
+          $manifestPath = Join-Path $fixtureRoot 'R1.3-fixture-manifest.json'
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.candidate_commit -cne $env:EXPECTED_SOURCE_SHA) { throw 'R1.3 fixture manifest candidate SHA mismatch.' }
+          $positive = @($manifest.fixtures | Where-Object { -not [bool]$_.reject_before_pe_emission })
+          if ($positive.Count -ne 7) { throw "Expected seven positive R1.3 fixtures, found $($positive.Count)." }
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          New-Item -ItemType Directory -Path (Join-Path $probeRoot 'Fixtures') -Force | Out-Null
+          Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $probeRoot 'R1.3-fixture-manifest.json') -Force
+          foreach ($item in $positive) {
+            $name = [string]$item.name
+            $source = Join-Path $fixtureRoot ([string]$item.source_file)
+            Copy-Item -LiteralPath $source -Destination (Join-Path $probeRoot ('Fixtures/' + [string]$item.source_file)) -Force
+            $exe = Join-Path $probeRoot ($name + '.exe')
+            $ledger = "$exe.nc3b3a.json"
+            $compileLog = Join-Path $probeRoot ($name + '.compile.log')
+            & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $source -Output $exe 2>&1 | Out-File -FilePath $compileLog -Encoding utf8
+            $compileExit = $LASTEXITCODE
+            if ($compileExit -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "$name compilation failed (exit=$compileExit)." }
+            foreach ($required in @($ledger,"$exe.unwindinfo.json","$exe.unwindinfo.bin","$exe.unwind-linkmap.json")) {
+              if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "$name missing frame/unwind evidence: $required" }
+            }
+            $astReport = Join-Path $probeRoot ($name + '.ast-to-pe.json')
+            python 'Tools/Verify-A4C4AstScratchSizing.py' --source $source --pe $exe --metadata $ledger --scratch-contract 'Manifests/NativeScratchContract.v1.json' --temp-contract 'Manifests/NativeTempContract.v1.json' --report $astReport
+            if ($LASTEXITCODE -ne 0) { throw "$name independent AST-to-PE frame verification failed." }
+            $probeReport = Join-Path $probeRoot ($name + '.stack-probe.json')
+            python 'Tools/Verify-A4C4StackProbeBoundaries.py' --exe $exe --metadata $ledger --symbol probe_target --expected-frame ([string]$item.expected_frame) --expected-extra-pushes ([string]$item.expected_extra_push_count) --expected-slots ([string]$item.expected_slot_count) --expected-temp-slots ([string]$item.expected_temp_slots) --expected-scratch-raw ([string]$item.expected_scratch_raw_bytes) --expected-scratch-aligned ('0x{0:X}' -f [int]$item.expected_scratch_aligned_bytes) --expected-nativebuffer-capacity ([string]$item.expected_nativebuffer_capacity_bytes) --expected-stack-reserve 0x400000 --expected-stack-commit 0x1000 --expected-source-sha $env:EXPECTED_SOURCE_SHA --run-adversarial --out-report $probeReport
+            if ($LASTEXITCODE -ne 0) { throw "$name independent stack-probe verification failed." }
+            $stdoutPath = "$exe.stdout.txt"
+            $stderrPath = "$exe.stderr.txt"
+            $process = Start-Process -FilePath $exe -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+            if (-not (Test-Path -LiteralPath $stdoutPath -PathType Leaf)) { [IO.File]::WriteAllBytes($stdoutPath,[byte[]]@()) }
+            if (-not (Test-Path -LiteralPath $stderrPath -PathType Leaf)) { [IO.File]::WriteAllBytes($stderrPath,[byte[]]@()) }
+            $actual = (Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8).Trim()
+            $expected = [string]$item.expected_stdout
+            $runtime = [ordered]@{
+              schema = 'sharnou.a4c4.r2.probe-runtime.v1'
+              candidate_sha = $env:EXPECTED_SOURCE_SHA
+              fixture = $name
+              expected_frame = [string]$item.expected_frame
+              exe_name = [IO.Path]::GetFileName($exe)
+              exe_sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              exit_code = [int]$process.ExitCode
+              expected_stdout = $expected
+              actual_stdout = $actual
+              stdout_sha256 = (Get-FileHash -LiteralPath $stdoutPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              stderr_sha256 = (Get-FileHash -LiteralPath $stderrPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+            [IO.File]::WriteAllText("$exe.runtime.json",(ConvertTo-Json -InputObject $runtime -Depth 20),[Text.UTF8Encoding]::new($false))
+            if ($process.ExitCode -ne 0 -or $actual -cne $expected) { throw "$name runtime mismatch: exit=$($process.ExitCode), stdout='$actual', expected='$expected'." }
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $probeRoot 'R1.3-fixture-manifest.json'))) { throw 'R1.3 packaged fixture manifest missing.' }
+
+      - name: Prove source rejection above the 1-MiB frame limit emits no PE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixtureRoot = Join-Path $env:GITHUB_WORKSPACE 'Tests/A4-C4-R1.3/Fixtures'
+          $source = Join-Path $fixtureRoot 'StackProbe_100010_REJECT.sharnou'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-NativeBufferGuardLifecycle/R1.3-Boundary'
+          $exe = Join-Path $root 'StackProbe_100010_REJECT.exe'
+          $sourceCopy = Join-Path $root 'Fixtures/StackProbe_100010_REJECT.sharnou'
+          $log = Join-Path $root 'StackProbe_100010_REJECT.compile.log'
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'R1.3 over-1-MiB fixture missing.' }
+          Copy-Item -LiteralPath $source -Destination $sourceCopy -Force
+          if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe -Force }
+          $output = & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $source -Output $exe 2>&1
+          $compileExit = $LASTEXITCODE
+          $compilerOutput = @($output | ForEach-Object { [string]$_ }) -join "`n"
+          @($output) | Out-File -FilePath $log -Encoding utf8
+          if ($compileExit -eq 0 -or (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Over-1-MiB source was accepted or emitted a PE.' }
+          if ($compileExit -ne 1) { throw "Over-1-MiB source rejection returned unexpected exit code $compileExit; expected 1." }
+          if ($compilerOutput -notmatch 'AST scratch extent exceeds 1 MiB: base=0x100010 end=0x100010') { throw 'Over-1-MiB fixture failed for a reason other than the expected AST scratch extent rejection.' }
+          $record = [ordered]@{
+            schema = 'sharnou.a4c4.r1.3.oversize-rejection.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            source = 'Tests/A4-C4-R1.3/Fixtures/StackProbe_100010_REJECT.sharnou'
+            source_copy_sha256 = (Get-FileHash -LiteralPath $sourceCopy -Algorithm SHA256).Hash.ToLowerInvariant()
+            compiler_exit_code = [int]$compileExit
+            expected = 'NONZERO_EXIT_NO_PE'
+            pe_emitted = $false
+            compile_log_sha256 = (Get-FileHash -LiteralPath $log -Algorithm SHA256).Hash.ToLowerInvariant()
+          }
+          [IO.File]::WriteAllText((Join-Path $root 'StackProbe_100010_REJECT.runtime.json'),(ConvertTo-Json -InputObject $record -Depth 20),[Text.UTF8Encoding]::new($false))
+          # The nonzero compiler result is an expected negative-test outcome. Reset
+          # the host's automatic native exit code after recording and validating it,
+          # otherwise pwsh propagates it as the Actions step's own exit status.
+          $global:LASTEXITCODE = 0
+          exit 0
+
+      - name: Replay all 19 inherited C1-C4 Windows regression suites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-Cumulative'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $tests = @(
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          $rows = [Collections.Generic.List[object]]::new()
+          foreach ($relative in $tests) {
+            $script = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (-not (Test-Path -LiteralPath $script -PathType Leaf)) { throw "Inherited C1-C4 test missing: $relative" }
+            $log = Join-Path $root (([IO.Path]::GetFileNameWithoutExtension($relative)) + '.log')
+            & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File $script *> $log
+            $code = $LASTEXITCODE
+            if ($code -ne 0) { Get-Content -LiteralPath $log; throw "$relative failed (exit=$code)." }
+            $rows.Add([pscustomobject]@{
+              path = $relative
+              git_blob_sha1 = (git rev-parse "HEAD:$relative").Trim().ToLowerInvariant()
+              exit_code = [int]$code
+              log_file = [IO.Path]::GetFileName($log)
+              log_sha256 = (Get-FileHash -LiteralPath $log -Algorithm SHA256).Hash.ToLowerInvariant()
+              candidate_sha = $env:EXPECTED_SOURCE_SHA
+            })
+          }
+          if ($rows.Count -ne 19) { throw "Expected 19 inherited C1-C4 suites, ran $($rows.Count)." }
+          $matrix = [ordered]@{
+            schema = 'sharnou.a4c4.cumulative-inherited-regression-matrix.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            suite_count = $rows.Count
+            failures = 0
+            suites = @($rows.ToArray())
+            result = 'PASS'
+          }
+          [IO.File]::WriteAllText((Join-Path $root 'inherited-regression-matrix.json'),(ConvertTo-Json -InputObject $matrix -Depth 40),[Text.UTF8Encoding]::new($false))
+
+      - name: Run C5.1 closed borrow contract and adversarial schema suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowContract.ps1'
+          if ($LASTEXITCODE -ne 0) { throw 'C5.1 closed borrow contract suite failed.' }
+          $r = Get-Content -LiteralPath 'Build/A4C5.1-BorrowContract/c5-1-contract-evidence.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.result -cne 'PASS_CONTRACT_ONLY' -or
+              $r.execution_status -cne 'C5_BORROW_CONTRACT' -or $r.negative_assertions -le 0 -or
+              $r.failed_assertions -ne 0 -or $r.executable_import_activation -or $r.generated_pe_images -ne 0 -or $r.native_runtime_executed) {
+            throw 'C5.1 evidence is not an exact-head contract-only pass.'
+          }
+
+      - name: Run C5.2 typed AST binding and pre-emission negative cases
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5AstBorrowBinding.ps1'
+          if ($LASTEXITCODE -ne 0) { throw 'C5.2 AST borrow binding suite failed.' }
+          $r = Get-Content -LiteralPath 'Build/A4C5.2-AstBorrowBinding/c5-2-ast-borrow-evidence.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.result -cne 'PASS_AST_PRE_EMISSION' -or
+              $r.positive_count -ne 7 -or $r.negative_category_count -ne 8 -or $r.rejected_fixture_count -ne 9 -or
+              $r.generated_pe_image_count -ne 0 -or $r.machine_code_lowering) {
+            throw 'C5.2 AST-only evidence is incomplete or crosses its no-emission boundary.'
+          }
+
+      - name: Run C5.3 static Win64 borrow-call lowering and independent caller PE decoding
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowCallLowering.ps1'
+          if ($LASTEXITCODE -ne 0) { throw 'C5.3 Win64 borrow call lowering suite failed.' }
+          $r = Get-Content -LiteralPath 'Build/A4C5.3-BorrowCallLowering/c5-3-borrow-call-lowering-evidence.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.result -cne 'PASS_WIN64_BORROW_CALL_LOWERING_STATIC' -or
+              $r.signature_count -ne 7 -or $r.positive_source_image_count -ne 7 -or
+              $r.independently_verified_callsite_count -ne 7 -or $r.total_import_count -ne 36 -or
+              $r.native_probe_runtime_executed -or $r.probe_dll_pe_emitted -or $r.executable_count -ne 0) {
+            throw 'C5.3 static lowering report is incomplete or overclaims runtime execution.'
+          }
+
+      - name: Run C5.4 Sharnou-emitted probe DLL and seven real synchronous runtime callers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5ProbeDllAndRuntime.ps1'
+          if ($LASTEXITCODE -ne 0) { throw 'C5.4 generated probe DLL/runtime test failed.' }
+          $path = 'Build/A4C5.4/c5-4-runtime-evidence.json'
+          $r = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.schema -cne 'sharnou.a4-c5-4.probe-dll-runtime-evidence.v1' -or
+              $r.runner_image -cne 'windows-2022' -or $r.host_process_64bit -ne $true -or
+              $r.disposition -cne 'PASS_C5_4_PROBE_DLL_AND_SYNCHRONOUS_RUNTIME' -or
+              $r.checks_failed -ne 0 -or $r.dll_bytes -ne 5120 -or
+              @($r.direct_export_calls).Count -ne 7 -or @($r.caller_executions).Count -ne 7 -or
+              @($r.guard_mutations).Count -ne 2) {
+            throw 'C5.4 runtime report is not the exact-head seven-export/seven-caller pass.'
+          }
+
+      - name: Replay all 19 inherited C1-C4 suites again at the C5 exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C5.5/Inherited'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          $tests = @(
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          $rows = [Collections.Generic.List[object]]::new()
+          foreach ($relative in $tests) {
+            $path = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "C5 inherited test missing: $relative" }
+            $log = Join-Path $build (([IO.Path]::GetFileNameWithoutExtension($relative)) + '.log')
+            & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File $path *> $log
+            $code = $LASTEXITCODE
+            if ($code -ne 0) { Get-Content -LiteralPath $log; throw "C5 inherited suite failed: $relative (exit=$code)." }
+            $rows.Add([pscustomobject]@{
+              test = $relative
+              exit_code = [int]$code
+              log = [IO.Path]::GetFileName($log)
+              log_sha256 = (Get-FileHash -LiteralPath $log -Algorithm SHA256).Hash.ToLowerInvariant()
+              candidate_sha = $env:EXPECTED_SOURCE_SHA
+            })
+          }
+          if ($rows.Count -ne 19) { throw "Expected 19 C5 inherited suites, ran $($rows.Count)." }
+          $matrix = [ordered]@{
+            schema = 'sharnou.a4c5-5.inherited-regression-matrix.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            suite_count = $rows.Count
+            failed_count = 0
+            result = 'PASS_19_OF_19'
+            suites = @($rows.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $build 'inherited-regression-matrix.json'),(ConvertTo-Json -InputObject $matrix -Depth 30),[Text.UTF8Encoding]::new($false))
+
+      - name: Record the accepted C4 and historical R2 compatible-lineage identity at this exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'Build/A4C4-NativeBufferGuardLifecycle/r2-compatible-lineage-identity.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+          $r21Ref = "$($env:R2_1_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py"
+          $r22Ref = "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py"
+          $r21Blob = (git rev-parse $r21Ref).Trim().ToLowerInvariant()
+          $r22Blob = (git rev-parse $r22Ref).Trim().ToLowerInvariant()
+          $candidateRawBlob = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPeUnwind.py').Trim().ToLowerInvariant()
+          $r22PrologueRef = "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPrologueUnwind.py"
+          $r22PrologueBase = (git rev-parse $r22PrologueRef).Trim().ToLowerInvariant()
+          $r22PrologueIntegrated = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPrologueUnwind.py').Trim().ToLowerInvariant()
+          if ($r21Blob -cne 'dbd38804465e1a359b603e1aa8ab7fb752a1fa05' -or
+              $r22Blob -cne '08c478f2b98a5fe18188a724c28c4344cb7c92ee' -or
+              $candidateRawBlob -cne 'b952ec782154d2433f585343103c6315eab16dff' -or
+              $r22PrologueBase -cne 'cf0405d6d8fddb0ec1d5b72e0db67024678dfe9d' -or
+              [string]::IsNullOrWhiteSpace($r22PrologueIntegrated)) {
+            throw 'C4 R2 accepted raw-decoder/prologue Git-blob identity reconciliation failed.'
+          }
+          $identity = [ordered]@{
+            schema = 'sharnou.a4c4-r2-compatible-lineage.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            accepted_predecessor_heads = [ordered]@{
+              C4_1 = $env:C4_1_ACCEPTED_SHA
+              C4_2 = $env:C4_2_ACCEPTED_SHA
+              C4_3 = $env:C4_3_ACCEPTED_SHA
+              C4_4 = $env:C4_4_ACCEPTED_SHA
+              R1_3 = $env:R1_3_BASE_SHA
+              R2_BASE = $env:R2_BASE_SHA
+            }
+            c4_1_accepted_sha = $env:C4_1_ACCEPTED_SHA
+            c4_2_accepted_sha = $env:C4_2_ACCEPTED_SHA
+            c4_3_accepted_sha = $env:C4_3_ACCEPTED_SHA
+            c4_4_accepted_sha = $env:C4_4_ACCEPTED_SHA
+            r1_3_base_sha = $env:R1_3_BASE_SHA
+            r2_base_sha = $env:R2_BASE_SHA
+            candidate_descends_from_r1_3 = $true
+            r2_1_accepted_sha = $env:R2_1_ACCEPTED_SHA
+            r2_2_accepted_sha = $env:R2_2_ACCEPTED_SHA
+            historical_r2_commit_graph = 'DIVERGED'
+            historical_r2_merge_base = '903e1a1bc6a668fb8ce1d2178771bd3a1ca0beb6'
+            historical_r2_commits_are_parents = $false
+            r2_1_accepted_raw_pe_blob_sha1 = $r21Blob
+            r2_1_integrated_raw_pe_blob_sha1 = $candidateRawBlob
+            r2_2_raw_pe_blob_sha1 = $r22Blob
+            r2_raw_pe_code_equal_after_comment_stripping = $true
+            r2_2_prologue_accepted_blob_sha1 = $r22PrologueBase
+            r2_2_prologue_integrated_blob_sha1 = $r22PrologueIntegrated
+            r2_2_prologue_self_test_scope = 'ALL_RUNTIME_FUNCTIONS'
+            status = 'SOURCE_IDENTITY_RECONCILED'
+          }
+          [IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $identity -Depth 30),[Text.UTF8Encoding]::new($false))
+
+      - name: Decode all ten raw C4 PE images and verify every RUNTIME_FUNCTION unwind record
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          $guardImages = @(
+            (Join-Path $root 'GuardLifecyclePositive.exe'),
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          $probeImages = @(Get-ChildItem -LiteralPath $probeRoot -Filter 'StackProbe_*.exe' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+          if ($probeImages.Count -ne 7) { throw "Expected seven R1.3 PEs, found $($probeImages.Count)." }
+          $images = @($guardImages + $probeImages)
+          if ($images.Count -ne 10) { throw "Expected ten C4 images, found $($images.Count)." }
+          $cli = @()
+          foreach ($image in $images) { $cli += @('--image',$image) }
+          $r21 = Join-Path $root 'r2-1-independent-unwind-replay.json'
+          $cli += @('--self-test','--expected-source-sha',$env:EXPECTED_SOURCE_SHA,'--out',$r21)
+          python 'Tools/Verify-A4C4RawPeUnwind.py' @cli
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 independent raw PE/.pdata/.xdata decoder failed.' }
+          $r21Doc = Get-Content -LiteralPath $r21 -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r21Doc.expected_source_sha -cne $env:EXPECTED_SOURCE_SHA -or $r21Doc.images.Count -ne 10) { throw 'R2.1 report candidate/image count mismatch.' }
+          $r21Coverage = Join-Path $root 'r2-1-raw-pe-coverage.json'
+          python 'Tests/Test-A4C4RawPeCoverage.py' --report $r21 --expected-source-sha $env:EXPECTED_SOURCE_SHA --expected-images 10 --expected-functions 18 --out $r21Coverage
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 per-function mutation coverage failed.' }
+          $coverage = Get-Content -LiteralPath $r21Coverage -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($coverage.result -cne 'PASS' -or $coverage.mutation_count -ne $r21Doc.mutation_count -or $coverage.expected_mutation_count -ne $r21Doc.mutation_count) {
+            throw 'R2.1 mutation coverage report does not reconcile with the raw decoder.'
+          }
+          $functionCount = 0
+          foreach ($image in $images) {
+            $name = [IO.Path]::GetFileName($image)
+            $row = @($r21Doc.images | Where-Object { $_.image -ceq $name })
+            if ($row.Count -ne 1) { throw "R2.1 raw image report missing/duplicated: $name" }
+            if ($row[0].image_sha256 -cne (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()) { throw "R2.1 PE digest mismatch: $name" }
+            if (@($row[0].runtime_functions).Count -ne [int]$row[0].exception_directory.record_count) { throw "R2.1 .pdata function count mismatch: $name" }
+            $functionCount += [int]$row[0].exception_directory.record_count
+          }
+          if ($functionCount -ne 18 -or @($r21Doc.mutation_rejections | Where-Object { -not $_.rejected }).Count -ne 0) { throw 'R2.1 did not qualify all 18 runtime functions and all mutations.' }
+          $r22 = Join-Path $root 'r2-2-independent-prologue-unwind-replay.json'
+          $cli2 = @()
+          foreach ($image in $images) { $cli2 += @('--image',$image) }
+          $positive = Join-Path $root 'GuardLifecyclePositive.exe'
+          $cli2 += @('--self-test','--expected-source-sha',$env:EXPECTED_SOURCE_SHA,
+            '--unwind-sidecar',($positive+'.unwindinfo.json'),
+            '--linkmap-sidecar',($positive+'.unwind-linkmap.json'),
+            '--out',$r22)
+          python 'Tools/Verify-A4C4RawPrologueUnwind.py' @cli2
+          if ($LASTEXITCODE -ne 0) { throw 'R2.2 raw-prologue/instruction-to-unwind verifier failed.' }
+          $r22Doc = Get-Content -LiteralPath $r22 -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r22Doc.expected_source_sha -cne $env:EXPECTED_SOURCE_SHA -or $r22Doc.images.Count -ne 10 -or
+              $r22Doc.raw_mutation_count -ne 172 -or $r22Doc.raw_mutation_rejections.Count -ne 172 -or
+              @($r22Doc.images | Where-Object { -not $_.all_operations_match }).Count -ne 0 -or
+              @($r22Doc.raw_mutation_rejections | Where-Object { -not $_.rejected }).Count -ne 0 -or
+              -not $r22Doc.sidecar_co_mutation.raw_report_unchanged) {
+            throw 'R2.2 ten-image/172-mutation/raw-prologue reconciliation failed.'
+          }
+          $r22CoverageLog = Join-Path $root 'r2-2-raw-prologue-coverage.log'
+          python 'Tests/Test-A4C4RawPrologueCoverage.py' --report $r22 --expected-source-sha $env:EXPECTED_SOURCE_SHA *> $r22CoverageLog
+          if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $r22CoverageLog; throw 'R2.2 per-function mutation coverage failed.' }
+          if ((Get-Content -LiteralPath $r22CoverageLog -Raw -Encoding UTF8).IndexOf('R2.2 function-scoped raw prologue coverage: PASS',[StringComparison]::Ordinal) -lt 0) {
+            throw 'R2.2 coverage test did not emit its exact PASS diagnostic.'
+          }
+          'C4 R2.1: 10 AMD64 PE images / 18 runtime functions; R2.2: 10 images / 172 raw prologue mutations; all verified.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Package and independently hash all C4 raw .text/.pdata/.xdata/exception-directory bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m py_compile Tools/Package-A4C4RawPeSections.py
+          if ($LASTEXITCODE -ne 0) { throw 'C4 raw section packager Python syntax check failed.' }
+          python 'Tools/Package-A4C4RawPeSections.py' --root 'Build' --out 'Build/A4C4-Cumulative-RawSections' --candidate-sha $env:EXPECTED_SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'C4 raw .text/.pdata/.xdata extraction/re-read failed.' }
+          $path = 'Build/A4C4-Cumulative-RawSections/pe-sections-manifest.json'
+          $manifest = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $manifest.failed_image_count -ne 0) { throw 'C4 raw section manifest candidate/failure count mismatch.' }
+          $required = @(
+            'A4C4-NativeBufferGuardLifecycle/GuardLifecyclePositive.exe',
+            'A4C4-NativeBufferGuardLifecycle/GuardLeadingCorruption.exe',
+            'A4C4-NativeBufferGuardLifecycle/GuardTrailingCorruption.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_0FF8.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_1000.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_1008.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_3000.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_4008.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_FFFF8.exe',
+            'A4C4-NativeBufferGuardLifecycle/R1.3-Boundary/StackProbe_100000.exe'
+          )
+          foreach ($name in $required) {
+            $row = @($manifest.images | Where-Object { $_.image -ceq $name })
+            if ($row.Count -ne 1) { throw "C4 raw section manifest lacks exact image $name" }
+            foreach ($section in @('text','pdata','xdata')) { if (-not $row[0].sections.$section.present) { throw "$name has no raw .$section bytes." } }
+            if ([int]$row[0].exception_directory.record_count -le 0) { throw "$name has no raw exception-directory functions." }
+          }
+          $summary = [ordered]@{
+            schema = 'sharnou.a4c4.cumulative-raw-pe-section-summary.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            image_count = $manifest.image_count
+            failed_image_count = $manifest.failed_image_count
+            required_core_images = $required.Count
+            required_core_images_verified = $true
+            authority = 'RAW_PE_FILE_BYTES'
+          }
+          [IO.File]::WriteAllText('Build/A4C4-Cumulative-RawSections/section-summary.json',(ConvertTo-Json -InputObject $summary -Depth 20),[Text.UTF8Encoding]::new($false))
+
+      - name: Run C5.5 independent raw-PE adversarial and aggregate replay (eight DLL plus two caller mutations)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C5.5'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          $log = Join-Path $build 'c5-5-adversarial-test.log'
+          python 'Tools/Verify-A4C5AdversarialBorrowBoundary.py' `
+            --dll 'Build/A4C5.4/SharnouNativeMemoryProbe.dll' `
+            --runtime-evidence 'Build/A4C5.4/c5-4-runtime-evidence.json' `
+            --source-root $env:GITHUB_WORKSPACE `
+            --callers-root 'Build/A4C5.4/callers' `
+            --manifest 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json' `
+            --c54-verifier 'Tools/Verify-A4C5ProbeDllAndRuntime.py' `
+            --c53-verifier 'Tools/Verify-A4C5BorrowCallLowering.py' `
+            --expected-head $env:GITHUB_SHA `
+            --mutation-root $build `
+            --report (Join-Path $build 'adversarial-evidence.json') *> $log
+          if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $log; throw 'C5.5 adversarial borrow-boundary verifier failed.' }
+          $r = Get-Content -LiteralPath (Join-Path $build 'adversarial-evidence.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:GITHUB_SHA -or $r.disposition -cne 'PASS_A4C5_5_ADVERSARIAL_AND_AGGREGATE_REPLAY' -or
+              $r.baseline.independent_c53_caller_count -ne 7 -or @($r.dll_adversarial_mutations).Count -ne 8 -or
+              @($r.caller_adversarial_mutations).Count -ne 2 -or $r.mutation_count -ne 10 -or
+              -not $r.all_mutations_rejected_for_expected_semantic_reason) {
+            throw 'C5.5 aggregate evidence does not reconcile all ten semantic rejections.'
+          }
+
+      - name: Execute the alternative-input A4-B 17-arity and four nested-call caller
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4BAlternativeExecution.ps1'
+          if ($LASTEXITCODE -ne 0) { throw 'A4-B alternative-input runtime execution failed.' }
+          $r = Get-Content -LiteralPath 'Build/A4B-AlternativeExecution/c6-a4b-alternative-runtime.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.exit_code -ne 0 -or
+              $r.arity_count -ne 17 -or $r.nested_call_count -ne 4 -or $r.total_results -ne 22 -or
+              $r.disposition -cne 'PASS_A4B_ALTERNATIVE_INPUT_EXECUTION') {
+            throw 'A4-B alternative runtime report is incomplete or not bound to exact head.'
+          }
+
+      - name: Independently load Sharnou C5 DLL and call all seven exports with >4-GiB pointers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m py_compile 'Tools/Run-A4C5AlternativeRuntime.py'
+          if ($LASTEXITCODE -ne 0) { throw 'C5 alternative runtime Python syntax compilation failed.' }
+          python 'Tools/Run-A4C5AlternativeRuntime.py' `
+            --dll 'Build/A4C5.4/SharnouNativeMemoryProbe.dll' `
+            --runtime-evidence 'Build/A4C5.4/c5-4-runtime-evidence.json' `
+            --expected-head $env:EXPECTED_SOURCE_SHA `
+            --report 'Build/A4C5-AlternativeRuntime/c6-c5-alternative-runtime.json'
+          if ($LASTEXITCODE -ne 0) { throw 'C5 alternative direct-export runtime reproduction failed.' }
+
+      - name: Materialize immutable Git blobs, Windows checkout bytes, runtime outputs and package manifests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $package = Join-Path $root 'artifacts/A4-C6-Independent-Aggregate'
+          $sourceRoot = Join-Path $package 'Source/Repository'
+          $runtimeSourceRoot = Join-Path $package 'RuntimeSource/Repository'
+          $runtimeRoot = Join-Path $package 'Runtime'
+          New-Item -ItemType Directory -Path $sourceRoot,$runtimeSourceRoot,$runtimeRoot -Force | Out-Null
+          $buildRoot = Join-Path $root 'Build'
+          if (-not (Test-Path -LiteralPath $buildRoot -PathType Container)) { throw 'Build evidence directory is missing.' }
+          Copy-Item -LiteralPath $buildRoot -Destination $runtimeRoot -Recurse -Force
+          $tracked = @(git -C $root ls-files)
+          if ($LASTEXITCODE -ne 0 -or $tracked.Count -lt 100) { throw "Tracked source closure unexpectedly small: $($tracked.Count)" }
+          $sourceRows = [Collections.Generic.List[object]]::new()
+          $runtimeRows = [Collections.Generic.List[object]]::new()
+          $gitExe = (Get-Command git.exe -ErrorAction Stop).Source
+          foreach ($relativeValue in $tracked) {
+            $relative = ([string]$relativeValue).Replace('\','/')
+            if ([string]::IsNullOrWhiteSpace($relative) -or $relative.StartsWith('/') -or $relative.Split('/') -contains '..') {
+              throw "Unsafe tracked Git path: $relative"
+            }
+            $sourcePath = Join-Path $sourceRoot $relative
+            $runtimePath = Join-Path $runtimeSourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $sourcePath),(Split-Path -Parent $runtimePath) -Force | Out-Null
+
+            # Capture the raw Git object bytes without PowerShell text decoding or CRLF conversion.
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $gitExe
+            $psi.ArgumentList.Add('cat-file')
+            $psi.ArgumentList.Add('blob')
+            $psi.ArgumentList.Add("HEAD:$relative")
+            $psi.RedirectStandardOutput = $true
+            $psi.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            if ($null -eq $proc) { throw "Could not start git cat-file for $relative" }
+            $memory = [IO.MemoryStream]::new()
+            try {
+              $proc.StandardOutput.BaseStream.CopyTo($memory)
+              $proc.WaitForExit()
+              if ($proc.ExitCode -ne 0) { throw "git cat-file failed for HEAD:$relative (exit=$($proc.ExitCode))." }
+              $blobBytes = $memory.ToArray()
+            } finally {
+              $memory.Dispose()
+              $proc.Dispose()
+            }
+            [IO.File]::WriteAllBytes($sourcePath,$blobBytes)
+            $blobSha = (git -C $root rev-parse "HEAD:$relative").Trim().ToLowerInvariant()
+            if ($LASTEXITCODE -ne 0 -or $blobSha -notmatch '^[a-f0-9]{40}$') { throw "Git blob SHA-1 unavailable: $relative" }
+            $sourceRows.Add([pscustomobject]@{
+              path = $relative
+              size_bytes = [long]$blobBytes.Length
+              sha256 = (Get-FileHash -LiteralPath $sourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
+              git_blob_sha1 = $blobSha
+            })
+
+            # Snapshot the exact Windows checkout bytes consumed by the test processes.
+            $workingPath = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $workingPath -PathType Leaf)) { throw "Tracked Windows checkout file missing: $relative" }
+            $workingBytes = [IO.File]::ReadAllBytes($workingPath)
+            [IO.File]::WriteAllBytes($runtimePath,$workingBytes)
+            $runtimeRows.Add([pscustomobject]@{
+              path = $relative
+              size_bytes = [long]$workingBytes.Length
+              sha256 = (Get-FileHash -LiteralPath $runtimePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $sourceManifest = [ordered]@{
+            schema = 'sharnou.a4c6-independent-aggregate.source-closure.v1'
+            candidate_sha = $env:GITHUB_SHA
+            file_count = $sourceRows.Count
+            files = @($sourceRows.ToArray())
+          }
+          $runtimeManifest = [ordered]@{
+            schema = 'sharnou.a4c6-independent-aggregate.runtime-source-snapshot.v1'
+            candidate_sha = $env:GITHUB_SHA
+            origin = 'Exact Windows Server 2022 checkout bytes used by the C4/C5/C6 workflow processes.'
+            file_count = $runtimeRows.Count
+            files = @($runtimeRows.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject $sourceManifest -Depth 40),[Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText((Join-Path $package 'runtime-source-manifest.json'),(ConvertTo-Json -InputObject $runtimeManifest -Depth 40),[Text.UTF8Encoding]::new($false))
+          $os = Get-CimInstance Win32_OperatingSystem
+          $info = [ordered]@{
+            schema = 'sharnou.a4c6-independent-aggregate.package.v1'
+            candidate_sha = $env:GITHUB_SHA
+            repository = 'Sharnou/Sharnou-Compiler'
+            branch = 'a4-d/tri-0-2a-com-contract-20261217'
+            runner_os = $env:RUNNER_OS
+            runner_image = $env:ImageOS
+            windows_caption = $os.Caption
+            windows_build = [string]$os.BuildNumber
+            process_architecture = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+            accepted_predecessors = [ordered]@{
+              C4_1 = $env:C4_1_ACCEPTED_SHA; C4_2 = $env:C4_2_ACCEPTED_SHA
+              C4_3 = $env:C4_3_ACCEPTED_SHA; C4_4 = $env:C4_4_ACCEPTED_SHA
+              R1_3 = $env:R1_3_BASE_SHA; R2_BASE = $env:R2_BASE_SHA
+              C5_1 = $env:C5_1_ACCEPTED_SHA; C5_2 = $env:C5_2_ACCEPTED_SHA
+              C5_3 = $env:C5_3_ACCEPTED_SHA; C5_4 = $env:C5_4_ACCEPTED_SHA
+              R2_1 = $env:R2_1_ACCEPTED_SHA; R2_2 = $env:R2_2_ACCEPTED_SHA
+            }
+            c4_inherited_suites = 19
+            c5_inherited_suites = 19
+            c4_r1_3_positive_images = 7
+            c4_r2_1_images = 10
+            c4_r2_1_runtime_functions = 18
+            c4_r2_2_images = 10
+            c4_r2_2_mutations = 172
+            c5_direct_exports = 7
+            c5_caller_executions = 7
+            c5_5_adversarial_mutations = 10
+            a4b_alternative_arities = 17
+            a4b_alternative_nested_calls = 4
+            c5_alternative_exports = 7
+            c5_alternative_native_invocations = 8
+            source_manifest = 'source-manifest.json'
+            runtime_source_manifest = 'runtime-source-manifest.json'
+            checksum_manifest = 'SHA256SUMS.txt'
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 30),[Text.UTF8Encoding]::new($false))
+          $sumPath = Join-Path $package 'SHA256SUMS.txt'
+          $files = @(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.FullName -cne $sumPath } | Sort-Object { $_.FullName.Substring($package.Length + 1).Replace('\','/') })
+          $sumLines = [Collections.Generic.List[string]]::new()
+          foreach ($file in $files) {
+            $relative = $file.FullName.Substring($package.Length + 1).Replace('\','/')
+            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sumLines.Add("$digest  $relative")
+          }
+          [IO.File]::WriteAllLines($sumPath,$sumLines.ToArray(),[Text.ASCIIEncoding]::new())
+          if ($sumLines.Count -ne $files.Count -or $sumLines.Count -lt 100) { throw 'C6 SHA256SUMS coverage count is invalid.' }
+          "C6 package Git source members: $($sourceRows.Count); Windows checkout snapshots: $($runtimeRows.Count); SHA256SUMS members: $($sumLines.Count)." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Independently verify package schemas, raw PEs, runtime calls, pointer widths, canaries and 11 rejection classes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reportRoot = 'Build/A4C6-IndependentAggregate'
+          New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
+          $package = Join-Path $env:GITHUB_WORKSPACE 'artifacts/A4-C6-Independent-Aggregate'
+          $report = Join-Path $env:GITHUB_WORKSPACE ($reportRoot + '/independent-aggregate-verification.json')
+          python -m py_compile 'Tools/Verify-A4C6IndependentAggregate.py' 'Tools/Run-A4C5AlternativeRuntime.py'
+          if ($LASTEXITCODE -ne 0) { throw 'C6 independent verifier/runtime syntax compilation failed.' }
+          # The packaged Source/Repository tree is immutable evidence. Prevent dynamic imports
+          # from creating unmanifested __pycache__ members after source-closure verification.
+          $env:PYTHONDONTWRITEBYTECODE = '1'
+          python 'Tools/Verify-A4C6IndependentAggregate.py' --package-root $package --repo-root $env:GITHUB_WORKSPACE --expected-head $env:EXPECTED_SOURCE_SHA --report $report
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'C6 independent aggregate verification failed.' }
+          $sourcePackage = Join-Path $package 'Source/Repository'
+          $unexpectedPythonBytecode = @(Get-ChildItem -LiteralPath $sourcePackage -Recurse -Force -File | Where-Object {
+            $_.Extension -ieq '.pyc' -or $_.FullName -match '[\\/]__pycache__[\\/]'
+          })
+          if ($unexpectedPythonBytecode.Count -ne 0) {
+            $paths = ($unexpectedPythonBytecode | ForEach-Object { $_.FullName.Substring($sourcePackage.Length + 1).Replace('\\','/') }) -join ', '
+            throw "C6 immutable source package contains unmanifested Python bytecode: $paths"
+          }
+          $r = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.disposition -cne 'PASS_A4C6_INDEPENDENT_AGGREGATE' -or
+              $r.rejection_category_count -ne 11 -or $r.unqualified_capabilities_implied.Count -ne 0 -or
+              $r.c4_cumulative.inherited_regressions -ne 19 -or $r.c4_cumulative.r2_1_runtime_functions -ne 18 -or
+              $r.c4_cumulative.r2_2_mutations -ne 172 -or $r.c5_cumulative.c5_5_mutations -ne 10 -or
+              $r.a4b_alternative.arity_count -ne 17 -or $r.a4b_alternative.nested_call_count -ne 4 -or
+              $r.c5_alternative.contract_export_calls -ne 7 -or $r.c5_alternative.native_invocations -ne 8) {
+            throw 'C6 final verifier report does not meet the complete exact-head acceptance evidence contract.'
+          }
+          'C6 independent aggregate verifier: PASS; all candidate reports, raw images, source snapshots, runtime calls, 4-GiB pointers, canaries and 11 rejection categories reconciled.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Create the immutable C6 aggregate archive and record its digest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:GITHUB_WORKSPACE 'artifacts/A4-C6-Independent-Aggregate'
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'artifacts/A4-C6-Independent-Aggregate.zip'
+          if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+          [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+          $sha = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "A4-C6-Independent-Aggregate.zip SHA-256: $sha" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload the complete exact-head C6 aggregate ZIP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C6-Independent-Aggregate
+          path: artifacts/A4-C6-Independent-Aggregate.zip
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+          compression-level: 6
+
+      - name: Upload TRI-0.2A contract evidence archive
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TRI-0.2A-Contract-Evidence
+          path: artifacts/TRI-0.2A-Contract-Evidence.zip
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Upload C6 verifier report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C6-Independent-Aggregate-Verification-Report
+          path: Build/A4C6-IndependentAggregate/independent-aggregate-verification.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload C6 failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C6-Independent-Aggregate-Failure-Diagnostics
+          path: |
+            Build/**
+            artifacts/**
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
+
+  windows-downloaded-artifact-replay:
+    name: Clean Windows Server 2022 replay of downloaded TRI-0.2A and A4-C evidence bytes
+    needs: windows-exact-head-aggregate
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+
+    steps:
+      - name: Checkout exact source head for Git-object replay
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Provision hosted Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download the primary C6 aggregate from the completed exact-head job
+        uses: actions/download-artifact@v4
+        with:
+          name: A4-C6-Independent-Aggregate
+          path: ${{ runner.temp }}/A4-C6-Downloaded
+
+      - name: Download TRI-0.2A contract evidence archive
+        uses: actions/download-artifact@v4
+        with:
+          name: TRI-0.2A-Contract-Evidence
+          path: ${{ runner.temp }}/TRI-0.2A-Downloaded
+
+      - name: Verify and replay downloaded TRI-0.2A evidence bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = Join-Path $env:RUNNER_TEMP 'TRI-0.2A-Downloaded/TRI-0.2A-Contract-Evidence.zip'
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) { throw 'Downloaded TRI-0.2A archive missing.' }
+          $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+          try {
+            $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            foreach ($entry in $zip.Entries) {
+              $name = $entry.FullName.Replace('\','/')
+              if ($name.StartsWith('/') -or $name -match '(^|/)\.\.(/|$)' -or -not $names.Add($name)) { throw "Unsafe or duplicate TRI-0.2A ZIP member: $name" }
+              $stream = $entry.Open()
+              try { $buffer = [byte[]]::new(65536); while ($stream.Read($buffer,0,$buffer.Length) -gt 0) { } } finally { $stream.Dispose() }
+            }
+            $zipMemberCount = $zip.Entries.Count
+          } finally { $zip.Dispose() }
+          $extract = Join-Path $env:RUNNER_TEMP 'TRI-0.2A-Downloaded/Extracted'
+          if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+          [IO.Compression.ZipFile]::ExtractToDirectory($archive,$extract)
+          $sourceManifest = Get-Content -LiteralPath (Join-Path $extract 'source-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($sourceManifest.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $sourceManifest.files.Count -ne 6) { throw 'Downloaded TRI-0.2A source manifest identity/count mismatch.' }
+          foreach ($row in $sourceManifest.files) {
+            $path = Join-Path (Join-Path $extract 'Source') ([string]$row.path)
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Downloaded source member missing: $($row.path)" }
+            $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($sha -cne [string]$row.sha256 -or (Get-Item -LiteralPath $path).Length -ne [long]$row.size_bytes) { throw "Downloaded source byte mismatch: $($row.path)" }
+            $blob = (git -C $env:GITHUB_WORKSPACE rev-parse "HEAD:$($row.path)").Trim().ToLowerInvariant()
+            if ($LASTEXITCODE -ne 0 -or $blob -cne [string]$row.git_blob_sha1) { throw "Downloaded source Git-blob identity mismatch: $($row.path)" }
+          }
+          $sumPath = Join-Path $extract 'SHA256SUMS.txt'
+          $sumRows = @(Get-Content -LiteralPath $sumPath)
+          $memberFiles = @(Get-ChildItem -LiteralPath $extract -Recurse -File -Force | Where-Object { $_.FullName -cne $sumPath })
+          if ($sumRows.Count -ne $memberFiles.Count) { throw 'TRI-0.2A SHA256SUMS coverage count mismatch.' }
+          foreach ($line in $sumRows) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw 'Malformed TRI-0.2A SHA256SUMS row.' }
+            $relative = $Matches[2]
+            $expectedDigest = $Matches[1]
+            $path = Join-Path $extract ($relative.Replace('/','\'))
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Checksum member missing: $relative" }
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedDigest) { throw "Checksum mismatch: $relative" }
+          }
+          $sourceRoot = Join-Path $extract 'Source'
+          $replayReport = Join-Path $env:RUNNER_TEMP 'TRI-0.2A-Downloaded/replay-report.json'
+          & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sourceRoot 'Tests/Test-A4DTri02aComContract.ps1') -RepositoryRoot $sourceRoot -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $replayReport -SkipGitHeadCheck
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded TRI-0.2A adversarial test replay failed.' }
+          $replayed = Get-Content -LiteralPath $replayReport -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($replayed.result -cne 'PASS_TRI_0_2A_COM_CONTRACT' -or $replayed.failures -ne 0 -or $replayed.negative_rejections -lt 25) { throw 'Downloaded TRI-0.2A replay result is incomplete or failed.' }
+          "TRI-0.2A downloaded-byte replay: PASS; members=$zipMemberCount; Git blobs=$($sourceManifest.files.Count); cases=$($replayed.total_cases)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify ZIP CRCs, reject unsafe members, and extract the downloaded package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:RUNNER_TEMP 'verify-c6-zip.py'
+          @'
+          import pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2]).resolve()
+          with zipfile.ZipFile(archive, "r") as zf:
+              bad = zf.testzip()
+              if bad is not None:
+                  raise SystemExit("ZIP CRC failure: " + bad)
+              names = zf.namelist()
+              if len(names) != len(set(names)):
+                  raise SystemExit("ZIP contains duplicate member paths")
+              for name in names:
+                  path = pathlib.PurePosixPath(name)
+                  if (path.is_absolute() or ".." in path.parts or "" in path.parts
+                          or "\\" in name or ":" in path.parts[0]):
+                      raise SystemExit("Unsafe ZIP member path: " + name)
+              zf.extractall(destination)
+          print("ZIP CRC and extraction: PASS; members=" + str(len(names)))
+          '@ | Set-Content -LiteralPath $script -Encoding UTF8
+          $archive = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/A4-C6-Independent-Aggregate.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/Extracted'
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) { throw 'Downloaded primary C6 ZIP is missing.' }
+          python $script $archive $extract
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded C6 ZIP CRC/path validation failed.' }
+          $package = $extract
+          if (-not (Test-Path -LiteralPath (Join-Path $package 'SHA256SUMS.txt') -PathType Leaf)) { throw 'Extracted C6 package root or checksum manifest missing.' }
+          "Downloaded ZIP CRC and safe member extraction: PASS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Re-run the complete independent aggregate verifier against downloaded bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/Extracted'
+          $verifier = Join-Path $package 'Source/Repository/Tools/Verify-A4C6IndependentAggregate.py'
+          $report = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/independent-aggregate-replay.json'
+          # Do not write bytecode into the immutable extracted Source/Repository tree.
+          # The aggregate verifier enforces an exact source-member closure; py_compile
+          # or importlib bytecode caching would otherwise create unmanifested __pycache__ files.
+          $env:PYTHONDONTWRITEBYTECODE = '1'
+          python -c "from pathlib import Path; import sys; compile(Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[1], 'exec')" $verifier
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded verifier in-memory Python syntax check failed.' }
+          python $verifier --package-root $package --repo-root $env:GITHUB_WORKSPACE --expected-head $env:EXPECTED_SOURCE_SHA --report $report
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Downloaded artifact independent aggregate replay failed.' }
+          $r = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.disposition -cne 'PASS_A4C6_INDEPENDENT_AGGREGATE' -or
+              $r.package_closure.sha256sum_closure_exact -ne $true -or $r.rejection_category_count -ne 11 -or
+              $r.unqualified_capabilities_implied.Count -ne 0) {
+            throw 'Downloaded C6 package replay reports one or more discrepancies.'
+          }
+
+      - name: Re-execute all seven C5 exports and the invalid seven-byte I32 case from downloaded package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/Extracted'
+          $source = Join-Path $package 'Source/Repository'
+          $build = Join-Path $package 'Runtime/Build'
+          $dll = Join-Path $build 'A4C5.4/SharnouNativeMemoryProbe.dll'
+          $runtime = Join-Path $build 'A4C5.4/c5-4-runtime-evidence.json'
+          $original = Join-Path $build 'A4C5-AlternativeRuntime/c6-c5-alternative-runtime.json'
+          $replayed = Join-Path $env:RUNNER_TEMP 'A4-C6-Downloaded/c6-c5-alternative-runtime-replay.json'
+          $runner = Join-Path $source 'Tools/Run-A4C5AlternativeRuntime.py'
+          python $runner --dll $dll --runtime-evidence $runtime --expected-head $env:EXPECTED_SOURCE_SHA --report $replayed
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded-package independent C5 runtime replay failed.' }
+          $compare = Join-Path $env:RUNNER_TEMP 'compare-c6-c5-replay.py'
+          @'
+          import json, pathlib, sys
+          original = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          replayed = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+          def need(ok, msg):
+              if not ok: raise SystemExit("C5 replay discrepancy: " + msg)
+          for field in ("schema", "candidate_sha", "dll_sha256", "dll_size_bytes", "runtime_evidence_sha256",
+                        "raw_pe_export_module_name", "raw_pe_export_names", "call_count", "count_return_call_count",
+                        "native_invocation_count", "invalid_i32_byte_length", "invalid_i32_return",
+                        "invalid_i32_payload_unchanged", "invalid_i32_canaries_intact", "buffer_count",
+                        "all_pointers_above_4_gib", "all_canaries_intact", "disposition"):
+              need(original.get(field) == replayed.get(field), field)
+          def call_contract(doc):
+              return [{k: row.get(k) for k in ("symbol", "return_kind", "return_value", "capacity_bytes",
+                                               "return_within_capacity", "inputs", "outputs")}
+                      for row in doc["calls"]]
+          need(call_contract(original) == call_contract(replayed), "seven export inputs/outputs/return values")
+          def negative_contract(doc):
+              row = doc["negative_tests"][0]
+              return {k: row.get(k) for k in ("symbol", "test", "buffer", "passed_length_bytes", "return_value",
+                                               "expected_return_value", "payload_before_hex", "payload_after_hex", "payload_unchanged")}
+          need(negative_contract(original) == negative_contract(replayed), "invalid seven-byte I32 rejection behavior")
+          for doc in (original, replayed):
+              need(int(doc["dll_base_address"]) > 0x100000000, "DLL base not above 4 GiB")
+              need(len(doc["resolved_export_addresses"]) == 7 and all(int(x["address"]) > 0x100000000 for x in doc["resolved_export_addresses"].values()),
+                   "export pointer width")
+              need(len(doc["pointer_observations"]) == 11 and all(int(x["data_pointer"]) > 0x100000000 for x in doc["pointer_observations"]),
+                   "native buffer pointer width")
+              need(all(row["all_pre_call_canaries_intact"] and row["all_post_call_canaries_intact"] for row in doc["calls"]),
+                   "per-call canaries")
+          print("Downloaded C5 alternative replay: PASS; 7 exports + 1 negative invocation; stable inputs/outputs identical; fresh addresses independently >4 GiB.")
+          '@ | Set-Content -LiteralPath $compare -Encoding UTF8
+          python $compare $original $replayed
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded C5 runtime replay differs from the packaged run.' }
+
+      - name: Publish downloaded-artifact replay summary
+        shell: pwsh
+        run: |
+          "C6 downloaded-artifact replay: PASS on a separate Windows Server 2022 runner; archive CRCs, package checksums, all source/blob closures, C4/C5 raw binaries, 17/4 alternative A4-B vectors, seven-export C5 behavior and eight native invocations reconciled." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload independent downloaded-artifact replay report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C6-Downloaded-Artifact-Replay
+          path: ${{ runner.temp }}/A4-C6-Downloaded/independent-aggregate-replay.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload downloaded-artifact replay diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C6-Downloaded-Artifact-Replay-Failure
+          path: ${{ runner.temp }}/A4-C6-Downloaded/**
+          if-no-files-found: warn
+          retention-days: 14

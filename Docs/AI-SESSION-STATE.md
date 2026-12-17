@@ -1,8 +1,22 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-16 Africa/Cairo
+## Current status supplement — A4-C accepted; TRI-0.2A started (2026-12-17)
+
+This supplement supersedes older status snapshots below where they conflict with the current A4-C and A4-D records.
+
+- **A4-C.6 / #247: ACCEPTED / CLOSED.** Exact candidate: 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f; Windows Server 2022 workflow run 50138318573 passed both jobs. The closure evidence and artifact digests are in #247's final review comment.
+- **A4-C parent / #224: ACCEPTED / CLOSED.** A separate parent-level evidence review was recorded after #247. It accepts only the bounded compiler-owned NativePointer/NativeBuffer construction, lexical lifetime, fixed-capacity local storage, synchronous registered borrowing and independently reproduced probe runtime.
+- **A4-D / #225: OPEN / DEPENDENCY-ELIGIBLE / NOT QUALIFIED.** A4 (#222) and A4-B (#223) have their scoped ACCEPT dispositions, and A4-C is now accepted. This does not qualify COM dispatch, concrete D3D11 structure layouts or geometry rendering.
+- **TRI-0.2A child / #265: OPEN / IMPLEMENTATION CANDIDATE / NOT QUALIFIED.** The fresh branch is a4-d/tri-0-2a-com-contract-20261217, created from exact base 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f. The current implementation scope is contract-only: a closed 16-interface / 26-method Win64 D3D11/DXGI manifest, strict schema, duplicate-key/IID/ABI/ownership validator, adversarial PowerShell tests and a two-job Windows Server 2022 workflow with a separate downloaded-evidence replay.
+- **Source-audit corrections:** ID3D11DeviceContext::PSSetShader is included at slot 9; ID3D11RenderTargetView uses IID dfdba067-0b8d-4865-875b-d7b4516cc164. The supplied alternative IID is rejected. SDK metadata is pinned to microsoft/win32metadata commit 91b85c95305645db8495f88c016dde0a1f324aab, with exact d3d11.h and dxgi.h Git blob IDs in the contract manifest.
+- **TRI-0.2A qualification state:** exact-head Windows execution and downloaded artifact inspection are PENDING until the workflow completes. No ACCEPT disposition is assigned, and no PR is opened before execution and artifact review.
+- **Hard boundary:** no Stage0 compiler semantics/codegen changes, no COM/vtable instruction emission, no structure size/offset/padding qualification, no D3D11 device/runtime invocation, no GPU geometry draw and no final Engine dependency qualification. TRI-0.2B owns structure layouts; TRI-0.2C/0.2D own bounded dispatch/probe; TRI-0.2E owns actual indexed geometry and GPU output verification.
+- **Next evidence gate:** execute the new workflow on the exact pushed candidate, inspect both Windows jobs, download and independently replay the TRI-0.2A archive and inherited A4-C6 aggregate, then record ACCEPT / REVISE / DEFER. Keep A4-D and TRI-0.2A unqualified until that review.
+
+
+**Last updated:** 2026-12-17 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `a4/a4-c4-r1-2-ast-scratch-planner-20261216`  
+**Branch:** a4-d/tri-0-2a-com-contract-20261217  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.

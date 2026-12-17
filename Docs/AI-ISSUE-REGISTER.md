@@ -1,6 +1,20 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-16
+## 2026-12-17 — Current A4-C / A4-D / TRI-0.2A status
+
+This section supersedes older A4-C snapshots later in this historical register.
+
+- Compiler #247 A4-C.6: **ACCEPTED / CLOSED** after exact candidate 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f and two successful Windows Server 2022 jobs in run 50138318573.
+- Compiler #224 A4-C parent: **ACCEPTED / CLOSED** following a separate parent-level review. The accepted boundary is the bounded NativePointer/NativeBuffer contract and synchronous registered borrow runtime only.
+- Compiler #225 A4-D / TRI-0.2: **OPEN / DEPENDENCY-ELIGIBLE / NOT QUALIFIED**. COM dispatch and structure-layout work is now permitted to start as separately gated milestones.
+- Compiler #265 TRI-0.2A: **OPEN / IMPLEMENTATION CANDIDATE / NOT QUALIFIED** on branch a4-d/tri-0-2a-com-contract-20261217, based directly on 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f.
+- TRI-0.2A deliverables: Win64 D3D11/DXGI COM contract manifest, strict JSON Schema, validator, PowerShell adversarial tests, exact-head Windows Server 2022 workflow and clean downloaded-artifact replay.
+- Corrected API contract facts: PSSetShader is context slot 9; ID3D11RenderTargetView IID is dfdba067-0b8d-4865-875b-d7b4516cc164; the substituted shader-resource-view IID is not accepted.
+- **Do not mark #265 accepted** until the exact candidate workflow, clean artifact replay and downloaded evidence inspection pass. No PR is authorized before that qualification.
+- Keep TRI-0.2B structure layouts, TRI-0.2C typed COM dispatch, TRI-0.2D COM probe, TRI-0.2E real D3D11 geometry draw, and Engine final import/runtime closure separately gated. A solid-clear demonstration is not a geometry draw.
+
+
+**Last reviewed:** 2026-12-17
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.

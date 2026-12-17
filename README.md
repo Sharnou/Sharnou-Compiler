@@ -7,6 +7,7 @@ The repository contains the PowerShell/.NET Stage 0 native x64 bootstrap compile
 Before any AI-assisted source generation, bug investigation, compiler repair, test modification, or Engine change, read [AI_START_HERE.md](AI_START_HERE.md). It defines the mandatory source-of-truth preflight and session-update process.
 
 - [Master development plan and milestone map](Docs/AI-DEVELOPMENT-PLAN.md)
+- [TRI-0.2A Win64 D3D11/DXGI COM contract and ABI freeze](Docs/TRI-0.2A-Win64-D3D11-DXGI-COM-Contract.md) — child issue [#265](https://github.com/Sharnou/Sharnou-Compiler/issues/265); parent A4-D / TRI-0.2 [#225](https://github.com/Sharnou/Sharnou-Compiler/issues/225)
 - [Latest AI session state and next action](Docs/AI-SESSION-STATE.md)
 - [Known issue and blocker register](Docs/AI-ISSUE-REGISTER.md)
 - [E.3.6.5–E.3.6.11 AMD64 reverse-engineering implementation blueprint](Docs/H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md)

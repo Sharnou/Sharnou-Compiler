@@ -1,15 +1,27 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-12-03 Africa/Cairo
+**Last maintained:** 2026-12-17 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Compiler A4-C.4 residuals: #261 R1.2 AST-derived scratch planning and #263 R2.1 independent raw PE unwind decoding are the two independently eligible next workstreams. Engine #175 remains the wider compatibility audit; #89, #76 and #176 remain gated.
+**Current focus:** A4-C #224/#247 are ACCEPTED/CLOSED. Begin TRI-0.2A contract-only qualification on fresh branch a4-d/tri-0-2a-com-contract-20261217 from exact base 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f. The Windows exact-head workflow and downloaded-artifact replay are still required before acceptance.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 
 > **Source-strategy decision — 2026-12-04:** The user directed that Intel and AMD must not be contacted for permission. The previously planned E.3.6.3-A official vendor-manual provenance/request path and all Intel/AMD request drafts are superseded for execution; drafts are archived and marked DO NOT SEND. Follow [E.3.6.5.6 — AMD / ROCm GitHub No-Contact Source Pivot](H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md) and the [E.3.6.5 authority milestone tracker](H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md). Work may proceed on individually license-verified GitHub implementation sources, CPUID/processor profiles, licensed decoder differential testing, and a separately namespaced AMDGPU/GFX branch. These sources do **not** automatically establish normative x86/AMD64 architecture truth. Do not call an implementation-differential dataset a normative corpus, do not freeze E.3.6.7 from implementation consensus, and do not authorize existing Decoder A/B under the normative milestone contract. E.3.6.7 remains 0 / NOT_FROZEN; the full Reverse Engineering system remains INCOMPLETE.
 
 This is the master roadmap/map for the accepted Sharnou direction. Live milestone status as of 2026-12-16 is recorded in the current-status supplement below; older historical entries are preserved. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
+
+## Current renderer ABI gate — TRI-0.2A (2026-12-17)
+
+A4-C #224 is separately ACCEPTED/CLOSED following exact-head child aggregate #247. A4-D #225 is dependency-eligible. The active child #265 freezes the closed Win64 D3D11/DXGI COM method/IID/vtable ABI contract only. It does not implement compiler COM dispatch, concrete struct layout or a geometry draw.
+
+Fresh branch: a4-d/tri-0-2a-com-contract-20261217  
+Exact base: 60adc8002b1dc94c49a43cf8c1abe9ba9dd3626f  
+Primary contract: Manifests/Win64D3D11ComContracts.v1.json  
+Strict schema: Schemas/Native/Win64D3D11ComContracts.v1.schema.json  
+Validator/tests/workflow: Tools/SharnouWin64ComContracts.psm1, Tests/Test-A4DTri02aComContract.ps1, .github/workflows/a4-d-tri-0-2a-com-contract-windows.yml.
+
+The contract is pinned to Microsoft Win32Metadata commit 91b85c95305645db8495f88c016dde0a1f324aab. It includes the corrected PSSetShader slot 9 and correct ID3D11RenderTargetView IID. TRI-0.2A remains NOT QUALIFIED until both Windows jobs pass and the downloaded evidence archive is independently replayed and inspected. Do not create a PR, emit a COM call or advance structure/geometry qualification before that evidence review.
 
 ## 1. Product objective
 
