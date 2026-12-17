@@ -13,6 +13,13 @@ $a4bProbeExportByName=[Collections.Generic.Dictionary[string,object]]::new([Stri
 foreach($probeDefinition in @(Get-A4BWin64CallBoundaryProbeExports)){
     $a4bProbeExportByName.Add([string]$probeDefinition.symbol,$probeDefinition)
 }
+$c5ProbeModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\A4C5NativeMemoryProbe.ps1'))
+if(-not(Test-Path -LiteralPath $c5ProbeModule -PathType Leaf)){throw 'C5.4 native-memory probe definition module is missing'}
+. $c5ProbeModule
+$c5ProbeExportByName=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+foreach($probeDefinition in @(Get-A4C5NativeMemoryProbeExports)){
+    $c5ProbeExportByName.Add([string]$probeDefinition.symbol,$probeDefinition)
+}
 
 function Stop-Verify { param([string]$Message) throw "NC.3B.3A independent verifier: $Message" }
 function Get-Sha256Bytes {
@@ -257,6 +264,9 @@ foreach($leaf in @($ledger.leaf_ranges)) {
             if ($a4bProbeExportByName.ContainsKey([string]$leaf.symbol)) {
                 $expectedProbeBytes = [byte[]]$a4bProbeExportByName[[string]$leaf.symbol].bytes
                 Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected $expectedProbeBytes -Message "A4-B native probe bytes changed for $($leaf.symbol)"
+            } elseif ($c5ProbeExportByName.ContainsKey([string]$leaf.symbol)) {
+                $expectedProbeBytes = [byte[]]$c5ProbeExportByName[[string]$leaf.symbol].bytes
+                Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected $expectedProbeBytes -Message "C5.4 native-memory probe bytes changed for $($leaf.symbol)"
             } else {
                 Stop-Verify "unrecognized leaf range '$($leaf.symbol)'"
             }
