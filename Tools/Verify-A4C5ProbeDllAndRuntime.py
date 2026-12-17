@@ -636,7 +636,7 @@ def verify_runtime(evidence_path: Path, dll_path: Path, source_root: Path) -> di
                 f"{kind} OOB mutation did not produce C4.4 exit code {exit_code}")
         require(row.get("original_instruction_hex")==original and row.get("mutated_instruction_hex")==mutated,
                 f"{kind} OOB mutation bytes do not match the intended instruction alteration")
-        mutant=Path(str(dll_path.parent)/("adversarial-"+kind)/"SharnouNativeMemoryProbe.dll")
+        mutant=dll_path.parent/("adversarial-"+kind)/"SharnouNativeMemoryProbe.dll"
         require(mutant.is_file() and sha256_file(mutant)==row.get("mutant_sha256"),
                 f"{kind} adversarial DLL mutant hash mismatch")
     require(evidence.get("checks_failed")==0 and evidence.get("disposition")=="PASS_C5_4_PROBE_DLL_AND_SYNCHRONOUS_RUNTIME",
