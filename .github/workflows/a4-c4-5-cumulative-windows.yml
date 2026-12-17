@@ -655,8 +655,8 @@ jobs:
           $rows = [System.Collections.Generic.List[object]]::new()
           foreach ($record in $sectionManifest.images) {
             $image = Join-Path $build ($record.image.Replace('/','\'))
-            $unwindPath = "$image.unwindinfo.json"
-            $linkmapPath = "$image.unwind-linkmap.json"
+            $unwindPath = $image + '.unwindinfo.json'
+            $linkmapPath = $image + '.unwind-linkmap.json'
             $hasUnwind = Test-Path -LiteralPath $unwindPath -PathType Leaf
             $hasLinkmap = Test-Path -LiteralPath $linkmapPath -PathType Leaf
             if (-not $hasUnwind -and -not $hasLinkmap) { continue }
