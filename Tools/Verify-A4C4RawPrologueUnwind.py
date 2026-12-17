@@ -622,16 +622,11 @@ def decode_image(path: str) -> dict:
     return decode_image_bytes(data, os.path.basename(path))
 
 
-def self_test(path: str) -> list[dict]:
-    original = Path(path).read_bytes()
-    report = decode_image_bytes(original, os.path.basename(path))
-    first = report["functions"][0]
+def self_test_function(path: str, original: bytes, report: dict, function_index: int) -> list[dict]:
+    first = report["functions"][function_index]
     prologue = first["prologue"]
     unwind = first["unwind"]
     base = prologue["prologue_file_offset"]
-    code = bytes.fromhex(prologue["prologue_hex"])
-    text_local = 0
-    pushes = prologue["pushes"]
     allocation = next(item for item in prologue["instructions"] if item["kind"] == "SUB_RSP")
     frame = next((item for item in prologue["instructions"] if item["kind"] == "SET_FRAME_POINTER"), None)
     probe = prologue["stack_probe"]
@@ -644,14 +639,25 @@ def self_test(path: str) -> list[dict]:
         try:
             decode_image_bytes(bytes(changed), os.path.basename(path) + ".mutated")
         except VerifyError as error:
-            cases.append({"case": name, "rejected": True, "diagnostic": str(error)})
+            cases.append({
+                "case": name,
+                "rejected": True,
+                "diagnostic": str(error),
+                "function_index": function_index,
+                "function_begin_rva": first["begin_rva"],
+                "function_end_rva": first["end_rva"],
+            })
         else:
-            raise VerifyError("raw-byte mutation unexpectedly accepted: " + name)
+            raise VerifyError(
+                "raw-byte mutation unexpectedly accepted: "
+                + name + " (function index " + str(function_index) + ")"
+            )
 
-    # The raw prologue is always required to begin with PUSH RBP.
+    # Each RUNTIME_FUNCTION is tested independently. The first record is often
+    # main/entry glue; later records may contain the actual source-level probe target.
     reject("wrong_first_nonvolatile_push",
            lambda data: data.__setitem__(base, 0x53))
-    # Change the final SUB RSP immediate but retain the exact .xdata allocation.
+
     allocation_immediate_offset = base + allocation["start"] + 3
     if probe is not None or allocation.get("encoding") != "SUB_RSP_IMM8":
         reject("raw_stack_allocation_mismatch",
@@ -661,8 +667,9 @@ def self_test(path: str) -> list[dict]:
         reject("raw_stack_allocation_mismatch",
                lambda data: data.__setitem__(allocation_immediate_offset,
                                               (prologue["stack_allocation_bytes"] + 8) & 0xFF))
+
     if frame is not None:
-        frame_disp_offset = base + frame["start"] + (4 if frame["encoding"] == "LEA_RBP_RSP_DISP32" else 4)
+        frame_disp_offset = base + frame["start"] + 4
         if frame["encoding"] == "LEA_RBP_RSP_DISP32":
             reject("frame_pointer_displacement_mismatch",
                    lambda data: struct.pack_into("<i", data, frame_disp_offset,
@@ -671,6 +678,7 @@ def self_test(path: str) -> list[dict]:
             reject("frame_pointer_displacement_mismatch",
                    lambda data: data.__setitem__(frame_disp_offset,
                                                   (prologue["frame_offset"] + 16) & 0xFF))
+
     if probe is not None:
         reject("stack_probe_page_stride_mismatch",
                lambda data: struct.pack_into("<I", data,
@@ -684,30 +692,59 @@ def self_test(path: str) -> list[dict]:
         reject("stack_probe_page_touch_opcode_mismatch",
                lambda data: data.__setitem__(base + probe["jbe_offset"] + 6, 0x84))
 
-    # Mutate raw unwind metadata separately from .text.
     reject("unwind_prologue_extent_mismatch",
            lambda data: data.__setitem__(xdata + 1, max(1, unwind["prologue_size"] - 1)))
+
     allocation_op = next(item for item in unwind["operations"]
                          if item["opcode"] in ("UWOP_ALLOC_LARGE", "UWOP_ALLOC_SMALL"))
-    if allocation_op["opcode"] == "UWOP_ALLOC_LARGE" and allocation_op["slots"] == 2:
+    if allocation_op["opcode"] == "UWOP_ALLOC_LARGE":
+        allocation_slot_index = 0
+        for operation in unwind["operations"]:
+            if operation is allocation_op:
+                break
+            allocation_slot_index += int(operation["slots"])
+        # The primary UWOP_ALLOC_LARGE slot precedes its opaque USHORT payload.
+        # Account for both OpInfo=0 (one payload slot) and OpInfo=1 (two slots).
+        operand_offset = xdata + 4 + (allocation_slot_index + 1) * 2
+        if operand_offset >= len(original):
+            raise VerifyError("UWOP_ALLOC_LARGE operand offset exceeds PE image")
         reject("unwind_allocation_operand_mismatch",
-               lambda data: data.__setitem__(xdata + 8, data[xdata + 8] ^ 0x08))
+               lambda data: data.__setitem__(operand_offset,
+                                              data[operand_offset] ^ 0x08))
+
     push_op = next(item for item in unwind["operations"]
                    if item["opcode"] == "UWOP_PUSH_NONVOL")
+    push_slot_index = 0
+    for operation in unwind["operations"]:
+        if operation is push_op:
+            break
+        push_slot_index += int(operation["slots"])
+    # OpInfo/register ID is the high nibble of the second byte in the slot.
+    # Mutating byte zero would only corrupt CodeOffset, not the saved register.
+    saved_register_offset = xdata + 4 + push_slot_index * 2 + 1
     reject("unwind_saved_register_mismatch",
-           lambda data: data.__setitem__(xdata + 4 + (unwind["slot_count"] - 1) * 2,
-                                          (data[xdata + 4 + (unwind["slot_count"] - 1) * 2] & 0x0F)
-                                          | (0x06 << 4)))
+           lambda data: data.__setitem__(saved_register_offset,
+                                          (data[saved_register_offset] & 0x0F) | (0x06 << 4)))
+
     reject("unwind_frame_register_mismatch",
            lambda data: data.__setitem__(xdata + 3,
                                           (data[xdata + 3] & 0xF0) | 0x03))
     reject("runtime_function_begin_mismatch",
            lambda data: struct.pack_into("<I", data,
-                                          first["runtime_function_file_offset"], 
+                                          first["runtime_function_file_offset"],
                                           first["begin_rva"] + 1))
     return cases
 
 
+def self_test(path: str) -> list[dict]:
+    original = Path(path).read_bytes()
+    report = decode_image_bytes(original, os.path.basename(path))
+    cases = []
+    # Replay every runtime-function record, not only functions[0]. Entry glue
+    # may have no probe while the second record owns the large source frame.
+    for function_index in range(len(report["functions"])):
+        cases.extend(self_test_function(path, original, report, function_index))
+    return cases
 def sidecar_co_mutation_test(image_path: str, unwind_sidecar: str, linkmap_sidecar: str) -> dict:
     raw_before = decode_image(image_path)
     unwind_doc = json.loads(Path(unwind_sidecar).read_text(encoding="utf-8"))
