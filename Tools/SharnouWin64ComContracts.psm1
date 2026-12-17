@@ -85,7 +85,7 @@ function Assert-ComParameter {
     param([System.Collections.IDictionary]$Parameter,[string]$MethodId)
     $allowed=@('name','type','abiIndex','abiLocation','direction','shape','pointerDepth','byValue','nullable','interface','targetInterface','requestedIidFrom','initialValue','cellSizeBytes','cellAlignmentBytes','mustBeNull','countParameter','maximumCount','layoutQualification','logicalType','abiGroup','abiRole','widthBits','signed','minimum','maximum','constant','allowed','elementType','elementWidthBits','elementCount','ownership','enumeration')
     Assert-ComKeys -Object $Parameter -Allowed $allowed -Path "$MethodId parameter"
-    if ($Parameter.byValue -eq $true) { throw "$MethodId.$($Parameter.name): by-value parameter prohibited." }
+    if ($Parameter.Contains('byValue') -and $Parameter.byValue -eq $true) { throw "$MethodId.$($Parameter.name): by-value parameter prohibited." }
     if ($Parameter.shape -ceq 'raw_void_pp' -or $Parameter.type -match '^\s*void\s*\*\s*\*') { throw "$MethodId.$($Parameter.name): unrestricted void** prohibited." }
     $allowedShapes=@('scalar','registered_iid_value','native_struct_ref_pointer','typed_com_ref','typed_com_out_cell','bounded_struct_array_pointer','bounded_buffer_pointer','bounded_buffer_length','null_only_interface_slot','null_only_array','bounded_com_ref_array','bounded_u32_array_pointer','fixed_float4_pointer')
     if ($Parameter.shape -cnotin $allowedShapes) { throw "$MethodId.$($Parameter.name): unregistered parameter shape '$($Parameter.shape)'." }
@@ -95,12 +95,12 @@ function Assert-ComParameter {
         $expectedOutType="ComOut<$($Parameter.targetInterface)>"
         if ($Parameter.type -cne $expectedOutType) { throw "$MethodId.$($Parameter.name): ComOut type/target interface identity mismatch." }
         if ($Parameter.targetInterface -ceq 'T') {
-            if ($MethodId -cne 'IUnknown.QueryInterface' -or $Parameter.name -cne 'ppvObject' -or $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): generic ComOut<T> is reserved for QueryInterface with its paired REFIID." }
+            if ($MethodId -cne 'IUnknown.QueryInterface' -or $Parameter.name -cne 'ppvObject' -or -not $Parameter.Contains('requestedIidFrom') -or $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): generic ComOut<T> is reserved for QueryInterface with its paired REFIID." }
         } elseif (-not $script:ComExpectedInterfaces.Contains($Parameter.targetInterface)) { throw "$MethodId.$($Parameter.name): unregistered ComOut target." }
-        if ($Parameter.requestedIidFrom -and $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): ComOut IID must bind to the declared REFIID." }
+        if ($Parameter.Contains('requestedIidFrom') -and $Parameter.requestedIidFrom -and $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): ComOut IID must bind to the declared REFIID." }
     }
     if ($Parameter.type -like 'NativeStructRef<*>' -or $Parameter.type -like 'NativeStructArrayRef<*>') {
-        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -eq $true -or $Parameter.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B') { throw "$MethodId.$($Parameter.name): NativeStructRef must remain pointer-only and layout-deferred." }
+        if ($Parameter.pointerDepth -ne 1 -or ($Parameter.Contains('byValue') -and $Parameter.byValue -eq $true) -or $Parameter.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B') { throw "$MethodId.$($Parameter.name): NativeStructRef must remain pointer-only and layout-deferred." }
     }
     if ($Parameter.shape -in @('null_only_interface_slot','null_only_array') -and $Parameter.mustBeNull -ne $true) { throw "$MethodId.$($Parameter.name): null-only parameter is not constrained to null." }
     if ($Parameter.shape -ceq 'bounded_buffer_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.abiRole -cne 'data_pointer' -or [string]::IsNullOrWhiteSpace([string]$Parameter.abiGroup))) { throw "$MethodId.$($Parameter.name): bounded buffer pointer must have a length pair." }
@@ -115,7 +115,7 @@ function Assert-ComParameter {
     }
     if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded structure array requires a count parameter." }
     if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded scalar array requires a count parameter." }
-    if ($Parameter.shape -ceq 'registered_iid_value' -and $Parameter.interface) {
+    if ($Parameter.shape -ceq 'registered_iid_value' -and $Parameter.Contains('interface') -and $Parameter.interface) {
         if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or $Parameter.type -cne "IID<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): IID value does not identify the registered interface." }
     }
     if ($Parameter.abiIndex -lt 1) { throw "$MethodId.$($Parameter.name): explicit ABI index must be >= 1." }
@@ -210,7 +210,7 @@ function Test-SharnouWin64ComContract {
             Assert-ComParameter -Parameter $parameter -MethodId $id
             if ($parameter.abiIndex -ne ($last+1)) { throw "$id parameters must occupy contiguous Win64 ABI argument indices." }
             $last=[int]$parameter.abiIndex
-            if ($parameter.abiGroup) {
+            if ($parameter.Contains('abiGroup') -and $parameter.abiGroup) {
                 if (-not $groups.ContainsKey([string]$parameter.abiGroup)) { $groups[[string]$parameter.abiGroup]=@() }
                 $groups[[string]$parameter.abiGroup]+=,$parameter
             }
