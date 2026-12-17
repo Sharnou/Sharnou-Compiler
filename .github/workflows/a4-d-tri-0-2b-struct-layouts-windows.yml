@@ -1,0 +1,192 @@
+name: TRI-0.2B Win64 structure-layout validation and downloaded replay
+on:
+  push:
+    branches: ['a4-d/tri-0-2b-struct-layouts-20261217']
+    paths:
+      - 'Manifests/Win64D3D11StructLayouts.v1.json'
+      - 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
+      - 'Tools/SharnouWin64StructLayouts.psm1'
+      - 'Tools/Verify-Win64D3D11StructLayouts.py'
+      - 'Tests/Test-A4DTri02bStructLayouts.ps1'
+      - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tri-0-2b-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact Windows candidate and accepted base
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($head -cne $env:EXPECTED_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $head"}
+          git merge-base --is-ancestor 5d1f2476cd87b687a4162d74af3dfdd5242f19fe $head
+          if($LASTEXITCODE -ne 0){throw 'Candidate is not descended from accepted TRI-0.2A.'}
+          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22' -or -not [Environment]::Is64BitProcess){throw 'Expected Windows Server 2022 x64.'}
+          $os=Get-CimInstance Win32_OperatingSystem
+          if($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348){throw 'Wrong Windows runner build.'}
+      - name: PowerShell parser preflight
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($p in @('Tools/SharnouWin64StructLayouts.psm1','Tests/Test-A4DTri02bStructLayouts.ps1')){
+            $t=$null;$e=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $env:GITHUB_WORKSPACE $p),[ref]$t,[ref]$e)|Out-Null
+            if(@($e).Count){throw "$p parse failure: $(@($e|ForEach-Object Message)-join '; ')"}
+          }
+      - name: Run B1-B3 contract, independent arithmetic and adversarial tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-0.2B'
+          New-Item -ItemType Directory -Path $out -Force|Out-Null
+          $report=Join-Path $out 'struct-layout-test-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02bStructLayouts.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'TRI-0.2B test runner failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.layout_count -ne 16 -or $r.rtv_union_arms -ne 8 -or $r.negative_cases -lt 20 -or $r.stage0_touched -ne $false){throw 'B1-B3 report failed assertions.'}
+          $py=& python 'Tools/Verify-Win64D3D11StructLayouts.py' --manifest 'Manifests/Win64D3D11StructLayouts.v1.json' --schema 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
+          if($LASTEXITCODE -ne 0){throw 'Independent Python verifier failed.'}
+          [IO.File]::WriteAllText((Join-Path $out 'independent-python-report.json'),($py -join [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+      - name: Replay inherited TRI-0.2A contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-0.2B/tri-0-2a-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02aComContract.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Inherited TRI-0.2A contract failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2A_COM_CONTRACT' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.failures -ne 0 -or $r.structure_layout_qualified -ne $false){throw 'Inherited TRI-0.2A report invalid.'}
+      - name: Package exact source, test reports and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $root=$env:GITHUB_WORKSPACE
+          $pkg=Join-Path $root 'artifacts/TRI-0.2B-Layout-Evidence'
+          if(Test-Path $pkg){Remove-Item $pkg -Recurse -Force}
+          $srcRoot=Join-Path $pkg 'Source'
+          New-Item -ItemType Directory -Path $srcRoot -Force|Out-Null
+          $paths=@('Manifests/Win64D3D11StructLayouts.v1.json','Schemas/Native/Win64D3D11StructLayouts.v1.schema.json','Tools/SharnouWin64StructLayouts.psm1','Tools/Verify-Win64D3D11StructLayouts.py','Tests/Test-A4DTri02bStructLayouts.ps1','.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml')
+          $rows=[Collections.Generic.List[object]]::new()
+          foreach($rel in $paths){
+            $src=Join-Path $root $rel;$blob=(git rev-parse "HEAD:$rel").Trim().ToLowerInvariant()
+            if($LASTEXITCODE -ne 0){throw "Missing Git blob $rel"}
+            $dst=Join-Path $srcRoot $rel;New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($dst)) -Force|Out-Null;Copy-Item $src $dst
+            $rows.Add([pscustomobject]@{path=$rel;git_blob_sha1=$blob;size_bytes=[long](Get-Item $dst).Length;sha256=(Get-FileHash $dst -Algorithm SHA256).Hash.ToLowerInvariant()})
+          }
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/struct-layout-test-report.json') (Join-Path $pkg 'struct-layout-test-report.json')
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/independent-python-report.json') (Join-Path $pkg 'independent-python-report.json')
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/tri-0-2a-report.json') (Join-Path $pkg 'tri-0-2a-report.json')
+          $sm=[ordered]@{schema='sharnou.tri-0-2b.source-manifest.v1';candidate_commit=$env:EXPECTED_SHA;files=@($rows.ToArray())}
+          [IO.File]::WriteAllText((Join-Path $pkg 'source-manifest.json'),(ConvertTo-Json $sm -Depth 20),[Text.UTF8Encoding]::new($false))
+          $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_LAYOUT_CONTRACT';stage0_touched=$false;a4_c6_aggregate='NOT_RUN_IN_B1_B3_STAGE'}
+          [IO.File]::WriteAllText((Join-Path $pkg 'package-info.json'),(ConvertTo-Json $info -Depth 10),[Text.UTF8Encoding]::new($false))
+          $sum=Join-Path $pkg 'SHA256SUMS.txt';$lines=[Collections.Generic.List[string]]::new()
+          foreach($file in @(Get-ChildItem $pkg -Recurse -File|Sort-Object FullName)){
+            $rel=$file.FullName.Substring($pkg.Length+1).Replace('\','/')
+            $lines.Add("$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $rel")
+          }
+          [IO.File]::WriteAllLines($sum,$lines.ToArray(),[Text.ASCIIEncoding]::new())
+          $archive=Join-Path $root 'artifacts/TRI-0.2B-Layout-Evidence.zip'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force|Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory($pkg,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+          "Evidence ZIP SHA256: $((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2b-layout-evidence
+          path: artifacts/TRI-0.2B-Layout-Evidence.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  clean-download-replay:
+    needs: exact-head
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tri-0-2b-layout-evidence
+          path: artifacts/downloaded
+      - name: Check downloaded archive, checksum closure and source Git identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zipPath=Join-Path $env:GITHUB_WORKSPACE 'artifacts/downloaded/TRI-0.2B-Layout-Evidence.zip'
+          $zip=[IO.Compression.ZipFile]::OpenRead($zipPath)
+          try{
+            $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            foreach($entry in $zip.Entries){
+              $n=$entry.FullName.Replace('\','/')
+              if($n.StartsWith('/') -or $n -match '(^|/)\.\.?(/|$)' -or -not $seen.Add($n)){throw "Unsafe/duplicate ZIP entry: $n"}
+              $stream=$entry.Open()
+              try{$buffer=New-Object byte[] 65536;while($stream.Read($buffer,0,$buffer.Length)-gt 0){}}finally{$stream.Dispose()}
+            }
+          }finally{$zip.Dispose()}
+          $replay=Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay'
+          if(Test-Path $replay){Remove-Item $replay -Recurse -Force}
+          New-Item -ItemType Directory -Path $replay -Force|Out-Null
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $replay -Force
+          $sum=Join-Path $replay 'SHA256SUMS.txt'
+          $expected=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+          foreach($line in Get-Content $sum -Encoding ASCII){
+            if($line -notmatch '^([a-f0-9]{64})  (.+)$'){throw 'Malformed SHA256SUMS row.'}
+            if($expected.ContainsKey($Matches[2]) -or $Matches[2].StartsWith('/') -or $Matches[2] -match '(^|/)\.\.?(/|$)'){throw 'Unsafe or duplicate sum path.'}
+            $expected.Add($Matches[2],$Matches[1])
+          }
+          foreach($rel in $expected.Keys){
+            $path=Join-Path $replay $rel.Replace('/',[IO.Path]::DirectorySeparatorChar)
+            if(-not(Test-Path $path -PathType Leaf) -or (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected[$rel]){throw "SHA256 mismatch: $rel"}
+          }
+          $actual=@(Get-ChildItem $replay -Recurse -File|Where-Object FullName -CNE $sum|ForEach-Object{$_.FullName.Substring($replay.Length+1).Replace('\','/')}|Sort-Object)
+          if(($actual -join [Environment]::NewLine) -cne (@($expected.Keys|Sort-Object)-join [Environment]::NewLine)){throw 'SHA256SUMS member closure mismatch.'}
+          $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($head -cne $env:EXPECTED_SHA.ToLowerInvariant()){throw 'Clean checkout head mismatch.'}
+          $source=Join-Path $replay 'Source'
+          $sm=Get-Content (Join-Path $replay 'source-manifest.json') -Raw|ConvertFrom-Json
+          if($sm.candidate_commit -cne $env:EXPECTED_SHA){throw 'Source manifest candidate mismatch.'}
+          foreach($row in $sm.files){
+            $p=Join-Path $source $row.path;$blob=(git rev-parse "HEAD:$($row.path)").Trim().ToLowerInvariant()
+            $sha=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
+            if($blob -cne $row.git_blob_sha1 -or $sha -cne $row.sha256 -or (Get-Item $p).Length -ne $row.size_bytes){throw "Downloaded Git source mismatch: $($row.path)"}
+          }
+      - name: Replay downloaded B.1-B.3 and inherited TRI-0.2A
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $source=Join-Path (Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay') 'Source'
+          $report=Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File (Join-Path $source 'Tests/Test-A4DTri02bStructLayouts.ps1') -RepositoryRoot $source -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report -SkipGitHeadCheck
+          if($LASTEXITCODE -ne 0){throw 'Downloaded B.1-B.3 replay failed.'}
+          & python (Join-Path $source 'Tools/Verify-Win64D3D11StructLayouts.py') --manifest (Join-Path $source 'Manifests/Win64D3D11StructLayouts.v1.json') --schema (Join-Path $source 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json')
+          if($LASTEXITCODE -ne 0){throw 'Downloaded-source Python replay failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.candidate_commit -cne $env:EXPECTED_SHA -or $r.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT'){throw 'Downloaded replay report invalid.'}
+          $a2=Join-Path $env:RUNNER_TEMP 'tri-0-2a-replay.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02aComContract.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $a2
+          if($LASTEXITCODE -ne 0){throw 'Inherited TRI-0.2A replay failed.'}
