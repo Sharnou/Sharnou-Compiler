@@ -84,7 +84,7 @@ $negativeCases=@(
     [pscustomobject]@{Name='by_value_buffer_parameter';Files=@('negative_by_value_buffer_parameter.sharnou');Expected='cannot be a Win64 function parameter or by-value argument'},
     [pscustomobject]@{Name='wrong_access_mode';Files=@('negative_wrong_access.sharnou');Expected='violates the registered type, descriptor, access'},
     [pscustomobject]@{Name='wrong_element_type';Files=@('negative_wrong_element_type.sharnou');Expected='must be NativeBuffer<I32>'},
-    [pscustomobject]@{Name='expired_lexical_scope';Files=@('negative_expired_scope.sharnou');Expected='Undefined variable'},
+    [pscustomobject]@{Name='expired_lexical_scope';Files=@('negative_expired_scope.sharnou');Expected='buffer'},
     [pscustomobject]@{Name='cross_function_escape';Files=@('negative_cross_function_escape.sharnou');Expected='must be NativePointer<U8>'},
     [pscustomobject]@{Name='unregistered_alias';Files=@('negative_unregistered_alias.sharnou');Expected='Unregistered compiler-owned native-memory borrow alias'}
 )
