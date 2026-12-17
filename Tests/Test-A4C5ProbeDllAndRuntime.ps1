@@ -14,6 +14,7 @@ $build = Join-Path $root 'Build\A4C5.4'
 $callerDirectory = Join-Path $build 'callers'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $expectedHead = ([string]$env:EXPECTED_SOURCE_SHA).ToLowerInvariant()
+$pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
 if ($expectedHead -notmatch '^[a-f0-9]{40}$') { throw 'EXPECTED_SOURCE_SHA must be the exact 40-character workflow-tested commit.' }
 foreach ($path in @($compiler,$peVerifier,$probeModule,$manifest,$anchor)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required C5.4 input is missing: $path" }
@@ -227,7 +228,7 @@ try {
     New-Item -ItemType Directory -Path $callerDirectory -Force | Out-Null
     $dll=Join-Path $build 'SharnouNativeMemoryProbe.dll'
     $dllCompileLog=Join-Path $build 'probe-dll-compile.log'
-    & $compiler -Source $anchor -Output $dll -OutputKind DynamicLibrary -EnableC5NativeMemoryProbe *> $dllCompileLog
+    & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $compiler -Source $anchor -Output $dll -OutputKind DynamicLibrary -EnableC5NativeMemoryProbe *> $dllCompileLog
     $dllExit=$LASTEXITCODE
     Assert-C54 ($dllExit -eq 0 -and (Test-Path -LiteralPath $dll -PathType Leaf)) 'Sharnou Stage0 emitted the C5.4 AMD64 PE32+ probe DLL without an external compiler or linker'
     & $peVerifier -Path $dll -ImageKind DynamicLibrary -RequireC5ProbeDll *> (Join-Path $build 'probe-dll-peverify.log')
@@ -359,7 +360,7 @@ try {
         $stem=[IO.Path]::GetFileNameWithoutExtension($case.Fixture)
         $exe=Join-Path $callerDirectory ($stem+'.exe')
         $compileLog=Join-Path $build ($stem+'.compile.log')
-        & $compiler -Source $fixture -Output $exe *> $compileLog
+        & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $compiler -Source $fixture -Output $exe *> $compileLog
         $compileExit=$LASTEXITCODE
         Assert-C54 ($compileExit -eq 0 -and (Test-Path -LiteralPath $exe -PathType Leaf)) "$($case.Symbol) caller compiles from Sharnou source at the exact C5.4 head"
         $guardSidecarPath=$exe+'.native-buffer-guards.json'
