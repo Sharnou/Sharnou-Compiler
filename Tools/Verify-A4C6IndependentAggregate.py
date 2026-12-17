@@ -143,26 +143,43 @@ SCRATCH_EMITTER_AVAILABILITY = {
     "NativeBufferGuardCorruptTrailing": "EnableNativeBufferGuardTestIntrinsics",
     "AbiTestRbxClobber": "EnableInternalAbiTestIntrinsics",
 }
+SCRATCH_EMITTER_CASE_METADATA = {
+    "ThreadSyncProbe": {
+        "address_taken": True,
+        "callee": "__sharnou_worker",
+        "callee_source_lines": [2872, 2876],
+        "callee_behavior": "xor eax,eax; ret; no parameter dereference",
+    },
+}
 
 
 def validate_scratch_emitter_case(row: Any, where: str) -> None:
-    """Validate a closed emitter record with the narrow test-only availability exception."""
+    """Validate a closed emitter record with only exact, builtin-specific metadata."""
     item = require_object(row, where)
     builtin = item.get("builtin")
     need(isinstance(builtin, str) and bool(builtin), f"{where}: builtin must be a non-empty string")
     keys = set(SCRATCH_EMITTER_BASE_KEYS)
+
+    expected_metadata = SCRATCH_EMITTER_CASE_METADATA.get(builtin)
+    if expected_metadata is not None:
+        for key, expected_value in expected_metadata.items():
+            need(item.get(key) == expected_value,
+                 f"{where}: {builtin}.{key} differs from its pinned metadata contract")
+        keys.update(expected_metadata)
+
     if "availability" in item:
         need(builtin in SCRATCH_EMITTER_AVAILABILITY,
              f"{where}: availability is forbidden for non-test-only builtin {builtin}")
         need(item["availability"] == SCRATCH_EMITTER_AVAILABILITY[builtin],
              f"{where}: unapproved availability value for {builtin}: {item['availability']!r}")
         keys.add("availability")
+
     exact_keys(item, keys, where)
     need(isinstance(item["regions"], list), f"{where}: regions must be an array")
 
 
-def validate_scratch_emitter_availability_self_tests() -> None:
-    """Exercise the three exact allowlisted annotations and adversarial negatives."""
+def validate_scratch_emitter_case_self_tests() -> None:
+    """Exercise allowlisted annotations and the ThreadSyncProbe metadata contract."""
     base = {
         "dispatch": "Emit-BuiltinCall",
         "source_line": 1,
@@ -179,15 +196,22 @@ def validate_scratch_emitter_availability_self_tests() -> None:
     for builtin, availability in positives.items():
         validate_scratch_emitter_case(
             {**base, "builtin": builtin, "availability": availability},
-            f"availability self-test positive {builtin}",
+            f"emitter metadata self-test positive {builtin}",
         )
+
+    thread_sync = {
+        **base,
+        "builtin": "ThreadSyncProbe",
+        **SCRATCH_EMITTER_CASE_METADATA["ThreadSyncProbe"],
+    }
+    validate_scratch_emitter_case(thread_sync, "emitter metadata self-test positive ThreadSyncProbe")
 
     def must_reject(row: dict[str, Any], label: str) -> None:
         try:
-            validate_scratch_emitter_case(row, f"availability self-test negative {label}")
+            validate_scratch_emitter_case(row, f"emitter metadata self-test negative {label}")
         except QualificationError:
             return
-        raise QualificationError(f"availability self-test failed to reject {label}")
+        raise QualificationError(f"emitter metadata self-test failed to reject {label}")
 
     must_reject(
         {**base, "builtin": "StringLength", "availability": "EnableNativeBufferGuardTestIntrinsics"},
@@ -200,6 +224,14 @@ def validate_scratch_emitter_availability_self_tests() -> None:
     must_reject(
         {**base, "builtin": "AbiTestRbxClobber", "availability": "EnableNativeBufferGuardTestIntrinsics"},
         "mismatched test-only availability enum",
+    )
+    must_reject(
+        {**thread_sync, "callee": "__unapproved_worker"},
+        "ThreadSyncProbe callee mutation",
+    )
+    must_reject(
+        {**thread_sync, "unapproved_metadata": True},
+        "unknown ThreadSyncProbe metadata field",
     )
 
 
@@ -466,7 +498,7 @@ def validate_manifest_and_schemas(source: Path) -> dict[str, Any]:
          and len(scratch.get("special_dispatch", [])) == 2
          and len(scratch.get("builtin_registry_identities", [])) == 22,
          "C4 native scratch emitter/special-dispatch inventory cardinality changed")
-    validate_scratch_emitter_availability_self_tests()
+    validate_scratch_emitter_case_self_tests()
     for row in scratch["emitter_cases"]:
         validate_scratch_emitter_case(row, f"C4 scratch emitter case {row.get('builtin')}")
         for region in row["regions"]:
