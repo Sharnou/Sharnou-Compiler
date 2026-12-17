@@ -111,6 +111,11 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $evidenceDirs = @(
+              'Build/A4C5.2-AstBorrowBinding',
+              'Build/A4C5.1-BorrowContract'
+          )
+          New-Item -ItemType Directory -Path $evidenceDirs -Force | Out-Null
           & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5AstBorrowBinding.ps1' *> 'Build/A4C5.4/c5-2-c5-5-aggregate-replay.log'
           if($LASTEXITCODE -ne 0){throw 'C5.2 AST-only replay failed.'}
           $astPath='Build/A4C5.2-AstBorrowBinding/c5-2-ast-borrow-evidence.json'
@@ -324,7 +329,7 @@ jobs:
         with:
           name: A4-C5.5-Adversarial-Aggregate
           path: artifacts/A4-C5.5-Adversarial-Aggregate.zip
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
           compression-level: 6
 
