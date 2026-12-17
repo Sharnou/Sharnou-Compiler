@@ -42,8 +42,11 @@ function Test-SharnouWin64StructLayouts {
         if ($LASTEXITCODE -ne 0 -or $head -cne $ExpectedHeadSha) { throw "Exact-head mismatch: expected=$ExpectedHeadSha actual=$head" }
     }
     $python=Get-Command python -ErrorAction Stop
-    & $python.Source $VerifierPath --manifest $ManifestPath --schema $SchemaPath --verify
+    # Capture stdout so the verifier's JSON report does not leak into this function's
+    # success pipeline and turn the returned contract object into an array.
+    $pythonReport = & $python.Source $VerifierPath --manifest $ManifestPath --schema $SchemaPath --verify
     if ($LASTEXITCODE -ne 0) { throw "Independent Python structure-layout verification failed with exit code $LASTEXITCODE." }
+    if (@($pythonReport).Count -ne 1) { throw 'Independent Python verifier did not emit exactly one report line.' }
 
     $manifest=Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 100
     Assert-SharnouStructLayoutKeys $manifest @('schema','contractVersion','target','sourceBaseline','scalarTypes','rootTypes','nestedTypes','layouts','paddingPolicy','qualificationBoundary','exclusions') 'Manifest'
