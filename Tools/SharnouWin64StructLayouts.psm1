@@ -84,8 +84,9 @@ function Test-SharnouWin64StructLayouts {
         $layouts.Add([string]$l.name,$l)
     }
     $computed=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-    foreach ($name in $layouts.Keys) {
-        $l=$layouts[$name]
+    foreach ($layoutEntry in $manifest.layouts) {
+        $name=[string]$layoutEntry.name
+        $l=$layoutEntry
         if ($l.kind -cne 'struct') { throw "Unsupported record kind in '$name'." }
         Assert-SharnouStructLayoutKeys $l.abi @('externalCallPassing','byValueAllowed') "Layout $name ABI policy"
         if ($l.abi.externalCallPassing -cne 'pointer_only' -or $l.abi.byValueAllowed -ne $false) { throw "Layout '$name' permits forbidden by-value ABI passing." }

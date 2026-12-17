@@ -101,8 +101,6 @@ def verify(manifest_path: pathlib.Path, schema_path: pathlib.Path) -> dict:
         headers[entry["path"]] = entry["blob"]
     if headers != EXPECTED_HEADER_BLOBS:
         fail("SDK source header blob/path set mismatch")
-    if doc["rootTypes"] != sorted(doc["rootTypes"]) and set(doc["rootTypes"]) != EXPECTED_ROOTS:
-        fail("root type order/set mismatch")
     if set(doc["rootTypes"]) != EXPECTED_ROOTS or len(doc["rootTypes"]) != 7:
         fail("root type universe mismatch")
     if set(doc["nestedTypes"]) != EXPECTED_NESTED or len(doc["nestedTypes"]) != 9:

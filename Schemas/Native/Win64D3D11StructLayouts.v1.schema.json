@@ -464,5 +464,475 @@
         "type": "string"
       }
     }
+  },
+  "$defs": {
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "sizeBytes",
+        "alignmentBytes",
+        "fields",
+        "padding",
+        "abi"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "kind": {
+          "const": "struct"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "alignmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "type",
+                  "offsetBytes",
+                  "sizeBytes",
+                  "alignmentBytes"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "kind": {
+                    "const": "scalar"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "offsetBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "alignmentBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "type",
+                  "offsetBytes",
+                  "sizeBytes",
+                  "alignmentBytes"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "kind": {
+                    "const": "nested"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "offsetBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "alignmentBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "offsetBytes",
+                  "sizeBytes",
+                  "alignmentBytes",
+                  "arms"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "kind": {
+                    "const": "union"
+                  },
+                  "offsetBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "alignmentBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "arms": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "type",
+                        "sizeBytes",
+                        "alignmentBytes"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                        },
+                        "type": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                        },
+                        "sizeBytes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "alignmentBytes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "padding": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "offsetBytes",
+              "sizeBytes",
+              "kind"
+            ],
+            "properties": {
+              "offsetBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "kind": {
+                "enum": [
+                  "interior",
+                  "tail"
+                ]
+              }
+            }
+          }
+        },
+        "abi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "externalCallPassing",
+            "byValueAllowed"
+          ],
+          "properties": {
+            "externalCallPassing": {
+              "const": "pointer_only"
+            },
+            "byValueAllowed": {
+              "const": false
+            }
+          }
+        }
+      }
+    },
+    "scalarType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "representation",
+        "widthBytes",
+        "alignmentBytes",
+        "signed",
+        "aliasOf"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_<>]*$"
+        },
+        "kind": {
+          "enum": [
+            "scalar",
+            "enum",
+            "pointer",
+            "alias"
+          ]
+        },
+        "representation": {
+          "type": "string"
+        },
+        "widthBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "alignmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "signed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "aliasOf": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "unionArm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "sizeBytes",
+        "alignmentBytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "alignmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "field": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "type",
+            "offsetBytes",
+            "sizeBytes",
+            "alignmentBytes"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "kind": {
+              "const": "scalar"
+            },
+            "type": {
+              "type": "string"
+            },
+            "offsetBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "alignmentBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "type",
+            "offsetBytes",
+            "sizeBytes",
+            "alignmentBytes"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "kind": {
+              "const": "nested"
+            },
+            "type": {
+              "type": "string"
+            },
+            "offsetBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "alignmentBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "offsetBytes",
+            "sizeBytes",
+            "alignmentBytes",
+            "arms"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "kind": {
+              "const": "union"
+            },
+            "offsetBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "alignmentBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "arms": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "type",
+                  "sizeBytes",
+                  "alignmentBytes"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "alignmentBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }
