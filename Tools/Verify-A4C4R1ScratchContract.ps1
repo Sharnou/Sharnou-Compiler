@@ -77,9 +77,14 @@ Assert-Equal -Actual ([string]$contract.audit.source_commit) -Expected '59c2d654
 Assert-Equal -Actual ([string]$contract.audit.source_git_blob_sha1) -Expected 'f481752b79b37406369a868fa2be23422661d2b8' -Message 'Audit source blob pin changed.'
 if($schema.additionalProperties -ne $false -or $schema.properties.schema.const -cne $contract.schema -or $schema.properties.contract_version.const -ne 1){throw 'The JSON schema is not the closed v1 contract schema.'}
 
+# The contract pins the historical R1.1 audit input, not the complete
+# descendant compiler file. Later accepted R1.2 frame-planner work changes
+# Stage0 outside the audited intrinsic emitter closure.
 $actualBlob=(& git -C $root hash-object -- $sourceRelative).Trim().ToLowerInvariant()
-if($LASTEXITCODE -ne 0){throw 'git hash-object failed while recomputing the Stage0 compiler blob.'}
-Assert-Equal -Actual $actualBlob -Expected ([string]$contract.audit.source_git_blob_sha1) -Message 'The Stage0 compiler source blob differs from the audited base.'
+if($LASTEXITCODE -ne 0){throw 'git hash-object failed while recomputing the candidate Stage0 compiler blob.'}
+$candidateTreeBlob=(& git -C $root rev-parse "HEAD:$sourceRelative").Trim().ToLowerInvariant()
+if($LASTEXITCODE -ne 0){throw 'git rev-parse failed while resolving the candidate Stage0 source blob.'}
+Assert-Equal -Actual $actualBlob -Expected $candidateTreeBlob -Message 'The working Stage0 source does not match the exact candidate tree blob.'
 $sourceText=[IO.File]::ReadAllText($sourcePath)
 $sourceLines=[IO.File]::ReadAllLines($sourcePath)
 foreach($range in @($contract.audit.source_line_ranges)){
@@ -126,6 +131,134 @@ function Get-EmitterCaseClause {
     }
     return $null
 }
+
+function Normalize-SourceText {
+    param([string]$Text)
+    return $Text.Replace(([string][char]13+[string][char]10),[string][char]10).Replace([string][char]13,[string][char]10)
+}
+
+# Rehydrate the original R1.1 source from its accepted commit and verify the
+# contract's immutable historical blob pin. The candidate must descend from
+# both the C4.4 audit base and the accepted R1.2 AST-planner head.
+$auditCommit=[string]$contract.audit.source_commit
+& git -C $root cat-file -e $auditCommit
+if($LASTEXITCODE -ne 0){throw "Accepted R1.1 audit commit is unavailable: $auditCommit"}
+& git -C $root merge-base --is-ancestor $auditCommit $actualHead
+if($LASTEXITCODE -ne 0){throw 'Candidate is not a descendant of the accepted R1.1 audit base.'}
+$auditTreeBlob=(& git -C $root rev-parse "$($auditCommit):$sourceRelative").Trim().ToLowerInvariant()
+if($LASTEXITCODE -ne 0){throw 'Could not resolve historical R1.1 Stage0 source blob.'}
+Assert-Equal -Actual $auditTreeBlob -Expected ([string]$contract.audit.source_git_blob_sha1) -Message 'Historical R1.1 source blob differs from the accepted contract pin.'
+
+$r12Commit='2ca73ae9eca76057f8aecae050057c61954a30c3'
+$r12ExpectedBlob='a49673174fb8f4e8552f5e5bac9698dcdabe3d8e'
+& git -C $root cat-file -e $r12Commit
+if($LASTEXITCODE -ne 0){throw "Accepted R1.2 planner commit is unavailable: $r12Commit"}
+& git -C $root merge-base --is-ancestor $r12Commit $actualHead
+if($LASTEXITCODE -ne 0){throw 'Candidate is not a descendant of the accepted R1.2 AST scratch planner head.'}
+$r12TreeBlob=(& git -C $root rev-parse "$($r12Commit):$sourceRelative").Trim().ToLowerInvariant()
+if($LASTEXITCODE -ne 0){throw 'Could not resolve accepted R1.2 Stage0 source blob.'}
+Assert-Equal -Actual $r12TreeBlob -Expected $r12ExpectedBlob -Message 'Accepted R1.2 Stage0 source identity changed.'
+
+$auditSourceLines=@(& git -C $root show "$($auditCommit):$sourceRelative")
+if($LASTEXITCODE -ne 0){throw 'Unable to retrieve the historical R1.1 Stage0 source for AST comparison.'}
+$r12SourceLines=@(& git -C $root show "$($r12Commit):$sourceRelative")
+if($LASTEXITCODE -ne 0){throw 'Unable to retrieve the accepted R1.2 Stage0 source for AST comparison.'}
+$auditSourceText=($auditSourceLines -join ([string][char]10))
+$r12SourceText=($r12SourceLines -join ([string][char]10))
+$normalizedAuditText=Normalize-SourceText $auditSourceText
+$normalizedR12Text=Normalize-SourceText $r12SourceText
+$normalizedCandidateText=Normalize-SourceText $sourceText
+
+$auditTokens=$null;$auditParseErrors=$null
+$auditAst=[System.Management.Automation.Language.Parser]::ParseInput($auditSourceText,[ref]$auditTokens,[ref]$auditParseErrors)
+if($auditParseErrors.Count -gt 0){throw 'Historical R1.1 Stage0 source no longer parses as PowerShell.'}
+$r12Tokens=$null;$r12ParseErrors=$null
+$r12Ast=[System.Management.Automation.Language.Parser]::ParseInput($r12SourceText,[ref]$r12Tokens,[ref]$r12ParseErrors)
+if($r12ParseErrors.Count -gt 0){throw 'Accepted R1.2 Stage0 source no longer parses as PowerShell.'}
+
+$baseFunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$candidateFunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$r12FunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+foreach($fn in @($auditAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true))){
+    if($baseFunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate historical function definition: $($fn.Name)"}
+    $baseFunctionMap.Add([string]$fn.Name,$fn)
+}
+foreach($fn in @($ast.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true))){
+    if($candidateFunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate candidate function definition: $($fn.Name)"}
+    $candidateFunctionMap.Add([string]$fn.Name,$fn)
+}
+foreach($fn in @($r12Ast.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true))){
+    if($r12FunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate R1.2 function definition: $($fn.Name)"}
+    $r12FunctionMap.Add([string]$fn.Name,$fn)
+}
+
+# Walk the transitive PowerShell-command closure of the original scratch-emitter
+# roots. Every function in that closure must remain byte-identical to R1.1,
+# except Get-TempSlotPosition, whose one permitted planner change must equal
+# the independently accepted R1.2 source exactly.
+$auditedEmitterRoots=@('Emit-BuiltinCall','Emit-WindowPumpCore','Emit-D3D11RenderDemo','Emit-ThreadSyncCore','Emit-CreateFileForPath','Emit-D3D11MessagePump')
+$pending=[Collections.Generic.List[string]]::new()
+$visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach($name in $auditedEmitterRoots){$pending.Add($name)}
+$auditedFunctionRows=[Collections.Generic.List[object]]::new()
+$sha=[Security.Cryptography.SHA256]::Create()
+try{
+    while($pending.Count -gt 0){
+        $name=[string]$pending[0];$pending.RemoveAt(0)
+        if(-not $visited.Add($name)){continue}
+        if(-not $baseFunctionMap.ContainsKey($name)){throw "Historical scratch-emitter function is missing: $name"}
+        if(-not $candidateFunctionMap.ContainsKey($name)){throw "Candidate scratch-emitter function is missing: $name"}
+        $baseNode=$baseFunctionMap[$name]
+        $candidateNode=$candidateFunctionMap[$name]
+        $baseBody=Normalize-SourceText ([string]$baseNode.Extent.Text)
+        $candidateBody=Normalize-SourceText ([string]$candidateNode.Extent.Text)
+        if($name -ceq 'Get-TempSlotPosition'){
+            if(-not $r12FunctionMap.ContainsKey($name)){throw 'Accepted R1.2 source omits Get-TempSlotPosition.'}
+            $r12Body=Normalize-SourceText ([string]$r12FunctionMap[$name].Extent.Text)
+            if($candidateBody -cne $r12Body){throw 'Get-TempSlotPosition differs from the accepted R1.2 planner implementation.'}
+            $baselinePhase='R1.2_ACCEPTED_PLANNER'
+            $expectedBody=$r12Body
+        }else{
+            if($candidateBody -cne $baseBody){throw "Audited scratch emitter/helper source changed without a new source audit: $name"}
+            $baselinePhase='R1.1_AUDITED_SOURCE'
+            $expectedBody=$baseBody
+        }
+        $expectedHash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expectedBody))).Replace('-','').ToLowerInvariant()
+        $candidateHash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($candidateBody))).Replace('-','').ToLowerInvariant()
+        $auditedFunctionRows.Add([pscustomobject][ordered]@{
+            function=$name
+            baseline_phase=$baselinePhase
+            expected_sha256=$expectedHash
+            candidate_sha256=$candidateHash
+            source_equal=$true
+        })
+        foreach($commandName in (Get-AstCommandNames -InputAst $baseNode.Body)){
+            if($baseFunctionMap.ContainsKey($commandName) -and -not $visited.Contains($commandName)){
+                $pending.Add($commandName)
+            }
+        }
+    }
+}finally{$sha.Dispose()}
+if(-not $visited.Contains('Get-TempSlotPosition')){throw 'R1.2 Get-TempSlotPosition planner exception was not reached from the audited emitter/helper graph.'}
+
+# The literal builtin registry and the no-op worker leaf are outside ordinary
+# function AST extents. Pin both to the accepted R1.1 source as well.
+$registryStartToken='$builtinDefinitions = @('
+$registryEndToken='foreach ($definition in $builtinDefinitions)'
+$auditRegistryStart=$normalizedAuditText.IndexOf($registryStartToken,[StringComparison]::Ordinal)
+$candidateRegistryStart=$normalizedCandidateText.IndexOf($registryStartToken,[StringComparison]::Ordinal)
+if($auditRegistryStart -lt 0 -or $candidateRegistryStart -lt 0){throw 'Literal builtin registry start is missing.'}
+$auditRegistryEnd=$normalizedAuditText.IndexOf($registryEndToken,$auditRegistryStart,[StringComparison]::Ordinal)
+$candidateRegistryEnd=$normalizedCandidateText.IndexOf($registryEndToken,$candidateRegistryStart,[StringComparison]::Ordinal)
+if($auditRegistryEnd -lt 0 -or $candidateRegistryEnd -lt 0){throw 'Literal builtin registry end is missing.'}
+$auditRegistry=$normalizedAuditText.Substring($auditRegistryStart,$auditRegistryEnd-$auditRegistryStart)
+$candidateRegistry=$normalizedCandidateText.Substring($candidateRegistryStart,$candidateRegistryEnd-$candidateRegistryStart)
+if($auditRegistry -cne $candidateRegistry){throw 'Literal builtin registry changed since the accepted R1.1 audit.'}
+
+$workerPattern="Mark-CodeLabel\s+-Label\s+'__sharnou_worker'\s*Emit-Bytes\s+-Bytes\s+\(\[byte\[\]\]@\(\s*0x31\s*,\s*0xC0\s*,\s*0xC3\s*\)\)"
+$auditWorker=[regex]::Match($normalizedAuditText,$workerPattern)
+$candidateWorker=[regex]::Match($normalizedCandidateText,$workerPattern)
+if(-not $auditWorker.Success -or -not $candidateWorker.Success -or $auditWorker.Value -cne $candidateWorker.Value){throw 'The no-op __sharnou_worker leaf differs from the accepted R1.1 source.'}
 
 # Resolve transitive emitter paths from the parsed PowerShell AST. WindowProbe
 # does not reference ScratchPosition directly in its case body; it calls the
@@ -254,8 +387,14 @@ $report=[ordered]@{
     candidate_commit=$actualHead
     audited_source_commit=[string]$contract.audit.source_commit
     source_path=$sourceRelative
-    recomputed_source_git_blob_sha1=$actualBlob
+    recomputed_source_git_blob_sha1=$auditTreeBlob
     expected_source_git_blob_sha1=[string]$contract.audit.source_git_blob_sha1
+    recomputed_candidate_source_git_blob_sha1=$actualBlob
+    accepted_r1_2_source_commit=$r12Commit
+    accepted_r1_2_source_git_blob_sha1=$r12TreeBlob
+    audited_emitter_helper_count=$auditedFunctionRows.Count
+    audited_emitter_helpers=@($auditedFunctionRows.ToArray())
+    source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER'
     source_line_count=$sourceLines.Length
     power_shell_version=[string]$PSVersionTable.PSVersion
     emitter_case_count=$actualEmitterCases.Count
