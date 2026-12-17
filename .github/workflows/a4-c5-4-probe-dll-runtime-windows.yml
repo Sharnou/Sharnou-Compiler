@@ -85,7 +85,7 @@ jobs:
           $env:EXPECTED_SOURCE_SHA=$env:GITHUB_SHA
           $env:SHARNOU_EXACT_HEAD_SHA=$env:GITHUB_SHA
           $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
-          $log='Build/A4C5.4/c5-4-runtime-test.log'
+          $log=Join-Path $env:RUNNER_TEMP 'c5-4-runtime-test.log'
           New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
           & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5ProbeDllAndRuntime.ps1' *> $log
           if($LASTEXITCODE -ne 0){throw "C5.4 runtime suite failed: $(Get-Content $log -Raw -Encoding UTF8)"}
