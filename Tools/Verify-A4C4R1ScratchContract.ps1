@@ -137,6 +137,36 @@ function Normalize-SourceText {
     return $Text.Replace(([string][char]13+[string][char]10),[string][char]10).Replace([string][char]13,[string][char]10)
 }
 
+# Compare PowerShell lexical tokens rather than source lines. Newline tokens are
+# ignored, while operators, identifiers, literals, comments and punctuation remain
+# exact. Optional AST exclusions let the audit remove one specifically qualified
+# statement without depending on indentation or line wrapping.
+function Get-AstTokenSignature {
+    param(
+        [System.Management.Automation.Language.Ast]$InputAst,
+        [object[]]$Tokens,
+        [System.Management.Automation.Language.Ast[]]$ExcludedNodes=@()
+    )
+    $parts=[Collections.Generic.List[string]]::new()
+    $inputStart=[int]$InputAst.Extent.StartOffset
+    $inputEnd=[int]$InputAst.Extent.EndOffset
+    foreach($token in $Tokens){
+        $tokenStart=[int]$token.Extent.StartOffset
+        $tokenEnd=[int]$token.Extent.EndOffset
+        if($tokenStart -lt $inputStart -or $tokenEnd -gt $inputEnd){continue}
+        $kind=[string]$token.Kind
+        if($kind -ceq 'NewLine' -or $kind -ceq 'EndOfInput'){continue}
+        $excluded=$false
+        foreach($excludedNode in $ExcludedNodes){
+            $excludedStart=[int]$excludedNode.Extent.StartOffset
+            $excludedEnd=[int]$excludedNode.Extent.EndOffset
+            if($tokenStart -ge $excludedStart -and $tokenEnd -le $excludedEnd){$excluded=$true;break}
+        }
+        if(-not $excluded){$parts.Add($kind+[string][char]31+[string]$token.Text)}
+    }
+    return ($parts -join [char]30)
+}
+
 # Rehydrate the original R1.1 source from its accepted commit and verify the
 # contract's immutable historical blob pin. The candidate must descend from
 # both the C4.4 audit base and the accepted R1.2 AST-planner head.
@@ -218,16 +248,20 @@ foreach($fn in @($c53Ast.FindAll({param($node) $node -is [System.Management.Auto
 }
 
 # Walk the transitive PowerShell-command closure of the original scratch-emitter
-# roots. Every function remains byte-identical to R1.1 except:
-# - Get-TempSlotPosition, which must equal the accepted R1.2 planner source.
-# - Emit-BuiltinCall, which must equal accepted C5.3 after proving its single
-#   NativeMemoryBorrowCall dispatch is the only R1.1 source delta.
+# roots. Every function remains source-identical to R1.1 except the three explicit,
+# immutable lineage reconciliations below:
+# - Get-TempSlotPosition equals the accepted R1.2 planner source.
+# - Emit-BuiltinCall equals accepted C5.3, with only its exact borrow dispatch
+#   removed by AST-node bounds and token-level comparison to historical R1.1.
+# - Emit-Win64PlaceNativeCall equals accepted C5.3, including the pinned call-plan
+#   and callsite-offset annotations needed by the C5.3 independent caller verifier.
 $auditedEmitterRoots=@('Emit-BuiltinCall','Emit-WindowPumpCore','Emit-D3D11RenderDemo','Emit-ThreadSyncCore','Emit-CreateFileForPath','Emit-D3D11MessagePump')
 $pending=[Collections.Generic.List[string]]::new()
 $visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach($name in $auditedEmitterRoots){$pending.Add($name)}
 $auditedFunctionRows=[Collections.Generic.List[object]]::new()
 $c53EmitBuiltinCallReconciliation=$null
+$c53EmitWin64PlaceNativeCallReconciliation=$null
 $sha=[Security.Cryptography.SHA256]::Create()
 try{
     while($pending.Count -gt 0){
@@ -247,19 +281,82 @@ try{
             $expectedBody=$r12Body
         }elseif($name -ceq 'Emit-BuiltinCall'){
             if(-not $c53FunctionMap.ContainsKey($name)){throw 'Accepted C5.3 source omits Emit-BuiltinCall.'}
-            $c53Body=Normalize-SourceText ([string]$c53FunctionMap[$name].Extent.Text)
+            $c53BuiltinNode=$c53FunctionMap[$name]
+            $c53Body=Normalize-SourceText ([string]$c53BuiltinNode.Extent.Text)
             if($candidateBody -cne $c53Body){throw 'Candidate Emit-BuiltinCall differs from the accepted C5.3 implementation.'}
-            $borrowDispatch='    if ($null -ne $Node.PSObject.Properties[''AstNodeKind''] -and [string]$Node.AstNodeKind -ceq ''NativeMemoryBorrowCall'') { Emit-Win64NativeMemoryBorrowCall -Node $Node; return }'
-            $c53Lines=@($c53Body -split "`n")
-            $dispatchIndexes=@(for($lineIndex=0;$lineIndex -lt $c53Lines.Count;$lineIndex++){if($c53Lines[$lineIndex] -ceq $borrowDispatch){$lineIndex}})
-            if($dispatchIndexes.Count -ne 1){throw "Accepted C5.3 Emit-BuiltinCall must contain exactly one pinned NativeMemoryBorrowCall dispatch; observed=$($dispatchIndexes.Count)."}
-            $withoutC53Dispatch=[Collections.Generic.List[string]]::new()
-            for($lineIndex=0;$lineIndex -lt $c53Lines.Count;$lineIndex++){
-                if($lineIndex -ne [int]$dispatchIndexes[0]){$withoutC53Dispatch.Add($c53Lines[$lineIndex])}
+
+            # Reconstruct the expected dispatch as PowerShell AST, then locate one
+            # exact condition + two-statement body (borrow call, return). This accepts
+            # equivalent indentation and line wrapping without weakening semantics.
+            $expectedBorrowDispatchSource=@'
+if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNodeKind -ceq 'NativeMemoryBorrowCall') {
+    Emit-Win64NativeMemoryBorrowCall -Node $Node
+    return
+}
+'@
+            $expectedBorrowTokens=$null;$expectedBorrowParseErrors=$null
+            $expectedBorrowAst=[System.Management.Automation.Language.Parser]::ParseInput($expectedBorrowDispatchSource,[ref]$expectedBorrowTokens,[ref]$expectedBorrowParseErrors)
+            if($expectedBorrowParseErrors.Count -gt 0){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch does not parse.'}
+            $expectedBorrowIfNodes=@($expectedBorrowAst.FindAll({param($node) $node -is [System.Management.Automation.Language.IfStatementAst]},$true))
+            if($expectedBorrowIfNodes.Count -ne 1){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch is not one IfStatementAst.'}
+            $expectedBorrowClauses=@($expectedBorrowIfNodes[0].Clauses)
+            if($expectedBorrowClauses.Count -ne 1 -or $null -ne $expectedBorrowIfNodes[0].ElseClause){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch has an unexpected clause shape.'}
+            $expectedBorrowClause=$expectedBorrowClauses[0]
+            $expectedBorrowConditionSignature=Get-AstTokenSignature -InputAst $expectedBorrowClause.Item2 -Tokens $expectedBorrowTokens
+            $expectedBorrowStatements=@($expectedBorrowClause.Item1.Statements)
+            if($expectedBorrowStatements.Count -ne 2){throw 'Internal expected C5.3 NativeMemoryBorrowCall dispatch must contain exactly two statements.'}
+            $expectedBorrowStatementSignatures=@($expectedBorrowStatements | ForEach-Object {Get-AstTokenSignature -InputAst $_ -Tokens $expectedBorrowTokens})
+
+            $matchingBorrowDispatches=[Collections.Generic.List[System.Management.Automation.Language.IfStatementAst]]::new()
+            $candidateBorrowIfNodes=@($c53BuiltinNode.FindAll({param($node) $node -is [System.Management.Automation.Language.IfStatementAst]},$true))
+            foreach($dispatchNode in $candidateBorrowIfNodes){
+                $dispatchClauses=@($dispatchNode.Clauses)
+                if($dispatchClauses.Count -ne 1 -or $null -ne $dispatchNode.ElseClause){continue}
+                $dispatchClause=$dispatchClauses[0]
+                $dispatchConditionSignature=Get-AstTokenSignature -InputAst $dispatchClause.Item2 -Tokens $c53Tokens
+                if($dispatchConditionSignature -cne $expectedBorrowConditionSignature){continue}
+                $dispatchStatements=@($dispatchClause.Item1.Statements)
+                if($dispatchStatements.Count -ne $expectedBorrowStatementSignatures.Count){continue}
+                $statementsMatch=$true
+                for($statementIndex=0;$statementIndex -lt $dispatchStatements.Count;$statementIndex++){
+                    $actualStatementSignature=Get-AstTokenSignature -InputAst $dispatchStatements[$statementIndex] -Tokens $c53Tokens
+                    if($actualStatementSignature -cne [string]$expectedBorrowStatementSignatures[$statementIndex]){$statementsMatch=$false;break}
+                }
+                if($statementsMatch){$matchingBorrowDispatches.Add($dispatchNode)}
             }
-            if(($withoutC53Dispatch -join "`n") -cne $baseBody){throw 'Accepted C5.3 Emit-BuiltinCall is not exactly the R1.1 function plus its one NativeMemoryBorrowCall dispatch.'}
+            if($matchingBorrowDispatches.Count -ne 1){throw "Accepted C5.3 Emit-BuiltinCall must contain exactly one AST-exact NativeMemoryBorrowCall dispatch; observed=$($matchingBorrowDispatches.Count)."}
+            $withoutC53Dispatch=Get-AstTokenSignature -InputAst $c53BuiltinNode -Tokens $c53Tokens -ExcludedNodes @($matchingBorrowDispatches[0])
+            $historicalBuiltin=Get-AstTokenSignature -InputAst $baseNode -Tokens $auditTokens
+            if($withoutC53Dispatch -cne $historicalBuiltin){throw 'Accepted C5.3 Emit-BuiltinCall is not exactly the R1.1 function plus its one AST-qualified NativeMemoryBorrowCall dispatch.'}
             $c53EmitBuiltinCallReconciliation='PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH'
             $baselinePhase='C5.3_ACCEPTED_SINGLE_BORROW_DISPATCH'
+            $expectedBody=$c53Body
+        }elseif($name -ceq 'Emit-Win64PlaceNativeCall'){
+            if(-not $c53FunctionMap.ContainsKey($name)){throw 'Accepted C5.3 source omits Emit-Win64PlaceNativeCall.'}
+            $c53NativeCallNode=$c53FunctionMap[$name]
+            $c53Body=Normalize-SourceText ([string]$c53NativeCallNode.Extent.Text)
+            if($candidateBody -cne $c53Body){throw 'Candidate Emit-Win64PlaceNativeCall differs from the accepted C5.3 implementation.'}
+
+            # The accepted C5.3 revision adds an optional precomputed call plan and
+            # six explicit callsite-offset fields. Pin the exact parameter order and
+            # complete field set so this is not a broad helper-source exemption.
+            $expectedNativeCallParameters=@('Signature','BaseDepth','ArgumentCount','CallPlan','CallsiteRecord')
+            $actualNativeCallParameters=@($c53NativeCallNode.Body.ParamBlock.Parameters | ForEach-Object {[string]$_.Name.VariablePath.UserPath})
+            if(($actualNativeCallParameters -join [char]31) -cne ($expectedNativeCallParameters -join [char]31)){
+                throw 'Accepted C5.3 Emit-Win64PlaceNativeCall parameter sequence differs from the pinned call-plan contract.'
+            }
+            $expectedCallsiteFields=@('frameAllocationOffset','callFrameSize','callInstructionOffset','callInstructionEndOffset','frameReleaseOffset','returnNormalizationEndOffset')
+            $actualCallsiteAssignments=@($c53NativeCallNode.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                ([string]$node.Left.Extent.Text).Trim().StartsWith('$CallsiteRecord[',[StringComparison]::Ordinal)
+            },$true))
+            $actualCallsiteLeftSides=@($actualCallsiteAssignments | ForEach-Object {[string]$_.Left.Extent.Text.Trim()})
+            $expectedCallsiteLeftSides=@($expectedCallsiteFields | ForEach-Object {'$CallsiteRecord[' + "'" + $_ + "']"})
+            Assert-ExactSet -Actual $actualCallsiteLeftSides -Expected $expectedCallsiteLeftSides -Message 'Accepted C5.3 Emit-Win64PlaceNativeCall callsite annotation set changed.'
+            if($actualCallsiteAssignments.Count -ne $expectedCallsiteFields.Count){throw 'Accepted C5.3 Emit-Win64PlaceNativeCall contains duplicate or missing callsite annotations.'}
+            $c53EmitWin64PlaceNativeCallReconciliation='PASS_EXACT_C5_3_CALLSITE_INSTRUMENTATION'
+            $baselinePhase='C5.3_ACCEPTED_CALLSITE_INSTRUMENTATION'
             $expectedBody=$c53Body
         }else{
             if($candidateBody -cne $baseBody){throw "Audited scratch emitter/helper source changed without a new source audit: $name"}
@@ -285,6 +382,9 @@ try{
 if(-not $visited.Contains('Get-TempSlotPosition')){throw 'R1.2 Get-TempSlotPosition planner exception was not reached from the audited emitter/helper graph.'}
 if(-not $visited.Contains('Emit-BuiltinCall') -or $c53EmitBuiltinCallReconciliation -cne 'PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH'){
     throw 'Accepted C5.3 Emit-BuiltinCall single-dispatch provenance reconciliation was not completed.'
+}
+if(-not $visited.Contains('Emit-Win64PlaceNativeCall') -or $c53EmitWin64PlaceNativeCallReconciliation -cne 'PASS_EXACT_C5_3_CALLSITE_INSTRUMENTATION'){
+    throw 'Accepted C5.3 Emit-Win64PlaceNativeCall callsite-instrumentation provenance reconciliation was not completed.'
 }
 
 # The literal builtin registry and the no-op worker leaf are outside ordinary
@@ -441,9 +541,10 @@ $report=[ordered]@{
     accepted_c5_3_source_commit=$c53Commit
     accepted_c5_3_source_git_blob_sha1=$c53TreeBlob
     c5_3_emit_builtin_call_reconciliation=$c53EmitBuiltinCallReconciliation
+    c5_3_emit_win64_place_native_call_reconciliation=$c53EmitWin64PlaceNativeCallReconciliation
     audited_emitter_helper_count=$auditedFunctionRows.Count
     audited_emitter_helpers=@($auditedFunctionRows.ToArray())
-    source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER'
+    source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_AND_C5_3'
     source_line_count=$sourceLines.Length
     power_shell_version=[string]$PSVersionTable.PSVersion
     emitter_case_count=$actualEmitterCases.Count
