@@ -2882,6 +2882,9 @@ function Bind-SharnouNativeMemoryBorrowCalls {
 
             $validatedArguments.Add($normalized)
             $auditArguments.Add([pscustomobject][ordered]@{
+                astNodeKind='NativeMemoryBorrowArg'
+                argumentOrdinal=$i
+                sourceAstNodeKind=[string]$argument.Kind
                 sourceParameter=[string]$parameter.name
                 sourceSymbol=[string]$argument.Name
                 sourceSymbolId=[int]$argument.SymbolId

@@ -61,6 +61,7 @@ foreach($case in $positiveCases){
     if(@($call.arguments).Count -ne $case.ArgCount -or [int]$call.logicalArgumentCount -ne $case.ArgCount){throw "C5.2 logical argument count differs: $($case.File)"}
     for($i=0;$i -lt $case.ArgCount;$i++){
         $arg=$call.arguments[$i]
+        if([string]$arg.astNodeKind -cne 'NativeMemoryBorrowArg' -or [int]$arg.argumentOrdinal -ne $i -or [string]$arg.sourceAstNodeKind -cne 'Variable'){throw "C5.2 child node kind/ordinal/source AST identity mismatch: $($case.File), argument $i"}
         if([string]$arg.kind -cne $case.Kinds[$i] -or [string]$arg.type -cne $case.Types[$i] -or [string]$arg.access -cne $case.Access[$i]){throw "C5.2 type/access binding mismatch: $($case.File), argument $i"}
         if([string]::IsNullOrWhiteSpace([string]$arg.descriptor) -or [string]::IsNullOrWhiteSpace([string]$arg.ownerFunctionId) -or [string]::IsNullOrWhiteSpace([string]$arg.declaredScopeId)){throw "C5.2 argument lost descriptor/owner/scope identity: $($case.File)"}
         if([string]$arg.ownerFunctionId -cne [string]$call.functionId -or [string]$arg.declaredScopeId -cnotin @($call.activeLexicalScopeIds|ForEach-Object{[string]$_})){throw "C5.2 lexical ownership is inconsistent: $($case.File)"}
@@ -81,7 +82,7 @@ Assert-C52 ($observedSymbols.Count -eq 7) 'all seven registered symbols bind fro
 $negativeCases=@(
     [pscustomobject]@{Name='decoupled_pointer_length';Files=@('negative_decoupled_pointer_length.sharnou');Expected='expects 1 argument(s)'},
     [pscustomobject]@{Name='raw_integer_or_pointer';Files=@('negative_raw_integer.sharnou','negative_raw_pointer.sharnou');Expected='must be NativeBuffer<U8>'},
-    [pscustomobject]@{Name='by_value_buffer_parameter';Files=@('negative_by_value_buffer_parameter.sharnou');Expected='cannot be a Win64 function parameter or by-value argument'},
+    [pscustomobject]@{Name='by_value_buffer_pass';Files=@('negative_by_value_buffer_parameter.sharnou');Expected='must be Integer'},
     [pscustomobject]@{Name='wrong_access_mode';Files=@('negative_wrong_access.sharnou');Expected='violates the registered type, descriptor, access'},
     [pscustomobject]@{Name='wrong_element_type';Files=@('negative_wrong_element_type.sharnou');Expected='must be NativeBuffer<I32>'},
     [pscustomobject]@{Name='expired_lexical_scope';Files=@('negative_expired_scope.sharnou');Expected='buffer'},

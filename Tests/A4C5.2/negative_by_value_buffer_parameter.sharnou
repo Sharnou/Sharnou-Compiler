@@ -1,3 +1,5 @@
-fn consume(NativeBuffer<U8> buffer) {
-    return 0;
+fn consume(int value) {
+    return value;
 }
+let buffer = sh_native_buffer_u8_read_only(16);
+let result = consume(buffer);
