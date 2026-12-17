@@ -123,6 +123,32 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Parse TRI-0.2A PowerShell validator and adversarial runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'Tools/SharnouWin64ComContracts.psm1',
+            'Tests/Test-A4DTri02aComContract.ps1'
+          )
+          $parseFailures = [Collections.Generic.List[string]]::new()
+          foreach ($relative in $files) {
+            $path = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "PowerShell source missing: $relative" }
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+            foreach ($parseError in @($errors)) {
+              $extent = $parseError.Extent
+              $parseFailures.Add(("{0}:{1}:{2}: {3}" -f $relative,$extent.StartLineNumber,$extent.StartColumnNumber,$parseError.Message))
+            }
+          }
+          if ($parseFailures.Count -gt 0) {
+            $details = $parseFailures -join [Environment]::NewLine
+            throw ("TRI-0.2A PowerShell parse validation failed:" + [Environment]::NewLine + $details)
+          }
+          "TRI-0.2A PowerShell parser validation: PASS ($($files.Count) files)" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Run TRI-0.2A strict Win64 COM contract and adversarial suite
         shell: pwsh
         run: |
@@ -943,7 +969,7 @@ jobs:
           "A4-C6-Independent-Aggregate.zip SHA-256: $sha" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload the complete exact-head C6 aggregate ZIP
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: A4-C6-Independent-Aggregate

@@ -10,7 +10,7 @@
 
 Freeze a narrow compiler-owned contract for a Sharnou-native Win64 D3D11 renderer. This milestone introduces only versioned metadata, a strict schema, a PowerShell validator, adversarial tests and a Windows workflow. It does not change Stage0 code generation, PE emission, imports, native runtime or Engine behavior.
 
-The compiler-owned identities are NativeStructRef<T>, ComRef<T>, and ComOut<T>. NativeStructRef<T> is a typed pointer to a registered native structure and never a by-value structure. ComRef<T> is a typed COM interface reference with explicit borrowed/owned state. ComOut<T> is a compiler-owned, initialized, eight-byte output cell bound to one registered interface IID. It is the only permitted way to model the selected COM output parameters that the native method writes.
+The compiler-owned identities are NativeStructRef<T>, ComRef<T>, RegisteredIID<T>, and ComOut<T>. RegisteredIID<T> is a pointer-only reference to a GUID selected from the exact closed set of 16 registered COM interfaces; QueryInterface pairs RegisteredIID<T> with ComOut<T>, while GetBuffer is specialized to RegisteredIID<ID3D11Texture2D> and ComOut<ID3D11Texture2D>. NativeStructRef<T> is a typed pointer to a registered native structure and never a by-value structure. ComRef<T> is a typed COM interface reference with explicit borrowed/owned state. ComOut<T> is a compiler-owned, initialized, eight-byte output cell bound to one registered interface IID. It is the only permitted way to model the selected COM output parameters that the native method writes.
 
 These identities remain distinct from HANDLE, NativePointer<U8/I32>, NativeBuffer<U8/I32>, scalar integers and code pointers. The A4-C NativeBuffer ABI is unchanged.
 

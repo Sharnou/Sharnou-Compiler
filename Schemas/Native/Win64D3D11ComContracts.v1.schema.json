@@ -33,7 +33,7 @@
     },
     "typeIdentities": {
       "type": "array",
-      "minItems": 10,
+      "minItems": 11,
       "items": {
         "$ref": "#/$defs/typeIdentity"
       }

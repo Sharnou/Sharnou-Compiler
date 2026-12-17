@@ -326,211 +326,30 @@ function Test-SharnouWin64ComContract {
         }
         $comOutParameters=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' })
         foreach ($outParameter in $comOutParameters) {
-            if ($outParameter.Contains('requestedIidFrom') -and $outParameter.requestedIidFrom -ceq 'riid' -and $outParameter.targetInterface -cne 'T') {
+            if ($outParameter.Contains('requestedIidFrom') -and $outParameter.requestedIidFrom -ceq 'riid') {
                 $iidParameter=@($method.parameters | Where-Object { $_.Contains('name') -and $_['name'] -ceq 'riid' })
-                if ($iidParameter.Count -ne 1 -or $iidParameter[0]['interface'] -cne $outParameter.targetInterface -or $iidParameter[0]['type'] -cne "IID<$($outParameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
-            }
-        }
-        $effects=@($method.ownershipEffects | ForEach-Object { [string]$_ })
-        if (-not $script:ComExpectedOwnershipEffects.Contains($id)) { throw "No frozen COM reference-ownership contract exists for '$id'." }
-        $expectedEffects=@($script:ComExpectedOwnershipEffects[$id] | Sort-Object)
-        $actualEffects=@($effects | Sort-Object)
-        if (($actualEffects -join '|') -cne ($expectedEffects -join '|')) { throw "$id reference-ownership effects differ from the frozen COM contract." }
-        if ($id -notin @('IUnknown.AddRef','IUnknown.Release') -and 'borrows_this' -notin $effects) { throw "$id must model the implicit this pointer as a borrowed reference." }
-        $hasComOut=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' }).Count -gt 0
-        if ($hasComOut -and 'acquires_typed_out_ref_on_success' -notin $effects) { throw "$id has a ComOut parameter but lacks the successful output-reference acquisition effect." }
-        if (-not $hasComOut -and 'acquires_typed_out_ref_on_success' -in $effects) { throw "$id claims an output-reference acquisition without a ComOut parameter." }
-        if ($id -ceq 'IUnknown.AddRef' -and 'acquires_this_ref' -notin $effects) { throw 'AddRef must record reference acquisition.' }
-        if ($id -ceq 'IUnknown.Release' -and 'releases_this_ref' -notin $effects) { throw 'Release must record reference consumption.' }
-        if ($id -ceq 'ID3D11DeviceContext.PSSetShader' -and 'retains_pipeline_ref:pPixelShader' -notin $effects) { throw 'PSSetShader must record pipeline reference retention.' }
-        if ($id -ceq 'ID3D11DeviceContext.VSSetShader' -and 'retains_pipeline_ref:pVertexShader' -notin $effects) { throw 'VSSetShader must record pipeline reference retention.' }
-        if ($id -ceq 'ID3D11DeviceContext.ClearState' -and 'releases_pipeline_refs' -notin $effects) { throw 'ClearState must release pipeline references.' }
-        if ($id -ceq 'ID3D11DeviceContext.Map' -and 'creates_mapping_lease_on_success' -notin $effects) { throw 'Map must create a mapping lease on success.' }
-        if ($id -ceq 'ID3D11DeviceContext.Unmap' -and 'consumes_mapping_lease' -notin $effects) { throw 'Unmap must consume the mapping lease.' }
-        $methodMap[$id]=$method; $checks+=6
-    }
-    foreach ($id in $script:ComExpectedMethods.Keys) { if (-not $methodMap.ContainsKey($id)) { throw "Missing registered method '$id'." } }
-    Assert-ComKeys -Object $manifest.sdkSources -Allowed @('repository','repositoryCommit','repositoryCommitUrl','headers','note') -Path 'sdkSources'
-    foreach ($header in @($manifest.sdkSources.headers)) { Assert-ComKeys -Object $header -Allowed @('path','gitBlobSha1','authority','url') -Path 'sdkSources.headers[]' }
-    foreach ($correction in @($manifest.corrections)) { Assert-ComKeys -Object $correction -Allowed @('id','subject','resolution') -Path 'corrections[]' }
-    Assert-ComKeys -Object $manifest.qualificationBoundary -Allowed @('milestone','kind','implementationChangesAllowed','nativeRuntimeRequired','layoutQualification','comDispatchQualification','geometryDrawQualification') -Path 'qualificationBoundary'
-    $source=$manifest.sdkSources
-    if ($source.repository -cne 'microsoft/win32metadata' -or $source.repositoryCommit -cne '91b85c95305645db8495f88c016dde0a1f324aab') { throw 'SDK source pin identity changed.' }
-    $expectedHeaders=@{'generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h'='073a230d38e7ddd0ac00603ffb9950ba672c527a';'generation/WinSDK/RecompiledIdlHeaders/shared/dxgi.h'='ca732a2232a195ee837eec168320fcb32f031525'}
-    foreach ($header in @($source.headers)) {
-        if (-not $expectedHeaders.ContainsKey([string]$header.path) -or $header.gitBlobSha1 -cne $expectedHeaders[[string]$header.path]) { throw "Unpinned or changed SDK header source: $($header.path)" }
-    }
-    if (@($source.headers).Count -ne 2) { throw 'Unexpected SDK source set.' }
-    if ($manifest.qualificationBoundary.kind -cne 'CONTRACT_ONLY' -or $manifest.qualificationBoundary.implementationChangesAllowed -ne $false -or $manifest.qualificationBoundary.nativeRuntimeRequired -ne $false -or $manifest.qualificationBoundary.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B') { throw 'TRI-0.2A scope must remain contract-only.' }
-    $checks+=8
-    return [pscustomobject][ordered]@{
-        result='PASS_TRI_0_2A_COM_CONTRACT'
-        contract_version=1
-        manifest_sha256=(Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        expected_head_sha=$ExpectedHeadSha
-        interface_count=$interfaceMap.Count
-        method_count=$methodMap.Count
-        explicit_parameter_count=(@($manifest.methods | ForEach-Object { @($_.parameters).Count } | Measure-Object -Sum).Sum)
-        checks=$checks
-        native_runtime_executed=$false
-        com_dispatch_emitted=$false
-        structure_layout_qualified=$false
-        geometry_draw_executed=$false
-    }
-}
-Export-ModuleMember -Function Test-SharnouWin64ComContract
-) {
-            $target=$Matches[1]
-            if (-not $script:ComExpectedInterfaces.Contains($target) -or -not $Parameter.Contains('interface') -or $Parameter.interface -cne $target -or @($Parameter.allowedInterfaces).Count -ne 1 -or $Parameter.allowedInterfaces[0] -cne $target) { throw "$MethodId.$($Parameter.name): IID generic target does not match one registered interface." }
-        } else { throw "$MethodId.$($Parameter.name): IID parameter lacks a registered generic type." }
-    }
-    if ($Parameter.shape -ceq 'null_only_interface_slot' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.type -notmatch '^NullOnly<[^>]+>$')) { throw "$MethodId.$($Parameter.name): null-only COM parameter must remain a typed interface pointer." }
-    if ($Parameter.shape -ceq 'null_only_array' -and ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 0)) { throw "$MethodId.$($Parameter.name): null-only interface array contract is invalid." }
-    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
-        if ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded COM interface array extent is invalid." }
-        if ($Parameter.type -cne "ComRefArray<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): COM array type/interface identity mismatch." }
-    }
-    if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -lt 1 -or $Parameter.maximumCount -gt 16 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded structure array contract is invalid." }
-    if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded UINT array contract is invalid." }
-    if ($Parameter.shape -ceq 'fixed_float4_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.elementType -cne 'FLOAT' -or $Parameter.elementWidthBits -ne 32 -or $Parameter.elementCount -ne 4)) { throw "$MethodId.$($Parameter.name): FLOAT[4] input pointer contract is invalid." }
-    if ($Parameter.shape -ceq 'typed_com_ref') {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface)) { throw "$MethodId.$($Parameter.name): unregistered ComRef interface." }
-        if ($Parameter.type -cne "ComRef<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): ComRef type/interface identity mismatch." }
-    }
-    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or $Parameter.type -cne "ComRefArray<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): bounded COM array identity is not registered." }
-        if ([string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded COM array requires a declared count parameter." }
-    }
-    if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded structure array requires a count parameter." }
-    if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded scalar array requires a count parameter." }
-    if ($Parameter.shape -ceq 'registered_iid_value' -and $Parameter.Contains('interface') -and $Parameter.interface) {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or $Parameter.type -cne "IID<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): IID value does not identify the registered interface." }
-    }
-    if ($Parameter.abiIndex -lt 1) { throw "$MethodId.$($Parameter.name): explicit ABI index must be >= 1." }
-    $expected=Get-ComExpectedLocation -Index ([int]$Parameter.abiIndex)
-    foreach ($key in $expected.Keys) { if ($Parameter.abiLocation[$key] -ne $expected[$key]) { throw "$MethodId.$($Parameter.name): Win64 ABI placement mismatch at argument $($Parameter.abiIndex)." } }
-}
-function Test-SharnouWin64ComContract {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$ManifestPath,
-        [Parameter(Mandatory=$true)][string]$SchemaPath,
-        [Parameter()][string]$ExpectedHeadSha=''
-    )
-    $manifest=Read-ComStrictJson -Path $ManifestPath
-    $schema=Read-ComStrictJson -Path $SchemaPath
-    Assert-ComKeys -Object $manifest -Allowed @('schema','contractVersion','target','callingConvention','typeIdentities','interfaces','nativeStructReferences','methods','sdkSources','corrections','exclusions','qualificationBoundary') -Path '$'
-    if ($manifest.schema -cne 'sharnou.native.win64-d3d11-com-contracts.v1' -or $manifest.contractVersion -ne 1) { throw 'Unknown TRI-0.2A manifest identity/version.' }
-    if ($schema.'$schema' -cne 'https://json-schema.org/draft/2020-12/schema' -or $schema.'$id' -cne 'https://sharnou.dev/schemas/native/win64-d3d11-com-contracts.v1.schema.json' -or $schema.additionalProperties -ne $false -or $schema.type -cne 'object') { throw 'Strict TRI-0.2A JSON Schema identity/root closure mismatch.' }
-    foreach ($definitionName in @('target','callingConvention','typeIdentity','interface','nativeStruct','location','parameter','return','method','sdkSources','qualificationBoundary')) {
-        $definition=$schema.'$defs'[$definitionName]
-        if ($null -eq $definition -or $definition.additionalProperties -ne $false) { throw "JSON Schema definition '$definitionName' is not closed." }
-    }
-    if ($schema.'$defs'.sdkSources.properties.headers.items.additionalProperties -ne $false) { throw 'SDK header source objects must have closed JSON Schema properties.' }
-    Assert-ComKeys -Object $manifest.target -Allowed @('architecture','format','pointerSizeBytes','endianness') -Path 'target'
-    Assert-ComKeys -Object $manifest.callingConvention -Allowed @('id','thisRegister','thisAbiIndex','explicitArgumentRegisters','shadowSpaceBytes','callSiteStackAlignmentBytes','argumentSlotBytes','firstStackArgumentCallerOffsetBytes','firstStackArgumentCalleeEntryOffsetBytes','stackOffsetFormula') -Path 'callingConvention'
-    if ($manifest.target.architecture -cne 'AMD64' -or $manifest.target.format -cne 'PE32+' -or $manifest.target.pointerSizeBytes -ne 8 -or $manifest.target.endianness -cne 'little') { throw 'Target must be little-endian AMD64 PE32+ with eight-byte pointers.' }
-    if ($manifest.callingConvention.id -cne 'MICROSOFT_X64_UNIFIED' -or $manifest.callingConvention.thisRegister -cne 'RCX' -or $manifest.callingConvention.thisAbiIndex -ne 0 -or $manifest.callingConvention.shadowSpaceBytes -ne 32 -or $manifest.callingConvention.callSiteStackAlignmentBytes -ne 16 -or $manifest.callingConvention.argumentSlotBytes -ne 8 -or (($manifest.callingConvention.explicitArgumentRegisters -join ',') -cne 'RDX,R8,R9')) { throw 'Win64 calling-convention contract mismatch.' }
-    $checks=0
-    $iidSet=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $interfaceMap=@{}
-    if (@($manifest.interfaces).Count -ne $script:ComExpectedInterfaces.Count) { throw 'Interface allowlist count mismatch.' }
-    foreach ($iface in @($manifest.interfaces)) {
-        Assert-ComKeys -Object $iface -Allowed @('name','iid','parent','inheritance','inheritedSlotCount','ownMethodCount','firstOwnSlot','totalSlotCount','pointerSizeBytes','byteOffsetFormula') -Path "interfaces.$($iface.name)"
-        $expected=$script:ComExpectedInterfaces[[string]$iface.name]
-        if ($null -eq $expected) { throw "Unregistered interface '$($iface.name)'." }
-        if ($iface.iid -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or $iface.iid -cne $expected.iid) { throw "Malformed or incorrect IID for $($iface.name)." }
-        if (-not $iidSet.Add([string]$iface.iid)) { throw "Duplicate IID '$($iface.iid)'." }
-        if ($iface.parent -cne $expected.parent -or $iface.inheritance -cne 'single') { throw "Inheritance chain mismatch for $($iface.name)." }
-        if ($iface.inheritedSlotCount -ne $expected.inherited -or $iface.firstOwnSlot -ne $expected.inherited -or $iface.ownMethodCount -ne $expected.own -or $iface.totalSlotCount -ne ($expected.inherited+$expected.own) -or $iface.pointerSizeBytes -ne 8 -or $iface.byteOffsetFormula -cne 'slot * 8') { throw "Inherited/own slot arithmetic mismatch for $($iface.name)." }
-        $interfaceMap[[string]$iface.name]=$iface; $checks+=7
-    }
-    foreach ($name in $script:ComExpectedInterfaces.Keys) {
-        if (-not $interfaceMap.ContainsKey($name)) { throw "Missing interface '$name'." }
-        $parent=$script:ComExpectedInterfaces[$name].parent
-        if ($null -ne $parent -and -not $interfaceMap.ContainsKey($parent)) { throw "Missing inheritance parent '$parent'." }
-    }
-    $types=@($manifest.typeIdentities | ForEach-Object { [string]$_.name })
-    if ($types.Count -ne 11 -or (@($types | Select-Object -Unique).Count -ne $types.Count)) { throw 'Compiler-owned type identity set contains duplicates or unexpected entries.' }
-    foreach ($type in @('NativeStructRef<T>','ComRef<T>','ComOut<T>','RegisteredIID<T>','NativeStructArrayRef<T>','ComRefArray<T>','NativeU32ArrayRef','NativeFloat4Ref','NativeBuffer<U8>','NativeBuffer<I32>','HANDLE')) {
-        if ($type -notin $types) { throw "Missing compiler-owned type identity '$type'." }; $checks++
-    }
-    if ($types.Count -ne 11) { throw "Unexpected compiler-owned type count: $($types.Count)." }
-    foreach ($identity in @($manifest.typeIdentities)) {
-        Assert-ComKeys -Object $identity -Allowed @('name','representation','widthBytes','alignmentBytes','byValueAllowed','layoutQualification','distinctFrom','ownership','initialValue','requestedIidMustMatchTarget','rawVoidPointerToPointerAllowed','abiUse','onlyRegisteredMethods','allowedInterfaces') -Path "typeIdentities.$($identity.name)"
-        if ($identity.name -in @('NativeStructRef<T>','ComRef<T>','ComOut<T>') -and ($identity.widthBytes -ne 8 -or $identity.byValueAllowed -ne $false)) { throw "Pointer wrapper $($identity.name) must be eight-byte and pointer-only." }
-        if ($identity.name -in @('NativeStructRef<T>','ComRef<T>')) {
-            foreach ($separate in @('HANDLE','NativePointer<U8>','NativePointer<I32>','NativeBuffer<U8>','NativeBuffer<I32>','Integer','code_pointer')) {
-                if ($separate -notin @($identity.distinctFrom)) { throw "$($identity.name) does not preserve separation from $separate." }
-            }
-        }
-        if ($identity.name -ceq 'ComOut<T>' -and ($identity.rawVoidPointerToPointerAllowed -ne $false -or $identity.initialValue -cne 'null' -or $identity.requestedIidMustMatchTarget -ne $true)) { throw 'ComOut<T> must be fail-closed, IID-bound and initialized to null.' }
-        if ($identity.name -ceq 'RegisteredIID<T>') {
-            $actualAllowed=@($identity.allowedInterfaces | Sort-Object)
-            $expectedAllowed=@($script:ComExpectedInterfaces.Keys | Sort-Object)
-            if ($identity.widthBytes -ne 8 -or $identity.alignmentBytes -ne 8 -or $identity.byValueAllowed -ne $false -or ($actualAllowed -join '|') -cne ($expectedAllowed -join '|')) { throw 'RegisteredIID<T> must be pointer-only and constrained to the exact registered IID universe.' }
-        }
-        if ($identity.name -in @('NativeStructRef<T>','ComRef<T>','ComOut<T>')) {
-            foreach ($separate in @('HANDLE','NativePointer<U8>','NativePointer<I32>','NativeBuffer<U8>','NativeBuffer<I32>','Integer','code_pointer')) {
-                if ($separate -notin @($identity.distinctFrom)) { throw "$($identity.name) does not preserve separation from $separate." }
-            }
-        }
-    }
-    $structNames=@($manifest.nativeStructReferences | ForEach-Object { [string]$_.name })
-    foreach ($name in @('D3D11_BUFFER_DESC','D3D11_SUBRESOURCE_DATA','D3D11_TEXTURE2D_DESC','D3D11_RENDER_TARGET_VIEW_DESC','D3D11_INPUT_ELEMENT_DESC','D3D11_VIEWPORT','D3D11_MAPPED_SUBRESOURCE')) {
-        if ($name -notin $structNames) { throw "Missing deferred structure reference '$name'." }; $checks++
-    }
-    foreach ($record in @($manifest.nativeStructReferences)) {
-        Assert-ComKeys -Object $record -Allowed @('name','passedBy','pointerWidthBytes','fieldLayout','layoutQualification') -Path "nativeStructReferences.$($record.name)"
-        if ($record.passedBy -cne 'pointer_only' -or $record.pointerWidthBytes -ne 8 -or $record.fieldLayout -cne 'NOT_DEFINED_IN_TRI_0_2A' -or $record.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B') { throw "Structure $($record.name) improperly claims a layout." }
-    }
-    $methodMap=@{}
-    if (@($manifest.methods).Count -ne $script:ComExpectedMethods.Count) { throw 'Method allowlist count mismatch.' }
-    foreach ($method in @($manifest.methods)) {
-        $id=[string]$method.contractId
-        Assert-ComKeys -Object $method -Allowed @('contractId','interface','name','slot','directMethodOrdinal','byteOffset','abi','parameters','return','ownershipEffects') -Path "methods.$id"
-        $expected=$script:ComExpectedMethods[$id]
-        if ($null -eq $expected) { throw "Unregistered method '$id'." }
-        if (-not $script:ComExpectedParameterContracts.Contains($id)) { throw "No frozen parameter signature exists for '$id'." }
-        $expectedParameterSpecs=@($script:ComExpectedParameterContracts[$id])
-        $actualParameterSpecs=@($method.parameters | ForEach-Object { "$($_['name'])|$($_['type'])|$($_['abiIndex'])|$($_['direction'])|$($_['shape'])" })
-        if ($actualParameterSpecs.Count -ne $expectedParameterSpecs.Count) { throw "$id parameter count does not match the frozen SDK signature." }
-        for ($signatureIndex=0; $signatureIndex -lt $expectedParameterSpecs.Count; $signatureIndex++) {
-            if ($actualParameterSpecs[$signatureIndex] -cne $expectedParameterSpecs[$signatureIndex]) { throw "$id parameter $signatureIndex differs from the frozen SDK signature." }
-        }
-        if ($methodMap.ContainsKey($id)) { throw "Duplicate method '$id'." }
-        $iface=$interfaceMap[[string]$method.interface]
-        $methodParts=$id.Split('.')
-        $expectedName=[string]$methodParts[1]
-        if ($null -eq $iface -or $method.interface -cne $methodParts[0] -or $method.name -cne $expectedName) { throw "Invalid interface/method key '$id'." }
-        if ($method.slot -ne $expected.slot -or $method.slot -lt $iface.firstOwnSlot -or $method.slot -ge $iface.totalSlotCount) { throw "Vtable slot mismatch for '$id'." }
-        if ($method.directMethodOrdinal -ne ($method.slot-$iface.firstOwnSlot) -or $method.byteOffset -ne (8*$method.slot)) { throw "Vtable slot ordinal/byte offset mismatch for '$id'." }
-        Assert-ComKeys -Object $method.abi -Allowed @('callingConvention','thisRegister','thisAbiIndex','shadowSpaceBytes','stackAlignmentBytes','argumentSlotBytes','explicitArgumentPlacement') -Path "methods.$id.abi"
-        if ($method.abi.callingConvention -cne 'MICROSOFT_X64_UNIFIED' -or $method.abi.thisRegister -cne 'RCX' -or $method.abi.thisAbiIndex -ne 0 -or $method.abi.shadowSpaceBytes -ne 32 -or $method.abi.stackAlignmentBytes -ne 16 -or $method.abi.argumentSlotBytes -ne 8) { throw "COM this/Win64 ABI metadata mismatch for '$id'." }
-        Assert-ComKeys -Object $method.return -Allowed @('type','widthBits','signed') -Path "methods.$id.return"
-        if ($method.return.type -cne $expected.returnType -or $method.return.widthBits -ne $expected.width -or $method.return.signed -ne $expected.signed) { throw "Return width/signedness mismatch for '$id'." }
-        if ($method.return.type -ceq 'HRESULT' -and ($method.return.widthBits -ne 32 -or $method.return.signed -ne $true)) { throw "HRESULT must be signed 32-bit for '$id'." }
-        if ($method.return.type -ceq 'ULONG' -and ($method.return.widthBits -ne 32 -or $method.return.signed -ne $false)) { throw "ULONG must be unsigned 32-bit for '$id'." }
-        $last=0; $groups=@{}
-        foreach ($parameter in @($method.parameters)) {
-            Assert-ComParameter -Parameter $parameter -MethodId $id
-            if ($parameter.abiIndex -ne ($last+1)) { throw "$id parameters must occupy contiguous Win64 ABI argument indices." }
-            $last=[int]$parameter.abiIndex
-            if ($parameter.Contains('abiGroup') -and $parameter.abiGroup) {
-                if (-not $groups.ContainsKey([string]$parameter.abiGroup)) { $groups[[string]$parameter.abiGroup]=@() }
-                $groups[[string]$parameter.abiGroup]+=,$parameter
-            }
-            $checks++
-        }
-        foreach ($groupName in $groups.Keys) {
-            $pair=@($groups[$groupName])
-            if ($pair.Count -ne 2 -or $pair[0].abiRole -cne 'data_pointer' -or $pair[1].abiRole -cne 'length_bytes' -or $pair[1].abiIndex -ne ($pair[0].abiIndex+1)) { throw "$id bounded argument group '$groupName' is not a pointer/length pair." }
-        }
-        $comOutParameters=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' })
-        foreach ($outParameter in $comOutParameters) {
-            if ($outParameter.Contains('requestedIidFrom') -and $outParameter.requestedIidFrom -ceq 'riid' -and $outParameter.targetInterface -cne 'T') {
-                $iidParameter=@($method.parameters | Where-Object { $_.Contains('name') -and $_['name'] -ceq 'riid' })
-                if ($iidParameter.Count -ne 1 -or $iidParameter[0]['interface'] -cne $outParameter.targetInterface -or $iidParameter[0]['type'] -cne "IID<$($outParameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
+                if ($iidParameter.Count -ne 1) { throw "$id ComOut IID binding must resolve exactly one riid argument." }
+                if ($outParameter.targetInterface -ceq 'T') {
+                    $actualAllowed=@($iidParameter[0].allowedInterfaces | Sort-Object)
+                    $expectedAllowed=@($script:ComExpectedInterfaces.Keys | Sort-Object)
+                    if ($id -cne 'IUnknown.QueryInterface' -or
+                        $outParameter.type -cne 'ComOut<T>' -or
+                        $iidParameter[0].type -cne 'RegisteredIID<T>' -or
+                        $iidParameter[0].targetTypeParameter -cne 'T' -or
+                        ($actualAllowed -join '|') -cne ($expectedAllowed -join '|')) {
+                        throw 'IUnknown.QueryInterface ComOut<T> and RegisteredIID<T> must share the exact closed interface universe.'
+                    }
+                } else {
+                    $iidType="RegisteredIID<$($outParameter.targetInterface)>"
+                    if (-not $script:ComExpectedInterfaces.Contains([string]$outParameter.targetInterface) -or
+                        $outParameter.type -cne "ComOut<$($outParameter.targetInterface)>" -or
+                        $iidParameter[0].type -cne $iidType -or
+                        $iidParameter[0].interface -cne $outParameter.targetInterface -or
+                        @($iidParameter[0].allowedInterfaces).Count -ne 1 -or
+                        $iidParameter[0].allowedInterfaces[0] -cne $outParameter.targetInterface) {
+                        throw "$id ComOut target and RegisteredIID argument do not identify the same registered interface."
+                    }
+                }
             }
         }
         $effects=@($method.ownershipEffects | ForEach-Object { [string]$_ })
