@@ -5,6 +5,7 @@ on:
     paths:
       - 'Stage0/**'
       - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tools/Verify-A4C5ProbeDllAndRuntime.py'
       - 'Tests/Test-A4C5ProbeDllAndRuntime.ps1'
       - 'Tests/A4C5.4/**'
@@ -182,12 +183,15 @@ jobs:
           $evidenceRoot=Join-Path $package 'Evidence'
           New-Item -ItemType Directory -Path $sourceRoot,$evidenceRoot -Force|Out-Null
           $sources=@(
-            'Stage0/SharnouCompiler.ps1','Stage0/NC3B3CPeExceptionIntegrate.ps1','Stage0/A4C5NativeMemoryProbe.ps1',
-            'Tools/SharnouPEVerify.ps1','Tools/Verify-A4C5ProbeDllAndRuntime.py','Tools/Verify-A4C5BorrowCallLowering.py',
+            'Stage0/SharnouCompiler.ps1','Stage0/NC3B3CPeExceptionIntegrate.ps1','Stage0/NC3B3BUnwindEncoder.ps1','Stage0/NC3B4B2HandlerData.ps1','Stage0/A4C5NativeMemoryProbe.ps1',
+            'Tools/SharnouPEVerify.ps1','Tools/NC3B3AOwnershipVerify.ps1','Tools/Verify-A4C5ProbeDllAndRuntime.py','Tools/Verify-A4C5BorrowCallLowering.py',
             'Tools/SharnouNativeMemoryBorrow.psm1','Tools/SharnouNativeMemory.psm1','Tools/SharnouNativeTypeIdentity.psm1',
             'Tools/SharnouNativeBufferObjectModel.psm1','Tools/SharnouNativeBufferLayout.psm1','Tools/SharnouWin64Abi.psm1',
             'Manifests/Win64NativeMemoryBorrowSignatures.v1.json','Manifests/Win64NativeMemory.v1.json',
             'Manifests/Win64NativeMemorySignatures.v1.json','Manifests/NativeScratchContract.v1.json','Manifests/NativeTempContract.v1.json',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json','Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Schemas/Native/NativeScratchContract.v1.schema.json','Schemas/Native/Win64NativeImports.v1.schema.json',
+            'Schemas/Native/Win64NativeMemoryBorrowSignatures.v1.schema.json','Schemas/Native/Win64NativeMemorySignatures.v1.schema.json',
             'Tests/Test-A4C5ProbeDllAndRuntime.ps1','Tests/A4C5.4/ProbeLibraryAnchor.sharnou',
             'Tests/Test-A4C5BorrowCallLowering.ps1','Tests/Test-A4C5AstBorrowBinding.ps1','Tests/Test-A4C5BorrowContract.ps1',
             'Tests/A4C5.2/positive_read_u8_span.sharnou','Tests/A4C5.2/positive_write_u8_span.sharnou',
