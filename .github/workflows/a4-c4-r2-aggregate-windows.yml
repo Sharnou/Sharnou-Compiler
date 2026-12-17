@@ -7,6 +7,7 @@ on:
       - 'Tools/Verify-A4C4RawPeUnwind.py'
       - 'Tools/Verify-A4C4RawPrologueUnwind.py'
       - 'Tests/Test-A4C4RawPeAllocLarge.py'
+      - 'Tests/Test-A4C4RawPeCoverage.py'
       - 'Tests/Test-A4C4AllocLargeDecoder.py'
       - 'Tests/Test-A4C4RawPrologueCoverage.py'
       - 'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1'
@@ -71,8 +72,9 @@ jobs:
             throw 'Historical R2 commit relation changed; reconcile the graph before claiming this integration.'
           }
 
+          # Preserve the exact historical accepted decoder identities while
+          # separately pinning the deliberate all-function R2.1 integration revision.
           $expectedBlobs = [ordered]@{
-            'Tools/Verify-A4C4RawPeUnwind.py' = 'dbd38804465e1a359b603e1aa8ab7fb752a1fa05'
             'Tests/Test-A4C4RawPeAllocLarge.py' = '257197cd613259c4c8e356277ee3535f2057ba4c'
             'Tests/Test-A4C4AllocLargeDecoder.py' = '5af510f59baa22b7fb97c9f553348de602dca1bc'
           }
@@ -89,9 +91,15 @@ jobs:
           $r22Ref = "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py"
           $r21RawPeBlob = (git rev-parse $r21Ref).Trim()
           $r22RawPeBlob = (git rev-parse $r22Ref).Trim()
-          $candidateRawPeBlob = $candidateBlobs['Tools/Verify-A4C4RawPeUnwind.py']
-          if ($r21RawPeBlob -cne $candidateRawPeBlob) {
-            throw 'Candidate raw PE decoder is not the exact R2.1 accepted corrected source blob.'
+          if ($r21RawPeBlob -cne 'dbd38804465e1a359b603e1aa8ab7fb752a1fa05') {
+            throw 'Historical R2.1 accepted raw PE decoder blob identity changed.'
+          }
+          if ($r22RawPeBlob -cne '08c478f2b98a5fe18188a724c28c4344cb7c92ee') {
+            throw 'Historical R2.2 accepted raw PE decoder blob identity changed.'
+          }
+          $candidateRawPeBlob = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPeUnwind.py').Trim().ToLowerInvariant()
+          if ($candidateRawPeBlob -cne 'b952ec782154d2433f585343103c6315eab16dff') {
+            throw "Integrated R2.1 all-function decoder blob mismatch: $candidateRawPeBlob"
           }
           $r2RawPeOld = (& git show $r21Ref) -join [Environment]::NewLine
           $r2RawPeNew = (& git show $r22Ref) -join [Environment]::NewLine
@@ -122,7 +130,8 @@ jobs:
             historical_r2_commit_graph = 'DIVERGED'
             historical_r2_merge_base = $mergeBase
             historical_r2_commits_are_parents = $false
-            r2_1_raw_pe_blob_sha1 = $r21RawPeBlob
+            r2_1_accepted_raw_pe_blob_sha1 = $r21RawPeBlob
+            r2_1_integrated_raw_pe_blob_sha1 = $candidateRawPeBlob
             r2_2_raw_pe_blob_sha1 = $r22RawPeBlob
             r2_raw_pe_code_equal_after_comment_stripping = $true
             r2_2_prologue_accepted_blob_sha1 = $r22PrologueBaseBlob
