@@ -7,6 +7,7 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $compiler = Join-Path $root 'Stage0\SharnouCompiler.ps1'
 $peVerifier = Join-Path $root 'Tools\SharnouPEVerify.ps1'
 $probeModule = Join-Path $root 'Stage0\A4C5NativeMemoryProbe.ps1'
+. $probeModule
 $manifest = Join-Path $root 'Manifests\Win64NativeMemoryBorrowSignatures.v1.json'
 $fixtureRoot = Join-Path $root 'Tests\A4C5.2'
 $anchor = Join-Path $PSScriptRoot 'A4C5.4\ProbeLibraryAnchor.sharnou'
@@ -181,7 +182,11 @@ function New-C54Mutant {
     param([string]$Kind,[string]$OriginalDll,[string]$DestinationDll)
     $layout=Get-C54ExportTable -Path $OriginalDll
     $writeRva=[UInt32]$layout.Exports['SharnouProbeWriteU8Span']
-    $writeOffset=& $layout.Map $writeRva 1
+    $probeDefinitions=@(Get-A4C5NativeMemoryProbeExports)
+    $writeDefinition=@($probeDefinitions | Where-Object { $_.symbol -ceq 'SharnouProbeWriteU8Span' })
+    if($writeDefinition.Count -ne 1){throw 'C5.4 independent source definition for WriteU8Span is not unique.'}
+    $writeLength=[int]$writeDefinition[0].expected_size_bytes
+    $writeOffset=& $layout.Map $writeRva $writeLength
     if($Kind -eq 'leading'){
         $needle=[byte[]]@(0x49,0x89,0xCA,0x49,0x01,0xD2)
         $replacement=[byte[]]@(0x48,0x8D,0x49,0xFF,0x90,0x90) # lea rcx,[rcx-1]; nop; nop
@@ -190,7 +195,8 @@ function New-C54Mutant {
         $replacement=[byte[]]@(0x4C,0x3B,0xC2,0x0F,0x87) # JAE -> JA; equality writes one byte beyond capacity
     } else { throw "Unknown C5.4 adversarial mutant '$Kind'." }
     $found=-1
-    $limit=[Math]::Min($layout.Bytes.Length,$writeOffset+2048)
+    $limit=$writeOffset+$writeLength
+    if($limit -gt $layout.Bytes.Length){throw 'C5.4 exported WriteU8Span range exceeds the DLL file.'}
     for($i=$writeOffset;$i -le ($limit-$needle.Length);$i++){
         $same=$true
         for($j=0;$j -lt $needle.Length;$j++){if($layout.Bytes[$i+$j] -ne $needle[$j]){$same=$false;break}}
