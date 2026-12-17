@@ -10,6 +10,7 @@ param(
     [switch] $EnableNativeSehPersonality,
     [switch] $EnableA4BCallBoundaryProbe,
     [switch] $EnableNativeBufferGuardTestIntrinsics,
+    [switch] $C5BorrowAstOnly,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
     [string] $NativeScratchContractPath = '',
@@ -32,8 +33,14 @@ if (-not (Test-Path -LiteralPath $script:NativeBufferObjectModelModulePath -Path
 # private dependency. Re-import the same pinned identity module afterwards so
 # Stage0's direct registry lookup remains visible in the compiler script scope.
 Import-Module -Name $script:NativeBufferObjectModelModulePath -Force -ErrorAction Stop
+$script:NativeMemoryBorrowModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeMemoryBorrow.psm1'))
+if (-not (Test-Path -LiteralPath $script:NativeMemoryBorrowModulePath -PathType Leaf)) { throw 'Required C5 native-memory borrow contract module is missing.' }
+Import-Module -Name $script:NativeMemoryBorrowModulePath -Force -ErrorAction Stop
 Import-Module -Name $script:NativeTypeIdentityModulePath -Force -ErrorAction Stop
 $script:NativeTypeRegistry = $null
+$script:NativeMemoryBorrowRegistry = $null
+$script:NativeMemoryBorrowAliases = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+$script:NativeMemoryBorrowCalls = [System.Collections.Generic.List[object]]::new()
 $script:NextLexicalScopeId = 1
 $script:ScopeStack = [System.Collections.Generic.List[int]]::new()
 $script:ScopeParents = [System.Collections.Generic.Dictionary[int,int]]::new()
@@ -375,12 +382,22 @@ function Parse-Primary {
             $null = Expect-Text -Text ')' -Description "')' after function arguments"
             $target = $null
             $isBuiltin = $false
-            if ($script:Functions.ContainsKey($name)) { $target = $script:Functions[$name] }
+            $isNativeMemoryBorrow = $false
+            if ($script:NativeMemoryBorrowAliases.ContainsKey($name)) {
+                $target = $script:NativeMemoryBorrowAliases[$name]
+                $isBuiltin = $true
+                $isNativeMemoryBorrow = $true
+            } elseif ($script:Functions.ContainsKey($name)) { $target = $script:Functions[$name] }
             elseif ($script:Builtins.ContainsKey($name)) { $target = $script:Builtins[$name]; $isBuiltin = $true }
-            else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
-            if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
+            elseif ($name.StartsWith('native_memory_borrow_',[System.StringComparison]::Ordinal) -or $name.StartsWith('native_memory_probe_',[System.StringComparison]::Ordinal)) {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Unregistered compiler-owned native-memory borrow alias '{0}'." -f $name)
+            } else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
+            if ($isNativeMemoryBorrow) {
+                $expectedParameters = @($target.SourceParameters | ForEach-Object { [string]$_.type })
+                if ($script:OutputKind -ne 'Executable') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'C5 borrow calls are admitted only in executable caller source; DLL export integration is excluded.' }
+            } elseif ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
             else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
-            $isGuardTestIntrinsic = $isBuiltin -and [string]$target.Builtin -in @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing')
+            $isGuardTestIntrinsic = (-not $isNativeMemoryBorrow) -and $isBuiltin -and ([string]$target.Builtin -in @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing'))
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 if ($isGuardTestIntrinsic) {
@@ -391,11 +408,22 @@ function Parse-Primary {
                 } elseif ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type)
                 }
+                if ($isNativeMemoryBorrow -and $callArguments[$argIndex].Kind -cne 'Variable') {
+                    Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("C5 borrow argument {0} of '{1}' must be one direct variable; computed expressions and separate pointer/length values are prohibited." -f ($argIndex + 1), $name)
+                }
             }
             $builtinName = ''
             $returnType = 'Integer'
             $callSignature = $null
-            if ($isBuiltin) {
+            if ($isNativeMemoryBorrow) {
+                # Preserve the accepted C4 NativeImport scratch/temp accounting without activating an IAT import.
+                $builtinName = 'NativeImport'
+                $callParameters = [System.Collections.Generic.List[object]]::new()
+                foreach ($sourceParameter in @($target.SourceParameters)) {
+                    $callParameters.Add([pscustomobject]@{ Type=[string]$sourceParameter.type; CanonicalType=[string]$sourceParameter.type; Nullable=$false; Ordinal=[int]$callParameters.Count })
+                }
+                $callSignature = [pscustomobject]@{ Module=[string]$target.Module; Symbol=[string]$target.Symbol; Alias=[string]$target.Alias; Parameters=$callParameters.ToArray(); ReturnType='DWORD'; ExecutionStatus='C5_BORROW_CONTRACT' }
+            } elseif ($isBuiltin) {
                 $builtinName = [string]$target.Builtin
                 $returnType = [string]$target.ReturnType
                 if ($builtinName -eq 'NativeImport') { $callSignature = $target.Signature }
@@ -443,6 +471,16 @@ function Parse-Primary {
             }
             if ($returnType -eq 'Void') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression." }
             $callNode = New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column
+            if ($isNativeMemoryBorrow) {
+                $callNode | Add-Member -NotePropertyName AstNodeKind -NotePropertyValue 'NativeMemoryBorrowCall'
+                $callNode | Add-Member -NotePropertyName NativeMemoryBorrowModule -NotePropertyValue ([string]$target.Module)
+                $callNode | Add-Member -NotePropertyName NativeMemoryBorrowSymbol -NotePropertyValue ([string]$target.Symbol)
+                $callNode | Add-Member -NotePropertyName NativeMemoryBorrowAlias -NotePropertyValue ([string]$target.Alias)
+                $callNode | Add-Member -NotePropertyName NativeMemoryBorrowSignature -NotePropertyValue $target
+                $callNode | Add-Member -NotePropertyName FunctionId -NotePropertyValue ([string]$script:ActiveContext.FunctionId)
+                $callNode | Add-Member -NotePropertyName ActiveLexicalScopeIds -NotePropertyValue (@($script:ScopeStack.ToArray()))
+                $script:NativeMemoryBorrowCalls.Add($callNode)
+            }
             if ($isBuiltin -and $builtinName -ceq 'NativeBufferCreate') {
                 $callNode | Add-Member -NotePropertyName BufferElementType -NotePropertyValue $nativeBufferElementType
                 $callNode | Add-Member -NotePropertyName BufferAccess -NotePropertyValue $nativeBufferAccess
@@ -2693,7 +2731,200 @@ function Set-FrameSize {
     $Context.FrameSize = [int]$subAllocation
     $Context.TotalStackDeltaBytes = [int](8 * (1 + $extraPushCount) + $subAllocation)
     if (($Context.TotalStackDeltaBytes % 16) -ne 8) { throw 'Windows x64 stack-alignment invariant failed after nonvolatile pushes and local allocation.' }
+
     if ($Context.NativeBufferLocalObjects.Count -gt 0 -and ([string]::IsNullOrEmpty($Context.NativeBufferGuardLeadingFailureLabel) -or [string]::IsNullOrEmpty($Context.NativeBufferGuardTrailingFailureLabel))) { throw 'NativeBuffer frame has no distinct leading/trailing guard-failure routes.' }
+}
+function Bind-SharnouNativeMemoryBorrowCalls {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][object[]]$Contexts)
+
+    $contextById = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    foreach ($context in $Contexts) {
+        $id = [string]$context.FunctionId
+        if ($contextById.ContainsKey($id)) { throw "Duplicate compiler function context '$id'." }
+        $contextById.Add($id,$context)
+    }
+
+    $records = [System.Collections.Generic.List[object]]::new()
+    foreach ($call in $script:NativeMemoryBorrowCalls) {
+        $functionId = [string]$call.FunctionId
+        if (-not $contextById.ContainsKey($functionId)) {
+            Throw-SourceError -Line $call.Line -Column $call.Column -Message 'C5 borrow call has no owning compiler frame.'
+        }
+        $context = $contextById[$functionId]
+        $signature = $call.NativeMemoryBorrowSignature
+        $parameters = @($signature.SourceParameters)
+        $activeScopes = @($call.ActiveLexicalScopeIds | ForEach-Object { [string]$_ })
+        if ($activeScopes.Count -eq 0 -or @($call.Arguments).Count -ne $parameters.Count) {
+            Throw-SourceError -Line $call.Line -Column $call.Column -Message 'C5 borrow call has incomplete lexical-scope or logical-argument metadata.'
+        }
+
+        $validatedArguments = [System.Collections.Generic.List[object]]::new()
+        $auditArguments = [System.Collections.Generic.List[object]]::new()
+        for ($i=0; $i -lt $parameters.Count; $i++) {
+            $parameter = $parameters[$i]
+            $argument = $call.Arguments[$i]
+            if ($argument.Kind -cne 'Variable' -or [int]$argument.SymbolId -le 0) {
+                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C5 borrow arguments must be direct, compiler-owned variable references.'
+            }
+            if ([string]$argument.OwnerFunctionId -cne $functionId -or [string]$argument.OwnerScopeId -cnotin $activeScopes) {
+                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C5 borrow argument crosses a function or lexical-scope ownership boundary.'
+            }
+            if ([string]$argument.Type -cne [string]$parameter.type) {
+                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "C5 logical argument '$($parameter.name)' has the wrong canonical source type."
+            }
+
+            $kind = [string]$parameter.kind
+            if ($kind -ceq 'native_buffer') {
+                $matches = @($context.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$argument.SymbolId })
+                if ($matches.Count -ne 1) {
+                    Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "NativeBuffer '$($argument.Name)' does not resolve to exactly one C4 compiler-owned local object."
+                }
+                $object = $matches[0]
+                if ([string]$object.owner_function_id -cne $functionId -or
+                    [int]$object.owner_scope_id -ne [int]$argument.OwnerScopeId -or
+                    [string]$object.owner_scope_id -cnotin $activeScopes -or
+                    [string]$object.canonical_type -cne [string]$parameter.type -or
+                    [string]$object.element_type -cne [string]$parameter.elementType -or
+                    [int]$object.element_width_bytes -ne [int]$parameter.elementWidthBytes -or
+                    [string]$object.access -cne [string]$parameter.access -or
+                    [string]$object.memory_descriptor_variant_name -cne [string]$parameter.descriptor -or
+                    [string]$object.borrow -cne 'synchronous_call' -or
+                    [string]$object.lifetime -cne 'lexical_scope' -or
+                    [bool]$object.nullable) {
+                    Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "NativeBuffer '$($argument.Name)' violates the registered type, descriptor, access, owner, capacity or lifetime contract."
+                }
+                $normalized = [pscustomobject][ordered]@{
+                    nodeKind='NativeBufferVariable'
+                    type=[string]$object.canonical_type
+                    descriptor=[string]$object.memory_descriptor_variant_name
+                    elementType=[string]$object.element_type
+                    elementWidthBytes=[int]$object.element_width_bytes
+                    access=[string]$object.access
+                    nullable=$false
+                    borrow=[string]$object.borrow
+                    lifetime=[string]$object.lifetime
+                    minimumAlignment=[int]$parameter.minimumAlignment
+                    capacityBytes=[int]$object.capacity_bytes
+                    elementCount=[int]$object.element_count
+                    symbolId=[string]$object.source_symbol_id
+                    ownerFunctionId=[string]$object.owner_function_id
+                    declaredScopeId=[string]$object.owner_scope_id
+                }
+                $dataPointer = [pscustomobject][ordered]@{
+                    provenance='compiler_local'
+                    storageKind='NativeBufferPayload'
+                    frameId=[string]$object.frame_id
+                    ownerFunctionId=[string]$object.owner_function_id
+                    ownerScopeId=[int]$object.owner_scope_id
+                    sourceSymbolId=[int]$object.source_symbol_id
+                    payloadOffset=[int]$object.payload_offset
+                    descriptorOffset=[int]$object.descriptor_offset
+                    descriptorPointerOffset=[int]$object.descriptor_pointer_offset
+                    descriptorCapacityOffset=[int]$object.descriptor_capacity_offset
+                    frameBaseRegister='RBP'
+                    frameDisplacement=[int]([int]$object.payload_offset - 0xF0)
+                    capacityBytes=[int]$object.capacity_bytes
+                    capacitySource='same_native_buffer_local_object'
+                }
+            }
+            elseif ($kind -ceq 'native_pointer') {
+                $origin = [string]$argument.Provenance
+                if ($origin -notin @('compiler_local','compiler_static_data','borrowed_parameter')) {
+                    Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C5 NativePointer argument has no compiler-verified provenance.'
+                }
+                if ($origin -cne 'compiler_static_data' -and
+                    ([string]$argument.PointeeOwnerFunctionId -cne $functionId -or
+                     [string]$argument.FrameId -cne $functionId -or
+                     [string]$argument.PointeeOwnerScopeId -cnotin $activeScopes)) {
+                    Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C5 NativePointer pointee escapes its owning function or lexical lifetime.'
+                }
+                if ($origin -ceq 'compiler_local') {
+                    $pointeeOffset = 0x80 + (16 * [int]$argument.PointeeSlot)
+                    if ([int]$argument.PointeeSlot -lt 0 -or ($pointeeOffset % [int]$parameter.minimumAlignment) -ne 0) {
+                        Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C5 NativePointer pointee does not meet the registered alignment requirement.'
+                    }
+                }
+                $normalized = [pscustomobject][ordered]@{
+                    nodeKind='NativePointerVariable'
+                    type=[string]$parameter.type
+                    descriptor=[string]$parameter.descriptor
+                    elementType=[string]$parameter.elementType
+                    elementWidthBytes=[int]$parameter.elementWidthBytes
+                    access=[string]$parameter.access
+                    nullable=$false
+                    borrow=[string]$parameter.borrow
+                    lifetime=[string]$parameter.lifetime
+                    minimumAlignment=[int]$parameter.minimumAlignment
+                    capacityBytes=$null
+                    elementCount=$null
+                    symbolId=[string]$argument.SymbolId
+                    ownerFunctionId=$functionId
+                    declaredScopeId=[string]$argument.OwnerScopeId
+                }
+                $dataPointer = [pscustomobject][ordered]@{
+                    provenance=$origin
+                    storageKind=if ($origin -ceq 'compiler_static_data') { 'StaticReadOnlyData' } else { 'NativePointerPointee' }
+                    pointerVariableSymbolId=[int]$argument.SymbolId
+                    pointerVariableSlot=[int]$argument.Slot
+                    pointerVariableOwnerScopeId=[int]$argument.OwnerScopeId
+                    pointeeSymbolId=[int]$argument.PointeeSymbolId
+                    pointeeOwnerScopeId=[int]$argument.PointeeOwnerScopeId
+                    pointeeOwnerFunctionId=[string]$argument.PointeeOwnerFunctionId
+                    pointeeFrameId=[string]$argument.FrameId
+                    pointeeSlot=[int]$argument.PointeeSlot
+                    minimumAlignment=[int]$parameter.minimumAlignment
+                }
+            }
+            else {
+                Throw-SourceError -Line $call.Line -Column $call.Column -Message "C5 registry contains unsupported source parameter kind '$kind'."
+            }
+
+            $validatedArguments.Add($normalized)
+            $auditArguments.Add([pscustomobject][ordered]@{
+                sourceParameter=[string]$parameter.name
+                sourceSymbol=[string]$argument.Name
+                sourceSymbolId=[int]$argument.SymbolId
+                kind=$kind
+                type=[string]$normalized.type
+                descriptor=[string]$normalized.descriptor
+                access=[string]$normalized.access
+                elementType=[string]$normalized.elementType
+                elementWidthBytes=[int]$normalized.elementWidthBytes
+                minimumAlignment=[int]$normalized.minimumAlignment
+                nullable=$false
+                borrow=[string]$normalized.borrow
+                lifetime=[string]$normalized.lifetime
+                capacityBytes=$normalized.capacityBytes
+                elementCount=$normalized.elementCount
+                ownerFunctionId=[string]$normalized.ownerFunctionId
+                declaredScopeId=[string]$normalized.declaredScopeId
+                dataPointer=$dataPointer
+            })
+        }
+
+        $null = Assert-SharnouNativeMemoryBorrowAstArguments -Registry $script:NativeMemoryBorrowRegistry -Module ([string]$call.NativeMemoryBorrowModule) -Symbol ([string]$call.NativeMemoryBorrowSymbol) -AstArguments ($validatedArguments.ToArray()) -CallSiteContext ([pscustomobject]@{
+            ownerFunctionId=$functionId
+            activeLexicalScopeIds=@($activeScopes)
+        })
+        $call | Add-Member -NotePropertyName NativeMemoryBorrowArguments -NotePropertyValue ($auditArguments.ToArray())
+        $records.Add([pscustomobject][ordered]@{
+            astNodeKind='NativeMemoryBorrowCall'
+            module=[string]$call.NativeMemoryBorrowModule
+            symbol=[string]$call.NativeMemoryBorrowSymbol
+            alias=[string]$call.NativeMemoryBorrowAlias
+            functionId=$functionId
+            sourceFile=[string]$call.File
+            line=[int]$call.Line
+            column=[int]$call.Column
+            activeLexicalScopeIds=@($activeScopes)
+            logicalArgumentCount=$validatedArguments.Count
+            arguments=@($auditArguments.ToArray())
+            returnContract=$signature.ReturnContract
+            executionStatus='C5_AST_BOUND_NO_EMISSION'
+        })
+    }
+    return $records.ToArray()
 }
 function Emit-StackProbe {
     param([int] $FrameSize)
@@ -2866,7 +3097,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2876,8 +3107,18 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeTypeRegistry = Read-SharnouNativeTypeIdentityRegistry -RepositoryRoot ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 $script:NativeTypeUsageRecords = [System.Collections.Generic.List[object]]::new()
+$script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
+$script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
+foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Values) {
+    $borrowAlias = [string]$borrowSignature.Alias
+    if ([string]::IsNullOrWhiteSpace($borrowAlias) -or $script:NativeMemoryBorrowAliases.ContainsKey($borrowAlias)) { throw "C5 native-memory borrow registry contains an empty or duplicate alias '$borrowAlias'." }
+    $script:NativeMemoryBorrowAliases.Add($borrowAlias,$borrowSignature)
+}
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
+foreach ($borrowAlias in $script:NativeMemoryBorrowAliases.Keys) {
+    if (@($script:NativeImports.Values | Where-Object { [string]$_.Alias -ceq [string]$borrowAlias }).Count -gt 0) { throw "C5 borrow alias '$borrowAlias' collides with the NativeImport registry." }
+}
 $script:NativeA4BProbeApiNames = @()
 if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'Executable') {
     for ($probeArity = 0; $probeArity -le 16; $probeArity++) {
@@ -3004,6 +3245,45 @@ foreach ($functionObject in $script:Functions.Values) {
     $script:FunctionContexts.Add($functionObject.Context)
 }
 
+$script:C5NativeMemoryBorrowAuditCalls = @()
+if ($script:NativeMemoryBorrowCalls.Count -gt 0) {
+    $script:C5NativeMemoryBorrowAuditCalls = @(Bind-SharnouNativeMemoryBorrowCalls -Contexts ($script:FunctionContexts.ToArray()))
+    if (-not $C5BorrowAstOnly) {
+        $firstCall = $script:NativeMemoryBorrowCalls[0]
+        Throw-SourceError -Line $firstCall.Line -Column $firstCall.Column -Message 'C5.2 semantic binding passed, but native borrow PE emission remains disabled until C5.3; use -C5BorrowAstOnly for the pre-emission AST audit.'
+    }
+} elseif ($C5BorrowAstOnly) {
+    throw '-C5BorrowAstOnly requires at least one registered C5 native-memory borrow call.'
+}
+if ($C5BorrowAstOnly) {
+    $auditPath = $outputFullPath + '.c5-borrow-ast.json'
+    $sourceCommitForAudit = [string]$env:SHARNOU_EXACT_HEAD_SHA
+    if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommitForAudit = [string]$env:EXPECTED_SOURCE_SHA }
+    if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { throw 'C5 AST-only evidence requires the exact 40-character source commit environment value.' }
+    $audit = [pscustomobject][ordered]@{
+        schema='sharnou.compiler.native-memory-borrow-ast.v1'
+        contractVersion=1
+        sourceCommit=$sourceCommitForAudit.ToLowerInvariant()
+        sourcePath=[IO.Path]::GetFullPath($sourceFullPath)
+        sourceSha256=(Get-FileHash -LiteralPath $sourceFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        borrowManifestSha256=(Get-FileHash -LiteralPath $script:NativeMemoryBorrowManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        c5BaseCommit='a96d11d62ede18d326d9e504ac139ebca8e3c17c'
+        semanticGate='PRE_EMISSION'
+        astNodeKind='NativeMemoryBorrowCall'
+        signatureCount=7
+        callCount=$script:C5NativeMemoryBorrowAuditCalls.Count
+        executableImportActivation=$false
+        probeDllPeEmission=$false
+        machineCodeLowering=$false
+        generatedPeImage=$false
+        calls=@($script:C5NativeMemoryBorrowAuditCalls)
+    }
+    [IO.File]::WriteAllText($auditPath,($audit | ConvertTo-Json -Depth 48),[Text.UTF8Encoding]::new($false))
+    if (Test-Path -LiteralPath $outputFullPath -PathType Leaf) { throw 'C5.2 AST-only mode unexpectedly produced a PE image.' }
+    Write-Host "C5.2 AST semantic binding completed without PE emission: $auditPath"
+    Write-Host ("C5.2 calls={0}; probe DLL PE emission=0; machine-code lowering=0" -f $script:C5NativeMemoryBorrowAuditCalls.Count)
+    return
+}
 $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)

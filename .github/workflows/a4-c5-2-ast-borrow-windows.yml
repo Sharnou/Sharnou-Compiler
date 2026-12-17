@@ -1,0 +1,259 @@
+name: A4-C.5.2 compiler-owned native-memory borrow AST binding
+on:
+  push:
+    branches: ['a4/a4-c5-synchronous-borrow-20261217']
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouNativeMemoryBorrow.psm1'
+      - 'Tools/SharnouNativeMemory.psm1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Tools/SharnouNativeBufferLayout.psm1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Manifests/NativeScratchContract.v1.json'
+      - 'Manifests/NativeTempContract.v1.json'
+      - 'Tests/Test-A4C5AstBorrowBinding.ps1'
+      - 'Tests/Test-A4C5BorrowContract.ps1'
+      - 'Tests/A4C5.2/**'
+      - '.github/workflows/a4-c5-2-ast-borrow-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a4-c5-2-ast-borrow-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+      C5_ACCEPTED_BASE_SHA: a96d11d62ede18d326d9e504ac139ebca8e3c17c
+    steps:
+      - name: Checkout exact candidate and complete ancestry
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact head, C5.1 ancestry and Windows host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = (git rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant() -or $actual -cne $env:SHARNOU_EXACT_HEAD_SHA.ToLowerInvariant()) { throw "C5.2 exact-head mismatch: $actual" }
+          if ($env:RUNNER_OS -cne 'Windows') { throw 'C5.2 requires native Windows.' }
+          git cat-file -e "$($env:C5_ACCEPTED_BASE_SHA)^{commit}"
+          if ($LASTEXITCODE -ne 0) { throw 'Accepted C5.1 commit is absent.' }
+          git merge-base --is-ancestor $env:C5_ACCEPTED_BASE_SHA $actual
+          if ($LASTEXITCODE -ne 0) { throw 'C5.2 candidate does not descend from accepted C5.1.' }
+          "C5.2 exact head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "C5.1 accepted ancestor: $env:C5_ACCEPTED_BASE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Runner: $env:ImageOS; PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run C5.2 positive AST fixtures and negative pre-emission corpus
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C5.2-AstBorrowBinding'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log = Join-Path $build 'c5-2-test.stdout-stderr.log'
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5AstBorrowBinding.ps1' *> $log
+          if ($LASTEXITCODE -ne 0) { throw "C5.2 tests failed. Log: $log" }
+          $path = Join-Path $build 'c5-2-ast-borrow-evidence.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Missing C5.2 evidence.' }
+          $r = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.c5_1_accepted_base -cne $env:C5_ACCEPTED_BASE_SHA -or
+              $r.result -cne 'PASS_AST_PRE_EMISSION' -or [int]$r.signature_count -ne 7 -or
+              [int]$r.positive_count -ne 7 -or [int]$r.distinct_positive_symbols -ne 7 -or
+              [int]$r.negative_category_count -ne 8 -or [int]$r.rejected_fixture_count -ne 9 -or
+              [bool]$r.executable_import_activation -or [bool]$r.probe_dll_pe_emission -or
+              [bool]$r.machine_code_lowering -or [int]$r.generated_pe_image_count -ne 0) {
+            throw 'C5.2 evidence failed exact-head, corpus or no-emission assertions.'
+          }
+          "C5.2 PASS_AST_PRE_EMISSION: 7 signatures; 8 negative categories; 0 PE images." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Re-run accepted C5.1 contract suite on this exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C5.2-AstBorrowBinding/c5-1-regression.log'
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowContract.ps1' *> $log
+          if ($LASTEXITCODE -ne 0) { throw "C5.1 contract regression failed. Log: $log" }
+          $path = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C5.1-BorrowContract/c5-1-contract-evidence.json'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'C5.1 regression evidence missing.' }
+          $r = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.result -cne 'PASS_CONTRACT_ONLY' -or
+              [int]$r.signature_count -ne 7 -or [bool]$r.executable_import_activation -or [bool]$r.native_runtime_executed) {
+            throw 'C5.1 regression boundary changed.'
+          }
+          'C5.1 contract regression PASS' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run all 19 inherited C1-C4 regression suites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $build = Join-Path $root 'Build/A4C5.2-AstBorrowBinding/Inherited'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
+          $tests = @(
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $rows = [Collections.Generic.List[object]]::new()
+          foreach ($relative in $tests) {
+            $scriptPath = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "Missing inherited test: $relative" }
+            $name = [IO.Path]::GetFileNameWithoutExtension($relative)
+            $log = Join-Path $build ($name + '.log')
+            & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $scriptPath *> $log
+            $code = $LASTEXITCODE
+            $rows.Add([pscustomobject]@{ test=$relative; exit_code=$code; log=($name+'.log') })
+            if ($code -ne 0) { throw "Inherited regression failed: $relative exit=$code" }
+          }
+          if ($rows.Count -ne 19) { throw 'Inherited C1-C4 suite count is not 19.' }
+          $m = [ordered]@{ schema='sharnou.a4c5-2.inherited-regression-matrix.v1'; candidate_sha=$env:EXPECTED_SOURCE_SHA; suite_count=19; failed_count=0; result='PASS_19_OF_19'; suites=@($rows.ToArray()) }
+          [IO.File]::WriteAllText((Join-Path $build 'inherited-regression-matrix.json'),(ConvertTo-Json -InputObject $m -Depth 20),[Text.UTF8Encoding]::new($false))
+          'Inherited C1-C4 regression matrix: 19/19 PASS' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Package complete source closure and replay evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $package = Join-Path $root 'artifacts/a4-c5-2-ast-borrow'
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          $sourcePaths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/SharnouNativeMemoryBorrow.psm1',
+            'Tools/SharnouNativeMemory.psm1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouWin64Abi.psm1',
+            'Manifests/Win64NativeMemoryBorrowSignatures.v1.json',
+            'Manifests/Win64NativeMemory.v1.json',
+            'Manifests/Win64NativeMemorySignatures.v1.json',
+            'Manifests/NativeScratchContract.v1.json',
+            'Manifests/NativeTempContract.v1.json',
+            'Schemas/Native/Win64NativeMemoryBorrowSignatures.v1.schema.json',
+            'Tests/Test-A4C5AstBorrowBinding.ps1',
+            'Tests/Test-A4C5BorrowContract.ps1',
+            '.github/workflows/a4-c5-1-borrow-contract-windows.yml',
+            '.github/workflows/a4-c5-2-ast-borrow-windows.yml',
+            'Tests/A4C5.2/positive_read_u8_span.sharnou',
+            'Tests/A4C5.2/positive_write_u8_span.sharnou',
+            'Tests/A4C5.2/positive_transform_i32_span.sharnou',
+            'Tests/A4C5.2/positive_copy_u8_pair.sharnou',
+            'Tests/A4C5.2/positive_merge_three_buffers.sharnou',
+            'Tests/A4C5.2/positive_read_u8_single.sharnou',
+            'Tests/A4C5.2/positive_read_write_i32_single.sharnou',
+            'Tests/A4C5.2/negative_decoupled_pointer_length.sharnou',
+            'Tests/A4C5.2/negative_raw_integer.sharnou',
+            'Tests/A4C5.2/negative_raw_pointer.sharnou',
+            'Tests/A4C5.2/negative_by_value_buffer_parameter.sharnou',
+            'Tests/A4C5.2/negative_wrong_access.sharnou',
+            'Tests/A4C5.2/negative_wrong_element_type.sharnou',
+            'Tests/A4C5.2/negative_expired_scope.sharnou',
+            'Tests/A4C5.2/negative_cross_function_escape.sharnou',
+            'Tests/A4C5.2/negative_unregistered_alias.sharnou',
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $sourceRoot = Join-Path $package 'Source/Repository'
+          $sourceRows = [Collections.Generic.List[object]]::new()
+          foreach ($relative in $sourcePaths) {
+            $source = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing source closure member: $relative" }
+            git ls-files --error-unmatch -- $relative 2>$null
+            if ($LASTEXITCODE -ne 0) { throw "Source closure member is not tracked: $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $blob = (git rev-parse "HEAD:$relative").Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Unable to read git blob identity: $relative" }
+            $sourceRows.Add([pscustomobject]@{ path=$relative.Replace('\','/'); size_bytes=(Get-Item -LiteralPath $source).Length; sha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant(); git_blob_sha1=$blob })
+          }
+          foreach ($entry in @(
+            [pscustomobject]@{From='Build/A4C5.2-AstBorrowBinding';To='Evidence/C5.2'},
+            [pscustomobject]@{From='Build/A4C5.1-BorrowContract';To='Evidence/C5.1'}
+          )) {
+            $from = Join-Path $root $entry.From
+            if (Test-Path -LiteralPath $from -PathType Container) { Copy-Item -LiteralPath $from -Destination (Join-Path $package $entry.To) -Recurse -Force }
+          }
+          $manifest = [ordered]@{ schema='sharnou.a4c5-2.source-closure.v1'; candidate_sha=$env:EXPECTED_SOURCE_SHA; tracked_source_count=$sourceRows.Count; hidden_workflow_source_count=@($sourceRows | Where-Object { $_.path.StartsWith('.github/') }).Count; files=@($sourceRows.ToArray()) }
+          [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject $manifest -Depth 30),[Text.UTF8Encoding]::new($false))
+          $info = [ordered]@{ schema='sharnou.a4c5-2.package.v1'; candidate_sha=$env:EXPECTED_SOURCE_SHA; accepted_base_sha=$env:C5_ACCEPTED_BASE_SHA; workflow_run_id=$env:GITHUB_RUN_ID; semantic_ast_only=$true; executable_import_activation=$false; probe_dll_pe_emission=$false; machine_code_lowering=$false; generated_pe_image_count=0; positive_source_fixture_count=7; negative_category_count=8; rejected_source_fixture_count=9; c5_1_regression_replayed=$true; inherited_suite_count=19; checksum_manifest='SHA256SUMS.txt'; checksum_scope='Every packaged file except SHA256SUMS.txt itself.' }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 20),[Text.UTF8Encoding]::new($false))
+          $sumPath = Join-Path $package 'SHA256SUMS.txt'
+          $files = @(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.FullName -cne $sumPath } | Sort-Object { $_.FullName.Substring($package.Length + 1).Replace('\','/') })
+          $rows = [Collections.Generic.List[string]]::new()
+          foreach ($file in $files) { $relative=$file.FullName.Substring($package.Length+1).Replace('\','/'); $digest=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); $rows.Add("$digest  $relative") }
+          [IO.File]::WriteAllLines($sumPath,$rows.ToArray(),[Text.ASCIIEncoding]::new())
+          $verified=0
+          foreach($line in Get-Content -LiteralPath $sumPath -Encoding ASCII){
+            if($line -notmatch '^([0-9a-f]{64})  (.+)$'){throw "Malformed checksum row: $line"}
+            $expected=$Matches[1];$relative=$Matches[2].Replace('/','\');$path=Join-Path $package $relative
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing packaged member: $relative"}
+            if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected){throw "Checksum mismatch: $relative"}
+            $verified++
+          }
+          if($verified -ne $files.Count){throw 'Package checksum closure count mismatch.'}
+          "C5.2 package members verified: $verified; tracked source inputs: $($sourceRows.Count)" >> $env:GITHUB_STEP_SUMMARY
+          $archive=Join-Path $root ('artifacts/A4-C5.2-Ast-Borrow-'+$env:EXPECTED_SOURCE_SHA+'.zip')
+          [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+
+      - name: Upload C5.2 artifact including hidden workflow source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C5.2-Ast-Borrow-${{ github.sha }}
+          path: |
+            artifacts/a4-c5-2-ast-borrow/
+            artifacts/A4-C5.2-Ast-Borrow-${{ github.sha }}.zip
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
