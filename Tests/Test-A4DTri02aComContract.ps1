@@ -56,8 +56,8 @@ function Invoke-ComReject {
 }
 try {
  $script:Baseline=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 80
- $positive=Test-SharnouWin64ComContract -ManifestPath $manifestPath -SchemaPath $schemaPath -ExpectedHeadSha $ExpectedHeadSha
- if ($positive.result -cne 'PASS_TRI_0_2A_COM_CONTRACT' -or $positive.interface_count -ne 16 -or $positive.method_count -ne 26) { throw 'Canonical contract positive validation returned an unexpected result.' }
+ $canonicalValidation=Test-SharnouWin64ComContract -ManifestPath $manifestPath -SchemaPath $schemaPath -ExpectedHeadSha $ExpectedHeadSha
+ if ($canonicalValidation.result -cne 'PASS_TRI_0_2A_COM_CONTRACT' -or $canonicalValidation.interface_count -ne 16 -or $canonicalValidation.method_count -ne 26) { throw 'Canonical contract positive validation returned an unexpected result.' }
  $script:Positive++
  $script:Cases.Add([pscustomobject]@{case='canonical_manifest_and_schema';expected='PASS';actual='PASS';passed=$true})
 
@@ -129,10 +129,10 @@ try {
   negative_rejections=$script:Negative
   total_cases=$script:Positive+$script:Negative
   failures=0
-  interface_count=$positive.interface_count
-  method_count=$positive.method_count
-  semantic_checks=$positive.checks
-  manifest_sha256=$positive.manifest_sha256
+  interface_count=$canonicalValidation.interface_count
+  method_count=$canonicalValidation.method_count
+  semantic_checks=$canonicalValidation.checks
+  manifest_sha256=$canonicalValidation.manifest_sha256
   schema_sha256=(Get-FileHash -LiteralPath $schemaPath -Algorithm SHA256).Hash.ToLowerInvariant()
   validator_module_sha256=(Get-FileHash -LiteralPath $modulePath -Algorithm SHA256).Hash.ToLowerInvariant()
   native_runtime_executed=$false
