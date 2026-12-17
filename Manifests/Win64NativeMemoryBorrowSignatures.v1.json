@@ -1,0 +1,379 @@
+{
+  "schema": "sharnou.native.win64-memory-borrow-signatures.v1",
+  "contractVersion": 1,
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSize": 8
+  },
+  "callingConvention": "MICROSOFT_X64_UNIFIED",
+  "allowedModules": [
+    "SharnouNativeMemoryProbe.dll"
+  ],
+  "executionStatus": "C5_BORROW_CONTRACT",
+  "signatures": [
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeReadU8Span",
+      "alias": "native_memory_borrow_read_u8_span",
+      "sourceParameters": [
+        {
+          "name": "buffer",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8ReadOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "read_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "buffer.data_pointer"
+            },
+            {
+              "ordinal": 1,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "buffer.capacity_bytes"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "bytes_read",
+        "unit": "bytes",
+        "maximum": "buffer.capacity_bytes",
+        "elementWidthBytes": 1,
+        "divisibleBy": 1
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeWriteU8Span",
+      "alias": "native_memory_borrow_write_u8_span",
+      "sourceParameters": [
+        {
+          "name": "buffer",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8WriteOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "write_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "buffer.data_pointer"
+            },
+            {
+              "ordinal": 1,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "buffer.capacity_bytes"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "bytes_written",
+        "unit": "bytes",
+        "maximum": "buffer.capacity_bytes",
+        "elementWidthBytes": 1,
+        "divisibleBy": 1
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeTransformI32Span",
+      "alias": "native_memory_borrow_transform_i32_span",
+      "sourceParameters": [
+        {
+          "name": "buffer",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<I32>",
+          "descriptor": "NativeBufferI32ReadWrite4",
+          "elementType": "I32",
+          "elementWidthBytes": 4,
+          "access": "read_write",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 4,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<I32>",
+              "value": "buffer.data_pointer"
+            },
+            {
+              "ordinal": 1,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "buffer.capacity_bytes"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "bytes_processed",
+        "unit": "bytes",
+        "maximum": "buffer.capacity_bytes",
+        "elementWidthBytes": 4,
+        "divisibleBy": 4
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeCopyU8Pair",
+      "alias": "native_memory_borrow_copy_u8_pair",
+      "sourceParameters": [
+        {
+          "name": "source",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8ReadOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "read_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "source.data_pointer"
+            },
+            {
+              "ordinal": 1,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "source.capacity_bytes"
+            }
+          ]
+        },
+        {
+          "name": "destination",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8WriteOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "write_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 2,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "destination.data_pointer"
+            },
+            {
+              "ordinal": 3,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "destination.capacity_bytes"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "bytes_copied",
+        "unit": "bytes",
+        "maximum": "min(source.capacity_bytes,destination.capacity_bytes)",
+        "elementWidthBytes": 1,
+        "divisibleBy": 1
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeMergeThreeBuffers",
+      "alias": "native_memory_borrow_merge_three_buffers",
+      "sourceParameters": [
+        {
+          "name": "sourceA",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8ReadOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "read_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "sourceA.data_pointer"
+            },
+            {
+              "ordinal": 1,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "sourceA.capacity_bytes"
+            }
+          ]
+        },
+        {
+          "name": "sourceB",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8ReadOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "read_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 2,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "sourceB.data_pointer"
+            },
+            {
+              "ordinal": 3,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "sourceB.capacity_bytes"
+            }
+          ]
+        },
+        {
+          "name": "destination",
+          "kind": "native_buffer",
+          "type": "NativeBuffer<U8>",
+          "descriptor": "NativeBufferU8WriteOnly16",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "write_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 4,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "destination.data_pointer"
+            },
+            {
+              "ordinal": 5,
+              "role": "length_bytes",
+              "type": "U64",
+              "value": "destination.capacity_bytes"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "bytes_written",
+        "unit": "bytes",
+        "maximum": "min(sourceA.capacity_bytes,sourceB.capacity_bytes,destination.capacity_bytes)",
+        "elementWidthBytes": 1,
+        "divisibleBy": 1
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeReadU8Single",
+      "alias": "native_memory_borrow_read_u8_single",
+      "sourceParameters": [
+        {
+          "name": "value",
+          "kind": "native_pointer",
+          "type": "NativePointer<U8>",
+          "descriptor": "NativePointerU8ReadOnly",
+          "elementType": "U8",
+          "elementWidthBytes": 1,
+          "access": "read_only",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 1,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<U8>",
+              "value": "value.address"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "element_value",
+        "unit": "value",
+        "maximum": "not_applicable",
+        "elementWidthBytes": null,
+        "divisibleBy": null
+      }
+    },
+    {
+      "module": "SharnouNativeMemoryProbe.dll",
+      "symbol": "SharnouProbeReadWriteI32Single",
+      "alias": "native_memory_borrow_read_write_i32_single",
+      "sourceParameters": [
+        {
+          "name": "value",
+          "kind": "native_pointer",
+          "type": "NativePointer<I32>",
+          "descriptor": "NativePointerI32ReadWrite",
+          "elementType": "I32",
+          "elementWidthBytes": 4,
+          "access": "read_write",
+          "nullable": false,
+          "borrow": "synchronous_call",
+          "lifetime": "lexical_scope",
+          "minimumAlignment": 4,
+          "abiExpansion": [
+            {
+              "ordinal": 0,
+              "role": "data_pointer",
+              "type": "NativePointer<I32>",
+              "value": "value.address"
+            }
+          ]
+        }
+      ],
+      "returnContract": {
+        "type": "DWORD",
+        "meaning": "status_code",
+        "unit": "status",
+        "maximum": "not_applicable",
+        "elementWidthBytes": null,
+        "divisibleBy": null
+      }
+    }
+  ]
+}

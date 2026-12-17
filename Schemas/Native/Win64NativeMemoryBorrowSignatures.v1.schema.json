@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/native/win64-memory-borrow-signatures.v1.schema.json",
+  "title": "Sharnou Win64 synchronous native-memory borrow-call contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contractVersion",
+    "target",
+    "callingConvention",
+    "allowedModules",
+    "executionStatus",
+    "signatures"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.native.win64-memory-borrow-signatures.v1"
+    },
+    "contractVersion": {
+      "const": 1
+    },
+    "target": {
+      "$ref": "#/$defs/target"
+    },
+    "callingConvention": {
+      "const": "MICROSOFT_X64_UNIFIED"
+    },
+    "allowedModules": {
+      "type": "array",
+      "const": [
+        "SharnouNativeMemoryProbe.dll"
+      ]
+    },
+    "executionStatus": {
+      "const": "C5_BORROW_CONTRACT"
+    },
+    "signatures": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/signature"
+      }
+    }
+  },
+  "$defs": {
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "format",
+        "pointerSize"
+      ],
+      "properties": {
+        "architecture": {
+          "const": "AMD64"
+        },
+        "format": {
+          "const": "PE32+"
+        },
+        "pointerSize": {
+          "const": 8
+        }
+      }
+    },
+    "abiSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "role",
+        "type",
+        "value"
+      ],
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "role": {
+          "enum": [
+            "data_pointer",
+            "length_bytes"
+          ]
+        },
+        "type": {
+          "enum": [
+            "NativePointer<U8>",
+            "NativePointer<I32>",
+            "U64"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*\\.(data_pointer|capacity_bytes|address)$"
+        }
+      }
+    },
+    "sourceParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "type",
+        "descriptor",
+        "elementType",
+        "elementWidthBytes",
+        "access",
+        "nullable",
+        "borrow",
+        "lifetime",
+        "minimumAlignment",
+        "abiExpansion"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+        },
+        "kind": {
+          "enum": [
+            "native_buffer",
+            "native_pointer"
+          ]
+        },
+        "type": {
+          "enum": [
+            "NativeBuffer<U8>",
+            "NativeBuffer<I32>",
+            "NativePointer<U8>",
+            "NativePointer<I32>"
+          ]
+        },
+        "descriptor": {
+          "enum": [
+            "NativeBufferU8ReadOnly16",
+            "NativeBufferU8WriteOnly16",
+            "NativeBufferI32ReadWrite4",
+            "NativePointerU8ReadOnly",
+            "NativePointerI32ReadWrite"
+          ]
+        },
+        "elementType": {
+          "enum": [
+            "U8",
+            "I32"
+          ]
+        },
+        "elementWidthBytes": {
+          "enum": [
+            1,
+            4
+          ]
+        },
+        "access": {
+          "enum": [
+            "read_only",
+            "write_only",
+            "read_write"
+          ]
+        },
+        "nullable": {
+          "const": false
+        },
+        "borrow": {
+          "const": "synchronous_call"
+        },
+        "lifetime": {
+          "const": "lexical_scope"
+        },
+        "minimumAlignment": {
+          "enum": [
+            1,
+            4
+          ]
+        },
+        "abiExpansion": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/abiSlot"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "native_buffer"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "NativeBuffer<U8>",
+                  "NativeBuffer<I32>"
+                ]
+              },
+              "abiExpansion": {
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "native_pointer"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "NativePointer<U8>",
+                  "NativePointer<I32>"
+                ]
+              },
+              "abiExpansion": {
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "returnContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "meaning",
+        "unit",
+        "maximum",
+        "elementWidthBytes",
+        "divisibleBy"
+      ],
+      "properties": {
+        "type": {
+          "const": "DWORD"
+        },
+        "meaning": {
+          "enum": [
+            "bytes_read",
+            "bytes_written",
+            "bytes_processed",
+            "bytes_copied",
+            "element_value",
+            "status_code"
+          ]
+        },
+        "unit": {
+          "enum": [
+            "bytes",
+            "value",
+            "status"
+          ]
+        },
+        "maximum": {
+          "enum": [
+            "buffer.capacity_bytes",
+            "min(source.capacity_bytes,destination.capacity_bytes)",
+            "min(sourceA.capacity_bytes,sourceB.capacity_bytes,destination.capacity_bytes)",
+            "not_applicable"
+          ]
+        },
+        "elementWidthBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            1,
+            4,
+            null
+          ]
+        },
+        "divisibleBy": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            1,
+            4,
+            null
+          ]
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "symbol",
+        "alias",
+        "sourceParameters",
+        "returnContract"
+      ],
+      "properties": {
+        "module": {
+          "const": "SharnouNativeMemoryProbe.dll"
+        },
+        "symbol": {
+          "enum": [
+            "SharnouProbeReadU8Span",
+            "SharnouProbeWriteU8Span",
+            "SharnouProbeTransformI32Span",
+            "SharnouProbeCopyU8Pair",
+            "SharnouProbeMergeThreeBuffers",
+            "SharnouProbeReadU8Single",
+            "SharnouProbeReadWriteI32Single"
+          ]
+        },
+        "alias": {
+          "type": "string",
+          "pattern": "^native_memory_borrow_[a-z0-9_]+$"
+        },
+        "sourceParameters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/sourceParameter"
+          }
+        },
+        "returnContract": {
+          "$ref": "#/$defs/returnContract"
+        }
+      }
+    }
+  }
+}
