@@ -362,11 +362,20 @@ try {
         & $compiler -Source $fixture -Output $exe *> $compileLog
         $compileExit=$LASTEXITCODE
         Assert-C54 ($compileExit -eq 0 -and (Test-Path -LiteralPath $exe -PathType Leaf)) "$($case.Symbol) caller compiles from Sharnou source at the exact C5.4 head"
+        $guardSidecarPath=$exe+'.native-buffer-guards.json'
+        if(-not(Test-Path -LiteralPath $guardSidecarPath -PathType Leaf)){throw "NativeBuffer guard sidecar is missing for $stem."}
+        $guardSidecar=Get-Content -LiteralPath $guardSidecarPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $nativeBufferCount=0
+        foreach($guardFunction in @($guardSidecar.functions)){$nativeBufferCount+=@($guardFunction.local_objects).Count}
+        $guardStatus=if($nativeBufferCount -gt 0){'PASS'}else{'NOT_APPLICABLE_SCALAR_POINTER'}
         $peLog=Join-Path $build ($stem+'.caller-peverify.log')
         & $peVerifier -Path $exe -ImageKind Executable -AllowC5BorrowImports *> $peLog
         Assert-C54 ($LASTEXITCODE -eq 0) "$($case.Symbol) caller import table contains the exact closed C5 dependency"
         $process=Invoke-C54Process -Executable $exe -WorkingDirectory $callerDirectory -LogName $stem
-        Assert-C54 ($process.exit_code -eq 0) "$($case.Symbol) caller executes synchronously with the actual probe DLL and both C4.4 guards remain intact"
+        Assert-C54 ($process.exit_code -eq 0) "$($case.Symbol) caller executes synchronously with the actual Sharnou-generated probe DLL"
+        if($nativeBufferCount -gt 0){
+            Assert-C54 ($guardSidecar.profile.guard_bytes -eq 16 -and $guardSidecar.profile.leading_failure_exit_code -eq 196 -and $guardSidecar.profile.trailing_failure_exit_code -eq 197) "$($case.Symbol) caller retains the C4.4 leading/trailing 16-byte guard contract"
+        }
         $callerRuns.Add([pscustomobject][ordered]@{
             fixture=$case.Fixture
             symbol=$case.Symbol
@@ -377,8 +386,9 @@ try {
             process_exit_code=$process.exit_code
             stdout_sha256=$process.stdout_sha256
             stderr_sha256=$process.stderr_sha256
-            leading_guard_integrity='PASS'
-            trailing_guard_integrity='PASS'
+            native_buffer_count=$nativeBufferCount
+            leading_guard_integrity=$guardStatus
+            trailing_guard_integrity=$guardStatus
         })
         if($case.Symbol -ceq 'SharnouProbeWriteU8Span'){$writeCaller=$exe}
     }
