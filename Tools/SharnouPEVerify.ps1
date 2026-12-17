@@ -490,18 +490,21 @@ if ($AllowA4BProbeImports) {
     $stringCursor = $moduleNameRva + [UInt64]$moduleName.Length + 1
     $lastName = $null
     $functionTargets = [System.Collections.Generic.HashSet[UInt32]]::new()
+    $namesOffset = Convert-RvaToOffset -Rva $namesRva -Size (4 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
+    $ordinalsOffset = Convert-RvaToOffset -Rva $ordinalsRva -Size (2 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
+    $functionsOffset = Convert-RvaToOffset -Rva $functionsRva -Size (4 * $numberOfFunctions) -Sections $sections.ToArray() -FileSize $bytes.Length
     for ($index = 0; $index -lt [int]$numberOfNames; $index++) {
-        $nameRva = [UInt64](Read-U32 -Bytes $bytes -Offset ((Convert-RvaToOffset -Rva $namesRva -Size (4 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length) + (4 * $index)))
+        $nameRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($namesOffset + (4 * $index)))
         if ($nameRva -ne $stringCursor) { Fail-PE 'Export strings are overlapping, reordered, or contain unaccounted gaps.' }
         $exportName = Read-AsciiZWithinRange -Rva $nameRva -RegionRva $exportRva -RegionSize $exportSize -Sections $sections.ToArray() -Bytes $bytes -Description 'Export name'
-        if ($exportName -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127} -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
+        if ($exportName -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Fail-PE 'Export name is not a permitted ASCII identifier.' }
+        $parsedExportNames.Add($exportName)
+        if ($null -ne $lastName -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
             Fail-PE 'Export name pointer table is not strictly ordinal-sorted or contains a duplicate.'
         }
-        $ordinalOffset = Convert-RvaToOffset -Rva $ordinalsRva -Size (2 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
-        $ordinalIndex = [UInt64](Read-U16 -Bytes $bytes -Offset ($ordinalOffset + (2 * $index)))
+        $ordinalIndex = [UInt64](Read-U16 -Bytes $bytes -Offset ($ordinalsOffset + (2 * $index)))
         if ($ordinalIndex -ne [UInt64]$index) { Fail-PE 'Export name-to-ordinal mapping is invalid, duplicated, or nondeterministic.' }
-        $functionOffset = Convert-RvaToOffset -Rva $functionsRva -Size (4 * $numberOfFunctions) -Sections $sections.ToArray() -FileSize $bytes.Length
-        $functionRva = [UInt32](Read-U32 -Bytes $bytes -Offset ($functionOffset + (4 * $ordinalIndex)))
+        $functionRva = [UInt32](Read-U32 -Bytes $bytes -Offset ($functionsOffset + (4 * $ordinalIndex)))
         if ($functionRva -eq 0 -or $functionRva -lt $text.Rva -or $functionRva -ge ($text.Rva + $text.VirtualSize)) {
             Fail-PE 'Export function RVA is null or does not resolve inside executable .text.'
         }
@@ -516,49 +519,6 @@ if ($AllowA4BProbeImports) {
             Fail-PE 'C5.4 DLL exports do not equal the exact seven registered symbols in ordinal-sorted order.'
         }
     }
-    $entryOffset = Convert-RvaToOffset -Rva $entryRva -Size 6 -Sections $sections.ToArray() -FileSize $bytes.Length
-    $expectedDllMain = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
-    for ($j = 0; $j -lt $expectedDllMain.Length; $j++) {
-        if ($bytes[$entryOffset + $j] -ne $expectedDllMain[$j]) { Fail-PE 'DLL entrypoint must be the loader-lock-safe TRUE stub.' }
-    }
-}
-$relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
-$pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
-$blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
-if ($blockSize -ne 12 -or $relocSize -ne 12) { Fail-PE 'Expected one 12-byte base-relocation block.' }
-$entry = Read-U16 -Bytes $bytes -Offset ($relocOffset + 8)
-$padding = Read-U16 -Bytes $bytes -Offset ($relocOffset + 10)
-$relocType = $entry -shr 12
-$relocTarget = $pageRva + [UInt64]($entry -band 0x0FFF)
-if ($relocType -ne 10 -or $relocTarget -ne $rdata.Rva -or $padding -ne 0) { Fail-PE 'Base relocation does not contain one DIR64 relocation for the .rdata anchor.' }
-$anchorOffset = Convert-RvaToOffset -Rva $rdata.Rva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
-$anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
-if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
-
-if ($ImageKind -eq 'DynamicLibrary') {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
-} else {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
-}
-) { Fail-PE 'Export name is not a permitted ASCII identifier.' }
-        $parsedExportNames.Add($exportName)
-        if ($null -ne $lastName -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
-            Fail-PE 'Export name pointer table is not strictly ordinal-sorted or contains a duplicate.'
-        }
-        $ordinalOffset = Convert-RvaToOffset -Rva $ordinalsRva -Size (2 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
-        $ordinalIndex = [UInt64](Read-U16 -Bytes $bytes -Offset ($ordinalOffset + (2 * $index)))
-        if ($ordinalIndex -ne [UInt64]$index) { Fail-PE 'Export name-to-ordinal mapping is invalid, duplicated, or nondeterministic.' }
-        $functionOffset = Convert-RvaToOffset -Rva $functionsRva -Size (4 * $numberOfFunctions) -Sections $sections.ToArray() -FileSize $bytes.Length
-        $functionRva = [UInt32](Read-U32 -Bytes $bytes -Offset ($functionOffset + (4 * $ordinalIndex)))
-        if ($functionRva -eq 0 -or $functionRva -lt $text.Rva -or $functionRva -ge ($text.Rva + $text.VirtualSize)) {
-            Fail-PE 'Export function RVA is null or does not resolve inside executable .text.'
-        }
-        if (-not $functionTargets.Add($functionRva)) { Fail-PE 'Multiple named exports alias the same function RVA in the canonical profile.' }
-        $null = Convert-RvaToOffset -Rva $functionRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
-        $stringCursor += [UInt64]$exportName.Length + 1
-        $lastName = $exportName
-    }
-    if ($stringCursor -ne ($exportRva + $exportSize)) { Fail-PE 'Export directory contains trailing or unreferenced bytes.' }
     $entryOffset = Convert-RvaToOffset -Rva $entryRva -Size 6 -Sections $sections.ToArray() -FileSize $bytes.Length
     $expectedDllMain = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
     for ($j = 0; $j -lt $expectedDllMain.Length; $j++) {
