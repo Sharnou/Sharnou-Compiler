@@ -42,7 +42,10 @@ function Assert-C5Rejected {
 }
 function Copy-C5Object {
     param([object]$Value)
-    return ($Value | ConvertTo-Json -Depth 40 | ConvertFrom-Json)
+    $json = ConvertTo-Json -InputObject $Value -Depth 40
+    $copy = ConvertFrom-Json -InputObject $json
+    if ($Value -is [array]) { return ,$copy }
+    return $copy
 }
 function Save-C5Mutation {
     param([object]$Value,[string]$Name)
@@ -78,7 +81,7 @@ function New-C5AstArguments {
         $nodes.Add($node)
         $index++
     }
-    return $nodes.ToArray()
+    return ,$nodes.ToArray()
 }
 
 $memoryHash = (Get-FileHash -LiteralPath $memoryPath -Algorithm SHA256).Hash.ToLowerInvariant()

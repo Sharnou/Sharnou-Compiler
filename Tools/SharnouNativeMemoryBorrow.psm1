@@ -484,7 +484,7 @@ function Assert-SharnouNativeMemoryBorrowAstArguments {
             throw "C5 AST argument '$($expected.name)' must be a '$expectedNodeKind'; by-value aggregates and raw pointer/length pairs are rejected."
         }
         foreach ($field in @('type','descriptor','elementType','elementWidthBytes','access','nullable','borrow','lifetime','minimumAlignment')) {
-            Assert-SharnouBorrowScalarEqual -Actual $node.$field -Expected $expected[$field] -Context ("C5 AST argument '{0}.{1}" -f $expected.name,$field)
+            Assert-SharnouBorrowScalarEqual -Actual $node.$field -Expected $expected.$field -Context ("C5 AST argument '{0}.{1}" -f $expected.name,$field)
         }
         if ([string]$node.ownerFunctionId -cne [string]$CallSiteContext.ownerFunctionId) {
             throw "C5 AST argument '$($expected.name)' is not owned by the current function."
