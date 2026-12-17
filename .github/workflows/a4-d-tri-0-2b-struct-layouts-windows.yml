@@ -59,7 +59,7 @@ jobs:
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02bStructLayouts.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
           if($LASTEXITCODE -ne 0){throw 'TRI-0.2B test runner failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json
-          if($r.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.layout_count -ne 16 -or $r.rtv_union_arms -ne 8 -or $r.negative_cases -lt 20 -or $r.stage0_touched -ne $false){throw 'B1-B3 report failed assertions.'}
+          if($r.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.layout_count -ne 16 -or $r.rtv_union_arm_count -ne 8 -or $r.negative_cases -lt 20 -or $r.stage0_touched -ne $false){throw 'B1-B3 report failed assertions.'}
           $py=& python 'Tools/Verify-Win64D3D11StructLayouts.py' --manifest 'Manifests/Win64D3D11StructLayouts.v1.json' --schema 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
           if($LASTEXITCODE -ne 0){throw 'Independent Python verifier failed.'}
           [IO.File]::WriteAllText((Join-Path $out 'independent-python-report.json'),($py -join [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
