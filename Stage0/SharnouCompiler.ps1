@@ -3114,6 +3114,9 @@ foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Value
     if ([string]::IsNullOrWhiteSpace($borrowAlias) -or $script:NativeMemoryBorrowAliases.ContainsKey($borrowAlias)) { throw "C5 native-memory borrow registry contains an empty or duplicate alias '$borrowAlias'." }
     $script:NativeMemoryBorrowAliases.Add($borrowAlias,$borrowSignature)
 }
+# The C5 validator imports its shared ABI dependency inside its own manifest-loader
+# scope. Restore Stage0's direct Win64 ABI command exports for the main parser/emitter.
+Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
 $script:NativeAbiManifest = Load-SharnouNativeAbiManifest
 $script:NativeImports = $script:NativeAbiManifest.Imports
 foreach ($borrowAlias in $script:NativeMemoryBorrowAliases.Keys) {
