@@ -820,8 +820,19 @@ jobs:
           $report = Join-Path $env:GITHUB_WORKSPACE ($reportRoot + '/independent-aggregate-verification.json')
           python -m py_compile 'Tools/Verify-A4C6IndependentAggregate.py' 'Tools/Run-A4C5AlternativeRuntime.py'
           if ($LASTEXITCODE -ne 0) { throw 'C6 independent verifier/runtime syntax compilation failed.' }
+          # The packaged Source/Repository tree is immutable evidence. Prevent dynamic imports
+          # from creating unmanifested __pycache__ members after source-closure verification.
+          $env:PYTHONDONTWRITEBYTECODE = '1'
           python 'Tools/Verify-A4C6IndependentAggregate.py' --package-root $package --repo-root $env:GITHUB_WORKSPACE --expected-head $env:EXPECTED_SOURCE_SHA --report $report
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'C6 independent aggregate verification failed.' }
+          $sourcePackage = Join-Path $package 'Source/Repository'
+          $unexpectedPythonBytecode = @(Get-ChildItem -LiteralPath $sourcePackage -Recurse -Force -File | Where-Object {
+            $_.Extension -ieq '.pyc' -or $_.FullName -match '[\\/]__pycache__[\\/]'
+          })
+          if ($unexpectedPythonBytecode.Count -ne 0) {
+            $paths = ($unexpectedPythonBytecode | ForEach-Object { $_.FullName.Substring($sourcePackage.Length + 1).Replace('\\','/') }) -join ', '
+            throw "C6 immutable source package contains unmanifested Python bytecode: $paths"
+          }
           $r = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $r.disposition -cne 'PASS_A4C6_INDEPENDENT_AGGREGATE' -or
               $r.rejection_category_count -ne 11 -or $r.unqualified_capabilities_implied.Count -ne 0 -or
