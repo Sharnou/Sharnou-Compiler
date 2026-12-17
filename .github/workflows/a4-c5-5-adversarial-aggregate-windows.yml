@@ -224,17 +224,39 @@ jobs:
           foreach($relative in $tracked){
             $relative=[string]$relative
             if($relative -notmatch '^(Stage0/|Tools/|Manifests/|Schemas/Native/|Tests/|\.github/workflows/a4-c5-[1-5].*\.yml$)'){continue}
-            $src=Join-Path $root $relative
-            if(-not(Test-Path -LiteralPath $src -PathType Leaf)){throw "Tracked source closure member is missing: $relative"}
             $dst=Join-Path $sourceRoot $relative
             New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
-            Copy-Item -LiteralPath $src -Destination $dst -Force
+
+            # Materialize the committed Git object directly. This deliberately bypasses
+            # the checkout working tree so core.autocrlf / platform filters cannot
+            # change the bytes recorded in the source-closure manifest.
+            $psi=[System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName=(Get-Command git.exe -ErrorAction Stop).Source
+            $psi.ArgumentList.Add('cat-file')
+            $psi.ArgumentList.Add('blob')
+            $psi.ArgumentList.Add("HEAD:$relative")
+            $psi.RedirectStandardOutput=$true
+            $psi.UseShellExecute=$false
+            $proc=[System.Diagnostics.Process]::Start($psi)
+            if($null -eq $proc){throw "Could not start git cat-file for HEAD:$relative"}
+            $ms=[System.IO.MemoryStream]::new()
+            try {
+              $proc.StandardOutput.BaseStream.CopyTo($ms)
+              $proc.WaitForExit()
+              if($proc.ExitCode -ne 0){throw "Failed to read Git blob for HEAD:$relative (exit $($proc.ExitCode))."}
+              $blobBytes=$ms.ToArray()
+            } finally {
+              $ms.Dispose()
+              $proc.Dispose()
+            }
+            [System.IO.File]::WriteAllBytes($dst,$blobBytes)
+
             $blob=(git rev-parse "HEAD:$relative").Trim()
             if($LASTEXITCODE -ne 0){throw "Cannot resolve Git blob identity for $relative"}
             $sourceRows.Add([pscustomobject]@{
               path=$relative.Replace('\','/')
-              size_bytes=(Get-Item -LiteralPath $src).Length
-              sha256=(Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
+              size_bytes=$blobBytes.Length
+              sha256=(Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLowerInvariant()
               git_blob_sha1=$blob
             })
           }
@@ -322,6 +344,18 @@ jobs:
           New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force|Out-Null
           [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
           "C5.5 aggregate archive SHA-256: $((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload C5.5 failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C5.5-Failure-Diagnostics
+          path: |
+            Build/**
+            artifacts/**
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
 
       - name: Upload C5.5 complete aggregate source, raw mutants, binaries and evidence
         if: always()
