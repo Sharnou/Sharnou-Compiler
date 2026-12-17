@@ -251,7 +251,6 @@ def parse_pe(data: bytes) -> dict:
     require(machine == 0x8664, "DLL machine is not AMD64")
     require(opt + optional_size <= len(data) and u16(data, opt) == 0x20B, "optional header is not PE32+")
     require(optional_size >= 240, "PE32+ optional header is incomplete")
-    require(characteristics == 0x2022, f"COFF characteristics expected 0x2022, got 0x{characteristics:04X}")
     directory_count = u32(data, opt + 108)
     require(directory_count >= 16, "PE data-directory count is less than 16")
     section_table = opt + optional_size
@@ -306,6 +305,8 @@ def verify_probe_dll(path: Path) -> dict:
     data = path.read_bytes()
     layout = parse_pe(data)
     layout["_file_size"] = len(data)
+    require(layout["characteristics"] == 0x2022,
+            f"probe DLL COFF characteristics expected 0x2022, got 0x{layout['characteristics']:04X}")
     require(layout["section_order"] == [".text",".rdata",".idata",".reloc",".edata",".pdata",".xdata"],
             f"unexpected DLL section order: {layout['section_order']}")
     sections = layout["sections"]
