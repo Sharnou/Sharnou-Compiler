@@ -176,33 +176,88 @@ function Assert-ComParameter {
     if ($Parameter.shape -ceq 'bounded_buffer_length' -and ($Parameter.abiRole -cne 'length_bytes' -or $Parameter.widthBits -ne 64 -or $Parameter.signed -ne $false -or [string]::IsNullOrWhiteSpace([string]$Parameter.abiGroup) -or $Parameter.minimum -lt 1 -or $Parameter.maximum -gt 4096)) { throw "$MethodId.$($Parameter.name): bounded shader bytecode length must be unsigned U64 within the A4-C 4096-byte ceiling." }
     if ($Parameter.shape -ceq 'typed_com_ref' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false)) { throw "$MethodId.$($Parameter.name): ComRef<T> must remain a single pointer." }
     if ($Parameter.shape -ceq 'registered_iid_value') {
-        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false) { throw "$MethodId.$($Parameter.name): IID must be a pointer-only reference." }
+        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false) {
+            throw "$MethodId.$($Parameter.name): registered IID must be a pointer-only reference."
+        }
         if ($Parameter.type -ceq 'RegisteredIID<T>') {
-            $actualAllowed=@($Parameter.allowedInterfaces | Sort-Object)
-            $expectedAllowed=@($script:ComExpectedInterfaces.Keys | Sort-Object)
-            if ($MethodId -cne 'IUnknown.QueryInterface' -or $Parameter.targetTypeParameter -cne 'T' -or ($actualAllowed -join '|') -cne ($expectedAllowed -join '|')) { throw 'QueryInterface RegisteredIID<T> is not constrained to the exact registered IID universe.' }
-        } elseif ($Parameter.type -match '^RegisteredIID<([A-Za-z_][A-Za-z0-9_]*)>
-    if ($Parameter.shape -ceq 'null_only_interface_slot' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.type -notmatch '^NullOnly<[^>]+>$')) { throw "$MethodId.$($Parameter.name): null-only COM parameter must remain a typed interface pointer." }
-    if ($Parameter.shape -ceq 'null_only_array' -and ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 0)) { throw "$MethodId.$($Parameter.name): null-only interface array contract is invalid." }
-    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
-        if ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded COM interface array extent is invalid." }
-        if ($Parameter.type -cne "ComRefArray<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): COM array type/interface identity mismatch." }
+            $actualAllowed = @($Parameter.allowedInterfaces | Sort-Object)
+            $expectedAllowed = @($script:ComExpectedInterfaces.Keys | Sort-Object)
+            if ($MethodId -cne 'IUnknown.QueryInterface' -or
+                $Parameter.targetTypeParameter -cne 'T' -or
+                ($actualAllowed -join '|') -cne ($expectedAllowed -join '|')) {
+                throw 'QueryInterface RegisteredIID<T> is not constrained to the exact registered IID universe.'
+            }
+        }
+        elseif ($Parameter.type -match '^RegisteredIID<([A-Za-z_][A-Za-z0-9_]*)>$') {
+            $targetInterface = $Matches[1]
+            $actualAllowed = @($Parameter.allowedInterfaces)
+            if (-not $script:ComExpectedInterfaces.Contains($targetInterface) -or
+                -not $Parameter.Contains('interface') -or
+                $Parameter.interface -cne $targetInterface -or
+                $actualAllowed.Count -ne 1 -or
+                $actualAllowed[0] -cne $targetInterface) {
+                throw "$MethodId.$($Parameter.name): IID generic target does not match exactly one registered interface."
+            }
+        }
+        else {
+            throw "$MethodId.$($Parameter.name): IID parameter lacks a RegisteredIID<T> identity."
+        }
     }
-    if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -lt 1 -or $Parameter.maximumCount -gt 16 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded structure array contract is invalid." }
-    if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded UINT array contract is invalid." }
-    if ($Parameter.shape -ceq 'fixed_float4_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.elementType -cne 'FLOAT' -or $Parameter.elementWidthBits -ne 32 -or $Parameter.elementCount -ne 4)) { throw "$MethodId.$($Parameter.name): FLOAT[4] input pointer contract is invalid." }
+
+    if ($Parameter.shape -ceq 'null_only_interface_slot') {
+        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or
+            $Parameter.mustBeNull -ne $true -or
+            $Parameter.type -notmatch '^NullOnly<[^>]+>$') {
+            throw "$MethodId.$($Parameter.name): null-only COM parameter must remain a typed interface pointer constrained to null."
+        }
+    }
+    if ($Parameter.shape -ceq 'null_only_array') {
+        if ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or
+            $Parameter.mustBeNull -ne $true -or $Parameter.maximumCount -ne 0) {
+            throw "$MethodId.$($Parameter.name): null-only interface array contract is invalid."
+        }
+    }
+    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
+        if ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or
+            $Parameter.maximumCount -ne 1 -or
+            [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter) -or
+            -not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or
+            $Parameter.type -cne "ComRefArray<$($Parameter.interface)>") {
+            throw "$MethodId.$($Parameter.name): bounded COM interface array identity or extent is invalid."
+        }
+    }
+    if ($Parameter.shape -ceq 'bounded_struct_array_pointer') {
+        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or
+            $Parameter.maximumCount -lt 1 -or $Parameter.maximumCount -gt 16 -or
+            [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter) -or
+            $Parameter.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B') {
+            throw "$MethodId.$($Parameter.name): bounded structure array contract is invalid."
+        }
+    }
+    if ($Parameter.shape -ceq 'bounded_u32_array_pointer') {
+        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or
+            $Parameter.maximumCount -ne 1 -or
+            [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) {
+            throw "$MethodId.$($Parameter.name): bounded UINT array contract is invalid."
+        }
+    }
+    if ($Parameter.shape -ceq 'fixed_float4_pointer') {
+        if ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or
+            $Parameter.elementType -cne 'FLOAT' -or $Parameter.elementWidthBits -ne 32 -or
+            $Parameter.elementCount -ne 4) {
+            throw "$MethodId.$($Parameter.name): FLOAT[4] input pointer contract is invalid."
+        }
+    }
     if ($Parameter.shape -ceq 'typed_com_ref') {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface)) { throw "$MethodId.$($Parameter.name): unregistered ComRef interface." }
-        if ($Parameter.type -cne "ComRef<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): ComRef type/interface identity mismatch." }
+        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or
+            $Parameter.type -cne "ComRef<$($Parameter.interface)>") {
+            throw "$MethodId.$($Parameter.name): ComRef interface identity is not registered."
+        }
     }
-    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or $Parameter.type -cne "ComRefArray<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): bounded COM array identity is not registered." }
-        if ([string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded COM array requires a declared count parameter." }
-    }
-    if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded structure array requires a count parameter." }
-    if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded scalar array requires a count parameter." }
-    if ($Parameter.shape -ceq 'registered_iid_value' -and $Parameter.Contains('interface') -and $Parameter.interface) {
-        if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface) -or $Parameter.type -cne "IID<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): IID value does not identify the registered interface." }
+    if ($Parameter.type -like 'NativeStructArrayRef<*>' -and
+        ($Parameter.shape -cne 'bounded_struct_array_pointer' -or
+         $Parameter.layoutQualification -cne 'DEFERRED_TO_TRI_0_2B')) {
+        throw "$MethodId.$($Parameter.name): NativeStructArrayRef must be bounded and layout-deferred."
     }
     if ($Parameter.abiIndex -lt 1) { throw "$MethodId.$($Parameter.name): explicit ABI index must be >= 1." }
     $expected=Get-ComExpectedLocation -Index ([int]$Parameter.abiIndex)
