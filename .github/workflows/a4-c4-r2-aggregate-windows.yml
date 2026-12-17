@@ -243,7 +243,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py Tools/Verify-A4C4StackProbeBoundaries.py Tests/Test-A4C4RawPeAllocLarge.py Tests/Test-A4C4AllocLargeDecoder.py Tests/Test-A4C4RawPrologueCoverage.py
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py Tools/Verify-A4C4StackProbeBoundaries.py Tests/Test-A4C4RawPeAllocLarge.py Tests/Test-A4C4AllocLargeDecoder.py Tests/Test-A4C4RawPeCoverage.py Tests/Test-A4C4RawPrologueCoverage.py
           if ($LASTEXITCODE -ne 0) { throw 'R2 verifier or test-corpus syntax validation failed.' }
 
       - name: Run direct R2.1 and cross-decoder UWOP_ALLOC_LARGE boundary corpora
@@ -292,8 +292,15 @@ jobs:
 
           $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($report.expected_source_sha -cne $env:EXPECTED_SOURCE_SHA) { throw 'R2.1 report source SHA mismatch.' }
-          if ($report.images.Count -ne 10 -or $report.mutation_count -ne 110) {
-            throw "R2.1 expected ten images and 110 raw-byte mutation rejections; actual images=$($report.images.Count), mutations=$($report.mutation_count)."
+          if ($report.images.Count -ne 10) {
+            throw "R2.1 expected ten source-pinned PE images; actual images=$($report.images.Count)."
+          }
+          $coveragePath = Join-Path $root 'r2-1-raw-pe-coverage.json'
+          python Tests/Test-A4C4RawPeCoverage.py --report $reportPath --expected-source-sha $env:EXPECTED_SOURCE_SHA --expected-images 10 --expected-functions 18 --out $coveragePath
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 per-function adversarial coverage/diagnostic attribution failed.' }
+          $coverage = Get-Content -LiteralPath $coveragePath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($coverage.result -cne 'PASS' -or $coverage.mutation_count -ne $report.mutation_count -or $coverage.expected_mutation_count -ne $report.mutation_count) {
+            throw 'R2.1 independent coverage report does not reconcile with the raw decoder mutation report.'
           }
           $runtimeFunctions = 0
           foreach ($image in $images) {
@@ -311,7 +318,7 @@ jobs:
           if (@($report.mutation_rejections | Where-Object { -not $_.rejected }).Count -ne 0) {
             throw 'At least one raw PE mutation was not rejected.'
           }
-          "R2.1 raw PE replay: ten AMD64 PE32+ images; $runtimeFunctions runtime functions; 110/110 mutations rejected." >> $env:GITHUB_STEP_SUMMARY
+          "R2.1 raw PE replay: ten AMD64 PE32+ images; $runtimeFunctions runtime functions; $($coverage.mutation_count)/$($coverage.expected_mutation_count) function-scoped mutations rejected with expected diagnostics." >> $env:GITHUB_STEP_SUMMARY
 
       - name: Decode every raw prologue and unwind record across guard and stack-probe images
         shell: pwsh
@@ -463,6 +470,7 @@ jobs:
             'Tools/Verify-A4C4RawPeUnwind.py',
             'Tools/Verify-A4C4RawPrologueUnwind.py',
             'Tools/Verify-A4C4StackProbeBoundaries.py',
+            'Tests/Test-A4C4RawPeCoverage.py',
             'Tests/Test-A4C4RawPrologueCoverage.py',
             'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1',
             'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
@@ -564,6 +572,7 @@ jobs:
             source_manifest = 'R2-Source/source-manifest.json'
             source_count = $records.Count
             r2_1_raw_pe_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-1-independent-unwind-replay.json') -PathType Leaf)
+            r2_1_coverage_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-1-raw-pe-coverage.json') -PathType Leaf)
             r2_2_raw_prologue_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-2-independent-prologue-unwind-replay.json') -PathType Leaf)
             cross_decoder_alloc_large_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-cross-decoder-alloc-large-regression.json') -PathType Leaf)
             sidecar_reconciliation_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-sidecar-raw-pe-reconciliation.json') -PathType Leaf)
