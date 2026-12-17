@@ -235,6 +235,73 @@ def validate_scratch_emitter_case_self_tests() -> None:
     )
 
 
+NATIVE_TEMP_BASE_KEYS = {
+    "builtin", "evaluation_mode", "fixed_high_water_slots",
+    "a4b_probe_extra_slot", "reason", "source_names",
+}
+NATIVE_BUFFER_CREATE_SOURCE_VARIANTS = [
+    {"source_name": "sh_native_buffer_u8_read_only", "element_type": "U8", "access": "read_only"},
+    {"source_name": "sh_native_buffer_u8_write_only", "element_type": "U8", "access": "write_only"},
+    {"source_name": "sh_native_buffer_i32_read_write", "element_type": "I32", "access": "read_write"},
+]
+
+
+def validate_native_temp_entry(row: Any, where: str) -> None:
+    """Validate native temporary entries and pin NativeBufferCreate source variants."""
+    item = require_object(row, where)
+    builtin = item.get("builtin")
+    need(isinstance(builtin, str) and bool(builtin), f"{where}: builtin must be a non-empty string")
+    keys = set(NATIVE_TEMP_BASE_KEYS)
+    if builtin == "NativeBufferCreate":
+        need(item.get("source_variants") == NATIVE_BUFFER_CREATE_SOURCE_VARIANTS,
+             f"{where}: NativeBufferCreate source_variants differ from the pinned three-variant contract")
+        keys.add("source_variants")
+    exact_keys(item, keys, where)
+
+
+def validate_native_temp_entry_self_tests() -> None:
+    """Exercise the NativeBufferCreate exception and fail-closed mutations."""
+    base = {
+        "evaluation_mode": "compile_time_intrinsic",
+        "fixed_high_water_slots": 0,
+        "a4b_probe_extra_slot": 0,
+        "reason": "self-test",
+        "source_names": [],
+    }
+    validate_native_temp_entry(
+        {**base, "builtin": "NativeBufferCreate", "source_variants": NATIVE_BUFFER_CREATE_SOURCE_VARIANTS},
+        "native temp self-test positive NativeBufferCreate",
+    )
+    validate_native_temp_entry(
+        {**base, "builtin": "MemoryFill"},
+        "native temp self-test positive ordinary entry",
+    )
+
+    def must_reject(row: dict[str, Any], label: str) -> None:
+        try:
+            validate_native_temp_entry(row, f"native temp self-test negative {label}")
+        except QualificationError:
+            return
+        raise QualificationError(f"native temp self-test failed to reject {label}")
+
+    must_reject(
+        {**base, "builtin": "MemoryFill", "source_variants": NATIVE_BUFFER_CREATE_SOURCE_VARIANTS},
+        "source_variants on ordinary builtin",
+    )
+    must_reject(
+        {**base, "builtin": "NativeBufferCreate", "source_variants": [
+            {**NATIVE_BUFFER_CREATE_SOURCE_VARIANTS[0], "access": "execute"},
+            *NATIVE_BUFFER_CREATE_SOURCE_VARIANTS[1:],
+        ]},
+        "mutated NativeBufferCreate source variant",
+    )
+    must_reject(
+        {**base, "builtin": "NativeBufferCreate", "source_variants": NATIVE_BUFFER_CREATE_SOURCE_VARIANTS,
+         "unapproved_metadata": True},
+        "unknown NativeBufferCreate metadata field",
+    )
+
+
 def read_required_json(root: Path, rel: str) -> Any:
     path = root / rel
     need(path.is_file(), f"required evidence missing: {rel}")
@@ -510,9 +577,9 @@ def validate_manifest_and_schemas(source: Path) -> dict[str, Any]:
     need(temp.get("schema") == "sharnou.compiler.native-temp-contract.v1" and temp.get("contract_version") == 1
          and len(temp.get("entries", [])) == 22,
          "C4 native temp contract identity/version/entry inventory mismatch")
+    validate_native_temp_entry_self_tests()
     for row in temp["entries"]:
-        exact_keys(row, {"builtin", "evaluation_mode", "fixed_high_water_slots", "a4b_probe_extra_slot", "reason", "source_names"},
-                   f"C4 native temp entry {row.get('builtin')}")
+        validate_native_temp_entry(row, f"C4 native temp entry {row.get('builtin')}")
 
     schema_specs = {
         "Schemas/Native/Win64NativeImports.v1.schema.json": (7, 4),
