@@ -7,11 +7,13 @@ param(
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
     [string]$ExpectedHeadSha='',
     [switch]$AllowA4BProbeImports,
-    [switch]$AllowC5BorrowImports
+    [switch]$AllowC5BorrowImports,
+    [switch]$RequireC5ProbeDll
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($AllowA4BProbeImports -and $AllowC5BorrowImports){throw 'A4-B and C5 import profiles are mutually exclusive.'}
+if($RequireC5ProbeDll -and ($AllowA4BProbeImports -or $AllowC5BorrowImports)){throw 'C5.4 no-import DLL verification is mutually exclusive with executable import profiles.'}
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
 . $handlerDataModule
@@ -95,6 +97,7 @@ if($optionalSize -lt 240 -or ($optional+$optionalSize) -gt $image.Length) { Stop
 if((Read-NC3B3CU16 -Bytes $image -Offset $optional) -ne 0x020B) { Stop-NC3B3C 'image is not PE32+' }
 $imageKind=[string]$ledger.image_kind
 if(($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $imageKind -cne 'Executable'){Stop-NC3B3C 'Compiler probe import profiles are restricted to executable images.'}
+if($RequireC5ProbeDll -and $imageKind -cne 'DynamicLibrary'){Stop-NC3B3C 'C5.4 probe DLL verification is restricted to DynamicLibrary images.'}
 $legacyCount=if($imageKind -ceq 'DynamicLibrary'){5}elseif($imageKind -ceq 'Executable'){4}else{Stop-NC3B3C "unsupported ledger image_kind '$imageKind'"}
 if($sectionCount -ne $legacyCount) { Stop-NC3B3C "expected pristine $legacyCount-section legacy PE; found $sectionCount (already integrated or malformed)" }
 $sectionTable=$optional+$optionalSize
@@ -356,7 +359,8 @@ try {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($tempMap))|Out-Null
     [IO.File]::WriteAllBytes($tempImage,$finalImage)
     if(-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { Stop-NC3B3C 'existing PE verifier is missing' }
-    if($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
+    if($imageKind -ceq 'DynamicLibrary' -and $RequireC5ProbeDll) { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary -RequireC5ProbeDll }
+    elseif($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
     elseif($AllowA4BProbeImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowA4BProbeImports }
     elseif($AllowC5BorrowImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowC5BorrowImports }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
