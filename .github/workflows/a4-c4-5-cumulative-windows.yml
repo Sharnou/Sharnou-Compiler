@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: a4-c4-5-cumulative-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   windows-exact-head:
     runs-on: windows-2022
