@@ -79,7 +79,7 @@ try{
  Invoke-LayoutReject 'duplicate_layout_identity' {param($x)$x.layouts+=,(New-LayoutClone (Find-Layout $x 'D3D11_VIEWPORT'))}
  Invoke-LayoutReject 'invented_implicit_padding' {param($x)(Find-Layout $x 'D3D11_BUFFER_DESC').padding=@(@{offsetBytes=24;sizeBytes=4;kind='tail'})}
  Invoke-LayoutReject 'non_power_of_two_alignment' {param($x)(Find-Layout $x 'D3D11_BUFFER_DESC').alignmentBytes=3}
- Invoke-LayoutReject 'integer_extent_overflow' {param($x)($x.scalarTypes|Where-Object name -CEQ 'UINT').widthBytes=2147483647;($x.scalarTypes|Where-Object name -CEQ 'UINT').alignmentBytes=1;$l=Find-Layout $x 'D3D11_BUFFER_DESC';(Find-Field $l 'ByteWidth').sizeBytes=2147483647;(Find-Field $l 'ByteWidth').alignmentBytes=1;$l.sizeBytes=2147483647}
+ Invoke-LayoutReject 'integer_extent_overflow' {param($x)($x.scalarTypes|Where-Object name -CEQ 'UINT').widthBytes=2147483647;($x.scalarTypes|Where-Object name -CEQ 'UINT').alignmentBytes=1;$l=Find-Layout $x 'DXGI_SAMPLE_DESC';(Find-Field $l 'Count').sizeBytes=2147483647;(Find-Field $l 'Count').alignmentBytes=1;$q=Find-Field $l 'Quality';$q.type='INT';$q.sizeBytes=4;$q.alignmentBytes=4;$l.sizeBytes=2147483647}
  Invoke-LayoutReject 'unknown_manifest_property' {param($x)$x.unreviewedCapability=$true}
 
  $dup=Join-Path $script:TempRoot 'duplicate-key.json'

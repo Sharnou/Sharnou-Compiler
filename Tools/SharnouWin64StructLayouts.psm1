@@ -17,12 +17,12 @@ function ConvertTo-SharnouStructLayoutInt64 {
 }
 function Add-SharnouStructLayoutChecked {
     param([long]$Left,[long]$Right,[string]$Context)
-    if ($Left -lt 0 -or $Right -lt 0 -or $Left -gt ([long]::MaxValue-$Right)) { throw "$Context arithmetic overflow." }
+    if ($Left -lt 0 -or $Right -lt 0 -or $Left -gt (2147483647-$Right)) { throw "$Context exceeds the supported 31-bit layout arithmetic range or overflows." }
     return [long]($Left+$Right)
 }
 function Align-SharnouStructLayoutChecked {
     param([long]$Value,[long]$Alignment,[string]$Context)
-    if ($Alignment -lt 1 -or $Alignment -gt 16 -or (($Alignment -band ($Alignment-1)) -ne 0)) { throw "$Context alignment must be a supported power of two." }
+    if ($Value -lt 0 -or $Value -gt 2147483647 -or $Alignment -lt 1 -or $Alignment -gt 16 -or (($Alignment -band ($Alignment-1)) -ne 0)) { throw "$Context has an invalid or overflowing alignment request." }
     $rem=$Value % $Alignment
     if ($rem -eq 0) { return $Value }
     return (Add-SharnouStructLayoutChecked -Left $Value -Right ($Alignment-$rem) -Context $Context)
@@ -144,7 +144,7 @@ function Test-SharnouWin64StructLayouts {
     if ((@($manifest.rootTypes | Sort-Object) -join '|') -cne (@($expectedRoots | Sort-Object) -join '|')) { throw 'Root structure universe differs from the closed seven-type set.' }
     if ((@($manifest.nestedTypes | Sort-Object) -join '|') -cne (@($expectedNested | Sort-Object) -join '|')) { throw 'Nested structure universe differs from the closed nine-type set.' }
     if ($computed.Count -ne 16 -or (@($expectedRoots+$expectedNested | Where-Object { -not $computed.ContainsKey($_) }).Count -ne 0)) { throw 'Closed structure universe must contain exactly sixteen records.' }
-    $rtv=$layouts['D3D11_RENDER_TARGET_VIEW_DESC'].fields | Where-Object { $_.kind -ceq 'union' }
+    $rtv=@($layouts['D3D11_RENDER_TARGET_VIEW_DESC'].fields | Where-Object { $_.kind -ceq 'union' })
     if (@($rtv).Count -ne 1 -or @($rtv[0].arms).Count -ne 8 -or $rtv[0].sizeBytes -ne 12 -or $rtv[0].offsetBytes -ne 8) { throw 'RTV descriptor must contain its eight-arm, 12-byte union at offset 8.' }
     return [pscustomobject][ordered]@{
         result='PASS_TRI_0_2B_LAYOUT_CONTRACT'
