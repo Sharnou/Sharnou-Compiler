@@ -97,6 +97,7 @@ function Assert-ComParameter {
         if ($Parameter.targetInterface -ceq 'T') {
             if ($MethodId -cne 'IUnknown.QueryInterface' -or $Parameter.name -cne 'ppvObject' -or -not $Parameter.Contains('requestedIidFrom') -or $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): generic ComOut<T> is reserved for QueryInterface with its paired REFIID." }
         } elseif (-not $script:ComExpectedInterfaces.Contains($Parameter.targetInterface)) { throw "$MethodId.$($Parameter.name): unregistered ComOut target." }
+        if ($MethodId -ceq 'IDXGISwapChain.GetBuffer.Texture2D' -and (-not $Parameter.Contains('requestedIidFrom') -or $Parameter.requestedIidFrom -cne 'riid')) { throw 'IDXGISwapChain.GetBuffer requires a typed ComOut tied to the requested REFIID.' }
         if ($Parameter.Contains('requestedIidFrom') -and $Parameter.requestedIidFrom -and $Parameter.requestedIidFrom -cne 'riid') { throw "$MethodId.$($Parameter.name): ComOut IID must bind to the declared REFIID." }
     }
     if ($Parameter.type -like 'NativeStructRef<*>' -or $Parameter.type -like 'NativeStructArrayRef<*>') {
