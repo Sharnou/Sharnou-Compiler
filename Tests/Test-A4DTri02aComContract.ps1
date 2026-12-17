@@ -81,7 +81,7 @@ try {
  Invoke-ComReject 'unsigned_hresult' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').return.signed=$false }
  Invoke-ComReject 'raw_void_pp_output' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2]; $p.type='void**'; $p.shape='raw_void_pp' }
  Invoke-ComReject 'untyped_com_out' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2]; $p.type='ComOut<T>'; $p.targetInterface='T' }
- Invoke-ComReject 'wrong_getbuffer_iid_and_comout_pair' { param($x) $m=Find-ComMethod $x 'IDXGISwapChain.GetBuffer.Texture2D'; $m.parameters[1].interface='ID3D11Buffer'; $m.parameters[1].type='IID<ID3D11Buffer>' }
+ Invoke-ComReject 'wrong_getbuffer_iid_and_comout_pair' { param($x) $m=Find-ComMethod $x 'IDXGISwapChain.GetBuffer.Texture2D'; $m.parameters[1]['interface']='ID3D11Buffer'; $m.parameters[1]['type']='IID<ID3D11Buffer>'; if ($m.parameters[1]['interface'] -cne 'ID3D11Buffer' -or $m.parameters[1]['type'] -cne 'IID<ID3D11Buffer>') { throw 'GetBuffer IID mutation did not reach the parameter dictionary.' } }
  Invoke-ComReject 'oversized_shader_bytecode_buffer' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateVertexShader').parameters[1].maximum=4097 }
  Invoke-ComReject 'misaligned_com_out_cell' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2].cellAlignmentBytes=4 }
  Invoke-ComReject 'struct_by_value' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[0]; $p.shape='struct_by_value'; $p.byValue=$true; $p.pointerDepth=0 }

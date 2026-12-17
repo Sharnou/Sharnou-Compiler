@@ -223,8 +223,8 @@ function Test-SharnouWin64ComContract {
         $comOutParameters=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' })
         foreach ($outParameter in $comOutParameters) {
             if ($outParameter.Contains('requestedIidFrom') -and $outParameter.requestedIidFrom -ceq 'riid' -and $outParameter.targetInterface -cne 'T') {
-                $iidParameter=@($method.parameters | Where-Object { $_.name -ceq 'riid' })
-                if ($iidParameter.Count -ne 1 -or $iidParameter[0].interface -cne $outParameter.targetInterface -or $iidParameter[0].type -cne "IID<$($outParameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
+                $iidParameter=@($method.parameters | Where-Object { $_.Contains('name') -and $_['name'] -ceq 'riid' })
+                if ($iidParameter.Count -ne 1 -or $iidParameter[0]['interface'] -cne $outParameter.targetInterface -or $iidParameter[0]['type'] -cne "IID<$($outParameter.targetInterface)>") { throw "$id ComOut target and requested IID do not identify the same registered interface." }
             }
         }
         $effects=@($method.ownershipEffects | ForEach-Object { [string]$_ })
