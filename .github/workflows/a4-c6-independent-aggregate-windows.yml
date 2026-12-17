@@ -273,8 +273,11 @@ jobs:
           if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe -Force }
           $output = & (Get-Command pwsh.exe -ErrorAction Stop).Source -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $source -Output $exe 2>&1
           $compileExit = $LASTEXITCODE
+          $compilerOutput = @($output | ForEach-Object { [string]$_ }) -join "`n"
           @($output) | Out-File -FilePath $log -Encoding utf8
           if ($compileExit -eq 0 -or (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Over-1-MiB source was accepted or emitted a PE.' }
+          if ($compileExit -ne 1) { throw "Over-1-MiB source rejection returned unexpected exit code $compileExit; expected 1." }
+          if ($compilerOutput -notmatch 'AST scratch extent exceeds 1 MiB: base=0x100010 end=0x100010') { throw 'Over-1-MiB fixture failed for a reason other than the expected AST scratch extent rejection.' }
           $record = [ordered]@{
             schema = 'sharnou.a4c4.r1.3.oversize-rejection.v1'
             candidate_sha = $env:EXPECTED_SOURCE_SHA
@@ -286,6 +289,11 @@ jobs:
             compile_log_sha256 = (Get-FileHash -LiteralPath $log -Algorithm SHA256).Hash.ToLowerInvariant()
           }
           [IO.File]::WriteAllText((Join-Path $root 'StackProbe_100010_REJECT.runtime.json'),(ConvertTo-Json -InputObject $record -Depth 20),[Text.UTF8Encoding]::new($false))
+          # The nonzero compiler result is an expected negative-test outcome. Reset
+          # the host's automatic native exit code after recording and validating it,
+          # otherwise pwsh propagates it as the Actions step's own exit status.
+          $global:LASTEXITCODE = 0
+          exit 0
 
       - name: Replay all 19 inherited C1-C4 Windows regression suites
         shell: pwsh
