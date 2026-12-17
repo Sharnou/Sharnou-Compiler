@@ -113,6 +113,40 @@
       "name": "HANDLE",
       "representation": "opaque_os_resource_handle",
       "widthBytes": 8
+    },
+    {
+      "name": "RegisteredIID<T>",
+      "representation": "pointer_to_registered_16_byte_IID",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "byValueAllowed": false,
+      "allowedInterfaces": [
+        "IUnknown",
+        "IDXGIObject",
+        "IDXGIDeviceSubObject",
+        "IDXGISwapChain",
+        "ID3D11Device",
+        "ID3D11DeviceChild",
+        "ID3D11View",
+        "ID3D11Resource",
+        "ID3D11Buffer",
+        "ID3D11Texture2D",
+        "ID3D11RenderTargetView",
+        "ID3D11DepthStencilView",
+        "ID3D11InputLayout",
+        "ID3D11VertexShader",
+        "ID3D11PixelShader",
+        "ID3D11DeviceContext"
+      ],
+      "distinctFrom": [
+        "HANDLE",
+        "NativePointer<U8>",
+        "NativePointer<I32>",
+        "NativeBuffer<U8>",
+        "NativeBuffer<I32>",
+        "Integer",
+        "code_pointer"
+      ]
     }
   ],
   "interfaces": [
@@ -380,7 +414,7 @@
       "parameters": [
         {
           "name": "riid",
-          "type": "REFIID",
+          "type": "RegisteredIID<T>",
           "abiIndex": 1,
           "abiLocation": {
             "kind": "register",
@@ -389,7 +423,26 @@
           "direction": "in",
           "shape": "registered_iid_value",
           "pointerDepth": 1,
-          "byValue": false
+          "byValue": false,
+          "targetTypeParameter": "T",
+          "allowedInterfaces": [
+            "IUnknown",
+            "IDXGIObject",
+            "IDXGIDeviceSubObject",
+            "IDXGISwapChain",
+            "ID3D11Device",
+            "ID3D11DeviceChild",
+            "ID3D11View",
+            "ID3D11Resource",
+            "ID3D11Buffer",
+            "ID3D11Texture2D",
+            "ID3D11RenderTargetView",
+            "ID3D11DepthStencilView",
+            "ID3D11InputLayout",
+            "ID3D11VertexShader",
+            "ID3D11PixelShader",
+            "ID3D11DeviceContext"
+          ]
         },
         {
           "name": "ppvObject",
@@ -557,7 +610,7 @@
         },
         {
           "name": "riid",
-          "type": "IID<ID3D11Texture2D>",
+          "type": "RegisteredIID<ID3D11Texture2D>",
           "abiIndex": 2,
           "abiLocation": {
             "kind": "register",
@@ -567,7 +620,10 @@
           "shape": "registered_iid_value",
           "interface": "ID3D11Texture2D",
           "pointerDepth": 1,
-          "byValue": false
+          "byValue": false,
+          "allowedInterfaces": [
+            "ID3D11Texture2D"
+          ]
         },
         {
           "name": "ppSurface",

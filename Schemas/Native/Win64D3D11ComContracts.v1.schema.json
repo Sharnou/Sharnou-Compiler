@@ -223,6 +223,13 @@
         },
         "onlyRegisteredMethods": {
           "type": "boolean"
+        },
+        "allowedInterfaces": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -463,6 +470,16 @@
           "type": "string"
         },
         "enumeration": {
+          "type": "string"
+        },
+        "allowedInterfaces": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "targetTypeParameter": {
           "type": "string"
         }
       }
