@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/native/win64-d3d11-struct-layouts.v1.schema.json",
+  "title": "Sharnou Win64 D3D11/DXGI structure layouts v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contractVersion",
+    "target",
+    "sourceBaseline",
+    "scalarTypes",
+    "rootTypes",
+    "nestedTypes",
+    "layouts",
+    "paddingPolicy",
+    "qualificationBoundary",
+    "exclusions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.native.win64-d3d11-struct-layouts.v1"
+    },
+    "contractVersion": {
+      "const": 1
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "format",
+        "pointerSizeBytes",
+        "endianness"
+      ],
+      "properties": {
+        "architecture": {
+          "const": "AMD64"
+        },
+        "format": {
+          "const": "PE32+"
+        },
+        "pointerSizeBytes": {
+          "const": 8
+        },
+        "endianness": {
+          "const": "little"
+        }
+      }
+    },
+    "sourceBaseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit",
+        "headers"
+      ],
+      "properties": {
+        "repository": {
+          "const": "microsoft/win32metadata"
+        },
+        "commit": {
+          "const": "91b85c95305645db8495f88c016dde0a1f324aab"
+        },
+        "headers": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "blob"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "blob": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "scalarTypes": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "representation",
+          "widthBytes",
+          "alignmentBytes",
+          "signed",
+          "aliasOf"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_<>]*$"
+          },
+          "kind": {
+            "enum": [
+              "scalar",
+              "enum",
+              "pointer",
+              "alias"
+            ]
+          },
+          "representation": {
+            "type": "string"
+          },
+          "widthBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "alignmentBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "signed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "aliasOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "rootTypes": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "nestedTypes": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "layouts": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "sizeBytes",
+          "alignmentBytes",
+          "fields",
+          "padding",
+          "abi"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "kind": {
+            "const": "struct"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "alignmentBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "kind",
+                    "type",
+                    "offsetBytes",
+                    "sizeBytes",
+                    "alignmentBytes"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "kind": {
+                      "const": "scalar"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "offsetBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "alignmentBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "kind",
+                    "type",
+                    "offsetBytes",
+                    "sizeBytes",
+                    "alignmentBytes"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "kind": {
+                      "const": "nested"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "offsetBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "alignmentBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "kind",
+                    "offsetBytes",
+                    "sizeBytes",
+                    "alignmentBytes",
+                    "arms"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "kind": {
+                      "const": "union"
+                    },
+                    "offsetBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "alignmentBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "arms": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "type",
+                          "sizeBytes",
+                          "alignmentBytes"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*$"
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "alignmentBytes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "padding": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "offsetBytes",
+                "sizeBytes",
+                "kind"
+              ],
+              "properties": {
+                "offsetBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "kind": {
+                  "enum": [
+                    "interior",
+                    "tail"
+                  ]
+                }
+              }
+            }
+          },
+          "abi": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "externalCallPassing",
+              "byValueAllowed"
+            ],
+            "properties": {
+              "externalCallPassing": {
+                "const": "pointer_only"
+              },
+              "byValueAllowed": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "paddingPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "implicitPaddingAllowed",
+        "emptyPaddingMeansNoInteriorOrTailPadding"
+      ],
+      "properties": {
+        "mode": {
+          "const": "explicit_only"
+        },
+        "implicitPaddingAllowed": {
+          "const": false
+        },
+        "emptyPaddingMeansNoInteriorOrTailPadding": {
+          "const": true
+        }
+      }
+    },
+    "qualificationBoundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "layoutMetadata",
+        "compilerLayoutResolution",
+        "nativeStructAllocationAndFieldAccess",
+        "externalStructPassing",
+        "comDispatch",
+        "nativeD3D11Invocation",
+        "gpuReadbackAndGeometryDraw"
+      ],
+      "properties": {
+        "layoutMetadata": {
+          "const": "B1_B2_B3_CANDIDATE_ONLY"
+        },
+        "compilerLayoutResolution": {
+          "const": "DEFERRED_TO_B4"
+        },
+        "nativeStructAllocationAndFieldAccess": {
+          "const": "DEFERRED_TO_B5_B6"
+        },
+        "externalStructPassing": {
+          "const": "POINTER_ONLY"
+        },
+        "comDispatch": {
+          "const": "NOT_AUTHORIZED"
+        },
+        "nativeD3D11Invocation": {
+          "const": "NOT_AUTHORIZED"
+        },
+        "gpuReadbackAndGeometryDraw": {
+          "const": "NOT_AUTHORIZED"
+        }
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

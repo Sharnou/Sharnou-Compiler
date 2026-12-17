@@ -1,0 +1,884 @@
+{
+  "schema": "sharnou.native.win64-d3d11-struct-layouts.v1",
+  "contractVersion": 1,
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSizeBytes": 8,
+    "endianness": "little"
+  },
+  "sourceBaseline": {
+    "repository": "microsoft/win32metadata",
+    "commit": "91b85c95305645db8495f88c016dde0a1f324aab",
+    "headers": [
+      {
+        "path": "generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h",
+        "blob": "073a230d38e7ddd0ac00603ffb9950ba672c527a"
+      },
+      {
+        "path": "generation/WinSDK/RecompiledIdlHeaders/um/dxgi.h",
+        "blob": "ca732a2232a195ee837eec168320fcb32f031525"
+      },
+      {
+        "path": "generation/WinSDK/RecompiledIdlHeaders/shared/dxgicommon.h",
+        "blob": "2b4da4e5165703d36aac2401cc6ece3cc0354cb6"
+      }
+    ]
+  },
+  "scalarTypes": [
+    {
+      "name": "UINT",
+      "kind": "scalar",
+      "representation": "u32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": false,
+      "aliasOf": null
+    },
+    {
+      "name": "INT",
+      "kind": "scalar",
+      "representation": "i32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": true,
+      "aliasOf": null
+    },
+    {
+      "name": "FLOAT",
+      "kind": "scalar",
+      "representation": "ieee754_binary32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": null,
+      "aliasOf": null
+    },
+    {
+      "name": "D3D11_USAGE",
+      "kind": "enum",
+      "representation": "i32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": true,
+      "aliasOf": "INT"
+    },
+    {
+      "name": "DXGI_FORMAT",
+      "kind": "enum",
+      "representation": "i32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": true,
+      "aliasOf": "INT"
+    },
+    {
+      "name": "D3D11_RTV_DIMENSION",
+      "kind": "enum",
+      "representation": "i32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": true,
+      "aliasOf": "INT"
+    },
+    {
+      "name": "D3D11_INPUT_CLASSIFICATION",
+      "kind": "enum",
+      "representation": "i32",
+      "widthBytes": 4,
+      "alignmentBytes": 4,
+      "signed": true,
+      "aliasOf": "INT"
+    },
+    {
+      "name": "NativePointer",
+      "kind": "pointer",
+      "representation": "uintptr64",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "signed": false,
+      "aliasOf": null
+    },
+    {
+      "name": "LPCSTR",
+      "kind": "alias",
+      "representation": "const_char_pointer",
+      "widthBytes": 8,
+      "alignmentBytes": 8,
+      "signed": false,
+      "aliasOf": "NativePointer"
+    }
+  ],
+  "rootTypes": [
+    "D3D11_BUFFER_DESC",
+    "D3D11_SUBRESOURCE_DATA",
+    "D3D11_TEXTURE2D_DESC",
+    "D3D11_RENDER_TARGET_VIEW_DESC",
+    "D3D11_INPUT_ELEMENT_DESC",
+    "D3D11_VIEWPORT",
+    "D3D11_MAPPED_SUBRESOURCE"
+  ],
+  "nestedTypes": [
+    "DXGI_SAMPLE_DESC",
+    "D3D11_BUFFER_RTV",
+    "D3D11_TEX1D_RTV",
+    "D3D11_TEX1D_ARRAY_RTV",
+    "D3D11_TEX2D_RTV",
+    "D3D11_TEX2D_ARRAY_RTV",
+    "D3D11_TEX2DMS_RTV",
+    "D3D11_TEX2DMS_ARRAY_RTV",
+    "D3D11_TEX3D_RTV"
+  ],
+  "layouts": [
+    {
+      "name": "DXGI_SAMPLE_DESC",
+      "kind": "struct",
+      "sizeBytes": 8,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "Count",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Quality",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_BUFFER_RTV",
+      "kind": "struct",
+      "sizeBytes": 8,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "$anonymous0",
+          "kind": "union",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4,
+          "arms": [
+            {
+              "name": "FirstElement",
+              "type": "UINT",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "ElementOffset",
+              "type": "UINT",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            }
+          ]
+        },
+        {
+          "name": "$anonymous1",
+          "kind": "union",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4,
+          "arms": [
+            {
+              "name": "NumElements",
+              "type": "UINT",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "ElementWidth",
+              "type": "UINT",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            }
+          ]
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX1D_RTV",
+      "kind": "struct",
+      "sizeBytes": 4,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "MipSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX1D_ARRAY_RTV",
+      "kind": "struct",
+      "sizeBytes": 12,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "MipSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "FirstArraySlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "ArraySize",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX2D_RTV",
+      "kind": "struct",
+      "sizeBytes": 4,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "MipSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX2D_ARRAY_RTV",
+      "kind": "struct",
+      "sizeBytes": 12,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "MipSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "FirstArraySlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "ArraySize",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX2DMS_RTV",
+      "kind": "struct",
+      "sizeBytes": 4,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "UnusedField_NothingToDefine",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX2DMS_ARRAY_RTV",
+      "kind": "struct",
+      "sizeBytes": 8,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "FirstArraySlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "ArraySize",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEX3D_RTV",
+      "kind": "struct",
+      "sizeBytes": 12,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "MipSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "FirstWSlice",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "WSize",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_BUFFER_DESC",
+      "kind": "struct",
+      "sizeBytes": 24,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "ByteWidth",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Usage",
+          "kind": "scalar",
+          "type": "D3D11_USAGE",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "BindFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "CPUAccessFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "MiscFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 16,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "StructureByteStride",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 20,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_SUBRESOURCE_DATA",
+      "kind": "struct",
+      "sizeBytes": 16,
+      "alignmentBytes": 8,
+      "fields": [
+        {
+          "name": "pSysMem",
+          "kind": "scalar",
+          "type": "NativePointer",
+          "offsetBytes": 0,
+          "sizeBytes": 8,
+          "alignmentBytes": 8
+        },
+        {
+          "name": "SysMemPitch",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "SysMemSlicePitch",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_TEXTURE2D_DESC",
+      "kind": "struct",
+      "sizeBytes": 44,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "Width",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Height",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "MipLevels",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "ArraySize",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Format",
+          "kind": "scalar",
+          "type": "DXGI_FORMAT",
+          "offsetBytes": 16,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "SampleDesc",
+          "kind": "nested",
+          "type": "DXGI_SAMPLE_DESC",
+          "offsetBytes": 20,
+          "sizeBytes": 8,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Usage",
+          "kind": "scalar",
+          "type": "D3D11_USAGE",
+          "offsetBytes": 28,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "BindFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 32,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "CPUAccessFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 36,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "MiscFlags",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 40,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "kind": "struct",
+      "sizeBytes": 20,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "Format",
+          "kind": "scalar",
+          "type": "DXGI_FORMAT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "ViewDimension",
+          "kind": "scalar",
+          "type": "D3D11_RTV_DIMENSION",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "$anonymous0",
+          "kind": "union",
+          "offsetBytes": 8,
+          "sizeBytes": 12,
+          "alignmentBytes": 4,
+          "arms": [
+            {
+              "name": "Buffer",
+              "type": "D3D11_BUFFER_RTV",
+              "sizeBytes": 8,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture1D",
+              "type": "D3D11_TEX1D_RTV",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture1DArray",
+              "type": "D3D11_TEX1D_ARRAY_RTV",
+              "sizeBytes": 12,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture2D",
+              "type": "D3D11_TEX2D_RTV",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture2DArray",
+              "type": "D3D11_TEX2D_ARRAY_RTV",
+              "sizeBytes": 12,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture2DMS",
+              "type": "D3D11_TEX2DMS_RTV",
+              "sizeBytes": 4,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture2DMSArray",
+              "type": "D3D11_TEX2DMS_ARRAY_RTV",
+              "sizeBytes": 8,
+              "alignmentBytes": 4
+            },
+            {
+              "name": "Texture3D",
+              "type": "D3D11_TEX3D_RTV",
+              "sizeBytes": 12,
+              "alignmentBytes": 4
+            }
+          ]
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_INPUT_ELEMENT_DESC",
+      "kind": "struct",
+      "sizeBytes": 32,
+      "alignmentBytes": 8,
+      "fields": [
+        {
+          "name": "SemanticName",
+          "kind": "scalar",
+          "type": "LPCSTR",
+          "offsetBytes": 0,
+          "sizeBytes": 8,
+          "alignmentBytes": 8
+        },
+        {
+          "name": "SemanticIndex",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Format",
+          "kind": "scalar",
+          "type": "DXGI_FORMAT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "InputSlot",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 16,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "AlignedByteOffset",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 20,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "InputSlotClass",
+          "kind": "scalar",
+          "type": "D3D11_INPUT_CLASSIFICATION",
+          "offsetBytes": 24,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "InstanceDataStepRate",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 28,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_VIEWPORT",
+      "kind": "struct",
+      "sizeBytes": 24,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "TopLeftX",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "TopLeftY",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Width",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "Height",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "MinDepth",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 16,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "MaxDepth",
+          "kind": "scalar",
+          "type": "FLOAT",
+          "offsetBytes": 20,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    },
+    {
+      "name": "D3D11_MAPPED_SUBRESOURCE",
+      "kind": "struct",
+      "sizeBytes": 16,
+      "alignmentBytes": 8,
+      "fields": [
+        {
+          "name": "pData",
+          "kind": "scalar",
+          "type": "NativePointer",
+          "offsetBytes": 0,
+          "sizeBytes": 8,
+          "alignmentBytes": 8
+        },
+        {
+          "name": "RowPitch",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        },
+        {
+          "name": "DepthPitch",
+          "kind": "scalar",
+          "type": "UINT",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "alignmentBytes": 4
+        }
+      ],
+      "padding": [],
+      "abi": {
+        "externalCallPassing": "pointer_only",
+        "byValueAllowed": false
+      }
+    }
+  ],
+  "paddingPolicy": {
+    "mode": "explicit_only",
+    "implicitPaddingAllowed": false,
+    "emptyPaddingMeansNoInteriorOrTailPadding": true
+  },
+  "qualificationBoundary": {
+    "layoutMetadata": "B1_B2_B3_CANDIDATE_ONLY",
+    "compilerLayoutResolution": "DEFERRED_TO_B4",
+    "nativeStructAllocationAndFieldAccess": "DEFERRED_TO_B5_B6",
+    "externalStructPassing": "POINTER_ONLY",
+    "comDispatch": "NOT_AUTHORIZED",
+    "nativeD3D11Invocation": "NOT_AUTHORIZED",
+    "gpuReadbackAndGeometryDraw": "NOT_AUTHORIZED"
+  },
+  "exclusions": [
+    "No structure-by-value argument or return ABI.",
+    "No arbitrary pointer arithmetic or unrestricted native memory dereference.",
+    "No COM dispatch or native D3D11/DXGI invocation.",
+    "No general SDK header ingestion."
+  ]
+}
