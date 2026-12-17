@@ -732,6 +732,102 @@ jobs:
           [IO.File]::WriteAllText($output,(ConvertTo-Json -InputObject $report -Depth 50),[Text.UTF8Encoding]::new($false))
           Write-Host "PASS pre-integration sidecar reconciliation: images=$($rows.Count); raw .text/.pdata/.xdata and exception-directory bytes remain authoritative."
 
+      - name: Package complete cumulative source closure, runtime outputs and replay evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $package = Join-Path $root 'artifacts/a4-c4-5-cumulative'
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          $buildRoot = Join-Path $root 'Build'
+          if (Test-Path -LiteralPath $buildRoot -PathType Container) {
+            $runtimeRoot = Join-Path $package 'Runtime'
+            New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
+            Copy-Item -LiteralPath $buildRoot -Destination (Join-Path $runtimeRoot 'Build') -Recurse -Force
+          }
+
+          $tracked = @(git -C $root ls-files -- Stage0 Tools Manifests Tests Schemas Examples Test.ps1 .github/workflows Docs README.md)
+          if ($LASTEXITCODE -ne 0 -or $tracked.Count -eq 0) { throw 'Unable to enumerate complete tracked source closure.' }
+          $sourceRoot = Join-Path $package 'Source/Repository'
+          $sourceRows = [System.Collections.Generic.List[object]]::new()
+          foreach ($relative in $tracked) {
+            $source = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Tracked source is missing: $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $sourceRows.Add([pscustomobject][ordered]@{
+              path = $relative.Replace('\','/')
+              size_bytes = [long](Get-Item -LiteralPath $source).Length
+              sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+              git_blob_sha1 = (git rev-parse "HEAD:$relative").Trim().ToLowerInvariant()
+            })
+          }
+          $sourceManifest = [ordered]@{
+            schema = 'sharnou.a4c4.cumulative-source-closure.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()
+            tracked_file_count = $sourceRows.Count
+            hidden_workflow_source_count = @($sourceRows | Where-Object { $_.path.StartsWith('.github/') }).Count
+            files = @($sourceRows.ToArray())
+          }
+          $sourceManifestPath = Join-Path $package 'Source/source-manifest.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $sourceManifestPath) -Force | Out-Null
+          [IO.File]::WriteAllText($sourceManifestPath,(ConvertTo-Json -InputObject $sourceManifest -Depth 60),[Text.UTF8Encoding]::new($false))
+
+          $runtime = Join-Path $package 'Runtime/Build'
+          $sectionManifest = Join-Path $runtime 'A4C4-Cumulative-RawSections/pe-sections-manifest.json'
+          $reconciliation = Join-Path $runtime 'A4C4-Cumulative-RawSections/preintegration-sidecar-reconciliation.json'
+          $inherited = Join-Path $runtime 'A4C4-Cumulative/inherited-regression-matrix.json'
+          $packageInfo = [ordered]@{
+            schema = 'sharnou.a4c4.cumulative-package.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()
+            accepted_predecessors = [ordered]@{
+              c4_1 = $env:C4_1_ACCEPTED_SHA
+              c4_2 = $env:C4_2_ACCEPTED_SHA
+              c4_3 = $env:C4_3_ACCEPTED_SHA
+              c4_4 = $env:C4_4_ACCEPTED_SHA
+              r1_3 = $env:R1_3_BASE_SHA
+              r2_base = $env:R2_BASE_SHA
+            }
+            source_manifest = 'Source/source-manifest.json'
+            source_count = $sourceRows.Count
+            hidden_workflow_source_count = $sourceManifest.hidden_workflow_source_count
+            inherited_suite_count = 19
+            inherited_matrix_present = Test-Path -LiteralPath $inherited -PathType Leaf
+            raw_pe_section_manifest_present = Test-Path -LiteralPath $sectionManifest -PathType Leaf
+            preintegration_sidecar_reconciliation_present = Test-Path -LiteralPath $reconciliation -PathType Leaf
+            r2_1_raw_pe_report_present = Test-Path -LiteralPath (Join-Path $runtime 'A4C4-NativeBufferGuardLifecycle/r2-1-independent-unwind-replay.json') -PathType Leaf
+            r2_2_raw_prologue_report_present = Test-Path -LiteralPath (Join-Path $runtime 'A4C4-NativeBufferGuardLifecycle/r2-2-independent-prologue-unwind-replay.json') -PathType Leaf
+            checksum_manifest = 'SHA256SUMS.txt'
+            checksum_scope = 'Every package file except SHA256SUMS.txt itself.'
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $packageInfo -Depth 30),[Text.UTF8Encoding]::new($false))
+
+          $sumPath = Join-Path $package 'SHA256SUMS.txt'
+          $files = @(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.FullName -cne $sumPath } | Sort-Object { $_.FullName.Substring($package.Length + 1).Replace('\','/') })
+          $sumLines = [System.Collections.Generic.List[string]]::new()
+          foreach ($file in $files) {
+            $relative = $file.FullName.Substring($package.Length + 1).Replace('\','/')
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sumLines.Add("$hash  $relative")
+          }
+          [IO.File]::WriteAllLines($sumPath,$sumLines.ToArray(),[Text.ASCIIEncoding]::new())
+
+          $verified = 0
+          foreach ($line in Get-Content -LiteralPath $sumPath -Encoding ASCII) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Malformed SHA256SUMS row: $line" }
+            $expected = $Matches[1]
+            $relative = $Matches[2].Replace('/','\')
+            $path = Join-Path $package $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Manifest member missing: $relative" }
+            $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -cne $expected) { throw "SHA-256 manifest mismatch: $relative" }
+            $verified++
+          }
+          if ($verified -ne $files.Count) { throw 'Checksum replay count differs from packaged files.' }
+          Write-Host "PASS cumulative package manifest: source=$($sourceRows.Count); hidden-workflows=$($sourceManifest.hidden_workflow_source_count); members=$verified"
+
       - name: Upload exact-head A4-C.4.5 cumulative evidence (including hidden workflow source)
         if: always()
         uses: actions/upload-artifact@v4
