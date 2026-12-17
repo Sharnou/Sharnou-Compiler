@@ -159,14 +159,31 @@ $r12TreeBlob=(& git -C $root rev-parse "$($r12Commit):$sourceRelative").Trim().T
 if($LASTEXITCODE -ne 0){throw 'Could not resolve accepted R1.2 Stage0 source blob.'}
 Assert-Equal -Actual $r12TreeBlob -Expected $r12ExpectedBlob -Message 'Accepted R1.2 Stage0 source identity changed.'
 
+# C5.3 is the accepted source boundary for the one NativeMemoryBorrowCall
+# dispatch added to Emit-BuiltinCall. Pin its commit ancestry and exact Stage0
+# Git blob before permitting that one narrowly scoped source delta.
+$c53Commit='a31dac9b469e292c8e55bf911495f9b7cc49b9de'
+$c53ExpectedBlob='cca19caad57bd04a2d822331e350949bde9643d2'
+& git -C $root cat-file -e $c53Commit
+if($LASTEXITCODE -ne 0){throw "Accepted C5.3 commit is unavailable: $c53Commit"}
+& git -C $root merge-base --is-ancestor $c53Commit $actualHead
+if($LASTEXITCODE -ne 0){throw 'Candidate is not a descendant of the accepted C5.3 native-memory-borrow emitter head.'}
+$c53TreeBlob=(& git -C $root rev-parse "$($c53Commit):$sourceRelative").Trim().ToLowerInvariant()
+if($LASTEXITCODE -ne 0){throw 'Could not resolve accepted C5.3 Stage0 source blob.'}
+Assert-Equal -Actual $c53TreeBlob -Expected $c53ExpectedBlob -Message 'Accepted C5.3 Stage0 source identity changed.'
+
 $auditSourceLines=@(& git -C $root show "$($auditCommit):$sourceRelative")
 if($LASTEXITCODE -ne 0){throw 'Unable to retrieve the historical R1.1 Stage0 source for AST comparison.'}
 $r12SourceLines=@(& git -C $root show "$($r12Commit):$sourceRelative")
 if($LASTEXITCODE -ne 0){throw 'Unable to retrieve the accepted R1.2 Stage0 source for AST comparison.'}
+$c53SourceLines=@(& git -C $root show "$($c53Commit):$sourceRelative")
+if($LASTEXITCODE -ne 0){throw 'Unable to retrieve the accepted C5.3 Stage0 source for AST comparison.'}
 $auditSourceText=($auditSourceLines -join ([string][char]10))
 $r12SourceText=($r12SourceLines -join ([string][char]10))
+$c53SourceText=($c53SourceLines -join ([string][char]10))
 $normalizedAuditText=Normalize-SourceText $auditSourceText
 $normalizedR12Text=Normalize-SourceText $r12SourceText
+$normalizedC53Text=Normalize-SourceText $c53SourceText
 $normalizedCandidateText=Normalize-SourceText $sourceText
 
 $auditTokens=$null;$auditParseErrors=$null
@@ -175,10 +192,14 @@ if($auditParseErrors.Count -gt 0){throw 'Historical R1.1 Stage0 source no longer
 $r12Tokens=$null;$r12ParseErrors=$null
 $r12Ast=[System.Management.Automation.Language.Parser]::ParseInput($r12SourceText,[ref]$r12Tokens,[ref]$r12ParseErrors)
 if($r12ParseErrors.Count -gt 0){throw 'Accepted R1.2 Stage0 source no longer parses as PowerShell.'}
+$c53Tokens=$null;$c53ParseErrors=$null
+$c53Ast=[System.Management.Automation.Language.Parser]::ParseInput($c53SourceText,[ref]$c53Tokens,[ref]$c53ParseErrors)
+if($c53ParseErrors.Count -gt 0){throw 'Accepted C5.3 Stage0 source no longer parses as PowerShell.'}
 
 $baseFunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 $candidateFunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 $r12FunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$c53FunctionMap=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 foreach($fn in @($auditAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true))){
     if($baseFunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate historical function definition: $($fn.Name)"}
     $baseFunctionMap.Add([string]$fn.Name,$fn)
@@ -191,16 +212,22 @@ foreach($fn in @($r12Ast.FindAll({param($node) $node -is [System.Management.Auto
     if($r12FunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate R1.2 function definition: $($fn.Name)"}
     $r12FunctionMap.Add([string]$fn.Name,$fn)
 }
+foreach($fn in @($c53Ast.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true))){
+    if($c53FunctionMap.ContainsKey([string]$fn.Name)){throw "Duplicate C5.3 function definition: $($fn.Name)"}
+    $c53FunctionMap.Add([string]$fn.Name,$fn)
+}
 
 # Walk the transitive PowerShell-command closure of the original scratch-emitter
-# roots. Every function in that closure must remain byte-identical to R1.1,
-# except Get-TempSlotPosition, whose one permitted planner change must equal
-# the independently accepted R1.2 source exactly.
+# roots. Every function remains byte-identical to R1.1 except:
+# - Get-TempSlotPosition, which must equal the accepted R1.2 planner source.
+# - Emit-BuiltinCall, which must equal accepted C5.3 after proving its single
+#   NativeMemoryBorrowCall dispatch is the only R1.1 source delta.
 $auditedEmitterRoots=@('Emit-BuiltinCall','Emit-WindowPumpCore','Emit-D3D11RenderDemo','Emit-ThreadSyncCore','Emit-CreateFileForPath','Emit-D3D11MessagePump')
 $pending=[Collections.Generic.List[string]]::new()
 $visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach($name in $auditedEmitterRoots){$pending.Add($name)}
 $auditedFunctionRows=[Collections.Generic.List[object]]::new()
+$c53EmitBuiltinCallReconciliation=$null
 $sha=[Security.Cryptography.SHA256]::Create()
 try{
     while($pending.Count -gt 0){
@@ -218,6 +245,22 @@ try{
             if($candidateBody -cne $r12Body){throw 'Get-TempSlotPosition differs from the accepted R1.2 planner implementation.'}
             $baselinePhase='R1.2_ACCEPTED_PLANNER'
             $expectedBody=$r12Body
+        }elseif($name -ceq 'Emit-BuiltinCall'){
+            if(-not $c53FunctionMap.ContainsKey($name)){throw 'Accepted C5.3 source omits Emit-BuiltinCall.'}
+            $c53Body=Normalize-SourceText ([string]$c53FunctionMap[$name].Extent.Text)
+            if($candidateBody -cne $c53Body){throw 'Candidate Emit-BuiltinCall differs from the accepted C5.3 implementation.'}
+            $borrowDispatch='    if ($null -ne $Node.PSObject.Properties[''AstNodeKind''] -and [string]$Node.AstNodeKind -ceq ''NativeMemoryBorrowCall'') { Emit-Win64NativeMemoryBorrowCall -Node $Node; return }'
+            $c53Lines=@($c53Body -split "`n")
+            $dispatchIndexes=@(for($lineIndex=0;$lineIndex -lt $c53Lines.Count;$lineIndex++){if($c53Lines[$lineIndex] -ceq $borrowDispatch){$lineIndex}})
+            if($dispatchIndexes.Count -ne 1){throw "Accepted C5.3 Emit-BuiltinCall must contain exactly one pinned NativeMemoryBorrowCall dispatch; observed=$($dispatchIndexes.Count)."}
+            $withoutC53Dispatch=[Collections.Generic.List[string]]::new()
+            for($lineIndex=0;$lineIndex -lt $c53Lines.Count;$lineIndex++){
+                if($lineIndex -ne [int]$dispatchIndexes[0]){$withoutC53Dispatch.Add($c53Lines[$lineIndex])}
+            }
+            if(($withoutC53Dispatch -join "`n") -cne $baseBody){throw 'Accepted C5.3 Emit-BuiltinCall is not exactly the R1.1 function plus its one NativeMemoryBorrowCall dispatch.'}
+            $c53EmitBuiltinCallReconciliation='PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH'
+            $baselinePhase='C5.3_ACCEPTED_SINGLE_BORROW_DISPATCH'
+            $expectedBody=$c53Body
         }else{
             if($candidateBody -cne $baseBody){throw "Audited scratch emitter/helper source changed without a new source audit: $name"}
             $baselinePhase='R1.1_AUDITED_SOURCE'
@@ -240,6 +283,9 @@ try{
     }
 }finally{$sha.Dispose()}
 if(-not $visited.Contains('Get-TempSlotPosition')){throw 'R1.2 Get-TempSlotPosition planner exception was not reached from the audited emitter/helper graph.'}
+if(-not $visited.Contains('Emit-BuiltinCall') -or $c53EmitBuiltinCallReconciliation -cne 'PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH'){
+    throw 'Accepted C5.3 Emit-BuiltinCall single-dispatch provenance reconciliation was not completed.'
+}
 
 # The literal builtin registry and the no-op worker leaf are outside ordinary
 # function AST extents. Pin both to the accepted R1.1 source as well.
@@ -392,6 +438,9 @@ $report=[ordered]@{
     recomputed_candidate_source_git_blob_sha1=$actualBlob
     accepted_r1_2_source_commit=$r12Commit
     accepted_r1_2_source_git_blob_sha1=$r12TreeBlob
+    accepted_c5_3_source_commit=$c53Commit
+    accepted_c5_3_source_git_blob_sha1=$c53TreeBlob
+    c5_3_emit_builtin_call_reconciliation=$c53EmitBuiltinCallReconciliation
     audited_emitter_helper_count=$auditedFunctionRows.Count
     audited_emitter_helpers=@($auditedFunctionRows.ToArray())
     source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER'

@@ -170,6 +170,9 @@ jobs:
                 $audit.recomputed_candidate_source_git_blob_sha1 -cne $candidateStage0Blob -or
                 $audit.accepted_r1_2_source_commit -cne '2ca73ae9eca76057f8aecae050057c61954a30c3' -or
                 $audit.accepted_r1_2_source_git_blob_sha1 -cne 'a49673174fb8f4e8552f5e5bac9698dcdabe3d8e' -or
+                $audit.accepted_c5_3_source_commit -cne 'a31dac9b469e292c8e55bf911495f9b7cc49b9de' -or
+                $audit.accepted_c5_3_source_git_blob_sha1 -cne 'cca19caad57bd04a2d822331e350949bde9643d2' -or
+                $audit.c5_3_emit_builtin_call_reconciliation -cne 'PASS_EXACT_C5_3_SINGLE_BORROW_DISPATCH' -or
                 $audit.source_audit_relation -cne 'R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_PLANNER' -or
                 $audit.audited_emitter_helper_count -le 0 -or
                 'Emit-BuiltinCall' -notin $helpers -or 'Emit-WindowPumpCore' -notin $helpers -or
