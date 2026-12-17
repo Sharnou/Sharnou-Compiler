@@ -16,7 +16,7 @@
         "blob": "073a230d38e7ddd0ac00603ffb9950ba672c527a"
       },
       {
-        "path": "generation/WinSDK/RecompiledIdlHeaders/um/dxgi.h",
+        "path": "generation/WinSDK/RecompiledIdlHeaders/shared/dxgi.h",
         "blob": "ca732a2232a195ee837eec168320fcb32f031525"
       },
       {

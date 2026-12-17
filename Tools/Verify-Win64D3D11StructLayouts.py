@@ -17,7 +17,7 @@ EXPECTED_NESTED = {
 }
 EXPECTED_HEADER_BLOBS = {
     "generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h": "073a230d38e7ddd0ac00603ffb9950ba672c527a",
-    "generation/WinSDK/RecompiledIdlHeaders/um/dxgi.h": "ca732a2232a195ee837eec168320fcb32f031525",
+    "generation/WinSDK/RecompiledIdlHeaders/shared/dxgi.h": "ca732a2232a195ee837eec168320fcb32f031525",
     "generation/WinSDK/RecompiledIdlHeaders/shared/dxgicommon.h": "2b4da4e5165703d36aac2401cc6ece3cc0354cb6",
 }
 def fail(message: str) -> None:
