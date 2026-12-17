@@ -541,7 +541,7 @@ def parse_imports(path: Path) -> dict:
     return {"dlls":sorted(dlls),"import_count":total,"c5_symbols":sorted(c5)}
 
 
-def verify_guard_sidecar(exe: Path, sidecar_path: Path) -> dict:
+def verify_guard_sidecar(exe: Path, sidecar_path: Path, expect_native_buffer: bool) -> dict:
     sidecar=json.loads(sidecar_path.read_text(encoding="utf-8"))
     require(sidecar.get("schema")=="sharnou.compiler.native-buffer-guard-lifecycle.v1",
             f"{sidecar_path.name}: guard sidecar schema mismatch")
@@ -553,6 +553,10 @@ def verify_guard_sidecar(exe: Path, sidecar_path: Path) -> dict:
     require(sidecar.get("test_hook_enabled") is False,
             f"{sidecar_path.name}: test-only buffer corruption hook was enabled in a positive caller")
     functions=sidecar.get("functions",[])
+    if not expect_native_buffer:
+        require(all(not fn.get("local_objects",[]) for fn in functions),
+                f"{sidecar_path.name}: caller declared scalar-only but contains NativeBuffer locals")
+        return {"function_count":len(functions),"guarded_buffers":0,"checkpoint_count":0,"disposition":"NOT_APPLICABLE_SCALAR_POINTER"}
     require(len(functions)>=1,f"{sidecar_path.name}: no NativeBuffer caller frame was recorded")
     for fn in functions:
         objects=fn.get("local_objects",[])
@@ -568,7 +572,7 @@ def verify_guard_sidecar(exe: Path, sidecar_path: Path) -> dict:
         failures={row.get("side"):row.get("exit_code") for row in fn.get("failure_labels",[])}
         require(failures.get("leading")==196 and failures.get("trailing")==197,
                 f"{sidecar_path.name}: generated failure labels do not retain 196/197")
-    return {"function_count":len(functions),"guarded_buffers":sum(len(fn["local_objects"]) for fn in functions),"checkpoint_count":sum(1 for fn in functions for event in fn["events"] if event.get("kind")=="call_checkpoint")}
+    return {"function_count":len(functions),"guarded_buffers":sum(len(fn["local_objects"]) for fn in functions),"checkpoint_count":sum(1 for fn in functions for event in fn["events"] if event.get("kind")=="call_checkpoint"),"disposition":"PASS"}
 
 
 def verify_runtime(evidence_path: Path, dll_path: Path, source_root: Path) -> dict:
@@ -609,13 +613,16 @@ def verify_runtime(evidence_path: Path, dll_path: Path, source_root: Path) -> di
         row=by_fixture[fixture]
         require(row.get("symbol")==symbol and row.get("process_exit_code")==0,
                 f"compiled caller did not return zero: {fixture}")
-        require(row.get("leading_guard_integrity")=="PASS" and row.get("trailing_guard_integrity")=="PASS",
-                f"caller guard result is not PASS: {fixture}")
         exe=dll_path.parent/"callers"/row.get("executable","")
         require(exe.is_file() and sha256_file(exe)==row.get("executable_sha256"),
                 f"caller PE hash mismatch or missing executable: {fixture}")
         imports=parse_imports(exe)
-        guard=verify_guard_sidecar(exe,Path(str(exe)+".native-buffer-guards.json"))
+        guard=verify_guard_sidecar(exe,Path(str(exe)+".native-buffer-guards.json"),expect_native_buffer=int(row.get("native_buffer_count",0))>0)
+        expected_guard="PASS" if guard["guarded_buffers"]>0 else "NOT_APPLICABLE_SCALAR_POINTER"
+        require(row.get("leading_guard_integrity")==expected_guard and row.get("trailing_guard_integrity")==expected_guard,
+                f"caller guard result is inconsistent with its NativeBuffer objects: {fixture}")
+        require(int(row.get("native_buffer_count",0))==guard["guarded_buffers"],
+                f"NativeBuffer count differs from the independently read sidecar: {fixture}")
         row["independent_import_verification"]=imports
         row["independent_guard_verification"]=guard
     mutants=evidence.get("guard_mutations",[])
