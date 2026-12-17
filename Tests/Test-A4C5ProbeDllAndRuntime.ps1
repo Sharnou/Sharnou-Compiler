@@ -55,7 +55,11 @@ function New-C54InteropType {
         [Type[]]@([Reflection.AssemblyName],[Reflection.Emit.AssemblyBuilderAccess]),
         $null
     )
-    $assembly = $defineAssembly.Invoke($null,[object[]]@($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run))
+    $assembly = if ($null -ne $defineAssembly) {
+        $defineAssembly.Invoke($null,[object[]]@($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run))
+    } else {
+        [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+    }
     $module = $assembly.DefineDynamicModule('SharnouC54NativeInteropModule')
     $typeBuilder = $module.DefineType(
         'SharnouC54NativeInteropMethods',
@@ -239,13 +243,13 @@ try {
     $script:freeLibraryMethod=$nativeType.GetMethod('FreeLibrary')
     $getProc=$nativeType.GetMethod('GetProcAddress')
     $delegateDefs=@{
-        SharnouProbeReadU8Span=@([UInt32],[Type[]]@([IntPtr],[UInt64]))
-        SharnouProbeWriteU8Span=@([UInt32],[Type[]]@([IntPtr],[UInt64]))
-        SharnouProbeTransformI32Span=@([UInt32],[Type[]]@([IntPtr],[UInt64]))
-        SharnouProbeCopyU8Pair=@([UInt32],[Type[]]@([IntPtr],[UInt64],[IntPtr],[UInt64]))
-        SharnouProbeMergeThreeBuffers=@([UInt32],[Type[]]@([IntPtr],[UInt64],[IntPtr],[UInt64],[IntPtr],[UInt64]))
-        SharnouProbeReadU8Single=@([UInt32],[Type[]]@([IntPtr]))
-        SharnouProbeReadWriteI32Single=@([UInt32],[Type[]]@([IntPtr]))
+        SharnouProbeReadU8Span=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr],[UInt64])}
+        SharnouProbeWriteU8Span=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr],[UInt64])}
+        SharnouProbeTransformI32Span=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr],[UInt64])}
+        SharnouProbeCopyU8Pair=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr],[UInt64],[IntPtr],[UInt64])}
+        SharnouProbeMergeThreeBuffers=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr],[UInt64],[IntPtr],[UInt64],[IntPtr],[UInt64])}
+        SharnouProbeReadU8Single=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr])}
+        SharnouProbeReadWriteI32Single=[pscustomobject]@{ReturnType=[type][UInt32];ParameterTypes=[Type[]]@([IntPtr])}
     }
     $calls=@{}
     foreach($symbol in $delegateDefs.Keys){
@@ -253,7 +257,7 @@ try {
         $pointer=[IntPtr]$getProc.Invoke([object]$null,$args)
         Assert-C54 ($pointer -ne [IntPtr]::Zero) "GetProcAddress resolves exact export $symbol"
         $definition=$delegateDefs[$symbol]
-        $delegateType=New-C54DelegateType -Name ('C54_'+$symbol) -ReturnType $definition[0] -ParameterTypes $definition[1]
+        $delegateType=New-C54DelegateType -Name ('C54_'+$symbol) -ReturnType $definition.ReturnType -ParameterTypes $definition.ParameterTypes
         $calls[$symbol]=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($pointer,$delegateType)
     }
 
@@ -267,7 +271,7 @@ try {
     Assert-C54 ($readResult -eq 32 -and ($readBefore -join ',') -ceq ($readAfter -join ',')) "ReadU8Span scans 32 bytes (checksum=$expectedChecksum), returns 32 and does not mutate caller memory"
 
     # Write-only U8: all bytes are written from an index-only pattern; the destination is never read.
-    [byte[]]$writeInitial=0xCC * 32
+    [byte[]]$writeInitial=0..31 | ForEach-Object { [byte]0xCC }
     $writePointer=New-C54Buffer -Bytes $writeInitial
     $writeResult=[UInt32]$calls['SharnouProbeWriteU8Span'].DynamicInvoke([object[]]@($writePointer,[UInt64]32))
     $writeAfter=Read-C54Buffer -Pointer $writePointer -Length 32
@@ -283,7 +287,14 @@ try {
     $transformedBytes=Read-C54Buffer -Pointer $i32Pointer -Length 32
     [int[]]$transformed=[int[]]::new(8)
     [Buffer]::BlockCopy($transformedBytes,0,$transformed,0,32)
-    $expectedTransformed=@($i32Initial | ForEach-Object { [int]([uint32]([uint32]$_ + [uint32]0x01020304)) })
+    $expectedTransformed=[Collections.Generic.List[int]]::new()
+    foreach($value in $i32Initial){
+        $unsigned=([long]$value+[long]0x01020304)
+        while($unsigned -lt 0){$unsigned+=4294967296}
+        $unsigned=$unsigned%4294967296
+        if($unsigned -ge 2147483648){$unsigned-=4294967296}
+        $expectedTransformed.Add([int]$unsigned)
+    }
     Assert-C54 ($transformResult -eq 32 -and ($transformed -join ',') -ceq ($expectedTransformed -join ',')) 'TransformI32Span updates all eight bounded I32 elements and returns a four-byte-aligned length'
     $beforeInvalid=Read-C54Buffer -Pointer $i32Pointer -Length 32
     $invalidResult=[UInt32]$calls['SharnouProbeTransformI32Span'].DynamicInvoke([object[]]@($i32Pointer,[UInt64]7))
@@ -292,7 +303,7 @@ try {
 
     # 2-buffer Win64 ABI: pointer/length pairs occupy RCX/RDX and R8/R9.
     [byte[]]$copySource=0..31 | ForEach-Object { [byte](255-($_*3)) }
-    [byte[]]$copyDestination=0xEE * 16
+    [byte[]]$copyDestination=0..15 | ForEach-Object { [byte]0xEE }
     $copySourcePointer=New-C54Buffer -Bytes $copySource
     $copyDestinationPointer=New-C54Buffer -Bytes $copyDestination
     $copyResult=[UInt32]$calls['SharnouProbeCopyU8Pair'].DynamicInvoke([object[]]@($copySourcePointer,[UInt64]32,$copyDestinationPointer,[UInt64]16))
@@ -303,7 +314,7 @@ try {
     # 3-buffer Win64 ABI: the third pointer and length are the fifth/sixth arguments on the stack.
     [byte[]]$mergeA=0..31 | ForEach-Object { [byte](($_*7+3)-band 0xFF) }
     [byte[]]$mergeB=0..23 | ForEach-Object { [byte](($_*11+9)-band 0xFF) }
-    [byte[]]$mergeDestination=0xDD * 16
+    [byte[]]$mergeDestination=0..15 | ForEach-Object { [byte]0xDD }
     $mergeAPointer=New-C54Buffer -Bytes $mergeA
     $mergeBPointer=New-C54Buffer -Bytes $mergeB
     $mergeDestinationPointer=New-C54Buffer -Bytes $mergeDestination
@@ -319,7 +330,8 @@ try {
     $singleRead=[UInt32]$calls['SharnouProbeReadU8Single'].DynamicInvoke([object[]]@($singleU8))
     Assert-C54 ($singleRead -eq 0xB7) 'ReadU8Single dereferences the full-width pointer and returns the scalar byte'
     [byte[]]$singleI32Bytes=[byte[]]::new(4)
-    [Buffer]::BlockCopy([int]91,0,$singleI32Bytes,0,4)
+    [int[]]$singleI32Source=@(91)
+    [Buffer]::BlockCopy($singleI32Source,0,$singleI32Bytes,0,4)
     $singleI32=New-C54Buffer -Bytes $singleI32Bytes
     $singleStatus=[UInt32]$calls['SharnouProbeReadWriteI32Single'].DynamicInvoke([object[]]@($singleI32))
     $singleAfter=Read-C54Buffer -Pointer $singleI32 -Length 4
