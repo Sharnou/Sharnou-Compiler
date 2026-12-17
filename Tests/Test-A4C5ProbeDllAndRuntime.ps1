@@ -338,7 +338,7 @@ try {
     $singleValue=[BitConverter]::ToInt32($singleAfter,0)
     Assert-C54 ($singleStatus -eq 1 -and $singleValue -eq 98) 'ReadWriteI32Single transforms one I32 through the full-width pointer'
 
-    $pointerHex=@($readPointer,$writePointer,$i32Pointer,$copySourcePointer,$copyDestinationPointer,$mergeAPointer,$mergeBPointer,$mergeDestinationPointer,$singleU8,$singleI32 | ForEach-Object { '0x{0:X16}' -f [UInt64]$_.ToInt64() })
+    $pointerHex=@(@($readPointer,$writePointer,$i32Pointer,$copySourcePointer,$copyDestinationPointer,$mergeAPointer,$mergeBPointer,$mergeDestinationPointer,$singleU8,$singleI32) | ForEach-Object { '0x{0:X16}' -f [UInt64]$_.ToInt64() })
     Assert-C54 (@($pointerHex | Where-Object { [Convert]::ToUInt64($_.Substring(2),16) -gt [UInt32]::MaxValue }).Count -eq $pointerHex.Count) 'All direct-call memory pointers are above the 32-bit address range'
 
     # Compile and run each accepted C5.3 caller against the actual Sharnou-generated DLL.
