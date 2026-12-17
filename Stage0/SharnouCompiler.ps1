@@ -11,6 +11,7 @@ param(
     [switch] $EnableA4BCallBoundaryProbe,
     [switch] $EnableNativeBufferGuardTestIntrinsics,
     [switch] $C5BorrowAstOnly,
+    [switch] $EnableC5NativeMemoryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
     [string] $NativeScratchContractPath = '',
@@ -53,6 +54,8 @@ $script:NextSourceSymbolId = 1
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
 $script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardTestIntrinsics
+$script:C5NativeMemoryProbeEnabled = [bool]$EnableC5NativeMemoryProbe
+$script:C5NativeMemoryProbeDefinitions = @()
 $script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
     schema='sharnou.native-buffer-guard-profile.v1'
     contract_version=1
@@ -80,7 +83,29 @@ if ($script:A4BCallBoundaryProbeEnabled -and $OutputKind -eq 'DynamicLibrary') {
     . $a4bProbeModule
     $script:A4BProbeDefinitions = @(Get-A4BWin64CallBoundaryProbeExports)
 }
-$script:NativeLeafDefinitions = @($script:NativeSehLeafDefinitions) + @($script:A4BProbeDefinitions)
+if ($script:C5NativeMemoryProbeEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableC5NativeMemoryProbe is supported only with -OutputKind DynamicLibrary.' }
+    if ($script:NativeSehPersonalityEnabled -or $script:A4BCallBoundaryProbeEnabled) { throw 'C5.4 native-memory probe output is mutually exclusive with the SEH and A4-B native leaf profiles.' }
+    $c5ProbeModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'A4C5NativeMemoryProbe.ps1'))
+    if (-not (Test-Path -LiteralPath $c5ProbeModule -PathType Leaf)) { throw "C5.4 native-memory probe leaf module is missing: $c5ProbeModule" }
+    . $c5ProbeModule
+    $script:C5NativeMemoryProbeDefinitions = @(Get-A4C5NativeMemoryProbeExports)
+    $expectedC5ProbeNames = @(
+        'SharnouProbeReadU8Span',
+        'SharnouProbeWriteU8Span',
+        'SharnouProbeTransformI32Span',
+        'SharnouProbeCopyU8Pair',
+        'SharnouProbeMergeThreeBuffers',
+        'SharnouProbeReadU8Single',
+        'SharnouProbeReadWriteI32Single'
+    )
+    $actualC5ProbeNames = @($script:C5NativeMemoryProbeDefinitions | ForEach-Object { [string]$_.symbol } | Sort-Object -CaseSensitive)
+    $expectedC5ProbeNames = @($expectedC5ProbeNames | Sort-Object -CaseSensitive)
+    if ($script:C5NativeMemoryProbeDefinitions.Count -ne 7 -or ($actualC5ProbeNames -join '|') -cne ($expectedC5ProbeNames -join '|')) {
+        throw 'C5.4 native leaf profile must contain exactly the seven registered probe symbols.'
+    }
+}
+$script:NativeLeafDefinitions = @($script:NativeSehLeafDefinitions) + @($script:A4BProbeDefinitions) + @($script:C5NativeMemoryProbeDefinitions)
 
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
@@ -3433,7 +3458,15 @@ if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
 }
 if ($script:OutputKind -eq 'DynamicLibrary') {
-    if ($exportedFunctions.Count -eq 0) { throw 'DynamicLibrary output requires at least one explicit export fn declaration; the SEH leaf profile does not replace the owned language-function baseline.' }
+    if ($script:C5NativeMemoryProbeEnabled) {
+        if ($exportedFunctions.Count -ne 0 -or $script:C5NativeMemoryProbeDefinitions.Count -ne 7) {
+            throw 'C5.4 requires exactly seven compiler-owned native exports and forbids additional language exports.'
+        }
+        $privateFunctions = @($script:Functions.Values | Where-Object { -not $_.Exported })
+        if ($privateFunctions.Count -lt 1) { throw 'C5.4 DLL source must retain at least one private Sharnou function for the compiler-owned unwind pipeline.' }
+    } elseif ($exportedFunctions.Count -eq 0) {
+        throw 'DynamicLibrary output requires at least one explicit export fn declaration; the native leaf profile does not replace the owned language-function baseline.'
+    }
     if ($script:NativeSehPersonalityEnabled) {
         $reservedNativeNames=@('SharnouSehPersonality','SharnouSehAbiProbe','SharnouSehStackProbe')
         foreach ($reservedName in $reservedNativeNames) {
@@ -3645,7 +3678,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     $functionsOffset = 40; $namesOffset = $functionsOffset + (4 * $exportCount)
     $ordinalsOffset = $namesOffset + (4 * $exportCount)
     $cursor = $ordinalsOffset + (2 * $exportCount)
-    $moduleName = 'Sharnou.dll'; $moduleNameOffset = $cursor
+    $moduleName = if ($script:C5NativeMemoryProbeEnabled) { 'SharnouNativeMemoryProbe.dll' } else { 'Sharnou.dll' }; $moduleNameOffset = $cursor
     $cursor += [Text.Encoding]::ASCII.GetByteCount($moduleName) + 1
     $nameOffsets = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
     foreach ($exportName in $exportNames) { $nameOffsets.Add($exportName, $cursor); $cursor += [Text.Encoding]::ASCII.GetByteCount($exportName) + 1 }
@@ -3930,7 +3963,8 @@ $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools
 try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    if ($script:OutputKind -eq 'DynamicLibrary' -and $script:C5NativeMemoryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -RequireC5ProbeDll }
+    elseif ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
     elseif ($script:A4BCallBoundaryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowA4BProbeImports }
     elseif ($script:C5BorrowImportsActive) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowC5BorrowImports }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
