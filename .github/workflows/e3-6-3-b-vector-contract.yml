@@ -1,0 +1,45 @@
+name: E.3.6.3-B closed decoder vector contract
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Schemas/E3.6.3/amd64-decoder-vector.schema.json'
+      - 'Schemas/E3.6.2/normalized-amd64-record.schema.json'
+      - 'Tools/E3_6_3_B/**'
+      - 'Tools/R2_6/contract.py'
+      - 'Tests/E3_6_3_B/**'
+      - 'Tests/R2_6/test_r2_6_3.py'
+      - 'Tests/R2_6/test_r2_6_4_fixtures.py'
+      - 'Docs/H4.0-E.3.6.3-B-Decoder-Vector-Contract.md'
+      - 'Docs/H4.0-E.3.6.3-Decoder-Corpus-Manifest.json'
+      - '.github/workflows/e3-6-3-b-vector-contract.yml'
+permissions:
+  contents: read
+concurrency:
+  group: e3-6-3-b-vector-contract-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate-closed-vector-contract:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Report in-box Python runtime
+        shell: powershell
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Python runtime is unavailable on this Windows runner.' }
+      - name: Validate closed vector schema and adversarial contract cases
+        shell: powershell
+        run: |
+          python -I -S .\Tests\E3_6_3_B\test_vector_contract.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify corpus remains empty and not frozen
+        shell: powershell
+        run: |
+          $manifest = Get-Content -LiteralPath '.\Docs\H4.0-E.3.6.3-Decoder-Corpus-Manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.status -ne 'NOT_FROZEN') { throw 'The corpus must remain NOT_FROZEN in schema-only milestone B.' }
+          if ($manifest.vector_count -ne 0 -or $manifest.vector_ids.Count -ne 0) { throw 'Schema-only milestone B must not introduce instruction vectors.' }
+          if ($manifest.freeze_eligible -ne $false -or $manifest.decoder_implementation_authorized -ne $false) { throw 'Schema validation must not authorize corpus freeze or decoder implementation.' }
+          Write-Host 'PASS: vector contract qualified; corpus remains empty, not frozen, and decoder implementation unauthorized.'

@@ -1,0 +1,8 @@
+5d3cc43d9a799a781c801b4225caaa0a4c6553e1f8438a28e56c1898d96fc874  E36.1-Dependency-Closure.json
+2cb6ff6b5c90443c62934d3b99017ed6b902b1aa70a9cad3e2a0767be6bbae9b  E36.1-Policy-Evidence.json
+78a443da62d27830434b5412f6ac8010ea059757491fecc410d27b0af6f14cda  E36.1-Qualification-Status.json
+fa6e3ed6ec79002c1392a7d8d1442dc7d8ff5b61d2f131c152daf86444c82331  E36.1-Selected-Source-Hashes.csv
+6f2061d63aed4fb695c9a2b5adc9a18e6db15b96c589d85a93975f1e32ac7c18  E36.1-Source-Tree-Inventory.json
+b323f7a70af5ba27f57dc3f09178d89ed160d6f8c516a72a5bbf5e7ab018a4a7  E36.1-Windows-Runner-Evidence.json
+bf355462192024ac8de1ac98921acc9dbaa87385e974326208c913dd14188234  H4-E3.6.1-Decoder-Source-and-Build-Qualification.md
+4b9fdb6efe05d5e5c221f272d3340bc65e6df22bbeb1a7e09b766452f9df9a4a  README.md

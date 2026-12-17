@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://sharnou.dev/schemas/nc3b/windows-unwind-os-evidence-v1.schema.json",
+  "title":"NC.3B.3E Windows OS Unwind Evidence v1",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","source_commit","workflow_commit","runner","pe_image","module","lookup_cases","virtual_unwind_cases","context_layout","cleanup","result"],
+  "properties":{
+    "schema_version":{"const":1},
+    "source_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "workflow_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "runner":{"type":"object","required":["os_name","os_build","architecture","powershell_version"],"properties":{"os_name":{"type":"string"},"os_build":{"type":"string"},"architecture":{"const":"AMD64"},"powershell_version":{"type":"string"}}},
+    "pe_image":{"type":"object","required":["sha256","size_bytes","image_kind","exception_directory"],"properties":{"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"size_bytes":{"type":"integer","minimum":1},"image_kind":{"enum":["DynamicLibrary","Executable"]},"exception_directory":{"type":"object"}}},
+    "module":{"type":"object","required":["loaded","image_base","module_path","static_table_verified"],"properties":{"loaded":{"const":true},"image_base":{"type":"integer","minimum":1},"module_path":{"type":"string"},"static_table_verified":{"const":true}}},
+    "lookup_cases":{"type":"array","items":{"type":"object","required":["case_id","control_pc_rva","expected_entry","actual_entry","passed"],"properties":{"case_id":{"type":"string"},"control_pc_rva":{"type":"integer","minimum":0},"expected_entry":{"type":["object","null"]},"actual_entry":{"type":["object","null"]},"passed":{"type":"boolean"}}}},
+    "virtual_unwind_cases":{"type":"array","items":{"type":"object","required":["case_id","control_pc_rva","context_sha256","stack_sha256","expected","actual","passed"],"properties":{"case_id":{"type":"string"},"control_pc_rva":{"type":"integer","minimum":0},"context_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"stack_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"expected":{"type":"object"},"actual":{"type":"object"},"passed":{"type":"boolean"}}}},
+    "context_layout":{"type":"object","required":["size_bytes","alignment_bytes","self_test_passed"],"properties":{"size_bytes":{"type":"integer","minimum":1},"alignment_bytes":{"type":"integer","minimum":1},"self_test_passed":{"const":true}}},
+    "cleanup":{"type":"object","required":["allocated_memory_released","module_unloaded","process_exit_code"],"properties":{"allocated_memory_released":{"type":"boolean"},"module_unloaded":{"type":"boolean"},"process_exit_code":{"type":"integer"}}},
+    "result":{"enum":["PASS","FAIL","BLOCKED"]}
+  }
+}

@@ -1,0 +1,39 @@
+name: E.3.6.3-A4 AMD APM source guard validation (network disabled)
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A4-AMD-APM-Revision-Refresh.json'
+      - 'Tools/E3_6_3_A4/**'
+      - '.github/workflows/amd-apm-per-volume-byte-pin.yml'
+      - 'Tools/E3_6_3_A3_4_6_B/**'
+permissions:
+  contents: read
+jobs:
+  validate-without-source-network-access:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Validate AMD revision and PDF guards
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A4\Tests\Test-AmdApmRevisionAndPdfGuards.ps1
+          if (-not $?) { throw 'AMD APM revision/PDF guard suite failed.' }
+      - name: Validate hostile AMD source-evidence mutations
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A4\Tests\Test-AmdApmEvidenceManifest.ps1
+          if (-not $?) { throw 'AMD APM evidence-manifest suite failed.' }
+      - name: Validate source-activity policy
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_B\Tests\Test-SourceUseActivityScope.ps1
+          if (-not $?) { throw 'Source activity scope suite failed.' }
+      - name: Confirm acquisition is hard-disabled
+        shell: powershell
+        run: |
+          $source = Get-Content -Raw -Encoding UTF8 '.\Tools\E3_6_3_A4\Acquire-AmdApmCurrentVolumes.ps1'
+          if ($source -notmatch 'SOURCE_ACCESS_DISABLED: AMD') { throw 'AMD acquisition hard stop is missing.' }
+          Write-Host 'PASS: no AMD source requests or source-acquisition artifact uploads are performed.'

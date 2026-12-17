@@ -1,0 +1,89 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_2_B_LEGACY_PDF_BYTE_PIN_CANDIDATES",
+  "schema_version": "1.0.0",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "source_crosswalk": {
+    "path": "Docs/H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json",
+    "git_blob_sha1": "3eab0996b168855700094a468961d2115b32f753",
+    "distinct_candidate_document_ids": 12,
+    "existing_canonical_pin_ids": [
+      "336345",
+      "337346"
+    ],
+    "new_byte_acquisition_candidates": [
+      "714071",
+      "334663",
+      "730694",
+      "332317",
+      "338014"
+    ]
+  },
+  "status": "CANDIDATE_BYTE_ACQUISITION_PENDING",
+  "policy": {
+    "allowed_https_hosts": [
+      "www.intel.com",
+      "www.intel.in",
+      "cdrdv2-public.intel.com",
+      "edc.intel.com"
+    ],
+    "first_transport": "System.Net.HttpClient",
+    "independent_second_transport": "System.Net.HttpWebRequest",
+    "maximum_response_bytes": 20971520,
+    "raw_pdf_retention_or_upload": false,
+    "canonical_source_register_update": false,
+    "corpus_use_allowed": false,
+    "source_use_terms_review_required": true,
+    "current_revision_adjudicated": false,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false
+  },
+  "candidates": [
+    {
+      "document_id": "714071",
+      "title": "Intel Xeon D-2700 and D-2800 Processor Families Specification Update",
+      "pdf_url": "https://cdrdv2-public.intel.com/714071/714071_Intel_Xeon_D2700_D2800_SU_Rev010.pdf",
+      "observed_revision": "010US",
+      "observed_publication_date": "August 2025",
+      "identity_confidence": "OFFICIAL_CONTENT_DETAILS_AND_PDF_COVER",
+      "source_use_terms_status": "RESTRICTIVE_TERMS_OBSERVED_REVIEW_REQUIRED"
+    },
+    {
+      "document_id": "334663",
+      "title": "7th and 8th Generation Intel Core Processor Family Specification Update",
+      "pdf_url": "https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/7th-gen-core-family-spec-update.pdf",
+      "observed_revision": "011",
+      "observed_publication_date": "November 2019",
+      "identity_confidence": "OFFICIAL_PDF_COVER_IDENTITY_CURRENT_REVISION_NOT_ESTABLISHED",
+      "source_use_terms_status": "REVIEW_REQUIRED"
+    },
+    {
+      "document_id": "730694",
+      "title": "Intel Xeon E3-1200 v6 Processor Family Specification Update",
+      "pdf_url": "https://cdrdv2-public.intel.com/730694/730694_Intel_Xeon_E3-1200_v6_Processor_Family_Specification_Update_Rev029US.pdf",
+      "observed_revision": "029US",
+      "observed_publication_date": "May 2023",
+      "identity_confidence": "OFFICIAL_CONTENT_DETAILS_AND_INDEXED_PDF_IDENTITY",
+      "source_use_terms_status": "REVIEW_REQUIRED",
+      "previous_document_id": "335718"
+    },
+    {
+      "document_id": "332317",
+      "title": "Intel Xeon Processor E7-8800 and E7-4800 v3 Specification Update",
+      "pdf_url": "https://www.intel.in/content/dam/www/public/us/en/documents/specification-updates/xeon-e7-v3-spec-update.pdf",
+      "observed_revision": "022US",
+      "observed_publication_date": "February 2020",
+      "identity_confidence": "OFFICIAL_CONTENT_DETAILS_AND_PDF_COVER",
+      "source_use_terms_status": "RESTRICTIVE_TERMS_OBSERVED_REVIEW_REQUIRED"
+    },
+    {
+      "document_id": "338014",
+      "title": "Intel Xeon E-2100 and E-2200 Processor Family Specification Update",
+      "pdf_url": "https://cdrdv2-public.intel.com/338014/338014_Intel_Xeon_E-2100_and_E-2200_Processor_Family_Specification_Update_rev019US.pdf",
+      "observed_revision": "019US",
+      "observed_publication_date": "September 2023",
+      "identity_confidence": "OFFICIAL_CONTENT_DETAILS_AND_PDF_COVER",
+      "source_use_terms_status": "REVIEW_REQUIRED"
+    }
+  ]
+}

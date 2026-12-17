@@ -1,0 +1,69 @@
+.github	040000	tree		513dc8faf7d4489792b0a898ed28990c71c97420
+.github/FUNDING.yml	100644	blob	16	c18b510ff7000a64ff22e79a5ab35bc582faa1a6
+.github/workflows	040000	tree		9e1ce724a782c37334d0f7d80706474e52a16b4e
+.github/workflows/main.yml	100644	blob	5187	65065a001662184e5c889c8562fbc6a875594246
+.gitignore	100644	blob	862	8941d9733944339d67dec71559434425430f5143
+CMakeLists.txt	100644	blob	11606	0f2df6f3fc98fee8d0e4b77ba30239664e592d04
+CMakeLists.txt.in	100644	blob	452	3333512fff529b54cefebf165cf84c41de66c10f
+Doxyfile.in	100644	blob	1178	8e8d2c9814a0ad9dde68b8bfceb3826a9b3c342d
+LICENSE	100644	blob	1122	25b925cbff2aa71fbecaa4eb2a60616644e513ec
+README.md	100644	blob	1066	ff2fc4101adf31e2c0d1bfa0551eeac75f03215d
+cmake	040000	tree		12815655a62f0d0854656ad72ed9cb9b508d1907
+cmake/zyan-functions.cmake	100644	blob	1899	17b0f03a8b43ab6e0640d5c93606bc2155aba63a
+cmake/zycore-config.cmake.in	100644	blob	508	67eedc48e0a06798b1e2f0f91f9c43cb321efc40
+examples	040000	tree		3a64e5daa24cb8cb2252cfa07110cb5eeccb640a
+examples/String.c	100644	blob	7317	e109885f633968951162f621b43ee3dadd16ad93
+examples/Vector.c	100644	blob	12048	3624efee0a4f59a26d93fcee7bd6c20bf729939d
+examples/meson.build	100644	blob	248	90c6d328eafea7b4046323b7ddde8c32b841da6e
+include	040000	tree		6859e3d3de396beb72b84cab4e3871aa8803bb01
+include/Zycore	040000	tree		ecbf12536739b993af6e990541cede88e5807823
+include/Zycore/API	040000	tree		a788b4544c3017e9ab54688293eb60b9f51780b1
+include/Zycore/API/Memory.h	100644	blob	5167	de61ffeabd7fed4b16a0cbbdb10e93c8015699a8
+include/Zycore/API/Process.h	100644	blob	2937	f8e1e4f2df592eb9e12812d6c013611c48265fcc
+include/Zycore/API/Synchronization.h	100644	blob	5037	ec32f066bffdacbdab16738ef25cc765c2792379
+include/Zycore/API/Terminal.h	100644	blob	6752	3bff8c15b56ba7916045d7372288a7b47a6990bc
+include/Zycore/API/Thread.h	100644	blob	8848	402a2da5da5c1a2d3afc172cfb43d1ff262956a4
+include/Zycore/Allocator.h	100644	blob	5150	ff80a2c3a5dc1e2bf58583cb7a94afe33597f510
+include/Zycore/ArgParse.h	100644	blob	6377	5d389cb61777d3972af371549f8cc07b78d74166
+include/Zycore/Atomic.h	100644	blob	8460	f5dcf273f7bcc2ddbf5888b23036b46ec1935120
+include/Zycore/Bitset.h	100644	blob	17414	0404f873640fa5bc31dd3601deecf061c2c1256f
+include/Zycore/Comparison.h	100644	blob	12151	6d8b518b3a8a5a3adb07909456f02e110d543c5c
+include/Zycore/Defines.h	100644	blob	20191	847700bc86193c1718372303b49263c7cbd3d61f
+include/Zycore/Format.h	100644	blob	12115	006ca3126e69005465360e625b2372c00945ae2c
+include/Zycore/Internal	040000	tree		d2bcd1eaec488c4d6cf638fa522019177f183171
+include/Zycore/Internal/AtomicGNU.h	100644	blob	4840	49d4b6fdae740987ccb2bd0636aea7da4f1707a8
+include/Zycore/Internal/AtomicMSVC.h	100644	blob	5469	f4dc1e60c84767ce0b309140ffaaccc1224175eb
+include/Zycore/LibC.h	100644	blob	13798	59cebeeed00ad34cae4e51b2fbe636551342704e
+include/Zycore/List.h	100644	blob	21288	86244b8858c50c41a2c262e2092b16f0e5e77071
+include/Zycore/Object.h	100644	blob	2789	d015cef7726c68c9dd267094479f6afbd6a0f284
+include/Zycore/Status.h	100644	blob	9445	b0d7fdf58bb4300d8e08c9e533e6ed79fe483b96
+include/Zycore/String.h	100644	blob	42167	7bffaa67435fd306ac01076996ef7dc2d9493bf4
+include/Zycore/Types.h	100644	blob	13716	9690a956a720780c8523af088dd69871a9475fb7
+include/Zycore/Vector.h	100644	blob	29357	3bf7cbcfcfb48a0687cd240844d228f623864d54
+include/Zycore/Zycore.h	100644	blob	4072	4b982692b11fee3694d67baa865701c5c11ede71
+meson.build	100644	blob	5017	c753c5602e0fd0aced955de70a0cf53a0b957c22
+meson_options.txt	100644	blob	478	0d38cfcdea8cf1ef9319402c3556bf58e6b154a1
+resources	040000	tree		5abfd7d8e61fdb5dc35222915f74f368f380de2f
+resources/VersionInfo.rc	100644	blob	2192	d75818fcccd69fedf79e765b1cb7a090c61963fd
+src	040000	tree		b79d86a243bdea18a64a5529df9e229c173c233d
+src/API	040000	tree		e4e3fd340a32968eaf5695e7ac4a8a65a4933207
+src/API/Memory.c	100644	blob	4004	c67ad6930a11ff06a924c4755dce41c4089f441b
+src/API/Process.c	100644	blob	2899	88371bd44fdabf8d93c9db96c3163219ec195945
+src/API/Synchronization.c	100644	blob	6807	48080bbc43529fa23390b608902ebb8602c8e7ed
+src/API/Terminal.c	100644	blob	4422	382bd789ac23df29fe8ee13f675165ab2d31291f
+src/API/Thread.c	100644	blob	7874	0cc3d8cad5f8fbb0f944a70dbf3f44cc9d3ab73c
+src/Allocator.c	100644	blob	4463	5fadf647647584a7ebdb3a91ae5f44fd54f99a56
+src/ArgParse.c	100644	blob	10052	109cfc8ac1ba2327c15801a5fd9a7dbe6b9c1636
+src/Bitset.c	100644	blob	19077	b1c733d6c57cee86f5481f3891f71ed47d64297f
+src/Format.c	100644	blob	18056	46d87e1007c10571d4274c7aabd52508eeeafbd1
+src/List.c	100644	blob	18460	e233da81f84ff7568fa01d4685de6f6373a463b8
+src/String.c	100644	blob	34641	9dce43f4edab0ff5630d4889e1fee17f8a505d72
+src/Vector.c	100644	blob	25749	f92c9de0d9e047e891fe3740be9b523d174a68fd
+src/Zycore.c	100644	blob	1840	9bbb20024f66414e9b90be594feb219f2c6563e8
+subprojects	040000	tree		0778efe4d7b8ceee03c79381664dbe26c6fe4565
+subprojects/gtest.wrap	100644	blob	673	91afad57e79b0f812ae063fc109f4e3b6773761a
+tests	040000	tree		faedb37f5926fd5148f7f9a0f098bd1e5a74c807
+tests/ArgParse.cpp	100644	blob	10674	8f833331ce0e7113c180a98f958b00f311f89c9b
+tests/String.cpp	100644	blob	6759	61f24a71de52cd0c8620d5e085a9f65f10a0015a
+tests/Vector.cpp	100644	blob	20117	26fbb6d04bb87990783e25cd1f2a8d2ceb1d41ec
+tests/meson.build	100644	blob	704	54f1968db0d282ea63f2f27fee79ef96f18ffae1

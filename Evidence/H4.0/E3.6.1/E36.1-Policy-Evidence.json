@@ -1,0 +1,30 @@
+{
+  "schema": "SHARNOU_E36_1_POLICY_EVIDENCE_V1",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "Sharnou-Compiler",
+  "head_commit": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "git_blob_sha1": "e8e16c599b43105e4a586cb64e09f0b4f8cfc38f",
+      "bytes": 1240,
+      "sha256": "88f5ec4f7523a13d644e458364f315cc085eb2bbc997fd7f36a0e7d727143b00",
+      "relevant_rule": "Read the repository preflight documents before changes; do not use external compiler, assembler, linker or hidden toolchain."
+    },
+    {
+      "path": "AI_START_HERE.md",
+      "git_blob_sha1": "66f0e623b89e1bdb43da67c5bd60c32e9b825c59",
+      "bytes": 7345,
+      "sha256": "6538a77edafd8f4d19be93c1b4d1fd4157d574caad0ac13a4be977b6698aaf69",
+      "relevant_rule": "Never introduce MSVC, Clang, Visual Studio, MSBuild, external assembler or external linker; do not download/install dependencies or introduce hidden build dependencies."
+    },
+    {
+      "path": "Docs/AI-SESSION-STATE.md",
+      "git_blob_sha1": "9e7c77c3fa7ef8b97e3ed81938996af58474f0de",
+      "bytes": 189921,
+      "sha256": "a1250f6b29fe3f9838e09e217e7008432f4283a62338545598cc21bf2808fe26",
+      "relevant_rule": "The current plan records explicit authorization gates for repository source writes and workflow dispatches; this task performed neither."
+    }
+  ],
+  "policy_conflict": "The requested third-party adapter builds need Rust/Cargo and CMake/C compiler tooling, but those tools and downloaded dependencies are prohibited by current repository instructions."
+}

@@ -1,0 +1,49 @@
+{
+  "schema_id": "SHARNOU.E3.6.6.AMD64_PROCESSOR_APPLICABILITY",
+  "schema_version": "1.0.0",
+  "milestone": "E.3.6.6",
+  "status": "BLOCKED_NO_NORMATIVE_AUTHORITY",
+  "source_boundary": {
+    "decision_path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json",
+    "decision_git_blob_sha1": "1933229fc2c7e8896a47a41c833acbfdc0cde7c2",
+    "disposition": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE",
+    "normative_allowlist_count": 0,
+    "normative_supported_instruction_forms": 0,
+    "normative_vector_count": 0,
+    "corpus_status": "NOT_FROZEN",
+    "decoder_implementation_authorized": false,
+    "legal_conclusion": "NONE_RECORDED"
+  },
+  "profile_selection": {
+    "profile_id": "SHARNOU.AMD64.CANDIDATE.UNSELECTED",
+    "selection_status": "UNSELECTED"
+  },
+  "processor_profiles": [],
+  "feature_interpretations": [],
+  "os_state_observations": [],
+  "errata_applicability": [],
+  "generated_counts": {
+    "processor_profiles": 0,
+    "feature_interpretations": 0,
+    "os_state_observations": 0,
+    "errata_applicability": 0,
+    "source_backed_applicability_claims": 0,
+    "observed_only_claims": 0
+  },
+  "policy": {
+    "raw_cpuid_is_observation_only": true,
+    "cpuid_bit_alone_authorizes_instruction": false,
+    "family_name_inference_allowed": false,
+    "cross_vendor_feature_inference_allowed": false,
+    "os_state_required_when_architecture_requires_it": true,
+    "microcode_and_stepping_are_unknown_unless_measured_and_sourced": true,
+    "amd_ppr_derived_third_party_fields_allowed": false
+  },
+  "notes": [
+    "No processor samples or hardware probes are part of source-neutral scaffolding.",
+    "Raw CPUID and OS-state values, if captured in a separately authorized task, remain observations and do not establish architectural meaning.",
+    "Feature interpretation requires admitted normative evidence, field-level provenance and independent review.",
+    "Product/family/model/stepping, microcode and errata applicability remain UNKNOWN unless exact evidence is admitted.",
+    "AMD PPR-derived third-party processor/feature fields remain OUT_OF_SCOPE."
+  ]
+}

@@ -1,0 +1,39 @@
+name: E.3.6.3-C independent derivation and corpus-release gate
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Tools/E3_6_3_C/**'
+      - 'Tests/E3_6_3_C/**'
+      - 'Docs/H4.0-E.3.6.3-C-Independent-Derivation-and-Corpus-Release-Gate.md'
+      - '.github/workflows/e3-6-3-c-derivation-gate.yml'
+permissions:
+  contents: read
+concurrency:
+  group: e3-6-3-c-derivation-gate-\${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qualify-derivation-contract:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Run existing R2.6 and E3.6.3-B contracts
+        shell: powershell
+        run: |
+          python -I -S .\Tests\E3_6_3_B\test_vector_contract.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run E3.6.3-C independent derivation and corpus-release regressions
+        shell: powershell
+        run: |
+          python -I -S .\Tests\E3_6_3_C\test_derivation_package.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assert project corpus remains empty, unqualified and unauthorized
+        shell: powershell
+        run: |
+          $m = Get-Content -LiteralPath '.\Docs\H4.0-E.3.6.3-Decoder-Corpus-Manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($m.vector_count -ne 0 -or $m.status -ne 'NOT_FROZEN') { throw 'C must not create or freeze project vectors.' }
+          if ($m.freeze_eligible -ne $false -or $m.decoder_implementation_authorized -ne $false) { throw 'Corpus freeze and decoder authorization remain separate gates.' }
+          if ($m.source_scope_status -ne 'PARTIAL' -or $m.source_use_status -ne 'NOT_ADJUDICATED') { throw 'Current source blockers must remain visible.' }
+          Write-Host 'PASS: no normative vectors invented; corpus NOT_FROZEN; native decoder unauthorized.'

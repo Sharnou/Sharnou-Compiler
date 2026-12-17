@@ -1,0 +1,3 @@
+fn C5ProbeUnwindAnchor(string first, string second) {
+    return 0;
+}

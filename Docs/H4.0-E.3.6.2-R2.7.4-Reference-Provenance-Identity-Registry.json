@@ -1,0 +1,473 @@
+{
+  "artifact": "SHARNOU.E3.6.2.R2.7.4.REFERENCE_PROVENANCE_IDENTITY_REGISTRY",
+  "version": "1.0.0",
+  "milestone": "R2.7.4",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "verification_date": "2026-12-02",
+  "verification_head": "60061b43d18ab4801a4136f4253558f534a8a621",
+  "disposition": "REFERENCE_IDENTITIES_RECONCILED / SELECTED_SOURCE_HASHES_REVERIFIED_13_OF_13 / HISTORICAL_SIDECAR_CANONICAL_GIT_BLOB_MATCH_8_OF_8 / RECURSIVE_TREE_INVENTORIES_RECOMPUTED_3_OF_3 / R274_D_001_AND_D_002_CLOSED / R2.7.5 EVIDENCE BINDING PENDING",
+  "source_of_truth": {
+    "architecture_path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
+    "decision_record_path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
+    "source_inventory_path": "Evidence/H4.0/E3.6.1/E36.1-Source-Tree-Inventory.json",
+    "selected_hashes_path": "Evidence/H4.0/E3.6.1/E36.1-Selected-Source-Hashes.csv",
+    "dependency_closure_path": "Evidence/H4.0/E3.6.1/E36.1-Dependency-Closure.json",
+    "qualification_status_path": "Evidence/H4.0/E3.6.1/E36.1-Qualification-Status.json"
+  },
+  "hash_domains": {
+    "git_commit_sha1": {
+      "algorithm": "Git object ID / SHA-1",
+      "meaning": "immutable commit object identity; not raw file SHA-256"
+    },
+    "git_root_tree_sha1": {
+      "algorithm": "Git object ID / SHA-1",
+      "meaning": "root Git tree object identity; not recursive inventory manifest SHA-256"
+    },
+    "git_blob_sha1": {
+      "algorithm": "Git object ID / SHA-1",
+      "meaning": "Git blob identity for an individual file; not raw file SHA-256"
+    },
+    "selected_source_file_sha256": {
+      "algorithm": "SHA-256",
+      "meaning": "SHA-256 over exact selected file bytes fetched at the pinned upstream commit"
+    },
+    "recursive_tree_inventory_sha256": {
+      "algorithm": "SHA-256",
+      "meaning": "SHA-256 over canonical UTF-8 sorted path/mode/type/size-or-empty/Git-object-ID inventory rows"
+    },
+    "raw_source_archive_sha256": {
+      "algorithm": "SHA-256",
+      "meaning": "SHA-256 over exact archive byte stream; NOT_OBTAINED for all three upstream projects"
+    },
+    "parent_evidence_package_sha256": {
+      "algorithm": "SHA-256",
+      "meaning": "inherited H.4.0-E.3.6.1 package identity; archive not present for R2.7.4 rehash"
+    }
+  },
+  "references": [
+    {
+      "name": "iced-x86",
+      "repository": "icedland/iced",
+      "tag": "v1.21.0",
+      "version": "1.21.0",
+      "commit_sha1": "c50f29b7bc305696895c075f3fc7719751426b12",
+      "root_tree_sha1": "b2a9bf9a5f23d8dac1e08013f199aa4f00df7b14",
+      "tree_inventory_sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+      "recursive_entries": 2303,
+      "blob_files": 2079,
+      "directories": 224,
+      "submodules": 0,
+      "tracked_blob_bytes": 97720714,
+      "role": "independent reference decoder; source-level reverse-engineering and comparative analysis only",
+      "tag_resolution": {
+        "status": "IDENTICAL",
+        "ahead_by": 0,
+        "behind_by": 0
+      },
+      "tree_inventory": {
+        "status": "CARRIED_FORWARD_FROM_E3_6_1",
+        "api_truncated": false,
+        "full_manifest_retained": false
+      },
+      "raw_source_archive_sha256": "NOT_OBTAINED",
+      "signature_status": "HISTORICALLY_REPORTED_UNSIGNED_NOT_REVERIFIED_IN_R2_7_4"
+    },
+    {
+      "name": "Zydis",
+      "repository": "zyantific/zydis",
+      "tag": "v4.1.1",
+      "version": "4.1.1",
+      "commit_sha1": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc",
+      "root_tree_sha1": "a0cd31195160339d0e05fd097310db76378664f6",
+      "tree_inventory_sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+      "recursive_entries": 607,
+      "blob_files": 581,
+      "directories": 25,
+      "submodules": 1,
+      "tracked_blob_bytes": 14489256,
+      "submodule": {
+        "path": "dependencies/zycore",
+        "mode": "160000",
+        "commit_sha1": "0b2432ced0884fd152b471d97ecf0258ff4d859f"
+      },
+      "role": "independent reference decoder; source-level reverse-engineering and comparative analysis only",
+      "tag_resolution": {
+        "status": "IDENTICAL",
+        "ahead_by": 0,
+        "behind_by": 0
+      },
+      "tree_inventory": {
+        "status": "CARRIED_FORWARD_FROM_E3_6_1",
+        "api_truncated": false,
+        "full_manifest_retained": false
+      },
+      "raw_source_archive_sha256": "NOT_OBTAINED",
+      "signature_status": "HISTORICALLY_REPORTED_UNSIGNED_NOT_REVERIFIED_IN_R2_7_4"
+    },
+    {
+      "name": "Zycore",
+      "repository": "zyantific/zycore-c",
+      "tag": "v1.5.2",
+      "version": "1.5.2",
+      "commit_sha1": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+      "root_tree_sha1": "c50335ff3b62de66ccc37efe6ea371b7aaff8879",
+      "tree_inventory_sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+      "recursive_entries": 69,
+      "blob_files": 56,
+      "directories": 13,
+      "submodules": 0,
+      "tracked_blob_bytes": 506007,
+      "role": "pinned Zydis submodule source reference; not an independent top-level decoder",
+      "tag_resolution": {
+        "status": "IDENTICAL",
+        "ahead_by": 0,
+        "behind_by": 0
+      },
+      "tree_inventory": {
+        "status": "CARRIED_FORWARD_FROM_E3_6_1",
+        "api_truncated": false,
+        "full_manifest_retained": false
+      },
+      "raw_source_archive_sha256": "NOT_OBTAINED",
+      "signature_status": "HISTORICALLY_REPORTED_UNSIGNED_NOT_REVERIFIED_IN_R2_7_4"
+    }
+  ],
+  "selected_source_files": [
+    {
+      "reference": "iced-x86",
+      "path": "LICENSE.txt",
+      "git_blob_sha1": "eff62de93f8d891cdd48b24cd4f995522d87de8e",
+      "bytes": 1114,
+      "sha256": "93a47598376fd3f276b631e75149340087153c6ff1635a53c5790249e9124e2d",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "iced-x86",
+      "path": "src/rust/iced-x86/Cargo.toml",
+      "git_blob_sha1": "6f195c9c7a1f15de1233c249d00c0de8cacea037",
+      "bytes": 1886,
+      "sha256": "cb5f5c67b3f1e49f947dfef151071ed354a61aec8bc6801816b10a6db70f3f88",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "iced-x86",
+      "path": "src/rust/iced-x86/src/lib.rs",
+      "git_blob_sha1": "af6650275e1da6591de16845579108f1b3c148f1",
+      "bytes": 5703,
+      "sha256": "95409853f10a86770457d74c46c838bfaba940f7a5460c81a49019552bd8c512",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "iced-x86",
+      "path": "src/rust/iced-x86/src/decoder.rs",
+      "git_blob_sha1": "21a8b2a6753155bb0babb133e633c69ace8645c6",
+      "bytes": 97795,
+      "sha256": "ed7428509501ed4b83209c03ddf6673549bff70a86069307d09fce730c30fecc",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "iced-x86",
+      "path": "build/build-rust",
+      "git_blob_sha1": "60a9fbd6532de751707fa39a6d594bf21fe3999f",
+      "bytes": 10182,
+      "sha256": "65862d995ecb31feea91526138b35be6e6ca68304905faeb78088082e1a516a6",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zydis",
+      "path": "LICENSE",
+      "git_blob_sha1": "e1f98280742eb501d3fd66661d77a9dbfd090ad6",
+      "bytes": 1122,
+      "sha256": "e5e99718209e94baaf3e9cbf6f64aa3329c9e73c63b1ab47e10f29d81974e6f3",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zydis",
+      "path": "CMakeLists.txt",
+      "git_blob_sha1": "b84bc7034d81b25fac75e9c635ac6466b59fa32f",
+      "bytes": 22773,
+      "sha256": "f577d285af7cf71f78830e45add8e0f4567f29b464414611be49ae2aef6e210f",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zydis",
+      "path": "include/Zydis/Decoder.h",
+      "git_blob_sha1": "b2c4885255fae8756bdfb44474f4ad61290feb1a",
+      "bytes": 12731,
+      "sha256": "86d9630e129825504309e8dda723350b28e4bd6222d35c2438956582edccc399",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zydis",
+      "path": "include/Zydis/DecoderTypes.h",
+      "git_blob_sha1": "7142abe818423c8eefdccdc1be06526371688f5b",
+      "bytes": 38834,
+      "sha256": "d7281023f0272ba247589c7ea75ab1414e73584ffe7f89b1c5aad11a521810f4",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zydis",
+      "path": "src/Decoder.c",
+      "git_blob_sha1": "2d73c554a28ba3db72e7524ace32faa6f54a1b6f",
+      "bytes": 184706,
+      "sha256": "bcdc0be59ef751605c8f1013af82be397cbf87c4b9fb6f8f73f082f1c1e97ce1",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zycore",
+      "path": "LICENSE",
+      "git_blob_sha1": "25b925cbff2aa71fbecaa4eb2a60616644e513ec",
+      "bytes": 1122,
+      "sha256": "7991ec4481a82c51d196f7440fda34c578aab51f8b9c7023935c6e03b57638bd",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zycore",
+      "path": "CMakeLists.txt",
+      "git_blob_sha1": "0f2df6f3fc98fee8d0e4b77ba30239664e592d04",
+      "bytes": 11606,
+      "sha256": "6db4f9053ca31238bffb0d64ad8bc2a85a2a9bf7586c709c10f5ae5ddbc08982",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    },
+    {
+      "reference": "Zycore",
+      "path": "include/Zycore/Types.h",
+      "git_blob_sha1": "9690a956a720780c8523af088dd69871a9475fb7",
+      "bytes": 13716,
+      "sha256": "cdd2df8c7a9bddb3d5618be232b47896adfa2f7abea17ed10136539e46a33d2d",
+      "upstream_ref_verified_at": "2026-12-02",
+      "live_fetch_verification": "PASS"
+    }
+  ],
+  "live_upstream_verification": {
+    "method": "For each upstream repository, compare the named release tag with the exact pinned commit through GitHub compare API, then fetch all 13 selected files by exact commit and recompute SHA-256 over returned UTF-8 bytes; compare size and Git blob SHA-1 against the checked-in E3.6.1 CSV.",
+    "tag_resolution_results": "3/3 identical: iced-x86 v1.21.0, Zydis v4.1.1, Zycore v1.5.2",
+    "selected_file_results": "13/13 file lengths, Git blob SHA-1 values and SHA-256 values match the checked-in E3.6.1 selected-source manifest",
+    "sha256_implementation_sanity_check": "SHA-256 of ASCII abc matched ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "limitations": [
+      "This is a live source-identity recheck using the connected GitHub API, not an independent second hosting-provider attestation.",
+      "The complete recursive Git tree inventory was not rebuilt because the full per-entry manifest is not retained in this repository; E3.6.1 reports the source API response was non-truncated and carries the digest/counts forward.",
+      "Commit-signature status is carried forward from the E3.6.1 report and was not independently rechecked in R2.7.4."
+    ]
+  },
+  "evidence_package": {
+    "parent_evidence_package_sha256": "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6",
+    "parent_package_rehashed_in_r2_7_4": false,
+    "inventory_evidence": {
+      "status": "REGENERATED_AND_RECOMPUTED_IN_R2_7_5",
+      "all_recursive_responses_reported_truncated_false": true,
+      "full_entry_manifest_retained": true,
+      "index": "Evidence/H4.0/E3.6.1/R2.7.5/Recursive-Tree-Inventory-Index.json",
+      "manifests": [
+        {
+          "name": "iced-x86",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/iced-x86-1.21.0-recursive-tree-inventory.tsv",
+          "entry_count": 2303,
+          "blob_count": 2079,
+          "tree_count": 224,
+          "submodule_gitlink_count": 0,
+          "tracked_blob_bytes": 97720714,
+          "sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+          "matches_e3_6_1": true
+        },
+        {
+          "name": "Zydis",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/zydis-4.1.1-recursive-tree-inventory.tsv",
+          "entry_count": 607,
+          "blob_count": 581,
+          "tree_count": 25,
+          "submodule_gitlink_count": 1,
+          "tracked_blob_bytes": 14489256,
+          "sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+          "matches_e3_6_1": true
+        },
+        {
+          "name": "Zycore",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/zycore-1.5.2-recursive-tree-inventory.tsv",
+          "entry_count": 69,
+          "blob_count": 56,
+          "tree_count": 13,
+          "submodule_gitlink_count": 0,
+          "tracked_blob_bytes": 506007,
+          "sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+          "matches_e3_6_1": true
+        }
+      ],
+      "result": "ALL_THREE_HISTORICAL_INVENTORY_DIGESTS_RECOMPUTED_AND_MATCHED"
+    },
+    "selected_source_hash_csv": {
+      "git_blob_sha1": "210c76458c70dc124f6b7663dcbdd37621880415",
+      "independently_reverified_rows": "13/13"
+    },
+    "sidecar_reconciliation": {
+      "path": "Evidence/H4.0/E3.6.1/SHA256SUMS.txt",
+      "sidecar_git_blob_sha1": "d8aeeba5c8a3d195cf0c474830b0258fd7e99e7b",
+      "expected_file_count": 8,
+      "current_file_count": 8,
+      "mismatch_count": 0,
+      "status": "RESOLVED_ALL_EIGHT_HISTORICAL_SHA256_ENTRIES_MATCH_CANONICAL_GIT_BLOB_BYTES",
+      "severity": "CLOSED",
+      "cause": "R2.7.4's prior finding was a false positive: the audit-side digest helper was non-conforming and the Windows test compared working-tree bytes to canonical Git-blob checksums. Re-hashing exact Git blob payloads with SHA-256 confirms all eight entries match. Do not infer or assert the runner's exact line-ending configuration from this finding.",
+      "files": [
+        {
+          "path": "E36.1-Dependency-Closure.json",
+          "git_blob_sha1": "87cc08911b6592d84e6ec91f81f9db74f7415719",
+          "bytes": 2213,
+          "current_git_blob_utf8_sha256": "5d3cc43d9a799a781c801b4225caaa0a4c6553e1f8438a28e56c1898d96fc874",
+          "sidecar_sha256": "5d3cc43d9a799a781c801b4225caaa0a4c6553e1f8438a28e56c1898d96fc874",
+          "match": true
+        },
+        {
+          "path": "E36.1-Policy-Evidence.json",
+          "git_blob_sha1": "ac3ed6f31e0af5ffeae58b27ef77177fb4e7d892",
+          "bytes": 1577,
+          "current_git_blob_utf8_sha256": "2cb6ff6b5c90443c62934d3b99017ed6b902b1aa70a9cad3e2a0767be6bbae9b",
+          "sidecar_sha256": "2cb6ff6b5c90443c62934d3b99017ed6b902b1aa70a9cad3e2a0767be6bbae9b",
+          "match": true
+        },
+        {
+          "path": "E36.1-Qualification-Status.json",
+          "git_blob_sha1": "c1d94c03325ba7a2fb8668b1fb4183d9767e498c",
+          "bytes": 1492,
+          "current_git_blob_utf8_sha256": "78a443da62d27830434b5412f6ac8010ea059757491fecc410d27b0af6f14cda",
+          "sidecar_sha256": "78a443da62d27830434b5412f6ac8010ea059757491fecc410d27b0af6f14cda",
+          "match": true
+        },
+        {
+          "path": "E36.1-Selected-Source-Hashes.csv",
+          "git_blob_sha1": "210c76458c70dc124f6b7663dcbdd37621880415",
+          "bytes": 1847,
+          "current_git_blob_utf8_sha256": "fa6e3ed6ec79002c1392a7d8d1442dc7d8ff5b61d2f131c152daf86444c82331",
+          "sidecar_sha256": "fa6e3ed6ec79002c1392a7d8d1442dc7d8ff5b61d2f131c152daf86444c82331",
+          "match": true
+        },
+        {
+          "path": "E36.1-Source-Tree-Inventory.json",
+          "git_blob_sha1": "cdd4109051e8371bdadf45d26f0335fa219ed065",
+          "bytes": 2201,
+          "current_git_blob_utf8_sha256": "6f2061d63aed4fb695c9a2b5adc9a18e6db15b96c589d85a93975f1e32ac7c18",
+          "sidecar_sha256": "6f2061d63aed4fb695c9a2b5adc9a18e6db15b96c589d85a93975f1e32ac7c18",
+          "match": true
+        },
+        {
+          "path": "E36.1-Windows-Runner-Evidence.json",
+          "git_blob_sha1": "08b364992d798b4b246b12e8642ebb1db4494cc7",
+          "bytes": 1172,
+          "current_git_blob_utf8_sha256": "b323f7a70af5ba27f57dc3f09178d89ed160d6f8c516a72a5bbf5e7ab018a4a7",
+          "sidecar_sha256": "b323f7a70af5ba27f57dc3f09178d89ed160d6f8c516a72a5bbf5e7ab018a4a7",
+          "match": true
+        },
+        {
+          "path": "H4-E3.6.1-Decoder-Source-and-Build-Qualification.md",
+          "git_blob_sha1": "5bf282915873e3ffcf921a6e4b315a8da088a8fd",
+          "bytes": 13484,
+          "current_git_blob_utf8_sha256": "bf355462192024ac8de1ac98921acc9dbaa87385e974326208c913dd14188234",
+          "sidecar_sha256": "bf355462192024ac8de1ac98921acc9dbaa87385e974326208c913dd14188234",
+          "match": true
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha1": "a29ddcc91c1d38715bf6ef05ffe811c6ec0a7baa",
+          "bytes": 1486,
+          "current_git_blob_utf8_sha256": "4b9fdb6efe05d5e5c221f272d3340bc65e6df22bbeb1a7e09b766452f9df9a4a",
+          "sidecar_sha256": "4b9fdb6efe05d5e5c221f272d3340bc65e6df22bbeb1a7e09b766452f9df9a4a",
+          "match": true
+        }
+      ],
+      "note": "Historical SHA256SUMS.txt is preserved unchanged. The canonical Git blob byte stream (git cat-file blob HEAD:path) is the checksum domain. A Windows working-tree representation may differ under checkout filters; raw Path.read_bytes() is not interchangeable with canonical Git blob bytes."
+    },
+    "tree_inventories_regenerated_in_r2_7_5": "see Evidence/H4.0/E3.6.1/R2.7.5/Recursive-Tree-Inventory-Index.json",
+    "current_e3_6_1_snapshot": "Evidence/H4.0/E3.6.1/R2.7.5/Current-Tracked-E3.6.1-Evidence-Snapshot.json"
+  },
+  "provenance_and_license": {
+    "license_text_claim": "E3.6.1 reports MIT license texts for all three pinned projects.",
+    "license_files": [
+      {
+        "reference": "iced-x86",
+        "path": "LICENSE.txt",
+        "git_blob_sha1": "eff62de93f8d891cdd48b24cd4f995522d87de8e",
+        "bytes": 1114,
+        "sha256": "93a47598376fd3f276b631e75149340087153c6ff1635a53c5790249e9124e2d",
+        "upstream_ref_verified_at": "2026-12-02",
+        "live_fetch_verification": "PASS"
+      },
+      {
+        "reference": "Zydis",
+        "path": "LICENSE",
+        "git_blob_sha1": "e1f98280742eb501d3fd66661d77a9dbfd090ad6",
+        "bytes": 1122,
+        "sha256": "e5e99718209e94baaf3e9cbf6f64aa3329c9e73c63b1ab47e10f29d81974e6f3",
+        "upstream_ref_verified_at": "2026-12-02",
+        "live_fetch_verification": "PASS"
+      },
+      {
+        "reference": "Zycore",
+        "path": "LICENSE",
+        "git_blob_sha1": "25b925cbff2aa71fbecaa4eb2a60616644e513ec",
+        "bytes": 1122,
+        "sha256": "7991ec4481a82c51d196f7440fda34c578aab51f8b9c7023935c6e03b57638bd",
+        "upstream_ref_verified_at": "2026-12-02",
+        "live_fetch_verification": "PASS"
+      }
+    ],
+    "verification_scope": "Byte identity of the license files was independently rechecked; this is not a legal opinion, SPDX audit or publisher provenance attestation.",
+    "publisher_signature_status": "The E3.6.1 report records all three pinned commits as unsigned; R2.7.4 did not re-fetch the Git verification metadata."
+  },
+  "dependency_policy": {
+    "role": "All three references are preserved for source-level review and comparative analysis; Zycore is Zydis's pinned submodule.",
+    "external_build_dependency": false,
+    "external_runtime_dependency": false,
+    "source_replacement": false,
+    "download_or_install": false,
+    "build_or_execute": false,
+    "iced_x86_blocker": "No Cargo.lock in pinned tree; lazy_static registry checksum/vendor bytes unbound; Rust/Cargo prohibited by project policy.",
+    "zydis_zycore_blocker": "CMake, C compiler/linker/build tools prohibited by project policy; Zycore submodule must remain exact pinned gitlink; no network fallback or dependency fetch authorized."
+  },
+  "discrepancy_register": [
+    {
+      "id": "R274-D-001",
+      "severity": "MEDIUM",
+      "status": "CLOSED",
+      "title": "Historical E3.6.1 SHA256SUMS sidecar reconciliation",
+      "evidence": "All eight original SHA-256 values match the canonical Git blob payloads for the eight named files (8/8) after correct SHA-256 recomputation.",
+      "impact": "No source checksum contradiction remains. The prior mismatch was a false positive caused by an invalid audit-side SHA-256 implementation and comparison of Windows working-tree bytes instead of canonical Git blob bytes.",
+      "required_resolution": "Resolved by canonical Git blob rehash. The historical sidecar is preserved unchanged; future verification must hash git cat-file blob HEAD:path bytes or an equivalent canonical object payload, not unfiltered Windows working-tree bytes.",
+      "closure_gate": "CLOSED in R2.7.5 with 8/8 canonical Git blob checksums matched.",
+      "resolution_kind": "FALSE_POSITIVE_CORRECTED_BY_CANONICAL_GIT_BLOB_REHASH"
+    },
+    {
+      "id": "R274-D-002",
+      "severity": "MEDIUM",
+      "status": "CLOSED",
+      "title": "Complete recursive tree-inventory row manifests were not retained",
+      "evidence": "Full canonical manifests were re-fetched from the immutable upstream root tree IDs. All API responses were non-truncated; exact path/mode/type/size-or-empty/Git-object-ID manifests reproduce all three historical SHA-256 values and counts.",
+      "impact": "No recursive inventory retention gap remains for the three pinned references.",
+      "required_resolution": "Resolved in R2.7.5 by regenerating and committing all three complete canonical tree-inventory manifests plus their index.",
+      "closure_gate": "CLOSED — 3/3 manifests and historical digests independently recomputed.",
+      "resolution_kind": "RECONSTRUCTED_AND_REHASHED_TREE_MANIFEST_3_OF_3"
+    }
+  ],
+  "non_claims": [
+    "No raw source archive SHA-256 exists for iced-x86, Zydis or Zycore.",
+    "The inherited E3.6.1 package SHA-256 was not freshly rehashed because the package archive was not available in this branch workspace.",
+    "No build, install, fetch of tool dependencies, execution of reference decoder binaries, adapter generation, vector decode or differential decode occurred.",
+    "No decoder A/B implementation, corpus freeze, PE verifier promotion or RE-5 execution occurred.",
+    "Reference-source tag resolution is not publisher signature verification.",
+    "R2.7.4 is not owner acceptance or full R2.7 closure.",
+    "Historical SHA256SUMS.txt hashes match canonical Git blob payloads; the prior R2.7.4 mismatch conclusion was a false positive from a non-conforming hash helper/worktree-byte comparison.",
+    "Raw upstream source archive SHA-256 values remain NOT OBTAINED; recursive inventory hashes are not archive hashes."
+  ]
+}

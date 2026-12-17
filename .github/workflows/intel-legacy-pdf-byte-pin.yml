@@ -1,0 +1,39 @@
+name: E.3.6.3-A3.4.2-B Intel legacy PDF byte-pin guard validation (network disabled)
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.2-B-Legacy-PDF-Byte-Pin-Candidates.json'
+      - 'Tools/E3_6_3_A3_4_2_B/**'
+      - '.github/workflows/intel-legacy-pdf-byte-pin.yml'
+      - 'Tools/E3_6_3_A3_4_6_B/**'
+permissions:
+  contents: read
+jobs:
+  validate-without-source-network-access:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Validate candidate inventory and PDF parser guards
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfBytePin.ps1
+          if (-not $?) { throw 'Intel candidate/PDF guard suite failed.' }
+      - name: Validate hostile source-evidence manifest mutations
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfEvidenceManifest.ps1
+          if (-not $?) { throw 'Intel evidence-manifest suite failed.' }
+      - name: Validate source-activity policy
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_B\Tests\Test-SourceUseActivityScope.ps1
+          if (-not $?) { throw 'Source activity scope suite failed.' }
+      - name: Confirm acquisition is hard-disabled
+        shell: powershell
+        run: |
+          $source = Get-Content -Raw -Encoding UTF8 '.\Tools\E3_6_3_A3_4_2_B\Acquire-IntelLegacyPdfBytePins.ps1'
+          if ($source -notmatch 'SOURCE_ACCESS_DISABLED: INTEL') { throw 'Intel acquisition hard stop is missing.' }
+          Write-Host 'PASS: no Intel source requests or source-acquisition artifact uploads are performed.'

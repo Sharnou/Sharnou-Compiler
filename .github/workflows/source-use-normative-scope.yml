@@ -1,0 +1,26 @@
+name: E.3.6.3-A3.4.6-A Source-use and normative-scope evidence gate
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.6-A-Source-Use-and-Normative-Scope-Evidence.json'
+      - 'Tools/E3_6_3_A3_4_6_A/**'
+      - '.github/workflows/source-use-normative-scope.yml'
+      - 'Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json'
+permissions:
+  contents: read
+concurrency:
+  group: source-use-normative-scope-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-source-use-scope:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact evidence head
+        uses: actions/checkout@v4
+      - name: Verify source identities and fail-closed permission states
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_A\Tests\Test-SourceUseNormativeScope.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

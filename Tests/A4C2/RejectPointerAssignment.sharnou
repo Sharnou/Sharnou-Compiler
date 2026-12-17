@@ -1,0 +1,8 @@
+fn reject_pointer_assignment(NativePointer<U8> bytes) {
+    bytes = 11;
+    return 0;
+}
+
+export fn a4c2_entry(string left, string right) {
+    return 0;
+}

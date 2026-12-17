@@ -1,0 +1,58 @@
+name: E.3.6.3-A3.4.1-D Intel EDC route evidence reconciliation
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Tools/E3_6_3_Audit/**'
+      - '.github/workflows/intel-edc-route-evidence-audit.yml'
+      - 'Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: intel-edc-route-evidence-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  reconcile-pinned-route-evidence:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact audit source head
+        uses: actions/checkout@v4
+      - name: Run fail-closed evidence reconciliation regressions
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_Audit\Tests\Test-IntelEDCRouteEvidence.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Download and cryptographically verify pinned source artifact
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $manifest = Join-Path $env:RUNNER_TEMP 'intel-edc-public-route-resolution.json'
+          & .\Tools\E3_6_3_Audit\Download-IntelEDCRouteArtifact.ps1 `
+            -Repository $env:GITHUB_REPOSITORY `
+            -RunId 47105806491 `
+            -ArtifactId 15720895110 `
+            -ExpectedArtifactName 'intel-edc-public-route-resolution-47105806491-attempt-1' `
+            -ExpectedZipSha256 'bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e' `
+            -ExpectedZipBytes 4471 `
+            -OutputPath $manifest `
+            -Token $env:GITHUB_TOKEN
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Reconcile source artifact against canonical pre-integration register
+        shell: powershell
+        run: |
+          $manifest = Join-Path $env:RUNNER_TEMP 'intel-edc-public-route-resolution.json'
+          $register = Join-Path $env:GITHUB_WORKSPACE 'Docs\H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json'
+          $report = Join-Path $env:RUNNER_TEMP 'intel-edc-route-evidence-reconciliation.json'
+          & .\Tools\E3_6_3_Audit\Write-IntelEDCRouteEvidenceOverlay.ps1 -ManifestPath $manifest -SourceRegisterPath $register -OutputPath $report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $report)) { throw 'Reconciliation report was not generated.' }
+      - name: Upload immutable route evidence reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-edc-route-evidence-reconciliation-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-edc-route-evidence-reconciliation.json
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,4 @@
+fn bad_pointer_return(NativePointer<I32> pointer) {
+    return pointer;
+}
+export fn anchor(string left, string right) { return 0; }

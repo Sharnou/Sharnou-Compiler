@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "profile_id": "SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1",
+  "machine": "AMD64",
+  "pointer_width_bits": 64,
+  "calling_convention": "Windows-x64",
+  "callback_type": "PEXCEPTION_ROUTINE",
+  "return_type": {
+    "name": "EXCEPTION_DISPOSITION",
+    "width_bits": 32,
+    "register": "EAX",
+    "underlying": "signed 32-bit enum"
+  },
+  "parameters": [
+    {
+      "position": 1,
+      "name": "ExceptionRecord",
+      "type": "PEXCEPTION_RECORD",
+      "width_bits": 64,
+      "register": "RCX",
+      "direction": "input"
+    },
+    {
+      "position": 2,
+      "name": "EstablisherFrame",
+      "type": "ULONG64",
+      "width_bits": 64,
+      "register": "RDX",
+      "direction": "input"
+    },
+    {
+      "position": 3,
+      "name": "ContextRecord",
+      "type": "PCONTEXT",
+      "width_bits": 64,
+      "register": "R8",
+      "direction": "input-output"
+    },
+    {
+      "position": 4,
+      "name": "DispatcherContext",
+      "type": "PDISPATCHER_CONTEXT",
+      "width_bits": 64,
+      "register": "R9",
+      "direction": "input"
+    }
+  ],
+  "dispositions": [
+    {
+      "name": "ExceptionContinueExecution",
+      "value": 0
+    },
+    {
+      "name": "ExceptionContinueSearch",
+      "value": 1
+    },
+    {
+      "name": "ExceptionNestedException",
+      "value": 2
+    },
+    {
+      "name": "ExceptionCollidedUnwind",
+      "value": 3
+    }
+  ],
+  "c1_profile": {
+    "personality_export": "SharnouSehPersonality",
+    "abi_probe_export": "SharnouSehAbiProbe",
+    "stack_probe_export": "SharnouSehStackProbe",
+    "return_disposition": "ExceptionContinueSearch",
+    "leaf_only": true,
+    "calls_other_functions": false,
+    "adjusts_stack": false,
+    "clobbers_nonvolatile_registers": false
+  },
+  "strict_boundaries": {
+    "dispatcher_invoked": false,
+    "raise_exception_called": false,
+    "catch_transfer_enabled": false,
+    "cleanup_execution_enabled": false,
+    "native_dispatch_enabled": false,
+    "cpuid_emitted": false,
+    "xgetbv_emitted": false
+  }
+}

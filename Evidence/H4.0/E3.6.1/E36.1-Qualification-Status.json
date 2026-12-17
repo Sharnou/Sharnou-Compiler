@@ -1,0 +1,33 @@
+{
+  "schema": "SHARNOU_E36_1_QUALIFICATION_STATUS_V1",
+  "milestone": "H.4.0-E.3.6.1",
+  "status": "BLOCKED_TOOLCHAIN_POLICY_AND_DEPENDENCY_CLOSURE",
+  "gates": {
+    "pinned_source_commit_identity": "PASS",
+    "recursive_git_tree_inventory": "PASS",
+    "source_tree_inventory_sha256": "PASS",
+    "selected_source_and_license_sha256": "PASS",
+    "raw_archive_sha256": "NOT_OBTAINED",
+    "iced_cargo_dependency_closure": "BLOCKED_LAZY_STATIC_UNPINNED_AND_NO_CARGO_LOCK",
+    "windows_runner_identity": "PASS_EXISTING_RUN_ONLY",
+    "windows_decoder_toolchain_inventory": "NOT_RUN",
+    "iced_decoder_adapter_build": "BLOCKED_RUST_CARGO_PROHIBITED_BY_CURRENT_PROJECT_RULES",
+    "zydis_decoder_adapter_build": "BLOCKED_CMAKE_C_COMPILER_PROHIBITED_BY_CURRENT_PROJECT_RULES",
+    "golden_vectors": "NOT_RUN",
+    "stage0_samples": "NOT_RUN",
+    "normalized_semantic_comparison": "NOT_RUN",
+    "reproducible_decoder_binary": "NOT_PRODUCED"
+  },
+  "governance": {
+    "compiler_source_changed": false,
+    "pe_verifier_changed": false,
+    "existing_tests_changed": false,
+    "workflow_changed": false,
+    "branch_or_pr_changed": false,
+    "workflow_dispatched": false,
+    "pe_fixture_executed": false,
+    "re5_authorization_changed": false,
+    "re5_windows_qualified": false
+  },
+  "owner_decision_required": "Choose either a policy-preserving Sharnou-owned dual-decoder design or explicitly authorize a tightly scoped exception for isolated audit-only Rust/C decoder build tools."
+}

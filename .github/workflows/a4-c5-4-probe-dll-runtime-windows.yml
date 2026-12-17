@@ -1,0 +1,268 @@
+name: A4-C.5.4 Sharnou probe DLL and synchronous Windows runtime
+on:
+  push:
+    branches: ['a4/a4-c5-synchronous-borrow-20261217']
+    paths:
+      - 'Stage0/**'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/Verify-A4C5ProbeDllAndRuntime.py'
+      - 'Tests/Test-A4C5ProbeDllAndRuntime.ps1'
+      - 'Tests/A4C5.4/**'
+      - 'Tests/A4C5.2/**'
+      - 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Manifests/NativeScratchContract.v1.json'
+      - 'Manifests/NativeTempContract.v1.json'
+      - 'Schemas/Native/**'
+      - 'Tools/SharnouNativeMemoryBorrow.psm1'
+      - 'Tools/SharnouNativeMemory.psm1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Tools/SharnouNativeBufferLayout.psm1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-A4C5BorrowCallLowering.ps1'
+      - 'Tests/Test-A4C5AstBorrowBinding.ps1'
+      - 'Tests/Test-A4C5BorrowContract.ps1'
+      - 'Tests/Test-A4C1NativeMemoryContracts.ps1'
+      - 'Tests/Test-A4C2CompilerMemoryTypes.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - 'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1'
+      - 'Tests/Test-A4C4BufferFrameLayout.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-A4C4NativeBufferFrameIntegration.ps1'
+      - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
+      - 'Tests/Test-A4C4NativeBufferObjectModel.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - '.github/workflows/a4-c5-1-borrow-contract-windows.yml'
+      - '.github/workflows/a4-c5-2-ast-borrow-windows.yml'
+      - '.github/workflows/a4-c5-3-win64-borrow-lowering-windows.yml'
+      - '.github/workflows/a4-c5-4-probe-dll-runtime-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact event commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify exact commit, accepted ancestry and Windows host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $actual"}
+          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22'){throw "C5.4 requires windows-2022; got $env:ImageOS"}
+          foreach($accepted in @('462e46d5aa5d3877ad3982fc90e3bf246f852ed6','a31dac9b469e292c8e55bf911495f9b7cc49b9de')){
+            git cat-file -e "$accepted^{commit}"
+            if($LASTEXITCODE -ne 0){throw "Accepted C5 base missing: $accepted"}
+            git merge-base --is-ancestor $accepted $actual
+            if($LASTEXITCODE -ne 0){throw "Candidate does not descend from $accepted"}
+          }
+          "C5.4 exact head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "Windows image: $env:ImageOS; PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Setup hosted Python 3.12 for independent verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build DLL and run all seven caller/export executions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:EXPECTED_SOURCE_SHA=$env:GITHUB_SHA
+          $env:SHARNOU_EXACT_HEAD_SHA=$env:GITHUB_SHA
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log=Join-Path $env:RUNNER_TEMP 'c5-4-runtime-test.log'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5ProbeDllAndRuntime.ps1' *> $log
+          if($LASTEXITCODE -ne 0){throw "C5.4 runtime suite failed: $(Get-Content $log -Raw -Encoding UTF8)"}
+          $r=Get-Content 'Build/A4C5.4/c5-4-runtime-evidence.json' -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.disposition -cne 'PASS_C5_4_PROBE_DLL_AND_SYNCHRONOUS_RUNTIME' -or
+             [int]$r.checks_failed -ne 0 -or @($r.direct_export_calls).Count -ne 7 -or
+             @($r.caller_executions).Count -ne 7 -or @($r.guard_mutations).Count -ne 2){throw 'C5.4 runtime evidence is incomplete.'}
+          'Seven direct exports, seven Sharnou callers, and C4.4 guard mutations 196/197 executed.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Independently verify raw PE exports, code, unwind and runtime evidence
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python 'Tools/Verify-A4C5ProbeDllAndRuntime.py' --dll 'Build/A4C5.4/SharnouNativeMemoryProbe.dll' --runtime-evidence 'Build/A4C5.4/c5-4-runtime-evidence.json' --source-root $env:GITHUB_WORKSPACE --report 'Build/A4C5.4/independent-verification-report.json'
+          if($LASTEXITCODE -ne 0){throw 'Independent C5.4 raw-PE/runtime verifier failed.'}
+          $r=Get-Content 'Build/A4C5.4/independent-verification-report.json' -Raw|ConvertFrom-Json
+          if($r.disposition -cne 'PASS_C5_4_RAW_PE_EXPORT_RUNTIME_AND_INTEGRITY' -or [int]$r.dll.export_count -ne 7 -or [int]$r.runtime.caller_execution_count -ne 7){throw 'C5.4 independent report is incomplete.'}
+          'C5.4 independent raw-PE verification: PASS.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Replay C5.3 static lowering at the C5.4 exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:EXPECTED_SOURCE_SHA=$env:GITHUB_SHA
+          $env:SHARNOU_EXACT_HEAD_SHA=$env:GITHUB_SHA
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log='Build/A4C5.3-BorrowCallLowering/c5-3-replay.log'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowCallLowering.ps1' *> $log
+          if($LASTEXITCODE -ne 0){throw 'C5.3 static lowering regression failed.'}
+          $r=Get-Content 'Build/A4C5.3-BorrowCallLowering/c5-3-borrow-call-lowering-evidence.json' -Raw|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.result -cne 'PASS_WIN64_BORROW_CALL_LOWERING_STATIC' -or
+             [int]$r.signature_count -ne 7 -or [int]$r.independently_verified_callsite_count -ne 7 -or
+             [int]$r.total_import_count -ne 36 -or [bool]$r.native_probe_runtime_executed -or [bool]$r.probe_dll_pe_emitted){
+            throw 'C5.3 accepted static boundary changed.'
+          }
+          'C5.3 static lowering replay: PASS.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Replay accepted C5.2 AST and C5.1 contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:EXPECTED_SOURCE_SHA=$env:GITHUB_SHA
+          $env:SHARNOU_EXACT_HEAD_SHA=$env:GITHUB_SHA
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          & $pwsh -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4C5AstBorrowBinding.ps1' *> 'Build/A4C5.4/c5-2-regression.log'
+          if($LASTEXITCODE -ne 0){throw 'C5.2 AST-only regression failed.'}
+          $r=Get-Content 'Build/A4C5.2-AstBorrowBinding/c5-2-ast-borrow-evidence.json' -Raw|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.result -cne 'PASS_AST_PRE_EMISSION' -or [int]$r.positive_count -ne 7 -or [int]$r.rejected_fixture_count -ne 9){throw 'C5.2 AST-only contract changed.'}
+          & $pwsh -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4C5BorrowContract.ps1' *> 'Build/A4C5.4/c5-1-regression.log'
+          if($LASTEXITCODE -ne 0){throw 'C5.1 contract regression failed.'}
+          $r=Get-Content 'Build/A4C5.1-BorrowContract/c5-1-contract-evidence.json' -Raw|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.result -cne 'PASS_CONTRACT_ONLY' -or [int]$r.signature_count -ne 7 -or [bool]$r.native_runtime_executed){throw 'C5.1 contract-only boundary changed.'}
+          'C5.2 and C5.1 accepted regressions: PASS.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Run all 19 inherited C1-C4 suites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $env:EXPECTED_SOURCE_SHA=$env:GITHUB_SHA
+          $env:SHARNOU_EXACT_HEAD_SHA=$env:GITHUB_SHA
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $dir=Join-Path $root 'Build/A4C5.4/Inherited'
+          New-Item -ItemType Directory -Path $dir -Force|Out-Null
+          $tests=@(
+            'Tests/Test-A4C1NativeMemoryContracts.ps1','Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1','Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1','Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1','Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1','Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1','Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1','Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1','Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1','Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $rows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $tests){
+            $log=Join-Path $dir (([IO.Path]::GetFileNameWithoutExtension($relative))+'.log')
+            & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root $relative) *> $log
+            $code=$LASTEXITCODE
+            $rows.Add([pscustomobject]@{test=$relative;exit_code=$code;log=(Split-Path -Leaf $log)})
+            if($code -ne 0){throw "Inherited C1-C4 regression failed: $relative ($code)"}
+          }
+          if($rows.Count -ne 19){throw 'Inherited suite count is not 19.'}
+          $matrix=[ordered]@{schema='sharnou.a4c5-4.inherited-regression-matrix.v1';candidate_sha=$env:GITHUB_SHA;suite_count=19;failed_count=0;result='PASS_19_OF_19';suites=@($rows.ToArray())}
+          [IO.File]::WriteAllText((Join-Path $dir 'inherited-regression-matrix.json'),(ConvertTo-Json -InputObject $matrix -Depth 20),[Text.UTF8Encoding]::new($false))
+          'Inherited C1-C4 suite matrix: 19/19 PASS.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Package exact source, generated DLL/EXEs and verifiable runtime artifacts
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $package=Join-Path $root 'artifacts/a4-c5-4-probe-dll-runtime'
+          $sourceRoot=Join-Path $package 'Source/Repository'
+          $evidenceRoot=Join-Path $package 'Evidence'
+          New-Item -ItemType Directory -Path $sourceRoot,$evidenceRoot -Force|Out-Null
+          $sources=@(
+            'Stage0/SharnouCompiler.ps1','Stage0/NC3B3CPeExceptionIntegrate.ps1','Stage0/NC3B3BUnwindEncoder.ps1','Stage0/NC3B4B2HandlerData.ps1','Stage0/A4C5NativeMemoryProbe.ps1',
+            'Tools/SharnouPEVerify.ps1','Tools/NC3B3AOwnershipVerify.ps1','Tools/Verify-A4C5ProbeDllAndRuntime.py','Tools/Verify-A4C5BorrowCallLowering.py',
+            'Tools/SharnouNativeMemoryBorrow.psm1','Tools/SharnouNativeMemory.psm1','Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1','Tools/SharnouNativeBufferLayout.psm1','Tools/SharnouWin64Abi.psm1',
+            'Manifests/Win64NativeMemoryBorrowSignatures.v1.json','Manifests/Win64NativeMemory.v1.json',
+            'Manifests/Win64NativeMemorySignatures.v1.json','Manifests/NativeScratchContract.v1.json','Manifests/NativeTempContract.v1.json',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json','Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Schemas/Native/NativeScratchContract.v1.schema.json','Schemas/Native/Win64NativeImports.v1.schema.json',
+            'Schemas/Native/Win64NativeMemoryBorrowSignatures.v1.schema.json','Schemas/Native/Win64NativeMemorySignatures.v1.schema.json',
+            'Tests/Test-A4C5ProbeDllAndRuntime.ps1','Tests/A4C5.4/ProbeLibraryAnchor.sharnou',
+            'Tests/Test-A4C5BorrowCallLowering.ps1','Tests/Test-A4C5AstBorrowBinding.ps1','Tests/Test-A4C5BorrowContract.ps1',
+            'Tests/A4C5.2/positive_read_u8_span.sharnou','Tests/A4C5.2/positive_write_u8_span.sharnou',
+            'Tests/A4C5.2/positive_transform_i32_span.sharnou','Tests/A4C5.2/positive_copy_u8_pair.sharnou',
+            'Tests/A4C5.2/positive_merge_three_buffers.sharnou','Tests/A4C5.2/positive_read_u8_single.sharnou',
+            'Tests/A4C5.2/positive_read_write_i32_single.sharnou','Tests/A4C5.2/negative_decoupled_pointer_length.sharnou',
+            'Tests/A4C5.2/negative_raw_integer.sharnou','Tests/A4C5.2/negative_raw_pointer.sharnou',
+            'Tests/A4C5.2/negative_by_value_buffer_parameter.sharnou','Tests/A4C5.2/negative_wrong_access.sharnou',
+            'Tests/A4C5.2/negative_wrong_element_type.sharnou','Tests/A4C5.2/negative_expired_scope.sharnou',
+            'Tests/A4C5.2/negative_cross_function_escape.sharnou','Tests/A4C5.2/negative_unregistered_alias.sharnou',
+            '.github/workflows/a4-c5-1-borrow-contract-windows.yml','.github/workflows/a4-c5-2-ast-borrow-windows.yml',
+            '.github/workflows/a4-c5-3-win64-borrow-lowering-windows.yml','.github/workflows/a4-c5-4-probe-dll-runtime-windows.yml',
+            'Tests/Test-A4C1NativeMemoryContracts.ps1','Tests/Test-A4C2CompilerMemoryTypes.ps1','Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1','Tests/Test-A4BPlannerBoundaries.ps1','Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1','Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1','Tests/Test-NC3B3BUnwindEncoder.ps1','Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1','Tests/Test-PeDllExports.ps1','Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1','Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1','Tests/Test-A4C4NativeBufferObjectModel.ps1','Tests/Test-StackProbe.ps1'
+          )
+          $rows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $sources){
+            $src=Join-Path $root $relative
+            if(-not(Test-Path -LiteralPath $src -PathType Leaf)){throw "Source closure member missing: $relative"}
+            git ls-files --error-unmatch -- $relative 2>$null
+            if($LASTEXITCODE -ne 0){throw "Source closure member is untracked: $relative"}
+            $dst=Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
+            Copy-Item -LiteralPath $src -Destination $dst -Force
+            $blob=(git rev-parse "HEAD:$relative").Trim()
+            if($LASTEXITCODE -ne 0){throw "Source Git object missing: $relative"}
+            $rows.Add([pscustomobject]@{path=$relative.Replace('\','/');size_bytes=(Get-Item $src).Length;sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();git_blob_sha1=$blob})
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject ([ordered]@{schema='sharnou.a4c5-4.source-closure.v1';candidate_sha=$env:GITHUB_SHA;file_count=$rows.Count;files=@($rows.ToArray())}) -Depth 32),[Text.UTF8Encoding]::new($false))
+          foreach($entry in @(
+            [pscustomobject]@{From='Build/A4C5.4';To='A4C5.4'},
+            [pscustomobject]@{From='Build/A4C5.3-BorrowCallLowering';To='A4C5.3'},
+            [pscustomobject]@{From='Build/A4C5.2-AstBorrowBinding';To='A4C5.2'},
+            [pscustomobject]@{From='Build/A4C5.1-BorrowContract';To='A4C5.1'}
+          )){
+            $from=Join-Path $root $entry.From
+            if(Test-Path -LiteralPath $from -PathType Container){Copy-Item -LiteralPath $from -Destination (Join-Path $evidenceRoot $entry.To) -Recurse -Force}
+          }
+          $info=[ordered]@{schema='sharnou.a4c5-4.package.v1';candidate_sha=$env:GITHUB_SHA;accepted_c5_2_sha='462e46d5aa5d3877ad3982fc90e3bf246f852ed6';accepted_c5_3_sha='a31dac9b469e292c8e55bf911495f9b7cc49b9de';runner_image=$env:ImageOS;workflow_run_id=$env:GITHUB_RUN_ID;dll_profile='AMD64 PE32+; COFF 0x2022; seven exact exports; no imports';caller_count=7;direct_export_call_count=7;guard_mutations=@{leading=196;trailing=197};inherited_regression_count=19;checksum_manifest='SHA256SUMS.txt'}
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 20),[Text.UTF8Encoding]::new($false))
+          $dll=Join-Path $evidenceRoot 'A4C5.4/SharnouNativeMemoryProbe.dll'
+          $runtime=Join-Path $evidenceRoot 'A4C5.4/c5-4-runtime-evidence.json'
+          $report=Join-Path $evidenceRoot 'A4C5.4/independent-verification-report.json'
+          python 'Tools/Verify-A4C5ProbeDllAndRuntime.py' --dll $dll --runtime-evidence $runtime --source-root $sourceRoot --report $report
+          if($LASTEXITCODE -ne 0){throw 'Packaged C5.4 evidence failed independent verification.'}
+          $sum=Join-Path $package 'SHA256SUMS.txt'
+          $files=@(Get-ChildItem -LiteralPath $package -Recurse -File|Where-Object{$_.FullName -cne $sum}|Sort-Object{$_.FullName.Substring($package.Length+1).Replace('\','/')})
+          $checks=[Collections.Generic.List[string]]::new()
+          foreach($file in $files){$relative=$file.FullName.Substring($package.Length+1).Replace('\','/');$digest=(Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant();$checks.Add("$digest  $relative")}
+          [IO.File]::WriteAllLines($sum,$checks.ToArray(),[Text.ASCIIEncoding]::new())
+          $scratch=Join-Path $env:RUNNER_TEMP 'c5-4-checksum-report.json'
+          python 'Tools/Verify-A4C5ProbeDllAndRuntime.py' --dll $dll --runtime-evidence $runtime --source-root $sourceRoot --report $scratch --package-root $package --checksums $sum
+          if($LASTEXITCODE -ne 0){throw 'C5.4 SHA256SUMS verification failed.'}
+          "C5.4 tracked source closure: $($rows.Count); package files hashed: $($checks.Count)." >> $env:GITHUB_STEP_SUMMARY
+          $archive=Join-Path $root 'artifacts/A4-C5.4-Probe-DLL-Runtime.zip'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force|Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+      - name: Upload C5.4 complete source, DLL, callers, runtime logs and verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C5.4-Probe-DLL-Runtime
+          path: |
+            artifacts/a4-c5-4-probe-dll-runtime/
+            artifacts/A4-C5.4-Probe-DLL-Runtime.zip
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6

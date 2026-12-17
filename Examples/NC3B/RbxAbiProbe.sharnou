@@ -1,0 +1,3 @@
+export fn Sharnou_RE_RbxAbiProbe(string input, string output) {
+    return sh_abi_test_rbx_clobber();
+}

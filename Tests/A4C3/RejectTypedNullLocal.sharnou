@@ -1,0 +1,5 @@
+fn bad_null_local() {
+    let pointer = null<NativePointer<I32>>;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }

@@ -1,0 +1,5 @@
+fn bad_pointer_add(NativePointer<I32> pointer) {
+    let result = pointer + 1;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }

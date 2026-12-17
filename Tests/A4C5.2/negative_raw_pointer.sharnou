@@ -1,0 +1,2 @@
+let pointer = &"Sharnou";
+let result = native_memory_borrow_read_u8_span(pointer);

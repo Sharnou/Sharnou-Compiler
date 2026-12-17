@@ -1,0 +1,2 @@
+let buffer = sh_native_buffer_i32_read_write(32);
+let result = native_memory_borrow_transform_i32_span(buffer);

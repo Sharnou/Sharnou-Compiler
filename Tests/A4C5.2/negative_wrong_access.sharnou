@@ -1,0 +1,2 @@
+let buffer = sh_native_buffer_u8_read_only(16);
+let result = native_memory_borrow_write_u8_span(buffer);

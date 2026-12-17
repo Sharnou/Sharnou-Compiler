@@ -1,0 +1,17 @@
+fn copy_types(NativePointer<U8> bytes, NativePointer<I32> values, handle process_handle) {
+    let bytes_alias = bytes;
+    let values_alias = values;
+    let handle_alias = process_handle;
+    return 17;
+}
+
+fn forward_pointer_types(NativePointer<U8> bytes, NativePointer<I32> values, handle process_handle) {
+    let local_bytes = bytes;
+    let local_values = values;
+    let local_handle = process_handle;
+    return copy_types(local_bytes, local_values, local_handle);
+}
+
+export fn a4c2_entry(string left, string right) {
+    return 0;
+}

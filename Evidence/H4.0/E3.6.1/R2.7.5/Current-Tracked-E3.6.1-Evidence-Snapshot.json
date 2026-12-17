@@ -1,0 +1,101 @@
+{
+  "schema": "SHARNOU_E3_6_2_R2_7_5_CURRENT_E3_6_1_EVIDENCE_SNAPSHOT_V1",
+  "generated_on": "2026-12-02",
+  "authority": "Versioned R2.7.5 baseline for current tracked E3.6.1 text files; does not assert recovery of their original source bytes.",
+  "historical_sidecar_path": "Evidence/H4.0/E3.6.1/SHA256SUMS.txt",
+  "historical_sidecar_sha256": "9b28ccfba83ab49ce8a257171b0eaa42a4cbbc372ef20c52c1db7ab7c57b409d",
+  "historical_sidecar_sha_matches": "NOT_APPLICABLE",
+  "historical_manifest_reconciliation": {
+    "files_compared": 8,
+    "matching": 8,
+    "mismatching": 0,
+    "result": "ALL_EIGHT_HISTORICAL_SIDECAR_HASHES_MATCH_CANONICAL_GIT_BLOB_BYTES",
+    "cause": "The prior R2.7.4 mismatch result was a false positive: its custom digest helper was non-conforming and the Windows test compared working-tree bytes rather than canonical Git blob payloads.",
+    "original_source_bytes_recovered": false,
+    "canonical_git_blob_bytes_verified": true,
+    "formal_disposition": "CLOSED — FALSE POSITIVE. Preserve SHA256SUMS.txt unchanged; verify with git cat-file blob HEAD:path or equivalent canonical Git object payload."
+  },
+  "entries": [
+    {
+      "path": "E36.1-Dependency-Closure.json",
+      "git_blob_sha1": "87cc08911b6592d84e6ec91f81f9db74f7415719",
+      "utf8_bytes": 2213,
+      "current_sha256": "5d3cc43d9a799a781c801b4225caaa0a4c6553e1f8438a28e56c1898d96fc874",
+      "historical_sha256": "5d3cc43d9a799a781c801b4225caaa0a4c6553e1f8438a28e56c1898d96fc874",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "E36.1-Policy-Evidence.json",
+      "git_blob_sha1": "ac3ed6f31e0af5ffeae58b27ef77177fb4e7d892",
+      "utf8_bytes": 1577,
+      "current_sha256": "2cb6ff6b5c90443c62934d3b99017ed6b902b1aa70a9cad3e2a0767be6bbae9b",
+      "historical_sha256": "2cb6ff6b5c90443c62934d3b99017ed6b902b1aa70a9cad3e2a0767be6bbae9b",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "E36.1-Qualification-Status.json",
+      "git_blob_sha1": "c1d94c03325ba7a2fb8668b1fb4183d9767e498c",
+      "utf8_bytes": 1492,
+      "current_sha256": "78a443da62d27830434b5412f6ac8010ea059757491fecc410d27b0af6f14cda",
+      "historical_sha256": "78a443da62d27830434b5412f6ac8010ea059757491fecc410d27b0af6f14cda",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "E36.1-Selected-Source-Hashes.csv",
+      "git_blob_sha1": "210c76458c70dc124f6b7663dcbdd37621880415",
+      "utf8_bytes": 1847,
+      "current_sha256": "fa6e3ed6ec79002c1392a7d8d1442dc7d8ff5b61d2f131c152daf86444c82331",
+      "historical_sha256": "fa6e3ed6ec79002c1392a7d8d1442dc7d8ff5b61d2f131c152daf86444c82331",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "E36.1-Source-Tree-Inventory.json",
+      "git_blob_sha1": "cdd4109051e8371bdadf45d26f0335fa219ed065",
+      "utf8_bytes": 2201,
+      "current_sha256": "6f2061d63aed4fb695c9a2b5adc9a18e6db15b96c589d85a93975f1e32ac7c18",
+      "historical_sha256": "6f2061d63aed4fb695c9a2b5adc9a18e6db15b96c589d85a93975f1e32ac7c18",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "E36.1-Windows-Runner-Evidence.json",
+      "git_blob_sha1": "08b364992d798b4b246b12e8642ebb1db4494cc7",
+      "utf8_bytes": 1172,
+      "current_sha256": "b323f7a70af5ba27f57dc3f09178d89ed160d6f8c516a72a5bbf5e7ab018a4a7",
+      "historical_sha256": "b323f7a70af5ba27f57dc3f09178d89ed160d6f8c516a72a5bbf5e7ab018a4a7",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "H4-E3.6.1-Decoder-Source-and-Build-Qualification.md",
+      "git_blob_sha1": "5bf282915873e3ffcf921a6e4b315a8da088a8fd",
+      "utf8_bytes": 13484,
+      "current_sha256": "bf355462192024ac8de1ac98921acc9dbaa87385e974326208c913dd14188234",
+      "historical_sha256": "bf355462192024ac8de1ac98921acc9dbaa87385e974326208c913dd14188234",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha1": "a29ddcc91c1d38715bf6ef05ffe811c6ec0a7baa",
+      "utf8_bytes": 1486,
+      "current_sha256": "4b9fdb6efe05d5e5c221f272d3340bc65e6df22bbeb1a7e09b766452f9df9a4a",
+      "historical_sha256": "4b9fdb6efe05d5e5c221f272d3340bc65e6df22bbeb1a7e09b766452f9df9a4a",
+      "historical_match": true,
+      "classification": "CURRENT_TRACKED_E3_6_1_EVIDENCE_COPY"
+    },
+    {
+      "path": "SHA256SUMS.txt",
+      "git_blob_sha1": "d8aeeba5c8a3d195cf0c474830b0258fd7e99e7b",
+      "utf8_bytes": 780,
+      "current_sha256": "9b28ccfba83ab49ce8a257171b0eaa42a4cbbc372ef20c52c1db7ab7c57b409d",
+      "historical_sha256": "",
+      "historical_match": null,
+      "classification": "PRESERVED_HISTORICAL_SIDECAR"
+    }
+  ]
+}

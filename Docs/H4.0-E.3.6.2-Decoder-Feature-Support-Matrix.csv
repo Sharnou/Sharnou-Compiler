@@ -1,0 +1,26 @@
+feature_family,scope_in_E3.6.2,Decoder_A_status,Decoder_B_status,Expected_vector_required,Notes
+AMD64 long mode context,Contract requirement,OPEN,OPEN,YES,Every vector declares mode and CPU feature profile
+Legacy prefixes,Required corpus category,OPEN,OPEN,YES,Order duplicate and ignored-prefix rules need explicit architectural treatment
+REX prefixes,Required corpus category,OPEN,OPEN,YES,REX cancellation and effective operand width need vectors
+One-byte opcode map,Required corpus category,OPEN,OPEN,YES,Complete supported subset to be selected in E3.6.3
+0F opcode map,Required corpus category,OPEN,OPEN,YES,Feature-dependent legality must be explicit
+0F38 opcode map,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Do not imply full coverage
+0F3A opcode map,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Do not imply full coverage
+ModRM register form,Required corpus category,OPEN,OPEN,YES,Include all mod/reg/rm interpretation classes in selected subset
+ModRM memory form,Required corpus category,OPEN,OPEN,YES,Include displacement and memory access semantics
+SIB addressing,Required corpus category,OPEN,OPEN,YES,Base/index/scale and no-base cases
+RIP-relative addressing,Required corpus category,OPEN,OPEN,YES,Target from next instruction address and signed disp32
+Displacement widths,Required corpus category,OPEN,OPEN,YES,disp8/disp16/disp32 as allowed by encoding and address size
+Immediate widths,Required corpus category,OPEN,OPEN,YES,Preserve encoded width and semantic extension separately
+Direct relative calls/branches,Required corpus category,OPEN,OPEN,YES,Short and near forms only when selected
+Indirect calls/jumps,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Operand and control-flow classification
+VEX encoding,Required scope decision,OPEN,OPEN,YES_IF_IN_SCOPE,Must explicitly state vector length and feature context
+EVEX encoding,Required scope decision,OPEN,OPEN,YES_IF_IN_SCOPE,Must explicitly state masking/rounding/broadcast fields if implemented
+x87,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Do not claim support without a frozen subset
+SSE/AVX scalar and packed forms,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Feature-profile legality required
+AVX-512 forms,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,No implied support from EVEX prefix recognition
+System/privileged instructions,Scope decision pending,OPEN,OPEN,YES_IF_IN_SCOPE,Distinguish privilege classification from decode validity
+Invalid/reserved encodings,Required corpus category,OPEN,OPEN,YES,Expected invalidity needs spec-backed derivation
+Truncated inputs,Required corpus category,OPEN,OPEN,YES,Truncated must not be reported as invalid complete instruction
+15-byte maximum,Required corpus category,OPEN,OPEN,YES,No valid instruction exceeds architectural limit
+Overlength byte streams,Required corpus category,OPEN,OPEN,YES,Check first instruction boundary without consuming byte 16

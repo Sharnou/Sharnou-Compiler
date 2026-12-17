@@ -1,0 +1,49 @@
+name: NC.3B.1 Multi-page Stack Probe
+
+on:
+  push:
+    branches:
+      - nc3b/readiness-audit
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Examples/ControlFlow/LargeStackFrame.sharnou'
+      - 'Tests/Test-StackProbe.ps1'
+      - '.github/workflows/nc3b-stack-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b-stack-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-stack-probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      EXPECTED_HEAD_REF: ${{ github.ref_name }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+
+      - name: Verify exact branch and checkout
+        shell: pwsh
+        run: |
+          if ($env:EXPECTED_HEAD_REF -ne 'nc3b/readiness-audit') { throw "Unexpected branch $env:EXPECTED_HEAD_REF" }
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:EXPECTED_HEAD_SHA) { throw "Checkout $head != $env:EXPECTED_HEAD_SHA" }
+          "QUALIFIED_SOURCE_HEAD=$head" >> $env:GITHUB_ENV
+          "NC.3B.1 stack-probe exact source head: $head" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run native large-frame stack-probe test
+        shell: powershell
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+

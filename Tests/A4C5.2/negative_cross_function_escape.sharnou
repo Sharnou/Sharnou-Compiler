@@ -1,0 +1,5 @@
+fn consume(NativePointer<U8> pointer) {
+    return 0;
+}
+let buffer = sh_native_buffer_u8_read_only(16);
+let result = consume(buffer);

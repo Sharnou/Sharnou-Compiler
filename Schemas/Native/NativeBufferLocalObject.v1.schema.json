@@ -1,0 +1,456 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/native/native-buffer-local-object.v1.schema.json",
+  "title": "Sharnou compiler NativeBuffer local object v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contract_version",
+    "object_id",
+    "source_symbol_id",
+    "source_name",
+    "canonical_type",
+    "type_kind",
+    "abi_class",
+    "width_bits",
+    "descriptor_size_bytes",
+    "descriptor_alignment",
+    "data_pointer_field_width_bytes",
+    "byte_capacity_field_width_bytes",
+    "pass_by_value",
+    "local_only",
+    "is_os_handle",
+    "storage_kind",
+    "memory_descriptor_variant_name",
+    "memory_descriptor_template_capacity_bytes",
+    "memory_descriptor_template_element_count",
+    "element_type",
+    "element_width_bytes",
+    "element_alignment",
+    "access",
+    "nullable",
+    "extent",
+    "capacity_bytes",
+    "element_count",
+    "guard_bytes",
+    "provenance",
+    "owner",
+    "lifetime",
+    "borrow",
+    "owner_scope_id",
+    "owner_function_id",
+    "frame_id",
+    "planner_schema",
+    "planner_contract_version",
+    "planner_frame_base_offset",
+    "planner_frame_end_offset",
+    "planner_allocation_ordinal",
+    "descriptor_offset",
+    "descriptor_pointer_offset",
+    "descriptor_capacity_offset",
+    "leading_guard_offset",
+    "payload_offset",
+    "trailing_guard_offset",
+    "storage_end_offset",
+    "next_allocation_offset"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.compiler.native-buffer-local-object.v1"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "object_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "source_symbol_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "source_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    "canonical_type": {
+      "enum": [
+        "NativeBuffer<U8>",
+        "NativeBuffer<I32>"
+      ]
+    },
+    "type_kind": {
+      "const": "NativeBuffer"
+    },
+    "abi_class": {
+      "const": "Aggregate"
+    },
+    "width_bits": {
+      "const": 128
+    },
+    "descriptor_size_bytes": {
+      "const": 16
+    },
+    "descriptor_alignment": {
+      "const": 8
+    },
+    "data_pointer_field_width_bytes": {
+      "const": 8
+    },
+    "byte_capacity_field_width_bytes": {
+      "const": 8
+    },
+    "pass_by_value": {
+      "const": false
+    },
+    "local_only": {
+      "const": true
+    },
+    "is_os_handle": {
+      "const": false
+    },
+    "storage_kind": {
+      "const": "StackLocal"
+    },
+    "memory_descriptor_variant_name": {
+      "enum": [
+        "NativeBufferU8ReadOnly16",
+        "NativeBufferU8WriteOnly16",
+        "NativeBufferI32ReadWrite4"
+      ]
+    },
+    "memory_descriptor_template_capacity_bytes": {
+      "const": 16
+    },
+    "memory_descriptor_template_element_count": {
+      "enum": [
+        4,
+        16
+      ]
+    },
+    "element_type": {
+      "enum": [
+        "U8",
+        "I32"
+      ]
+    },
+    "element_width_bytes": {
+      "enum": [
+        1,
+        4
+      ]
+    },
+    "element_alignment": {
+      "enum": [
+        1,
+        4
+      ]
+    },
+    "access": {
+      "enum": [
+        "read_only",
+        "write_only",
+        "read_write"
+      ]
+    },
+    "nullable": {
+      "const": false
+    },
+    "extent": {
+      "const": "fixed"
+    },
+    "capacity_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "element_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "guard_bytes": {
+      "const": 16
+    },
+    "provenance": {
+      "const": "compiler_local"
+    },
+    "owner": {
+      "const": "caller_frame"
+    },
+    "lifetime": {
+      "const": "lexical_scope"
+    },
+    "borrow": {
+      "const": "synchronous_call"
+    },
+    "owner_scope_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "owner_function_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "frame_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "planner_schema": {
+      "const": "sharnou.native-buffer-frame-layout.v1"
+    },
+    "planner_contract_version": {
+      "const": 1
+    },
+    "planner_frame_base_offset": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1048576,
+      "multipleOf": 16
+    },
+    "planner_frame_end_offset": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1048576,
+      "multipleOf": 16
+    },
+    "planner_allocation_ordinal": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1023
+    },
+    "descriptor_offset": {
+      "type": "integer",
+      "minimum": 128,
+      "maximum": 1048576,
+      "multipleOf": 16
+    },
+    "descriptor_pointer_offset": {
+      "type": "integer",
+      "minimum": 128,
+      "maximum": 1048576,
+      "multipleOf": 16
+    },
+    "descriptor_capacity_offset": {
+      "type": "integer",
+      "minimum": 136,
+      "maximum": 1048576,
+      "multipleOf": 8
+    },
+    "leading_guard_offset": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1048576
+    },
+    "payload_offset": {
+      "type": "integer",
+      "minimum": 272,
+      "maximum": 1048576
+    },
+    "trailing_guard_offset": {
+      "type": "integer",
+      "minimum": 257,
+      "maximum": 1048576
+    },
+    "storage_end_offset": {
+      "type": "integer",
+      "minimum": 273,
+      "maximum": 1048576
+    },
+    "next_allocation_offset": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1048576,
+      "multipleOf": 16
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "element_type": {
+            "const": "U8"
+          }
+        },
+        "required": [
+          "element_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "element_width_bytes": {
+            "const": 1
+          },
+          "element_alignment": {
+            "const": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "element_type": {
+            "const": "I32"
+          }
+        },
+        "required": [
+          "element_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "element_width_bytes": {
+            "const": 4
+          },
+          "element_alignment": {
+            "const": 4
+          },
+          "capacity_bytes": {
+            "multipleOf": 4
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "element_type": {
+            "const": "U8"
+          },
+          "access": {
+            "const": "read_only"
+          }
+        },
+        "required": [
+          "element_type",
+          "access"
+        ]
+      },
+      "then": {
+        "properties": {
+          "memory_descriptor_variant_name": {
+            "const": "NativeBufferU8ReadOnly16"
+          },
+          "memory_descriptor_template_element_count": {
+            "const": 16
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "element_type": {
+            "const": "U8"
+          },
+          "access": {
+            "const": "write_only"
+          }
+        },
+        "required": [
+          "element_type",
+          "access"
+        ]
+      },
+      "then": {
+        "properties": {
+          "memory_descriptor_variant_name": {
+            "const": "NativeBufferU8WriteOnly16"
+          },
+          "memory_descriptor_template_element_count": {
+            "const": 16
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "element_type": {
+            "const": "I32"
+          },
+          "access": {
+            "const": "read_write"
+          }
+        },
+        "required": [
+          "element_type",
+          "access"
+        ]
+      },
+      "then": {
+        "properties": {
+          "memory_descriptor_variant_name": {
+            "const": "NativeBufferI32ReadWrite4"
+          },
+          "memory_descriptor_template_element_count": {
+            "const": 4
+          }
+        }
+      }
+    }
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "element_type": {
+          "const": "U8"
+        },
+        "access": {
+          "const": "read_only"
+        },
+        "memory_descriptor_variant_name": {
+          "const": "NativeBufferU8ReadOnly16"
+        }
+      },
+      "required": [
+        "element_type",
+        "access",
+        "memory_descriptor_variant_name"
+      ]
+    },
+    {
+      "properties": {
+        "element_type": {
+          "const": "U8"
+        },
+        "access": {
+          "const": "write_only"
+        },
+        "memory_descriptor_variant_name": {
+          "const": "NativeBufferU8WriteOnly16"
+        }
+      },
+      "required": [
+        "element_type",
+        "access",
+        "memory_descriptor_variant_name"
+      ]
+    },
+    {
+      "properties": {
+        "element_type": {
+          "const": "I32"
+        },
+        "access": {
+          "const": "read_write"
+        },
+        "memory_descriptor_variant_name": {
+          "const": "NativeBufferI32ReadWrite4"
+        }
+      },
+      "required": [
+        "element_type",
+        "access",
+        "memory_descriptor_variant_name"
+      ]
+    }
+  ]
+}

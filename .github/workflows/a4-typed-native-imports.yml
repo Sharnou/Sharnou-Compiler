@@ -1,0 +1,69 @@
+name: A4 Selective Typed Native Win64 Imports
+on:
+  push:
+    branches: [a4/selective-typed-native-imports-20261212]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - 'Schemas/Native/Win64NativeImports.v1.schema.json'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - '.github/workflows/a4-typed-native-imports.yml'
+  pull_request:
+    branches: [feature/string-null-observability-e35a-20261208]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - 'Schemas/Native/Win64NativeImports.v1.schema.json'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - '.github/workflows/a4-typed-native-imports.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a4-typed-native-imports-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+      - name: Verify exact source identity
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
+          if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid exact source SHA.'}
+          "A4 exact source: $actual" >> $env:GITHUB_STEP_SUMMARY
+      - name: Run Win64 ABI planner regression matrix
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if(-not $?){throw 'Win64 ABI planner regression failed.'}
+      - name: Compile, execute and independently inspect final native-import PE
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if(-not $?){throw 'A4 typed native-import qualification failed.'}
+      - name: Upload exact-head executable and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4-typed-native-imports-${{ github.sha }}
+          path: Build/A4-TypedNativeImports/**
+          if-no-files-found: warn
+          retention-days: 30

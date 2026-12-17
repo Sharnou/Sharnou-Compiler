@@ -1,0 +1,25 @@
+name: E.3.6.3-A3.4.4 Intel decoder-related errata inventory expansion
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.4-Decoder-Related-Errata-Expansion.json'
+      - 'Tools/E3_6_3_A3_4_4/**'
+      - '.github/workflows/intel-decoder-errata-expansion.yml'
+permissions:
+  contents: read
+concurrency:
+  group: intel-decoder-errata-expansion-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Validate complete GNR summary inventory and fail-closed decoder dispositions
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_4\Tests\Test-DecoderRelatedErrataExpansion.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

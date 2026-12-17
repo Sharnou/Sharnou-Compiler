@@ -1,0 +1,118 @@
+name: A4-B Win64 emitted-call qualification candidate
+
+on:
+  push:
+    branches:
+      - 'a4/a4-b-win64-runtime-20261212'
+    paths:
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/A4BWin64CallBoundaryProbe.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - '.github/workflows/a4-b-win64-call-boundaries.yml'
+  pull_request:
+    branches:
+      - 'a4/selective-typed-native-imports-20261212'
+    paths:
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/A4BWin64CallBoundaryProbe.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - '.github/workflows/a4-b-win64-call-boundaries.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-b-win64-call-boundaries-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-preflight:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Verify exact source identity
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: $actual" }
+          if ($actual -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid exact source SHA.' }
+          "A4-B preflight source: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Preserve original 59-assertion ABI regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Existing 59-assertion Win64 ABI planner regression failed.' }
+
+      - name: Preserve A4 typed-import compile, runtime and PE regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 typed native-import regression failed.' }
+
+      - name: Exercise every planned arity from 0 through 16
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner boundary preflight failed.' }
+
+      - name: Execute emitted Sharnou calls for arities 0 through 16
+        id: emitted_call_probe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime probe failed.' }
+
+      - name: Preserve A4-B runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4b-emitted-call-runtime-${{ github.sha }}
+          path: Build/A4B-EmittedCallRuntime/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Record qualification boundary
+        if: always()
+        shell: pwsh
+        env:
+          A4B_RUNTIME_RESULT: ${{ steps.emitted_call_probe.outcome }}
+        run: |
+          @(
+            '## A4-B exact-head execution evidence'
+            ''
+            "Emitted-call runtime step outcome: $env:A4B_RUNTIME_RESULT."
+            'Planner and typed-import regressions are separate checks; a planner pass is not an emitted-call pass.'
+            'A runtime success means this exact Windows head built a separate Sharnou.dll and caller executable,'
+            'executed all 17 integer arities, four nested native-call expressions, and one mixed HANDLE/DWORD call.'
+            'The mixed probe checks full-width HANDLE inputs in RCX and stack slot 5, with DWORD values in RDX/R8/R9 and stack slot 6.'
+            'The test profile checked entry alignment, all 32 home-space bytes, caller RSP restoration, caller-local canary,'
+            'and RBX/RBP/RSI/RDI/R12-R15 nonvolatile sentinels after every native call.'
+            'The runtime test independently parsed caller/probe PE imports and exports and preserved binary hashes.'
+            'Even a successful CI run remains candidate evidence pending independent reproduction and review.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

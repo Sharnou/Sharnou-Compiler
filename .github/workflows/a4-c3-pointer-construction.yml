@@ -1,0 +1,162 @@
+name: A4-C.3 compiler-controlled pointer construction and lexical lifetimes
+
+on:
+  push:
+    branches:
+      - 'a4/a4-c3-pointer-construction-20261216'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1'
+      - 'Tests/A4C3/**'
+      - 'Tests/Test-A4C1NativeMemoryContracts.ps1'
+      - 'Tests/Test-A4C2CompilerMemoryTypes.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-A4BEmittedCallRuntime.ps1'
+      - 'Tests/A4/**'
+      - 'Tests/A4C2/**'
+      - 'Tools/**'
+      - 'Stage0/**'
+      - 'Manifests/**'
+      - 'Schemas/Native/**'
+      - 'Tests/**'
+      - '.github/workflows/a4-c3-pointer-construction.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-c3-pointer-construction-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Verify exact candidate and Windows x64 host
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$actual" }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem) { throw 'A4-C.3 requires a 64-bit Windows runner.' }
+          "Candidate SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+          "Runtime: $([Environment]::Version)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse all exact-head PowerShell source and test scripts
+        shell: pwsh
+        run: |
+          $paths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1'
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $details = ($errors | ForEach-Object { "${path}($($_.Extent.StartLineNumber),$($_.Extent.StartColumnNumber)): $($_.Message)" }) -join [Environment]::NewLine
+              throw ('PowerShell syntax validation failed: ' + $details)
+            }
+            Write-Host "PASS: PowerShell syntax: $path"
+          }
+
+      - name: A4-C.3 pointer construction, emitted code and independent lifetime verification
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C3PointerConstructionAndLifetimes.ps1
+          if (-not $?) { throw 'A4-C.3 pointer construction and lifetime verification failed.' }
+
+      - name: A4-C.1 manifest and memory policy regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C1NativeMemoryContracts.ps1
+          if (-not $?) { throw 'A4-C.1 regression failed.' }
+
+      - name: A4-C.2 type identity and closed signature regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4C2CompilerMemoryTypes.ps1
+          if (-not $?) { throw 'A4-C.2 regression failed.' }
+
+      - name: A4 native import regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 native-import regression failed.' }
+
+      - name: Win64 ABI planner regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Win64 ABI planner regression failed.' }
+
+      - name: A4-B planner boundaries regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner regression failed.' }
+
+      - name: A4-B emitted-call Windows runtime regression
+        id: a4b_runtime
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BEmittedCallRuntime.ps1
+          if (-not $?) { throw 'A4-B emitted-call runtime regression failed.' }
+
+      - name: Upload exact-head binaries, raw evidence and regression outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4c3-pointer-construction-${{ github.sha }}
+          path: |
+            Build/A4C3-PointerConstruction/
+            Build/A4C1-NativeMemory/
+            Build/A4C2-CompilerMemoryTypes/
+            Build/A4-TypedNativeImports/
+            Build/A4B-EmittedCallRuntime/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Record evidence boundary
+        if: always()
+        shell: pwsh
+        env:
+          A4B_RUNTIME_RESULT: ${{ steps.a4b_runtime.outcome }}
+        run: |
+          @(
+            '## A4-C.3 candidate evidence'
+            ''
+            "Source SHA: $env:EXPECTED_SOURCE_SHA"
+            "A4-B emitted-call runtime: $env:A4B_RUNTIME_RESULT"
+            'This workflow tests compiler-controlled local/static pointer construction and lexical borrow scopes.'
+            'Typed null is accepted only at a registered native-import parameter explicitly marked Nullable=true; current descriptor-only memory signatures remain non-executable.'
+            'No arbitrary addresses, integer/pointer casts, pointer arithmetic/subtraction, generic dereference, pointer returns, global pointers, callbacks, asynchronous use, retained native objects, NativeBuffer layout/indexing, or OS-handle reinterpretation are enabled.'
+            'A green workflow is candidate evidence only, pending exact artifact, raw-log and independent hash inspection.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY

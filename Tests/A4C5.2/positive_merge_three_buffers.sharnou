@@ -1,0 +1,4 @@
+let sourceA = sh_native_buffer_u8_read_only(32);
+let sourceB = sh_native_buffer_u8_read_only(24);
+let destination = sh_native_buffer_u8_write_only(16);
+let result = native_memory_borrow_merge_three_buffers(sourceA, sourceB, destination);

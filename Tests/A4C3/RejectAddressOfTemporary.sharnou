@@ -1,0 +1,5 @@
+fn bad_temporary_address() {
+    let pointer = &42;
+    return 0;
+}
+export fn anchor(string left, string right) { return 0; }

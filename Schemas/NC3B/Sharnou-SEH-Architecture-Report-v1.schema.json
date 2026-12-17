@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/sharnou-seh-architecture-report-v1.schema.json",
+  "title": "NC.3B.4A Sharnou SEH Architecture Contract Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "runner",
+    "profile_id",
+    "assertion_counts",
+    "assertions",
+    "contract_summary",
+    "decision"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4A"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os_name",
+        "os_build",
+        "architecture",
+        "powershell_version"
+      ],
+      "properties": {
+        "os_name": {
+          "type": "string"
+        },
+        "os_build": {
+          "type": "string"
+        },
+        "architecture": {
+          "const": "AMD64"
+        },
+        "powershell_version": {
+          "type": "string"
+        }
+      }
+    },
+    "profile_id": {
+      "const": "SHARNOU-WIN64-SEH-V1"
+    },
+    "assertion_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "failed",
+        "skipped",
+        "negative_cases"
+      ],
+      "properties": {
+        "passed": {
+          "type": "integer",
+          "minimum": 35
+        },
+        "failed": {
+          "const": 0
+        },
+        "skipped": {
+          "const": 0
+        },
+        "negative_cases": {
+          "type": "integer",
+          "minimum": 12
+        }
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "contract_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime_function_entry_bytes",
+        "unwind_info_header_bytes",
+        "handler_rva_offset_formula",
+        "handler_flag_masks",
+        "handler_prototype",
+        "handler_data_header_bytes",
+        "handler_scope_entry_bytes",
+        "binary_encoder_authorized",
+        "native_dispatch_authorized"
+      ],
+      "properties": {
+        "runtime_function_entry_bytes": {
+          "const": 12
+        },
+        "unwind_info_header_bytes": {
+          "const": 4
+        },
+        "handler_rva_offset_formula": {
+          "const": "4 + (((CountOfCodes + 1) & ~1) * 2)"
+        },
+        "handler_flag_masks": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "handler_prototype": {
+          "type": "string"
+        },
+        "handler_data_header_bytes": {
+          "const": 32
+        },
+        "handler_scope_entry_bytes": {
+          "const": 32
+        },
+        "binary_encoder_authorized": {
+          "const": false
+        },
+        "native_dispatch_authorized": {
+          "const": false
+        }
+      }
+    },
+    "decision": {
+      "enum": [
+        "PASS_ARCHITECTURE_CONTRACT",
+        "FAIL"
+      ]
+    }
+  }
+}

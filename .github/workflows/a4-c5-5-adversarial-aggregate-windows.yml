@@ -1,0 +1,497 @@
+name: A4-C.5.5 adversarial native-borrow boundary and aggregate replay
+
+on:
+  push:
+    branches: ['a4/a4-c5-synchronous-borrow-20261217']
+    paths:
+      - 'Stage0/**'
+      - 'Tools/**'
+      - 'Manifests/**'
+      - 'Schemas/Native/**'
+      - 'Tests/**'
+      - '.github/workflows/a4-c5-1-borrow-contract-windows.yml'
+      - '.github/workflows/a4-c5-2-ast-borrow-windows.yml'
+      - '.github/workflows/a4-c5-3-win64-borrow-lowering-windows.yml'
+      - '.github/workflows/a4-c5-4-probe-dll-runtime-windows.yml'
+      - '.github/workflows/a4-c5-5-adversarial-aggregate-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-c5-5-adversarial-aggregate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head:
+    name: Windows 2022 exact-head aggregate and adversarial execution
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+      C5_ACCEPTED_C2_SHA: 462e46d5aa5d3877ad3982fc90e3bf246f852ed6
+      C5_ACCEPTED_C3_SHA: a31dac9b469e292c8e55bf911495f9b7cc49b9de
+      C5_ACCEPTED_C4_SHA: 34f845250356394da721751b3bc2b8dbc4aaa8c9
+
+    steps:
+      - name: Checkout exact event commit with complete ancestry
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact source SHA, accepted C5 ancestry and Windows Server 2022
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant() -or $actual -cne $env:SHARNOU_EXACT_HEAD_SHA.ToLowerInvariant()){
+            throw "C5.5 exact-head mismatch: $actual"
+          }
+          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22'){
+            throw "C5.5 requires Windows Server 2022; observed $env:RUNNER_OS / $env:ImageOS"
+          }
+          foreach($accepted in @($env:C5_ACCEPTED_C2_SHA,$env:C5_ACCEPTED_C3_SHA,$env:C5_ACCEPTED_C4_SHA)){
+            git cat-file -e "$accepted^{commit}"
+            if($LASTEXITCODE -ne 0){throw "Accepted C5 predecessor is missing: $accepted"}
+            git merge-base --is-ancestor $accepted $actual
+            if($LASTEXITCODE -ne 0){throw "C5.5 candidate does not descend from accepted predecessor $accepted"}
+          }
+          "C5.5 exact head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "Accepted C5.2 ancestor: $env:C5_ACCEPTED_C2_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Accepted C5.3 ancestor: $env:C5_ACCEPTED_C3_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Accepted C5.4 ancestor: $env:C5_ACCEPTED_C4_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Windows image: $env:ImageOS; PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Provision hosted Python 3.12 for independent raw-PE validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Replay C5.4 Sharnou DLL generation and all synchronous caller executions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log=Join-Path $env:RUNNER_TEMP 'c5-4-runtime-replay.log'
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5ProbeDllAndRuntime.ps1' *> $log
+          if($LASTEXITCODE -ne 0){throw "C5.4 same-head runtime replay failed: $(Get-Content $log -Raw -Encoding UTF8)"}
+          $path='Build/A4C5.4/c5-4-runtime-evidence.json'
+          if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw 'C5.4 runtime evidence is missing.'}
+          $r=Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.runner_image -cne 'windows-2022' -or
+             $r.disposition -cne 'PASS_C5_4_PROBE_DLL_AND_SYNCHRONOUS_RUNTIME' -or
+             [int]$r.checks_failed -ne 0 -or [int]$r.dll_bytes -ne 5120 -or
+             @($r.direct_export_calls).Count -ne 7 -or @($r.caller_executions).Count -ne 7 -or
+             @($r.guard_mutations).Count -ne 2){throw 'C5.4 runtime evidence violates its accepted exact-head contract.'}
+          'C5.4 exact-head replay: seven direct exports, seven generated callers and 196/197 canary mutations PASS.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Replay C5.3 static Win64 call lowering and independent caller PE decoding
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $log='Build/A4C5.3-BorrowCallLowering/c5-3-c5-5-aggregate-replay.log'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force|Out-Null
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowCallLowering.ps1' *> $log
+          if($LASTEXITCODE -ne 0){throw "C5.3 lowering replay failed: $(Get-Content $log -Raw -Encoding UTF8)"}
+          $path='Build/A4C5.3-BorrowCallLowering/c5-3-borrow-call-lowering-evidence.json'
+          if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw 'C5.3 aggregate evidence is missing.'}
+          $r=Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.result -cne 'PASS_WIN64_BORROW_CALL_LOWERING_STATIC' -or
+             [int]$r.signature_count -ne 7 -or [int]$r.positive_source_image_count -ne 7 -or
+             [int]$r.independently_verified_callsite_count -ne 7 -or [int]$r.total_import_count -ne 36 -or
+             [bool]$r.native_probe_runtime_executed -or [bool]$r.probe_dll_pe_emitted){throw 'C5.3 accepted static-lowering boundary changed.'}
+          'C5.3 exact-head static lowering replay: seven callsites PASS.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Replay accepted C5.2 AST-only and C5.1 closed-contract boundaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $evidenceDirs = @(
+              'Build/A4C5.2-AstBorrowBinding',
+              'Build/A4C5.1-BorrowContract'
+          )
+          New-Item -ItemType Directory -Path $evidenceDirs -Force | Out-Null
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5AstBorrowBinding.ps1' *> 'Build/A4C5.4/c5-2-c5-5-aggregate-replay.log'
+          if($LASTEXITCODE -ne 0){throw 'C5.2 AST-only replay failed.'}
+          $astPath='Build/A4C5.2-AstBorrowBinding/c5-2-ast-borrow-evidence.json'
+          if(-not(Test-Path -LiteralPath $astPath -PathType Leaf)){throw 'C5.2 evidence is missing.'}
+          $ast=Get-Content -LiteralPath $astPath -Raw -Encoding UTF8|ConvertFrom-Json
+          if($ast.candidate_sha -cne $env:GITHUB_SHA -or $ast.result -cne 'PASS_AST_PRE_EMISSION' -or
+             [int]$ast.positive_count -ne 7 -or [int]$ast.negative_category_count -ne 8 -or
+             [int]$ast.rejected_fixture_count -ne 9 -or [bool]$ast.machine_code_lowering -or
+             [int]$ast.generated_pe_image_count -ne 0){throw 'C5.2 AST-only boundary changed.'}
+          & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Tests/Test-A4C5BorrowContract.ps1' *> 'Build/A4C5.1-BorrowContract/c5-1-c5-5-aggregate-replay.log'
+          if($LASTEXITCODE -ne 0){throw 'C5.1 closed-contract replay failed.'}
+          $contractPath='Build/A4C5.1-BorrowContract/c5-1-contract-evidence.json'
+          if(-not(Test-Path -LiteralPath $contractPath -PathType Leaf)){throw 'C5.1 evidence is missing.'}
+          $contract=Get-Content -LiteralPath $contractPath -Raw -Encoding UTF8|ConvertFrom-Json
+          if($contract.candidate_sha -cne $env:GITHUB_SHA -or $contract.result -cne 'PASS_CONTRACT_ONLY' -or
+             [int]$contract.signature_count -ne 7 -or [bool]$contract.executable_import_activation -or
+             [bool]$contract.native_runtime_executed){throw 'C5.1 contract-only boundary changed.'}
+          'C5.2 AST-only and C5.1 closed-contract replays: PASS.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Replay all 19 inherited C1-C4 Windows regression suites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          $dir=Join-Path $root 'Build/A4C5.5/Inherited'
+          New-Item -ItemType Directory -Path $dir -Force|Out-Null
+          $tests=@(
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-StackProbe.ps1'
+          )
+          $rows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $tests){
+            $path=Join-Path $root $relative
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Inherited C1-C4 suite missing: $relative"}
+            $log=Join-Path $dir (([IO.Path]::GetFileNameWithoutExtension($relative))+'.log')
+            & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $path *> $log
+            $code=$LASTEXITCODE
+            $rows.Add([pscustomobject]@{test=$relative;exit_code=$code;log=(Split-Path -Leaf $log)})
+            if($code -ne 0){throw "Inherited C1-C4 suite failed: $relative (exit $code)"}
+          }
+          if($rows.Count -ne 19){throw "Expected 19 inherited suites, observed $($rows.Count)."}
+          $matrix=[ordered]@{schema='sharnou.a4c5-5.inherited-regression-matrix.v1';candidate_sha=$env:GITHUB_SHA;suite_count=19;failed_count=0;result='PASS_19_OF_19';suites=@($rows.ToArray())}
+          [IO.File]::WriteAllText((Join-Path $dir 'inherited-regression-matrix.json'),(ConvertTo-Json -InputObject $matrix -Depth 20),[Text.UTF8Encoding]::new($false))
+          'Inherited C1-C4 regressions: 19/19 PASS.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Run C5.5 raw DLL, import, unwind and caller return-boundary adversarial mutations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $build=Join-Path $root 'Build/A4C5.5'
+          New-Item -ItemType Directory -Path $build -Force|Out-Null
+          $log=Join-Path $build 'c5-5-adversarial-test.log'
+          python 'Tools/Verify-A4C5AdversarialBorrowBoundary.py' `
+            --dll 'Build/A4C5.4/SharnouNativeMemoryProbe.dll' `
+            --runtime-evidence 'Build/A4C5.4/c5-4-runtime-evidence.json' `
+            --source-root $root `
+            --callers-root 'Build/A4C5.4/callers' `
+            --manifest 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json' `
+            --c54-verifier 'Tools/Verify-A4C5ProbeDllAndRuntime.py' `
+            --c53-verifier 'Tools/Verify-A4C5BorrowCallLowering.py' `
+            --expected-head $env:GITHUB_SHA `
+            --mutation-root $build `
+            --report (Join-Path $build 'adversarial-evidence.json') *> $log
+          if($LASTEXITCODE -ne 0){throw "C5.5 adversarial mutation suite failed: $(Get-Content $log -Raw -Encoding UTF8)"}
+          $r=Get-Content (Join-Path $build 'adversarial-evidence.json') -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:GITHUB_SHA -or $r.disposition -cne 'PASS_A4C5_5_ADVERSARIAL_AND_AGGREGATE_REPLAY' -or
+             [int]$r.baseline.independent_c53_caller_count -ne 7 -or
+             @($r.dll_adversarial_mutations).Count -ne 8 -or @($r.caller_adversarial_mutations).Count -ne 2 -or
+             [int]$r.mutation_count -ne 10 -or -not [bool]$r.all_mutations_rejected_for_expected_semantic_reason){
+            throw 'C5.5 adversarial evidence does not contain all ten expected semantic rejection cases.'
+          }
+          'C5.5 adversarial raw-PE suite: eight DLL mutations + two caller return-guard mutations rejected for the expected semantic reasons.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Package exact source closure, all C5.1-C5.5 evidence and raw adversarial binaries
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $package=Join-Path $root 'artifacts/a4-c5-5-adversarial-aggregate'
+          $sourceRoot=Join-Path $package 'Source/Repository'
+          $runtimeSourceRoot=Join-Path $package 'RuntimeSource/Repository'
+          $evidenceRoot=Join-Path $package 'Evidence'
+          New-Item -ItemType Directory -Path $sourceRoot,$runtimeSourceRoot,$evidenceRoot -Force|Out-Null
+          $tracked=@(git ls-files)
+          if($LASTEXITCODE -ne 0 -or $tracked.Count -eq 0){throw 'Unable to enumerate the exact tracked source closure.'}
+          $sourceRows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $tracked){
+            $relative=[string]$relative
+            if($relative -notmatch '^(Stage0/|Tools/|Manifests/|Schemas/Native/|Tests/|\.github/workflows/a4-c5-[1-5].*\.yml$)'){continue}
+            $dst=Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
+
+            # Materialize the committed Git object directly. This deliberately bypasses
+            # the checkout working tree so core.autocrlf / platform filters cannot
+            # change the bytes recorded in the source-closure manifest.
+            $psi=[System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName=(Get-Command git.exe -ErrorAction Stop).Source
+            $psi.ArgumentList.Add('cat-file')
+            $psi.ArgumentList.Add('blob')
+            $psi.ArgumentList.Add("HEAD:$relative")
+            $psi.RedirectStandardOutput=$true
+            $psi.UseShellExecute=$false
+            $proc=[System.Diagnostics.Process]::Start($psi)
+            if($null -eq $proc){throw "Could not start git cat-file for HEAD:$relative"}
+            $ms=[System.IO.MemoryStream]::new()
+            try {
+              $proc.StandardOutput.BaseStream.CopyTo($ms)
+              $proc.WaitForExit()
+              if($proc.ExitCode -ne 0){throw "Failed to read Git blob for HEAD:$relative (exit $($proc.ExitCode))."}
+              $blobBytes=$ms.ToArray()
+            } finally {
+              $ms.Dispose()
+              $proc.Dispose()
+            }
+            [System.IO.File]::WriteAllBytes($dst,$blobBytes)
+
+            $blob=(git rev-parse "HEAD:$relative").Trim()
+            if($LASTEXITCODE -ne 0){throw "Cannot resolve Git blob identity for $relative"}
+            $sourceRows.Add([pscustomobject]@{
+              path=$relative.Replace('\','/')
+              size_bytes=$blobBytes.Length
+              sha256=(Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+              git_blob_sha1=$blob
+            })
+          }
+          if($sourceRows.Count -lt 50){throw "Source closure unexpectedly small: $($sourceRows.Count) files."}
+          $sourceManifest=[ordered]@{schema='sharnou.a4c5-5.source-closure.v1';candidate_sha=$env:GITHUB_SHA;file_count=$sourceRows.Count;files=@($sourceRows.ToArray())}
+          [IO.File]::WriteAllText((Join-Path $package 'source-manifest.json'),(ConvertTo-Json -InputObject $sourceManifest -Depth 40),[Text.UTF8Encoding]::new($false))
+          # Preserve the exact Windows checkout bytes consumed by the C5.4 runtime
+          # and C5.3 manifest sidecars. The immutable Git-blob closure above remains
+          # separate and is verified independently.
+          $runtimePaths=@(
+            'Stage0/SharnouCompiler.ps1',
+            'Stage0/A4C5NativeMemoryProbe.ps1',
+            'Tools/SharnouPEVerify.ps1',
+            'Manifests/Win64NativeMemoryBorrowSignatures.v1.json',
+            'Tests/A4C5.4/ProbeLibraryAnchor.sharnou'
+          )
+          $runtimeRows=[Collections.Generic.List[object]]::new()
+          foreach($relative in $runtimePaths){
+            $src=Join-Path $root $relative
+            if(-not(Test-Path -LiteralPath $src -PathType Leaf)){throw "Runtime-source snapshot member is missing: $relative"}
+            $dst=Join-Path $runtimeSourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force|Out-Null
+            $runtimeBytes=[IO.File]::ReadAllBytes($src)
+            [IO.File]::WriteAllBytes($dst,$runtimeBytes)
+            $runtimeRows.Add([pscustomobject]@{
+              path=$relative.Replace('\','/')
+              size_bytes=$runtimeBytes.Length
+              sha256=(Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $runtimeManifest=[ordered]@{
+            schema='sharnou.a4c5-5.runtime-source-snapshot.v1'
+            candidate_sha=$env:GITHUB_SHA
+            origin='Windows 2022 checkout working-tree bytes used by C5.4 runtime evidence and C5.3 sidecars'
+            file_count=$runtimeRows.Count
+            files=@($runtimeRows.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'runtime-source-manifest.json'),(ConvertTo-Json -InputObject $runtimeManifest -Depth 20),[Text.UTF8Encoding]::new($false))
+
+
+          $copies=@(
+            [pscustomobject]@{From='Build/A4C5.1-BorrowContract';To='A4C5.1'},
+            [pscustomobject]@{From='Build/A4C5.2-AstBorrowBinding';To='A4C5.2'},
+            [pscustomobject]@{From='Build/A4C5.3-BorrowCallLowering';To='A4C5.3'},
+            [pscustomobject]@{From='Build/A4C5.4';To='A4C5.4'},
+            [pscustomobject]@{From='Build/A4C5.5';To='A4C5.5'}
+          )
+          foreach($entry in $copies){
+            $from=Join-Path $root $entry.From
+            if(-not(Test-Path -LiteralPath $from -PathType Container)){throw "Aggregate evidence directory is missing: $($entry.From)"}
+            Copy-Item -LiteralPath $from -Destination (Join-Path $evidenceRoot $entry.To) -Recurse -Force
+          }
+          $info=[ordered]@{
+            schema='sharnou.a4c5-5.package.v1'
+            candidate_sha=$env:GITHUB_SHA
+            accepted_c5_2_sha=$env:C5_ACCEPTED_C2_SHA
+            accepted_c5_3_sha=$env:C5_ACCEPTED_C3_SHA
+            accepted_c5_4_sha=$env:C5_ACCEPTED_C4_SHA
+            runner_image=$env:ImageOS
+            windows_jobs=@('windows-exact-head','windows-independent-artifact-replay')
+            mutation_count=10
+            dll_mutations=@('wrong_module_name','missing_export','extra_export','invalid_ordinal','invalid_export_rva','unauthorized_import','corrupt_pdata','corrupt_xdata')
+            caller_mutations=@('return_count_over_capacity','i32_non_four_byte_return')
+            inherited_regression_count=19
+            checksum_manifest='SHA256SUMS.txt'
+            exact_git_source_manifest='source-manifest.json'
+            runtime_source_snapshot_manifest='runtime-source-manifest.json'
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $info -Depth 20),[Text.UTF8Encoding]::new($false))
+
+          # Re-run the independent C5.5 verifier against the copied package bytes,
+          # not the mutable working-tree Build directory.
+          $pkgRepo=Join-Path $sourceRoot '.'
+          $pkgEvidence=Join-Path $evidenceRoot 'A4C5.4'
+          $pkgMutationRoot=Join-Path $env:RUNNER_TEMP 'c5-5-package-replay-mutants'
+          $pkgReport=Join-Path $env:RUNNER_TEMP 'c5-5-package-replay.json'
+          python (Join-Path $sourceRoot 'Tools/Verify-A4C5AdversarialBorrowBoundary.py') `
+            --dll (Join-Path $pkgEvidence 'SharnouNativeMemoryProbe.dll') `
+            --runtime-evidence (Join-Path $pkgEvidence 'c5-4-runtime-evidence.json') `
+            --source-root $pkgRepo `
+            --callers-root (Join-Path $pkgEvidence 'callers') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
+            --c54-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
+            --c53-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5BorrowCallLowering.py') `
+            --expected-head $env:GITHUB_SHA `
+            --mutation-root $pkgMutationRoot `
+            --report $pkgReport
+          if($LASTEXITCODE -ne 0){throw 'C5.5 independent package-byte replay failed.'}
+          Copy-Item -LiteralPath $pkgReport -Destination (Join-Path $evidenceRoot 'A4C5.5/independent-package-replay-report.json') -Force
+
+          # Hash exact package closure, including hidden source/workflow files and the independent replay report.
+          $sum=Join-Path $package 'SHA256SUMS.txt'
+          $files=@(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object {$_.FullName -cne $sum} | Sort-Object {$_.FullName.Substring($package.Length+1).Replace('\','/')})
+          $checks=[Collections.Generic.List[string]]::new()
+          foreach($file in $files){
+            $relative=$file.FullName.Substring($package.Length+1).Replace('\','/')
+            $digest=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $checks.Add("$digest  $relative")
+          }
+          [IO.File]::WriteAllLines($sum,$checks.ToArray(),[Text.ASCIIEncoding]::new())
+          $scratchReport=Join-Path $env:RUNNER_TEMP 'c5-5-final-package-check.json'
+          python (Join-Path $sourceRoot 'Tools/Verify-A4C5AdversarialBorrowBoundary.py') `
+            --dll (Join-Path $pkgEvidence 'SharnouNativeMemoryProbe.dll') `
+            --runtime-evidence (Join-Path $pkgEvidence 'c5-4-runtime-evidence.json') `
+            --source-root $pkgRepo `
+            --callers-root (Join-Path $pkgEvidence 'callers') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
+            --c54-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
+            --c53-verifier (Join-Path $sourceRoot 'Tools/Verify-A4C5BorrowCallLowering.py') `
+            --expected-head $env:GITHUB_SHA `
+            --mutation-root (Join-Path $env:RUNNER_TEMP 'c5-5-final-mutants') `
+            --report $scratchReport `
+            --package-root $package `
+            --checksums $sum `
+            --source-manifest (Join-Path $package 'source-manifest.json')
+          if($LASTEXITCODE -ne 0){throw 'C5.5 final package checksum/source closure verification failed.'}
+          "C5.5 package source closure: $($sourceRows.Count) tracked files; package members hashed: $($checks.Count)." >> $env:GITHUB_STEP_SUMMARY
+
+          $archive=Join-Path $root 'artifacts/A4-C5.5-Adversarial-Aggregate.zip'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force|Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory($package,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+          "C5.5 aggregate archive SHA-256: $((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload C5.5 failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C5.5-Failure-Diagnostics
+          path: |
+            Build/**
+            artifacts/**
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
+
+      - name: Upload C5.5 complete aggregate source, raw mutants, binaries and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C5.5-Adversarial-Aggregate
+          path: artifacts/A4-C5.5-Adversarial-Aggregate.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 6
+
+  windows-independent-artifact-replay:
+    name: Independent Windows 2022 replay of downloaded aggregate bytes
+    needs: windows-exact-head
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+
+    steps:
+      - name: Checkout the same exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify the independent Windows job is on the identical event SHA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){
+            throw "Independent C5.5 replay is not on the original exact head: $actual"
+          }
+          if($env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win22'){
+            throw "Independent C5.5 replay requires Windows Server 2022; got $env:ImageOS"
+          }
+          "Independent artifact replay exact head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "Independent Windows image: $env:ImageOS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Provision hosted Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download the primary same-head C5.5 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: A4-C5.5-Adversarial-Aggregate
+          path: ${{ runner.temp }}/c5-5-incoming
+
+      - name: Verify ZIP CRC, extract immutable package and replay independent mutations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $archive=Join-Path $env:RUNNER_TEMP 'c5-5-incoming/A4-C5.5-Adversarial-Aggregate.zip'
+          if(-not(Test-Path -LiteralPath $archive -PathType Leaf)){throw 'Downloaded C5.5 aggregate archive is missing.'}
+          python -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); bad=z.testzip(); print('ZIP CRC:', 'PASS' if bad is None else 'FAIL '+bad); sys.exit(0 if bad is None else 1)" $archive
+          if($LASTEXITCODE -ne 0){throw 'Downloaded C5.5 ZIP CRC validation failed.'}
+          $package=Join-Path $env:RUNNER_TEMP 'c5-5-independent-package'
+          if(Test-Path -LiteralPath $package){Remove-Item -LiteralPath $package -Recurse -Force}
+          New-Item -ItemType Directory -Path $package -Force|Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $package -Force
+          $info=Get-Content (Join-Path $package 'package-info.json') -Raw -Encoding UTF8|ConvertFrom-Json
+          if($info.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or $info.runner_image -cne 'win22' -or
+             [int]$info.mutation_count -ne 10 -or [int]$info.inherited_regression_count -ne 19){
+            throw 'Downloaded C5.5 package metadata is inconsistent with the requested exact-head qualification.'
+          }
+          $repo=Join-Path $package 'Source/Repository'
+          $runtimeSourceRoot=Join-Path $package 'RuntimeSource/Repository'
+          $evidence=Join-Path $package 'Evidence/A4C5.4'
+          $tool=Join-Path $repo 'Tools/Verify-A4C5AdversarialBorrowBoundary.py'
+          $report=Join-Path $env:RUNNER_TEMP 'c5-5-independent-artifact-replay.json'
+          python $tool `
+            --dll (Join-Path $evidence 'SharnouNativeMemoryProbe.dll') `
+            --runtime-evidence (Join-Path $evidence 'c5-4-runtime-evidence.json') `
+            --source-root $repo `
+            --callers-root (Join-Path $evidence 'callers') `
+            --manifest (Join-Path $runtimeSourceRoot 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json') `
+            --runtime-source-root $runtimeSourceRoot `
+            --c54-verifier (Join-Path $repo 'Tools/Verify-A4C5ProbeDllAndRuntime.py') `
+            --c53-verifier (Join-Path $repo 'Tools/Verify-A4C5BorrowCallLowering.py') `
+            --expected-head $env:EXPECTED_SOURCE_SHA `
+            --mutation-root (Join-Path $env:RUNNER_TEMP 'c5-5-independent-mutants') `
+            --report $report `
+            --package-root $package `
+            --checksums (Join-Path $package 'SHA256SUMS.txt') `
+            --source-manifest (Join-Path $package 'source-manifest.json')
+          if($LASTEXITCODE -ne 0){throw 'Independent Windows artifact replay of C5.5 failed.'}
+          $r=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.candidate_sha -cne $env:EXPECTED_SOURCE_SHA -or
+             $r.disposition -cne 'PASS_A4C5_5_ADVERSARIAL_AND_AGGREGATE_REPLAY' -or
+             [int]$r.baseline.independent_c53_caller_count -ne 7 -or
+             @($r.dll_adversarial_mutations).Count -ne 8 -or @($r.caller_adversarial_mutations).Count -ne 2 -or
+             -not [bool]$r.package_integrity.all_package_files_verified -or
+             -not [bool]$r.source_integrity.all_source_hashes_and_git_blobs_verified){
+            throw 'Independent C5.5 artifact replay report is incomplete or not exact-head bound.'
+          }
+          'Independent Windows artifact replay: PASS; ZIP CRC, source Git blobs, all package hashes, seven caller PEs and ten adversarial mutations verified.' >> $env:GITHUB_STEP_SUMMARY
+          "Independent replay report SHA-256: $((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY

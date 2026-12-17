@@ -1,0 +1,498 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sharnou:e3.6.3:amd64-decoder-vector:1.0.0",
+  "title": "Sharnou E.3.6.3 AMD64 Decoder Vector",
+  "description": "Closed vector envelope; it does not authorize source use or freeze a corpus.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "digest_profile",
+    "vector_sha256",
+    "vector"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.E3.6.3.AMD64_DECODER_VECTOR"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "digest_profile": {
+      "const": "SHARNOU-JCS-1+VECTOR-V1"
+    },
+    "vector_sha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vector_id",
+        "vector_revision",
+        "vector_kind",
+        "coverage",
+        "input",
+        "provenance",
+        "derivation",
+        "eligibility",
+        "reference_observations",
+        "expected_record_json"
+      ],
+      "properties": {
+        "vector_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "vector_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "vector_kind": {
+          "type": "string",
+          "enum": [
+            "VALID",
+            "INVALID",
+            "TRUNCATED",
+            "UNSUPPORTED",
+            "INDETERMINATE",
+            "BOUNDARY"
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "enum": [
+              "AMD64_LONG_MODE",
+              "LEGACY_PREFIX",
+              "REX_PREFIX",
+              "ONE_BYTE_OPCODE",
+              "0F_OPCODE_MAP",
+              "0F38_OPCODE_MAP",
+              "0F3A_OPCODE_MAP",
+              "MODRM_REGISTER",
+              "MODRM_MEMORY",
+              "SIB_ADDRESSING",
+              "DISPLACEMENT",
+              "IMMEDIATE",
+              "RIP_RELATIVE",
+              "DIRECT_CONTROL_FLOW",
+              "INDIRECT_CONTROL_FLOW",
+              "TRUNCATED_INPUT",
+              "INVALID_RESERVED",
+              "15_BYTE_MAXIMUM",
+              "OVERLENGTH_STREAM",
+              "VEX",
+              "EVEX",
+              "X87",
+              "SSE",
+              "AVX",
+              "AVX512",
+              "SYSTEM_PRIVILEGED",
+              "CPU_FEATURE_ELIGIBILITY",
+              "PRODUCT_ERRATUM"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bytes_hex",
+            "byte_length",
+            "bytes_sha256",
+            "instruction_address",
+            "execution_mode",
+            "architecture_profile_id",
+            "cpu_profile_identity"
+          ],
+          "properties": {
+            "bytes_hex": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 128,
+              "pattern": "^(?:[0-9a-f]{2}){0,64}$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "bytes_sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "instruction_address": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 16,
+              "pattern": "^(?:[0-9a-f]{8}|[0-9a-f]{16})$"
+            },
+            "execution_mode": {
+              "const": "AMD64"
+            },
+            "architecture_profile_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+            },
+            "cpu_profile_identity": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sources",
+            "source_manifest_sha256",
+            "corpus_lineage"
+          ],
+          "properties": {
+            "sources": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/source_ref"
+              }
+            },
+            "source_manifest_sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "corpus_lineage": {
+              "type": "string",
+              "enum": [
+                "CURRENT_H4",
+                "LEGACY_M1_M6_FIX1",
+                "SYNTHETIC_TEST_ONLY"
+              ]
+            }
+          }
+        },
+        "derivation": {
+          "$ref": "#/$defs/derivation"
+        },
+        "eligibility": {
+          "$ref": "#/$defs/eligibility"
+        },
+        "reference_observations": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/reference_observation"
+          }
+        },
+        "expected_record_json": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000000,
+          "description": "UTF-8 canonical JSON serialization of one complete R2.6 normalized record envelope."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source_anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page_number",
+        "section",
+        "anchor_kind",
+        "anchor_id"
+      ],
+      "properties": {
+        "page_number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "anchor_kind": {
+          "type": "string",
+          "enum": [
+            "TABLE",
+            "FIGURE",
+            "TEXT",
+            "BIT_FIELD",
+            "EXCEPTION",
+            "ERRATA",
+            "REVISION_HISTORY",
+            "CATALOG_ENTRY"
+          ]
+        },
+        "anchor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "authority",
+        "document_id",
+        "revision",
+        "source_identity_status",
+        "byte_length",
+        "sha256",
+        "anchors"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "authority": {
+          "type": "string",
+          "enum": [
+            "INTEL",
+            "AMD",
+            "MICROSOFT",
+            "SHARNOU",
+            "OTHER_ARCHITECTURAL"
+          ]
+        },
+        "document_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source_identity_status": {
+          "type": "string",
+          "enum": [
+            "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+            "OFFICIAL_METADATA_ONLY",
+            "BLOCKED",
+            "SECONDARY_ONLY"
+          ]
+        },
+        "byte_length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/source_anchor"
+          }
+        }
+      }
+    },
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "derivation_kind",
+        "steps",
+        "independent_review_status",
+        "reviewer_evidence_id"
+      ],
+      "properties": {
+        "derivation_kind": {
+          "type": "string",
+          "enum": [
+            "SPECIFICATION_DERIVED",
+            "ERRATUM_DERIVED",
+            "PROFILE_DERIVED",
+            "SYNTHETIC_TEST_ONLY"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "independent_review_status": {
+          "type": "string",
+          "enum": [
+            "ACCEPTED",
+            "PENDING",
+            "REJECTED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "reviewer_evidence_id": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corpus_disposition",
+        "source_use_permission",
+        "revision_status",
+        "errata_status",
+        "processor_applicability",
+        "independent_review",
+        "conflict_status"
+      ],
+      "properties": {
+        "corpus_disposition": {
+          "type": "string",
+          "enum": [
+            "SYNTHETIC_TEST_ONLY",
+            "CORPUS_CANDIDATE",
+            "EXCLUDED",
+            "DEFERRED"
+          ]
+        },
+        "source_use_permission": {
+          "type": "string",
+          "enum": [
+            "CLEARED_FOR_PROJECT_USE",
+            "NOT_ADJUDICATED",
+            "RESTRICTED",
+            "PROHIBITED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "revision_status": {
+          "type": "string",
+          "enum": [
+            "VERIFIED_CURRENT",
+            "NOT_ADJUDICATED",
+            "STALE",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "errata_status": {
+          "type": "string",
+          "enum": [
+            "ADJUDICATED",
+            "PENDING",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "processor_applicability": {
+          "type": "string",
+          "enum": [
+            "CONFIRMED",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "independent_review": {
+          "type": "string",
+          "enum": [
+            "ACCEPTED",
+            "PENDING",
+            "REJECTED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "conflict_status": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "OPEN",
+            "RESOLVED"
+          ]
+        }
+      }
+    },
+    "reference_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation",
+        "version",
+        "commit",
+        "status",
+        "normalized_result_sha256"
+      ],
+      "properties": {
+        "implementation": {
+          "type": "string",
+          "enum": [
+            "ICED_X86",
+            "ZYDIS",
+            "SHARNOU_DECODER_A",
+            "SHARNOU_DECODER_B"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "MATCH",
+            "MISMATCH",
+            "UNSUPPORTED",
+            "NOT_RUN",
+            "BLOCKED"
+          ]
+        },
+        "normalized_result_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

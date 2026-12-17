@@ -1,0 +1,834 @@
+{
+  "milestone": "H.4.0-E.3.6.2",
+  "title": "Independent Sharnou AMD64 Decoder Architecture and Contract",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "source_branch": "Sharnou-Compiler",
+  "starting_head": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+  "working_branch": "audit/h4-e36-2-decoder-contract",
+  "tracking_issue": 127,
+  "parent_evidence": {
+    "milestone": "H.4.0-E.3.6.1",
+    "package_sha256": "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6",
+    "disposition": "SOURCE_PROVENANCE_PARTIAL_PASS / BUILD_AND_DECODER_QUALIFICATION_BLOCKED"
+  },
+  "preserved_references": [
+    {
+      "name": "iced-x86",
+      "version": "1.21.0",
+      "commit": "c50f29b7bc305696895c075f3fc7719751426b12",
+      "tree_inventory_sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+      "role": "pinned independent source reference"
+    },
+    {
+      "name": "Zydis",
+      "version": "4.1.1",
+      "commit": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc",
+      "tree_inventory_sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+      "role": "pinned independent source reference"
+    },
+    {
+      "name": "Zycore",
+      "version": "1.5.2",
+      "commit": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+      "tree_inventory_sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+      "role": "pinned Zydis submodule source reference"
+    }
+  ],
+  "design": {
+    "decoder_a": "Sharnou-owned table-driven decoder",
+    "decoder_b": "Sharnou-owned independently implemented staged state-machine decoder",
+    "shared_logic": "versioned output contract, immutable vector representation, serializer and test harness only",
+    "external_references": "iced-x86 and Zydis/Zycore remain pinned and are not removed; no external build/runtime dependency",
+    "oracle": "specification-derived, independently reviewed immutable expected vectors"
+  },
+  "prohibited_toolchain": [
+    "MSVC",
+    "Clang",
+    "Visual Studio",
+    "MSBuild",
+    "CMake",
+    "downloaded toolchains",
+    "external compilers",
+    "external assemblers",
+    "external linkers",
+    "package-manager installation or dependency resolution"
+  ],
+  "scope": {
+    "decoder_source_changes": false,
+    "vector_corpus_frozen": false,
+    "native_build": false,
+    "decoder_execution": false,
+    "pe_verifier_changed": false,
+    "re5_authorized": false,
+    "workflow_dispatch": false,
+    "promotion_authorized": false,
+    "baseline_replacement_authorized": false,
+    "merge_authorized": false
+  },
+  "status": {
+    "architecture_document": "GENERATED_FOR_REVIEW",
+    "independence_matrix": "GENERATED_FOR_REVIEW",
+    "feature_support_matrix": "GENERATED_WITH_OPEN_SCOPE",
+    "implementation": "NOT_STARTED",
+    "windows_native_qualification": "NOT_RUN",
+    "acceptance": "PENDING_OWNER_REVIEW",
+    "r2_1_status_dimensions": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "normalized_result_schema": "NOT_STARTED",
+    "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
+    "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
+    "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
+    "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588 / subsequent R2.7.1 exact-head requalification: R2.6 170/170",
+    "r2_7_cross_artifact_acceptance": "R2.7.3 CANDIDATE EXACT-HEAD WINDOWS PASS ON fd60c7128ec105b29364559dc04d39e1b72a945d / run 46977189793 / FINAL DOCUMENTED-HEAD REQUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
+    "r2_4_workflow_run": "46868880317",
+    "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
+    "r2_5_workflow_run": "46887144284",
+    "r2_5_qualified_head": "83afc4b7046e42cd2f7f2b24a25aecb1992a016c",
+    "r2_5_workflow_job": "143481167059",
+    "r2_5_encoding_regression": "4/4",
+    "r2_5_repository_encoding": "34/34 UTF-8_NO_BOM",
+    "r2_5_stage7a": "23/23",
+    "r2_5_final_status_head_workflow": "PASS",
+    "r2_5_final_status_head": "a6b514e38390115b5abcd0bba892d4c30d07fd37",
+    "owner_review_policy": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.6_WINDOWS_WORKFLOW",
+    "r2_6_plan_windows_workflow": "PASS",
+    "r2_6_plan_workflow_run": "46891438934",
+    "r2_6_plan_qualified_head": "bd2c0e7c31f234caa557de6e84325fa11f0fbc68",
+    "r2_6_plan_encoding": "4/4",
+    "r2_6_plan_repository_encoding": "35/35 UTF-8_NO_BOM",
+    "r2_6_plan_stage7a": "23/23",
+    "r2_6_plan_final_status_head_workflow": "PASS",
+    "r2_6_plan_final_status_head_workflow_run": "46891679758",
+    "r2_6_plan_final_status_head": "47e4397c74879d9fd4c1da9e00e184aecbac6ab7",
+    "r2_6_plan_final_status_encoding": "4/4",
+    "r2_6_plan_final_status_repository_encoding": "35/35 UTF-8_NO_BOM",
+    "r2_6_plan_final_status_stage7a": "23/23",
+    "r2_6_matrix_traceability": "PASS / 99_DATA_ROWS / 45_OF_45_R2_5_INVARIANTS_MAPPED",
+    "r2_6_matrix_traceability_head": "04e8323ab59b13be780773d4a8c42253bd3a5682",
+    "r2_6_matrix_traceability_workflow_run": "46892411399",
+    "r2_6_matrix_traceability_workflow": "WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_VALIDATION_NOT_RUN",
+    "r2_6_3_ci_evidence_binding": "IMPLEMENTED / EXACT-HEAD WINDOWS PASS / 10 NEW TESTS",
+    "r2_6_workflow_run": "46910944516",
+    "r2_6_qualified_head": "ab21d0fb3624a993221f03b6ed1a2bf9f3acd186",
+    "r2_6_python_tests": "120/120",
+    "r2_6_source_encoding": "5/5",
+    "r2_6_repository_encoding": "45/45 UTF-8_NO_BOM",
+    "r2_6_stage7a": "23/23",
+    "r2_6_4_fixture_corpus": "QUALIFIED / 99_ORDERED_ROWS / 45_OF_45_CAN_NEGATIVES / exact-head Windows run 46925422588 / PR #128 OPEN_DRAFT_UNMERGED",
+    "r2_6_status_head": "b2afb1e1940c298400bb172a22360205498d763d",
+    "r2_6_status_workflow_run": "46912331385",
+    "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
+  },
+  "next": "Keep full R2.7 INCOMPLETE until the final documented-head Windows run produces and uploads the R2.7.5 evidence-binding artifact and every overall closure gate is accepted. The next technical hard gate remains native Decoder A/B physical memory-read qualification after both real exports exist.",
+  "contract_revision": "R2.1-R2.5-draft-1",
+  "contract_decisions": {
+    "status_dimensions": {
+      "input_completeness": [
+        "COMPLETE",
+        "TRUNCATED"
+      ],
+      "architectural_validity": [
+        "VALID",
+        "INVALID",
+        "INDETERMINATE"
+      ],
+      "decoder_support": [
+        "SUPPORTED",
+        "UNSUPPORTED",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ],
+      "feature_eligibility": [
+        "NOT_REQUIRED",
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "UNKNOWN",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "byte_boundaries": {
+      "request_window_limit_bytes": 64,
+      "architectural_instruction_limit_bytes": 15,
+      "bytes_examined_max": 15,
+      "instruction_length_present_only_when": "input_completeness=COMPLETE AND architectural_validity=VALID",
+      "automatic_advance": "ONLY_BY_EXACT_VALID_INSTRUCTION_LENGTH",
+      "invalid_truncated_indeterminate_recovery": "NO_AUTOMATIC_ADVANCE_OR_BYTEWISE_SKIP",
+      "overread_policy": "NEVER_READ_OUTSIDE_SUPPLIED_SPAN_OR_AT_OFFSET_15_OR_LATER",
+      "bytes_examined_semantics": "Actual logical contiguous prefix consulted; implementation telemetry; max 15; invalid-result counts may differ between independent implementations",
+      "next_address_field": "next_decode_address",
+      "next_decode_address_meaning": "Sequential disassembly/scanning byte-stream position only; not processor post-execution RIP, control-flow target, or recovery address",
+      "candidate_extent": {
+        "states": [
+          "DETERMINED",
+          "INCOMPLETE",
+          "EXCEEDS_15",
+          "UNDETERMINED"
+        ],
+        "semantics": "Syntactic parser extent only; never an architectural instruction boundary or automatic stream-advance authorization",
+        "length_and_bytes_present_only_when": "state=DETERMINED",
+        "instruction_length_requires": "input_completeness=COMPLETE AND architectural_validity=VALID AND candidate_extent.state=DETERMINED"
+      },
+      "next_decode_address": "Only from architecturally valid instruction_length; sequential disassembly position only"
+    },
+    "status": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "schema_generation": "DEFERRED_UNTIL_CONTRACT_AND_REMAINING_R2_GATES_ACCEPTED",
+    "r2_3_feature_profile_semantics": {
+      "status": "DESIGN_DRAFT_PENDING_OWNER_REVIEW",
+      "profile_kinds": [
+        "REFERENCE_ARCHITECTURE",
+        "OBSERVED_LOGICAL_PROCESSOR",
+        "VM_GUEST_VIEW",
+        "PROCESSOR_SET",
+        "FLEET_TARGET"
+      ],
+      "feature_fact_states": [
+        "PRESENT",
+        "ABSENT",
+        "UNKNOWN",
+        "NOT_APPLICABLE"
+      ],
+      "vendor_applicability_states": [
+        "APPLICABLE",
+        "NOT_APPLICABLE",
+        "UNKNOWN",
+        "NOT_EVALUATED"
+      ],
+      "feature_requirement_operators": [
+        "ALL_OF",
+        "ANY_OF",
+        "AT_LEAST",
+        "VERSION_AT_LEAST",
+        "FEATURE"
+      ],
+      "os_state_context_states": [
+        "NOT_REQUIRED",
+        "READY",
+        "NOT_ENABLED",
+        "UNKNOWN",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ],
+      "profile_rules": [
+        "Reference-architecture profiles do not claim physical or guest feature presence",
+        "Raw CPUID leaf/subleaf and all output registers are preserved",
+        "CPUID validity and maximum-subleaf rules are vendor- and leaf-specific",
+        "No unsupported or unqueried leaf is treated as a zero feature bit without an explicit manual rule",
+        "Processor-set migratable-code eligibility uses conservative intersection",
+        "VM guest eligibility is based on guest-visible CPUID",
+        "OS-managed state readiness is distinct from CPU feature availability and architectural validity"
+      ],
+      "source_candidates": [
+        {
+          "document": "Intel SDM Vol.1",
+          "revision": "253665-093US / September 2026",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.1",
+          "revision": "24592 Rev 3.24 / 2025-08-08",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.2",
+          "revision": "24593 Rev 3.44 / 2026-03-06",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.3",
+          "revision": "24594 Rev 3.37 / 2025-07-02",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        }
+      ],
+      "mapping_matrix": "Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv",
+      "no_executable_collector": true,
+      "no_decoder_implementation": true,
+      "no_schema": true,
+      "no_corpus_freeze": true,
+      "no_external_toolchain": true,
+      "cpuid_input_registers": [
+        "EAX",
+        "ECX"
+      ],
+      "cpuid_output_registers": [
+        "EAX",
+        "EBX",
+        "ECX",
+        "EDX"
+      ],
+      "result_annotations": [
+        "vendor_applicability",
+        "state_context_eligibility"
+      ],
+      "avx10_example_requirement": "ALL_OF(FEATURE(intel.avx10), VERSION_AT_LEAST(intel.avx10.version, 1), FEATURE(intel.vaes))",
+      "processor_set_non_applicability": "For a mixed-vendor selected set, any member for which the required instruction/feature is explicitly NOT_APPLICABLE makes the aggregate UNAVAILABLE for migratable code; UNKNOWN if no member proves FALSE/NOT_APPLICABLE but evidence is incomplete; NOT_APPLICABLE only if the whole set has no applicable mapping.",
+      "avx10_feature_id": "intel.avx10"
+    },
+    "r2_4_binary_provenance_lifecycle": {
+      "status": "DESIGN_DRAFT_PENDING_EXACT_HEAD_WINDOWS_WORKFLOW",
+      "origin_kinds": [
+        "BINARY_EXTRACTED",
+        "SYNTHETIC_AUTHORED",
+        "SPECIFICATION_DERIVED",
+        "TRANSFORMED",
+        "GENERATED_TEST_INPUT"
+      ],
+      "identity_rules": [
+        "Raw artifact SHA-256 is distinct from Git object IDs",
+        "PE image identity binds the complete original file SHA-256 and byte length",
+        "Extracted bytes bind exact source image SHA-256, file offset, RVA/VA mapping and extracted-byte SHA-256",
+        "Every transformation records ordered parent hashes, tool/source identity, arguments, environment and output hash",
+        "Test evidence binds exact source commit, workflow blob, run attempt, job, runner and tested record hashes",
+        "Decision events bind exact canonical record SHA-256 and preserve an append-only history"
+      ],
+      "pe_mapping_rules": [
+        "RVA-to-file mapping uses section PointerToRawData + (RVA - VirtualAddress) only within SizeOfRawData",
+        "Virtual zero-fill has no file-backed bytes",
+        "Header RVAs use validated SizeOfHeaders mapping",
+        "Ambiguous overlapping mappings, overflow, gaps and unproven cross-boundary spans fail closed",
+        "Function ranges are half-open and unwind records are supporting evidence only"
+      ],
+      "lifecycle_states": [
+        "DRAFT",
+        "SUBMITTED",
+        "TECHNICALLY_REVIEWED",
+        "QUALIFIED",
+        "OWNER_ACCEPTED",
+        "REJECTED",
+        "SUPERSEDED",
+        "REVOKED"
+      ],
+      "lifecycle_guards": [
+        "QUALIFIED requires exact-head successful required checks bound to the exact record revision",
+        "OWNER_ACCEPTED requires an explicit owner event bound to the exact record hash and evidence set",
+        "A green workflow qualifies only the tests it actually executes",
+        "Same-person author/reviewer is disclosed and is not independent human review",
+        "Sole-owner governance is supported without inventing a second reviewer",
+        "Supersession and revocation are append-only and require downstream impact analysis"
+      ],
+      "implementation_deferred_to": "R2.6",
+      "corpus_freeze_authorized": false,
+      "decoder_implementation_authorized": false,
+      "pe_verifier_changes_authorized": false,
+      "re5_authorized": false,
+      "external_toolchain_authorized": false
+    },
+    "r2_5_canonicalization_and_invariants": {
+      "status": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
+      "revision": "R2.1-R2.5-draft-1",
+      "canonicalization_profile": "SHARNOU-JCS-1",
+      "basis": "RFC 8785 JSON Canonicalization Scheme",
+      "record_hash": "SHA-256(UTF8(SHARNOU:E3.6.2:RECORD:V1) || 0x00 || JCS(record))",
+      "raw_artifact_hash": "SHA-256 over exact raw bytes without record domain prefix",
+      "numeric_rules": [
+        "JSON numbers limited to finite safe integers in -(2^53-1)..+(2^53-1)",
+        "u64/u32 and precision-sensitive values are strings",
+        "u64_hex is 16 lowercase hex digits",
+        "u32_hex is 8 lowercase hex digits",
+        "signed decimal has no plus, leading zeroes or negative zero"
+      ],
+      "byte_encoding": "lowercase even-length hex without prefix or separators",
+      "hash_encoding": "sha256_hex is 64 lowercase hexadecimal characters",
+      "timestamp_encoding": "UTC RFC3339 YYYY-MM-DDTHH:mm:ss.sssZ",
+      "reason_code_policy": "namespaced uppercase ASCII, append-only, never recycled",
+      "arithmetic": {
+        "domain": "wide mathematical intermediates",
+        "unsigned_add": "checked u64; no wrap",
+        "signed_add": "checked; UNDERFLOW below zero and OVERFLOW above 2^64-1",
+        "next_decode_address": "instruction_address+instruction_length",
+        "relative_target": "checked next-IP plus signed displacement; architecture normalization requires pinned rule",
+        "canonicality": "separate from representability; explicit address-space evidence; no universal 48-bit assumption"
+      },
+      "pe_mapping": {
+        "section": "RVA >= VirtualAddress and delta < SizeOfRawData",
+        "file_offset": "PointerToRawData+delta checked",
+        "headers": "same-offset mapping only within SizeOfHeaders and actual file",
+        "ambiguity": "multiple candidates fail closed",
+        "zero_fill": "never file-backed",
+        "preferred_va": "ImageBase+RVA checked; runtime VA requires actual load base"
+      },
+      "feature_expression": {
+        "truth_values": [
+          "TRUE",
+          "FALSE",
+          "UNKNOWN"
+        ],
+        "operators": [
+          "ALL_OF",
+          "ANY_OF",
+          "AT_LEAST",
+          "VERSION_AT_LEAST",
+          "FEATURE"
+        ],
+        "empty_all_of_any_of": "REJECT",
+        "at_least": "1<=k<=operand_count",
+        "mapping": {
+          "TRUE": "AVAILABLE",
+          "FALSE": "UNAVAILABLE",
+          "UNKNOWN": "UNKNOWN"
+        }
+      },
+      "invariants": [
+        "VALID requires exact instruction_length equal to determined candidate_extent",
+        "instruction_bytes match exact input prefix and length",
+        "bytes_examined is <= supplied bytes and 15, not cursor advance",
+        "next address is checked instruction_address+instruction_length or absent on overflow",
+        "invalid/truncated/indeterminate never have next address",
+        "feature evaluation binds explicit R2.3 profile and keeps OS state separate",
+        "extracted-span hash matches exact bytes from unique PE mapping",
+        "lineage is ordered, acyclic and resolves immutable parents",
+        "OWNER_ACCEPTED requires explicit event on exact record digest and evidence-set identity"
+      ],
+      "validation_boundary": "DESIGN ONLY; no schema, canonicalizer, semantic validator, corpus or decoder execution",
+      "invariant_matrix": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
+      "unresolved": [
+        "official manual bytes/errata remain E.3.6.3-A",
+        "instruction-specific wrap normalization requires authoritative rule",
+        "canonicality requires address-space profile",
+        "schema and executable semantic validation are R2.6"
+      ],
+      "owner_acceptance_required": true,
+      "corpus_freeze_authorized": false,
+      "decoder_implementation_authorized": false,
+      "pe_verifier_changes_authorized": false,
+      "re5_authorized": false,
+      "external_toolchain_authorized": false,
+      "owner_review_deferred": true
+    },
+    "r2_6_schema_semantic_validation": {
+      "status": "MILESTONE_PLAN_GENERATED / MATRIX_TRACEABILITY_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / IMPLEMENTATION_NOT_STARTED",
+      "plan": "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md",
+      "matrix": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
+      "windows_host": "Windows PowerShell 5.1 with inbox .NET Framework APIs",
+      "requires_sharnou_compiler_exe": false,
+      "requires_external_toolchain": false,
+      "planned_runner": "Tests/Test-R2.6.ps1",
+      "planned_local_command": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\\Tests\\Test-R2.6.ps1",
+      "planned_fixture_minimums": {
+        "positive": 10,
+        "r2_5_invariant_negative": 45,
+        "arithmetic_boundary": 12,
+        "parser_canonicalization": 10,
+        "provenance_lifecycle_tampering": 8,
+        "cpu_profile": 5,
+        "schema_malformed": 5
+      },
+      "no_decoder": true,
+      "no_corpus_freeze": true,
+      "no_pe_verifier_change": true,
+      "no_re5": true,
+      "no_external_dependencies": true,
+      "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+      "validation_matrix_data_rows": 99,
+      "r2_5_invariant_negative_rows": 45,
+      "r2_5_invariant_mapping": "Exactly one mapped negative case for each CAN-001 through CAN-045"
+    }
+  },
+  "r2_6_schema_semantic_validation": {
+    "status": "R2.6.1 CURRENT SCHEMA 1.3.0 / R2.6.2 PARSER-SCHEMA-JCS PASS / R2.6.3 SEMANTIC PASS / R2.6.3.5 CAN AUDIT PASS / R2.6.4 EXECUTABLE 99-ROW CORPUS QUALIFIED",
+    "schema": "Schemas/E3.6.2/normalized-amd64-record.schema.json",
+    "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
+    "schema_version": "1.3.0",
+    "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+    "contract_revision": "R2.1-R2.5-draft-1",
+    "schema_envelope": [
+      "schema_id",
+      "schema_version",
+      "digest_profile",
+      "record_sha256",
+      "record"
+    ],
+    "schema_closed_objects": true,
+    "schema_static_audit": {
+      "json_parse": "PASS",
+      "all_objects_closed": true,
+      "required_properties_declared": true,
+      "local_refs_resolved": true,
+      "allowed_keyword_inventory_checked": true,
+      "python_or_windows_execution": "NOT_RUN"
+    },
+    "validator_host": "Python 3.12+ standard library",
+    "validator_invocation": "python -I -S",
+    "validator_requires_sharnou_compiler_exe": false,
+    "validator_requires_external_dependencies": false,
+    "validator_requires_network_install": false,
+    "runner_implemented": true,
+    "r2_6_2_parser_jcs": "WINDOWS_CI_PASS_50_OF_50",
+    "r2_6_3_semantic_validator": "WINDOWS_CI_PASS_92_OF_92",
+    "fixtures_executed": true,
+    "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+    "windows_host": "Python 3.13 standard library",
+    "planned_runner": "Tests/Test-R2.6.py",
+    "planned_local_command": "python -I -S Tests/Test-R2.6.py",
+    "schema_blob_sha": "439b69fb524f83bcbde993ba2ede2e9659c2db6d",
+    "schema_bytes_utf8": 56023,
+    "schema_commit": "81a5983ea7bd82d108c23e2dd5fadbfeb9e7ce5a",
+    "windows_repository_workflow": {
+      "run_id": 46897746706,
+      "run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706",
+      "head_sha": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+      "synthetic_merge_commit": "4fdd852c7e5452e4a2c113d397a2a445581ad320",
+      "base_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+      "runner": "Windows Server 2025 x64",
+      "encoding": "4/4",
+      "repository_encoding": "36/36 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "workflow": "SUCCESS"
+    },
+    "schema_runtime_validation": "PASS_FOR_DECLARED_21_KEYWORD_SUBSET_ONLY",
+    "python_validator": "IMPLEMENTED_AND_TESTED_DECLARED_21_KEYWORD_SUBSET",
+    "semantic_validation": "PASS_R2_6_3_AND_R2_6_4_EXECUTABLE_TESTS",
+    "next": "R2.7.1 contract identity and fixture exit-code reconciliation; then R2.7.2 architecture-to-contract-to-schema crosswalk.",
+    "r2_6_2": {
+      "status": "WINDOWS_TEST_PASS_35_OF_35",
+      "module": "Tools/R2_6/contract.py",
+      "tests": "Tests/R2_6/test_r2_6_2.py",
+      "test_case_count": 35,
+      "schema_blob_sha": "f76582cdb6ed0895a6fab1d36a0229cd8b81e90f",
+      "parser": "STRICT_UTF8_JSON_DUPLICATE_KEY_REJECTION_SAFE_INTEGER_ONLY",
+      "canonicalization": "SHARNOU-JCS-1_UTF16_CODE_UNIT_ORDER",
+      "digest_domain": "SHARNOU:E3.6.2:RECORD:V1",
+      "schema_subset_keyword_count": 21,
+      "unsupported_keywords": "FAIL_CLOSED",
+      "python_minimum": "3.12",
+      "python_execution": "PASS",
+      "windows_execution": "PASS",
+      "added_reason_codes": [
+        "CANONICAL.INVALID_JSON",
+        "SCHEMA.INVALID_DEFINITION",
+        "SCHEMA.UNSUPPORTED_KEYWORD",
+        "SCHEMA.TYPE",
+        "SCHEMA.CONST",
+        "SCHEMA.ENUM",
+        "SCHEMA.REQUIRED",
+        "SCHEMA.BOUNDS",
+        "SCHEMA.PATTERN",
+        "SCHEMA.UNIQUE_ITEMS",
+        "SCHEMA.DEPTH_LIMIT"
+      ],
+      "next": "R2.6.3 semantic validator against pinned schema v1.0.0",
+      "workflow_run_id": 46902198847,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847",
+      "exact_head": "23060a4aebc954ad4000b6b1093ce2132304c07b",
+      "runner": "Windows Server 2025 x64",
+      "source_encoding": "5/5",
+      "repository_encoding": "42/42 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS",
+      "semantic_validation": "NOT_IMPLEMENTED"
+    },
+    "python_minimum": "3.12",
+    "user_reported_python": "3.13",
+    "runner_early_integration": {
+      "runner": "Tests/Test-R2.6.py",
+      "python_minimum": "3.12",
+      "isolated_invocation": "python -I -S Tests/Test-R2.6.py",
+      "source_encoding_scan_includes_py": true,
+      "failed_attempts": [
+        {
+          "run_id": 46900900199,
+          "root_cause": "PowerShell mandatory byte-array parameter rejected empty __init__.py files",
+          "status": "FAILED_AND_REPAIRED"
+        },
+        {
+          "run_id": 46901075983,
+          "root_cause": "Windows runner Python 3.12.10 below initial 3.13 minimum",
+          "status": "PREFLIGHT_BLOCKED_BEFORE_TESTS"
+        },
+        {
+          "run_id": 46901293053,
+          "root_cause": "Same initial Python 3.13 minimum mismatch",
+          "status": "PREFLIGHT_BLOCKED_BEFORE_TESTS"
+        }
+      ],
+      "next_run": "Execute 35 R2.6.2 tests and Stage 7A after Python minimum correction",
+      "latest_run": 46902198847,
+      "latest_result": "PASS_35_OF_35"
+    },
+    "schema_revision_history": [
+      {
+        "version": "1.0.0",
+        "commit": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+        "change": "Initial strict normalized AMD64 record schema."
+      },
+      {
+        "version": "1.1.0",
+        "commit": "f31ca71fd249e076c2974a28d64a44552868539f",
+        "change": "Address/feature/provenance structure corrections."
+      },
+      {
+        "version": "1.2.0",
+        "commit": "31ddedfa52b89b855801af26b783a11ac6d5fd2e",
+        "change": "Moved append-only lifecycle history outside hashed record payload."
+      },
+      {
+        "version": "1.3.0",
+        "commit": "538fe185dcabea789e0b65ed9643bd2012ac48d4",
+        "change": "Preserved typed RVA width for sequential address values."
+      }
+    ],
+    "schema_human_description": "Version 1.3.0 structural contract; current file description synchronized in commit 81a5983ea7bd82d108c23e2dd5fadbfeb9e7ce5a.",
+    "r2_6_4": {
+      "status": "WINDOWS_CI_PASS_21_OF_21",
+      "manifest": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
+      "matrix_rows": 99,
+      "can_negative_rows": 45,
+      "exact_head": "bccada53dc814a8af49f9ac9751f83ac8adcf6ff",
+      "workflow_run_id": 46925422588,
+      "integrated_r2_6_tests": 168,
+      "source_encoding": "5/5",
+      "repository_encoding": "50/50 UTF-8_NO_BOM",
+      "stage7a": "23/23"
+    }
+  },
+  "r2_7_1": {
+    "status": "R2.7.1 QUALIFIED / EXACT DOCUMENTATION-HEAD WINDOWS PASS ON 2d0ddcbf2af89751c9831de5c33666835d777645",
+    "plan": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
+    "suite": "Tests/R2_7/test_r2_7_1.py",
+    "runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "exit_contract": {
+      "0": "all requested validation stages passed",
+      "1": "record rejected by schema or semantic rules",
+      "2": "malformed input, strict parser failure, or canonicalization failure",
+      "3": "validator internal error or unsupported required capability",
+      "4": "fixture expectation mismatch or fixture test-harness failure, including unknown fixture"
+    },
+    "known_root_causes": [
+      "FIXTURE_INTERNAL_ERROR had fallen through to exit 4; corrected to 3.",
+      "UNKNOWN_FIXTURE lacked explicit stable mapping; corrected to test-harness failure exit 4.",
+      "Schema 1.3.0 description still stated Version 1.0.0; synchronized.",
+      "R2.6.2 forward semantic-validation reference still pointed to schema v1.0.0; corrected to v1.3.0."
+    ],
+    "windows_qualification": {
+      "workflow_run_id": 46932818353,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353",
+      "exact_head": "75766b8670830c7a8ee6abf1258492de6a9b6f54",
+      "attempt": 1,
+      "runner": "Windows Server 2025 x64 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143646188050,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "r2_7_1_tests": "9/9",
+      "source_encoding": "5/5",
+      "repository_encoding": "55/55 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS",
+      "prior_failed_run": 46932730105,
+      "final_documentation_head_requalification": "PASS_ON_EXACT_HEAD_2d0ddcbf2af89751c9831de5c33666835d777645_RUN_46933011040"
+    },
+    "next": "R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk.",
+    "status_note": "Decision-record evidence-status commit follows the recorded run and will be covered by the normal exact-head workflow triggered by that commit. The run ID embedded here qualifies the immediately preceding exact documentation head; later commits must not inherit it without their own exact-head check."
+  },
+  "r2_7_2": {
+    "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS / FINAL_DOCUMENTED_HEAD_REQUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
+    "crosswalk_json": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json",
+    "crosswalk_csv": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.csv",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.2-Crosswalk-Report.md",
+    "suite": "Tests/R2_7/test_r2_7_2.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "source_base_head": "dd2452a161ccc41ffb735ba1bd589164bce7c0a7",
+    "schema_id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.3.0",
+    "schema_blob_sha1": "439b69fb524f83bcbde993ba2ede2e9659c2db6d",
+    "high_level_requirement_rows": 41,
+    "can_invariant_rows": 45,
+    "total_crosswalk_rows": 86,
+    "r2_6_matrix_rows_preserved": 99,
+    "exact_head_windows_qualification": {
+      "status": "PASS_ON_CANDIDATE_HEAD",
+      "workflow_run_id": 46972254637,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637",
+      "run_number": 839,
+      "event": "push",
+      "exact_head": "105366f68875f75e27cbca45d83ee71d2e0b252f",
+      "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143789909250,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "r2_7_1_and_r2_7_2_tests": "22/22",
+      "r2_7_1_tests": "9/9",
+      "r2_7_2_tests": "13/13",
+      "source_encoding_regressions": "4/4",
+      "repository_encoding": "57/57 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS"
+    },
+    "findings": [
+      "Status dimensions and byte/address semantics are traced to schema and semantic validator.",
+      "CPU profiles, CPUID query records, feature-state and OS-state separation are mapped; live capture and complete frozen vendor mappings remain open.",
+      "Provenance, PE/unwind data, transformation lineage, qualification and lifecycle digest scopes are cross-referenced; missing raw bytes, external parent records and trusted history anchors remain deferred.",
+      "Canonicalization, checked arithmetic and all 45 CAN invariants are linked to executable tests and fixture manifest rows.",
+      "Physical native decoder read-bound proof is deferred to actual Decoder A/B execution.",
+      "A standalone canonical reason-code registry remains assigned to R2.7.3.",
+      "The schema/parser implement a strict supported subset; no full JSON Schema Draft 2020-12 conformance is claimed."
+    ],
+    "scope": {
+      "decoder_a_b_implemented": false,
+      "golden_decoder_corpus_frozen": false,
+      "pe_verifier_modified_or_promoted": false,
+      "re5_authorized": false,
+      "compiler_promoted": false,
+      "owner_review_performed": false,
+      "owner_acceptance": "PENDING",
+      "merge_authorized": false,
+      "default_branch_updated": false
+    },
+    "next": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure, only after exact-head R2.7.2 Windows qualification.",
+    "final_documented_head_requalification": "PENDING — later status/evidence commits must be checked at their own exact head."
+  },
+  "r2_7_3": {
+    "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS / FINAL_DOCUMENTED_HEAD_REQUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
+    "registry_json": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.json",
+    "registry_csv": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.csv",
+    "fixture_coverage_csv": "Docs/H4.0-E.3.6.2-R2.7.3-99-Row-Reason-Code-Fixture-Coverage.csv",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
+    "test_suite": "Tests/R2_7/test_r2_7_3.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "exact_head_windows_qualification": {
+      "status": "PASS_ON_CANDIDATE_HEAD",
+      "exact_head": "fd60c7128ec105b29364559dc04d39e1b72a945d",
+      "workflow_run_id": 46977189793,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793",
+      "run_number": 912,
+      "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143807874198,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "combined_r2_7_1_to_r2_7_3": "77/77",
+      "source_encoding": "60/60 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS"
+    },
+    "registry_counts": {
+      "reason_identifiers": 70,
+      "operational_harness_error_classes": 4,
+      "fixture_rows": 99,
+      "can_invariants": 45,
+      "test_method_reference_coverage": "70/70"
+    },
+    "deferred_boundary": {
+      "protocol": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
+      "status": "SPECIFIED / NATIVE_EXECUTION_NOT_RUN / NOT_QUALIFIED",
+      "method": "PAGE_NOACCESS guards plus calibrated one-byte DR0-DR3 watchpoints over every in-page quarantine byte, repeated in batches of four, for all 0..15 lengths and all 16 input alignments; adapter tests monitor request bytes 15..63 and verify min(request_bytes,15).",
+      "decoder_a_present": false,
+      "decoder_b_present": false,
+      "hard_gate": "No native memory-read PASS until both real Decoder A and Decoder B implementations complete all guard-page/watchpoint cases with zero faults and zero missing/skipped cases."
+    },
+    "final_documented_head_requalification": "PENDING"
+  },
+  "r2_7_4": {
+    "status": "IMPLEMENTED / CANDIDATE_IDENTITY_RECONCILIATION_PASS / TWO_MEDIUM_PROVENANCE_RETENTION_FINDINGS_OPEN / EXACT_HEAD_WINDOWS_REQUALIFICATION_PENDING",
+    "registry": "Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.json",
+    "csv": "Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.csv",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Reconciliation.md",
+    "test": "Tests/R2_7/test_r2_7_4.py",
+    "upstream_tag_resolution": "3/3 exact release tags compare identical to pinned commits on 2026-12-02",
+    "selected_source_file_reverification": "13/13 exact upstream files match recorded byte counts, Git blob SHA-1 and raw-file SHA-256",
+    "cross_artifact_identity": "PASS — architecture, decision record and E3.6.1 inventory pins reconciled",
+    "zydis_zycore_gitlink": "PASS — dependencies/zycore mode 160000 points to exact Zycore v1.5.2 commit",
+    "evidence_retention_findings": [
+      {
+        "id": "R274-D-001",
+        "severity": "MEDIUM",
+        "status": "OPEN",
+        "summary": "All eight E3.6.1 SHA256SUMS entries differ from current tracked evidence-file bytes; cause not attributed."
+      },
+      {
+        "id": "R274-D-002",
+        "severity": "MEDIUM",
+        "status": "OPEN",
+        "summary": "Full canonical recursive tree inventory entry manifests are not retained; historical inventory digests are carried forward but not recomputed in R2.7.4."
+      }
+    ],
+    "upstream_raw_archive_sha256": "NOT_OBTAINED_FOR_ALL_THREE_REFERENCES",
+    "parent_evidence_package_sha256": "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e",
+    "parent_evidence_package_rehashed": false,
+    "no_build_or_download": true,
+    "physical_decoder_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
+    "full_r2_7": "INCOMPLETE"
+  },
+  "r2_7_5": {
+    "status": "QUALIFIED_ON_EXACT_HEAD_8593A6C4 / R2.7.6_REGISTER_SYNCHRONIZATION_AND_EXACT_HEAD_REQUALIFICATION_REQUIRED",
+    "registry": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-Registry.json",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-and-Closure-Audit.md",
+    "test": "Tests/R2_7/test_r2_7_5.py",
+    "evidence_writer": "Tools/R2_7/write_evidence_binding.py",
+    "final_head_evidence": "GitHub Actions artifact r2-7-evidence-binding-${GITHUB_RUN_ID}-attempt-${GITHUB_RUN_ATTEMPT}; uploaded by Stage 7A workflow on the exact tested head.",
+    "r274_d_001": "CLOSED_FALSE_POSITIVE_CANONICAL_GIT_BLOB_SHA256_MATCH_8_OF_8",
+    "r274_d_002": "CLOSED_TREE_INVENTORY_MANIFESTS_REBUILT_3_OF_3",
+    "canonical_git_blob_rule": "Hash git cat-file blob HEAD:path payloads; never compare Windows worktree bytes directly with Git-object checksum manifests.",
+    "r26_frozen_test_baseline": 170,
+    "stage7a_frozen_test_baseline": 23,
+    "r27_combined_test_count_minimum": 100,
+    "required_workflow": "Sharnou Compiler Stage 7A",
+    "required_job": "windows-stage7a",
+    "evidence_artifact_includes": [
+      "GITHUB_SHA",
+      "HEAD tree SHA",
+      "run ID/number/attempt",
+      "workflow and job name",
+      "runner OS/architecture/image",
+      "R2.6 and R2.7 test counts",
+      "encoding scan count",
+      "Stage 7A test counts",
+      "captured log SHA-256 values",
+      "canonical Git blob/source input inventory"
+    ],
+    "native_decoder_physical_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
+    "raw_upstream_source_archive_sha256": "NOT_OBTAINED",
+    "full_r2_7": "INCOMPLETE",
+    "owner_acceptance": "PENDING",
+    "merge_authorized": false,
+    "default_branch_updated": false,
+    "windows_exact_head_qualification": {
+      "run_id": 46986032898,
+      "run_number": 1026,
+      "attempt": 1,
+      "event": "push",
+      "exact_head": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+      "root_tree": "c8f902c8a66abe4ff49e6df5b576e8cef010f61c",
+      "job_name": "windows-stage7a",
+      "job_id": 143839867865,
+      "pr_confirmation_run_id": 46986043111,
+      "pr_confirmation_job_id": 143839905415,
+      "conclusion": "SUCCESS",
+      "r26": "170/170",
+      "r27_1_through_r27_5": "112/112",
+      "source_encoding": "5/5",
+      "repository_encoding": "65/65 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "evidence_source_inputs": "74/74",
+      "required_workflow_steps": "8/8",
+      "artifact_id": 15661871746,
+      "artifact_zip_sha256": "f19498267ad85f8ce99d1ceb1c97541ac0147f15cc246084b9dabadc492573c8",
+      "embedded_json_sha256": "7e9319ecfe5d2f5ee4bc2542989e4e8cfcc9c1698308f13ec0bf1b6c7480420e"
+    }
+  },
+  "r2_7_6": {
+    "status": "IMPLEMENTED / HISTORICAL_R2_7_5_EVIDENCE_RECONCILED / EXACT_HEAD_WINDOWS_QUALIFICATION_REQUIRED",
+    "record": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Qualification-Record.json",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Evidence-Register-Synchronization.md",
+    "suite": "Tests/R2_7/test_r2_7_6.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "prior_evidence_head": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+    "prior_run": 46986032898,
+    "prior_r27_tests": 112,
+    "current_required_r27_minimum": 122,
+    "discrepancy_register": {
+      "R274-D-001": "CLOSED",
+      "R274-D-002": "CLOSED"
+    },
+    "owner_acceptance": "PENDING",
+    "full_r2_7": "INCOMPLETE",
+    "physical_decoder_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
+    "merge_authorized": false,
+    "default_branch_updated": false
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sharnou Win64 Native Memory Signatures v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema","contractVersion","target","callingConvention","allowedModules","signatures"],
+  "properties": {
+    "schema": {"const":"sharnou.native.win64-memory-signatures.v1"},
+    "contractVersion": {"const":1},
+    "target": {
+      "type":"object","additionalProperties":false,
+      "required":["architecture","format","pointerSize"],
+      "properties":{"architecture":{"const":"AMD64"},"format":{"const":"PE32+"},"pointerSize":{"const":8}}
+    },
+    "callingConvention": {"const":"MICROSOFT_X64_UNIFIED"},
+    "allowedModules": {"type":"array","const":["SharnouNativeMemoryProbe.dll"]},
+    "signatures": {
+      "type":"array","minItems":4,"maxItems":4,
+      "items":{
+        "type":"object","additionalProperties":false,
+        "required":["module","symbol","alias","parameters","returnType","executionStatus"],
+        "properties":{
+          "module":{"const":"SharnouNativeMemoryProbe.dll"},
+          "symbol":{"enum":["SharnouProbeReadU8","SharnouProbeReadI32","SharnouProbeReadU8Span","SharnouProbeWriteI32Span"]},
+          "alias":{"type":"string","pattern":"^native_memory_probe_[a-z0-9_]+$"},
+          "parameters":{"type":"array","minItems":1,"maxItems":2},
+          "returnType":{"const":"DWORD"},
+          "executionStatus":{"const":"DESCRIPTOR_ONLY"}
+        }
+      }
+    }
+  }
+}

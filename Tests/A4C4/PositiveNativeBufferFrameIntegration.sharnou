@@ -1,0 +1,11 @@
+fn build_buffers(int seed) {
+    let bytes_in = sh_native_buffer_u8_read_only(1);
+    let bytes_out = sh_native_buffer_u8_write_only(4096);
+    let words = sh_native_buffer_i32_read_write(16);
+    return seed + 1;
+}
+let main_bytes = sh_native_buffer_u8_read_only(16);
+let main_out = sh_native_buffer_u8_write_only(4);
+let main_words = sh_native_buffer_i32_read_write(4);
+let result = build_buffers(41);
+print(result);

@@ -1,0 +1,626 @@
+name: A4-C.4.3-R2 compatible-lineage aggregate (Windows x64)
+on:
+  push:
+    branches:
+      - 'a4/a4-c4-r2-compatible-lineage-20261217'
+    paths:
+      - 'Tools/Verify-A4C4RawPeUnwind.py'
+      - 'Tools/Verify-A4C4RawPrologueUnwind.py'
+      - 'Tests/Test-A4C4RawPeAllocLarge.py'
+      - 'Tests/Test-A4C4RawPeCoverage.py'
+      - 'Tests/Test-A4C4AllocLargeDecoder.py'
+      - 'Tests/Test-A4C4RawPrologueCoverage.py'
+      - 'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1'
+      - 'Tools/Verify-A4C4StackProbeBoundaries.py'
+      - 'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1'
+      - 'Stage0/SharnouCompiler.ps1'
+      - '.github/workflows/a4-c4-r2-aggregate-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a4-c4-r2-compatible-lineage-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      R1_3_BASE_SHA: 3825fd2a226716bc062f13c96435c9a47327c618
+      R2_1_ACCEPTED_SHA: a58a2bb4b0d7b673a1f28e3d5df891172afa14fc
+      R2_2_ACCEPTED_SHA: 8fef59c8a87ecef1042827f03af9b030e5b56766
+    steps:
+      - name: Checkout complete history at exact candidate head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify Windows x64, R1.3 ancestry, and accepted R2 source identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (git rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($head -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()) {
+            throw "Exact-head mismatch: expected=$env:EXPECTED_SOURCE_SHA actual=$head"
+          }
+          if ($env:RUNNER_OS -cne 'Windows' -or -not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) {
+            throw 'Windows x64 is required.'
+          }
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348) {
+            throw 'Windows Server 2022 build 20348 is required.'
+          }
+
+          & git merge-base --is-ancestor $env:R1_3_BASE_SHA $head
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate is not a descendant of accepted R1.3 head.' }
+
+          foreach ($sha in @($env:R2_1_ACCEPTED_SHA, $env:R2_2_ACCEPTED_SHA)) {
+            & git cat-file -e "$sha" 
+            if ($LASTEXITCODE -ne 0) { throw "Historical accepted R2 commit is unavailable: $sha" }
+          }
+          $mergeBase = (git merge-base $env:R2_1_ACCEPTED_SHA $env:R2_2_ACCEPTED_SHA).Trim()
+          if ($mergeBase -cne '903e1a1bc6a668fb8ce1d2178771bd3a1ca0beb6') {
+            throw "Unexpected historical R2 merge base: $mergeBase"
+          }
+          & git merge-base --is-ancestor $env:R2_1_ACCEPTED_SHA $env:R2_2_ACCEPTED_SHA
+          $r21AncestorOfR22 = ($LASTEXITCODE -eq 0)
+          & git merge-base --is-ancestor $env:R2_2_ACCEPTED_SHA $env:R2_1_ACCEPTED_SHA
+          $r22AncestorOfR21 = ($LASTEXITCODE -eq 0)
+          if ($r21AncestorOfR22 -or $r22AncestorOfR21) {
+            throw 'Historical R2 commit relation changed; reconcile the graph before claiming this integration.'
+          }
+
+          # Preserve the exact historical accepted decoder identities while
+          # separately pinning the deliberate all-function R2.1 integration revision.
+          $expectedBlobs = [ordered]@{
+            'Tests/Test-A4C4RawPeAllocLarge.py' = '257197cd613259c4c8e356277ee3535f2057ba4c'
+            'Tests/Test-A4C4AllocLargeDecoder.py' = '5af510f59baa22b7fb97c9f553348de602dca1bc'
+          }
+          $candidateBlobs = [ordered]@{}
+          foreach ($path in $expectedBlobs.Keys) {
+            $blob = (git rev-parse "HEAD:$path").Trim().ToLowerInvariant()
+            if ($blob -cne $expectedBlobs[$path]) {
+              throw ("R2 source blob mismatch for " + $path + ": expected=" + $expectedBlobs[$path] + " actual=" + $blob)
+            }
+            $candidateBlobs[$path] = $blob
+          }
+
+          $r21Ref = "$($env:R2_1_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py"
+          $r22Ref = "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPeUnwind.py"
+          $r21RawPeBlob = (git rev-parse $r21Ref).Trim()
+          $r22RawPeBlob = (git rev-parse $r22Ref).Trim()
+          if ($r21RawPeBlob -cne 'dbd38804465e1a359b603e1aa8ab7fb752a1fa05') {
+            throw 'Historical R2.1 accepted raw PE decoder blob identity changed.'
+          }
+          if ($r22RawPeBlob -cne '08c478f2b98a5fe18188a724c28c4344cb7c92ee') {
+            throw 'Historical R2.2 accepted raw PE decoder blob identity changed.'
+          }
+          $candidateRawPeBlob = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPeUnwind.py').Trim().ToLowerInvariant()
+          if ($candidateRawPeBlob -cne 'b952ec782154d2433f585343103c6315eab16dff') {
+            throw "Integrated R2.1 all-function decoder blob mismatch: $candidateRawPeBlob"
+          }
+          $r2RawPeOld = (& git show $r21Ref) -join [Environment]::NewLine
+          $r2RawPeNew = (& git show $r22Ref) -join [Environment]::NewLine
+          $oldCode = (($r2RawPeOld -split '\r?\n' | Where-Object { $_ -notmatch '^\s*#' }) -join [Environment]::NewLine).TrimEnd()
+          $newCode = (($r2RawPeNew -split '\r?\n' | Where-Object { $_ -notmatch '^\s*#' }) -join [Environment]::NewLine).TrimEnd()
+          if ($oldCode -cne $newCode) {
+            throw 'R2.1/R2.2 raw PE decoders have a non-comment source difference.'
+          }
+          $r22PrologueRef = "$($env:R2_2_ACCEPTED_SHA):Tools/Verify-A4C4RawPrologueUnwind.py"
+          $r22PrologueBaseBlob = (git rev-parse $r22PrologueRef).Trim()
+          if ($r22PrologueBaseBlob -cne 'cf0405d6d8fddb0ec1d5b72e0db67024678dfe9d') {
+            throw 'Historical R2.2 accepted raw prologue source identity changed.'
+          }
+          $r22PrologueIntegratedBlob = (git rev-parse 'HEAD:Tools/Verify-A4C4RawPrologueUnwind.py').Trim()
+          if ([string]::IsNullOrWhiteSpace($r22PrologueIntegratedBlob)) {
+            throw 'Integrated all-function raw prologue verifier blob is missing.'
+          }
+
+          $build = Join-Path $env:GITHUB_WORKSPACE 'Build/A4C4-NativeBufferGuardLifecycle'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          $identity = [ordered]@{
+            schema = 'sharnou.a4c4-r2-compatible-lineage.v1'
+            candidate_sha = $head
+            r1_3_base_sha = $env:R1_3_BASE_SHA
+            candidate_descends_from_r1_3 = $true
+            r2_1_accepted_sha = $env:R2_1_ACCEPTED_SHA
+            r2_2_accepted_sha = $env:R2_2_ACCEPTED_SHA
+            historical_r2_commit_graph = 'DIVERGED'
+            historical_r2_merge_base = $mergeBase
+            historical_r2_commits_are_parents = $false
+            r2_1_accepted_raw_pe_blob_sha1 = $r21RawPeBlob
+            r2_1_integrated_raw_pe_blob_sha1 = $candidateRawPeBlob
+            r2_2_raw_pe_blob_sha1 = $r22RawPeBlob
+            r2_raw_pe_code_equal_after_comment_stripping = $true
+            r2_2_prologue_accepted_blob_sha1 = $r22PrologueBaseBlob
+            r2_2_prologue_integrated_blob_sha1 = $r22PrologueIntegratedBlob
+            r2_2_prologue_self_test_scope = 'ALL_RUNTIME_FUNCTIONS'
+            candidate_component_blobs = $candidateBlobs
+            status = 'SOURCE_IDENTITY_RECONCILED'
+          }
+          [IO.File]::WriteAllText((Join-Path $build 'r2-compatible-lineage-identity.json'), (ConvertTo-Json -InputObject $identity -Depth 20), [Text.UTF8Encoding]::new($false))
+
+          "Candidate SHA: $head" >> $env:GITHUB_STEP_SUMMARY
+          'R1.3 ancestor: PASS' >> $env:GITHUB_STEP_SUMMARY
+          'R2 historical commit graph: DIVERGED; child source components reconciled by exact Git blob identity and normalized source comparison.' >> $env:GITHUB_STEP_SUMMARY
+          "Raw PE decoder blob: $r21RawPeBlob; accepted R2.2 prologue base blob: $r22PrologueBaseBlob; integrated all-function verifier blob: $r22PrologueIntegratedBlob" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Generate C4.4 positive and controlled-guard-fault PE images at this exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
+          & $pwsh -NoLogo -NoProfile -File '.\Tests\Test-A4C4NativeBufferGuardLifecycle.ps1'
+          $exitCode = $LASTEXITCODE
+          if ($exitCode -ne 0) { throw "C4.4 guard lifecycle fixture generation failed: $exitCode" }
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          foreach ($name in @('GuardLifecyclePositive.exe','GuardLeadingCorruption.exe','GuardTrailingCorruption.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)) {
+              throw "Missing C4.4 PE image: $name"
+            }
+          }
+
+      - name: Compile all seven R1.3 source-boundary images at the R2 exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $fixtureRoot = Join-Path $env:GITHUB_WORKSPACE 'Tests/A4-C4-R1.3/Fixtures'
+          if (Test-Path -LiteralPath $fixtureRoot -PathType Container) {
+            Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
+          }
+          $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
+          $python = (Get-Command python -ErrorAction Stop).Source
+          & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1' -OutputDirectory $fixtureRoot
+          if ($LASTEXITCODE -ne 0) { throw 'R1.3 actual-source fixture generator failed at the R2 exact head.' }
+
+          $manifestPath = Join-Path $fixtureRoot 'R1.3-fixture-manifest.json'
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.candidate_commit -cne $env:EXPECTED_SOURCE_SHA) {
+            throw 'R1.3 source-boundary fixture manifest is not pinned to the R2 candidate.'
+          }
+          $positive = @($manifest.fixtures | Where-Object { -not [bool]$_.reject_before_pe_emission })
+          if ($positive.Count -ne 7) { throw "Expected seven positive R1.3 boundary fixtures, found $($positive.Count)." }
+
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          $fixtureCopy = Join-Path $probeRoot 'Fixtures'
+          New-Item -ItemType Directory -Path $fixtureCopy -Force | Out-Null
+          Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $probeRoot 'R1.3-fixture-manifest.json') -Force
+
+          foreach ($item in $positive) {
+            $name = [string]$item.name
+            $source = Join-Path $fixtureRoot ([string]$item.source_file)
+            $copiedSource = Join-Path $fixtureCopy ([string]$item.source_file)
+            Copy-Item -LiteralPath $source -Destination $copiedSource -Force
+
+            $exe = Join-Path $probeRoot ($name + '.exe')
+            $compileLog = Join-Path $probeRoot ($name + '.compile.log')
+            $ledger = "$exe.nc3b3a.json"
+            $unwindManifest = "$exe.unwindinfo.json"
+            $unwindBinary = "$exe.unwindinfo.bin"
+            $linkmap = "$exe.unwind-linkmap.json"
+            $compileOutput = & $pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $source -Output $exe 2>&1
+            $compileExit = $LASTEXITCODE
+            @($compileOutput) | Out-File -FilePath $compileLog -Encoding utf8
+            if ($compileExit -ne 0 -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+              throw "$name compilation failed at the R2 exact head (exit=$compileExit)."
+            }
+            foreach ($required in @($ledger,$unwindManifest,$unwindBinary,$linkmap)) {
+              if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+                throw "$name is missing compiler frame/unwind evidence: $required"
+              }
+            }
+
+            $astReport = Join-Path $probeRoot ($name + '.ast-to-pe.json')
+            & $python 'Tools/Verify-A4C4AstScratchSizing.py' --source $source --pe $exe --metadata $ledger --scratch-contract 'Manifests/NativeScratchContract.v1.json' --temp-contract 'Manifests/NativeTempContract.v1.json' --report $astReport
+            if ($LASTEXITCODE -ne 0) { throw "$name independent AST-to-PE frame verification failed." }
+
+            $probeReport = Join-Path $probeRoot ($name + '.stack-probe.json')
+            & $python 'Tools/Verify-A4C4StackProbeBoundaries.py' --exe $exe --metadata $ledger --symbol probe_target --expected-frame ([string]$item.expected_frame) --expected-extra-pushes ([string]$item.expected_extra_push_count) --expected-slots ([string]$item.expected_slot_count) --expected-temp-slots ([string]$item.expected_temp_slots) --expected-scratch-raw ([string]$item.expected_scratch_raw_bytes) --expected-scratch-aligned ('0x{0:X}' -f [int]$item.expected_scratch_aligned_bytes) --expected-nativebuffer-capacity ([string]$item.expected_nativebuffer_capacity_bytes) --expected-stack-reserve 0x400000 --expected-stack-commit 0x1000 --expected-source-sha $env:EXPECTED_SOURCE_SHA --run-adversarial --out-report $probeReport
+            if ($LASTEXITCODE -ne 0) { throw "$name independent actual-source stack-probe verification failed." }
+
+            $stdoutPath = "$exe.stdout.txt"
+            $stderrPath = "$exe.stderr.txt"
+            $process = Start-Process -FilePath $exe -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+            if (-not (Test-Path -LiteralPath $stdoutPath -PathType Leaf)) { [IO.File]::WriteAllBytes($stdoutPath,[byte[]]@()) }
+            if (-not (Test-Path -LiteralPath $stderrPath -PathType Leaf)) { [IO.File]::WriteAllBytes($stderrPath,[byte[]]@()) }
+            $actualStdout = (Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8).Trim()
+            $expectedStdout = [string]$item.expected_stdout
+            $runtime = [ordered]@{
+              schema = 'sharnou.a4c4.r2.probe-runtime.v1'
+              candidate_sha = $env:EXPECTED_SOURCE_SHA
+              fixture = $name
+              expected_frame = [string]$item.expected_frame
+              exe_name = [IO.Path]::GetFileName($exe)
+              exe_sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              exit_code = [int]$process.ExitCode
+              expected_stdout = $expectedStdout
+              actual_stdout = $actualStdout
+              stdout_sha256 = (Get-FileHash -LiteralPath $stdoutPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              stderr_sha256 = (Get-FileHash -LiteralPath $stderrPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+            [IO.File]::WriteAllText("$exe.runtime.json",(ConvertTo-Json -InputObject $runtime -Depth 20),[Text.UTF8Encoding]::new($false))
+            if ($process.ExitCode -ne 0) { throw "$name.exe runtime exited with $($process.ExitCode)." }
+            if ($actualStdout -cne $expectedStdout) { throw "$name.exe stdout mismatch: expected '$expectedStdout', actual '$actualStdout'." }
+            "PASS $name frame=$($item.expected_frame) stdout=$actualStdout" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "R1.3 exact-source boundary images recompiled at R2 head: $($positive.Count)." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Syntax-check both independent decoders and allocation test corpora
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m py_compile Tools/Verify-A4C4RawPeUnwind.py Tools/Verify-A4C4RawPrologueUnwind.py Tools/Verify-A4C4StackProbeBoundaries.py Tests/Test-A4C4RawPeAllocLarge.py Tests/Test-A4C4AllocLargeDecoder.py Tests/Test-A4C4RawPeCoverage.py Tests/Test-A4C4RawPrologueCoverage.py
+          if ($LASTEXITCODE -ne 0) { throw 'R2 verifier or test-corpus syntax validation failed.' }
+
+      - name: Run direct R2.1 and cross-decoder UWOP_ALLOC_LARGE boundary corpora
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          python Tests/Test-A4C4RawPeAllocLarge.py --out (Join-Path $root 'r2-1-alloc-large-regression.json')
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 seven-positive/seven-negative UWOP_ALLOC_LARGE test failed.' }
+          python Tests/Test-A4C4AllocLargeDecoder.py --out (Join-Path $root 'r2-cross-decoder-alloc-large-regression.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Cross-decoder UWOP_ALLOC_LARGE test failed.' }
+          $alloc = Get-Content -LiteralPath (Join-Path $root 'r2-cross-decoder-alloc-large-regression.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($alloc.positive_case_count -ne 7 -or $alloc.negative_case_count -ne 7 -or $alloc.decoders.Count -ne 2 -or $alloc.total_decoder_case_count -ne 28) {
+            throw 'Cross-decoder UWOP_ALLOC_LARGE report has incomplete coverage.'
+          }
+          foreach ($decoder in $alloc.decoders) {
+            if ($decoder.positive_passed -ne 7 -or $decoder.negative_rejected -ne 7) {
+              throw "Incomplete allocation coverage for decoder $($decoder.decoder)."
+            }
+          }
+          'Direct R2.1 allocation corpus: 7 positive + 7 negative PASS.' >> $env:GITHUB_STEP_SUMMARY
+          'Cross-decoder allocation corpus: 7 positive + 7 negative for each decoder; 28 total outcomes PASS.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Decode raw PE32+ metadata for all guard and R1.3 boundary images
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $guardImages = @(
+            (Join-Path $root 'GuardLifecyclePositive.exe'),
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          $probeImages = @(Get-ChildItem -LiteralPath $probeRoot -Filter 'StackProbe_*.exe' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+          if ($probeImages.Count -ne 7) { throw "Expected seven R1.3 probe-boundary PEs, got $($probeImages.Count)." }
+          $images = @($guardImages + $probeImages)
+          if ($images.Count -ne 10) { throw "Expected ten combined raw-PE images, got $($images.Count)." }
+
+          $cliArgs = @()
+          foreach ($image in $images) { $cliArgs += @('--image',$image) }
+          $reportPath = Join-Path $root 'r2-1-independent-unwind-replay.json'
+          $cliArgs += @('--self-test','--expected-source-sha',$env:EXPECTED_SOURCE_SHA,'--out',$reportPath)
+          python Tools/Verify-A4C4RawPeUnwind.py @cliArgs
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 raw PE/.pdata/.xdata decoding or byte-mutation replay failed.' }
+
+          $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($report.expected_source_sha -cne $env:EXPECTED_SOURCE_SHA) { throw 'R2.1 report source SHA mismatch.' }
+          if ($report.images.Count -ne 10) {
+            throw "R2.1 expected ten source-pinned PE images; actual images=$($report.images.Count)."
+          }
+          $coveragePath = Join-Path $root 'r2-1-raw-pe-coverage.json'
+          python Tests/Test-A4C4RawPeCoverage.py --report $reportPath --expected-source-sha $env:EXPECTED_SOURCE_SHA --expected-images 10 --expected-functions 18 --out $coveragePath
+          if ($LASTEXITCODE -ne 0) { throw 'R2.1 per-function adversarial coverage/diagnostic attribution failed.' }
+          $coverage = Get-Content -LiteralPath $coveragePath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($coverage.result -cne 'PASS' -or $coverage.mutation_count -ne $report.mutation_count -or $coverage.expected_mutation_count -ne $report.mutation_count) {
+            throw 'R2.1 independent coverage report does not reconcile with the raw decoder mutation report.'
+          }
+          $runtimeFunctions = 0
+          foreach ($image in $images) {
+            $name = [IO.Path]::GetFileName($image)
+            $decoded = @($report.images | Where-Object { $_.image -ceq $name })
+            if ($decoded.Count -ne 1) { throw "Missing or duplicate raw PE report for $name." }
+            $actualSha = (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($decoded[0].image_sha256 -cne $actualSha) { throw "Raw PE SHA-256 mismatch for $name." }
+            if ([int]$decoded[0].exception_directory.size -le 0 -or ([int]$decoded[0].exception_directory.size % 12) -ne 0) {
+              throw "Invalid raw exception-directory extent for $name."
+            }
+            $runtimeFunctions += [int]$decoded[0].exception_directory.record_count
+          }
+          if ($runtimeFunctions -ne 18) { throw "Expected 18 raw RUNTIME_FUNCTION records, got $runtimeFunctions." }
+          if (@($report.mutation_rejections | Where-Object { -not $_.rejected }).Count -ne 0) {
+            throw 'At least one raw PE mutation was not rejected.'
+          }
+          "R2.1 raw PE replay: ten AMD64 PE32+ images; $runtimeFunctions runtime functions; $($coverage.mutation_count)/$($coverage.expected_mutation_count) function-scoped mutations rejected with expected diagnostics." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Decode every raw prologue and unwind record across guard and stack-probe images
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $positive = Join-Path $root 'GuardLifecyclePositive.exe'
+          $guardImages = @(
+            $positive,
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          $probeImages = @(Get-ChildItem -LiteralPath $probeRoot -Filter 'StackProbe_*.exe' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+          if ($probeImages.Count -ne 7) { throw "Expected seven R1.3 raw-prologue images, got $($probeImages.Count)." }
+          $images = @($guardImages + $probeImages)
+
+          $reportPath = Join-Path $root 'r2-2-independent-prologue-unwind-replay.json'
+          $cliArgs = @()
+          foreach ($image in $images) { $cliArgs += @('--image',$image) }
+          $cliArgs += @(
+            '--self-test',
+            '--expected-source-sha',$env:EXPECTED_SOURCE_SHA,
+            '--unwind-sidecar',($positive+'.unwindinfo.json'),
+            '--linkmap',($positive+'.unwind-linkmap.json'),
+            '--out',$reportPath
+          )
+          python Tools/Verify-A4C4RawPrologueUnwind.py @cliArgs
+          if ($LASTEXITCODE -ne 0) { throw 'R2.2 all-function raw prologue/unwind correspondence or mutation replay failed.' }
+
+          $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($report.expected_source_sha -cne $env:EXPECTED_SOURCE_SHA) { throw 'R2.2 report source SHA mismatch.' }
+          if ($report.images.Count -ne 10 -or $report.raw_mutation_count -ne 172) {
+            throw "R2.2 expected ten images and 172 function-scoped mutations; actual images=$($report.images.Count), mutations=$($report.raw_mutation_count)."
+          }
+          $runtimeFunctions = 0
+          foreach ($imageReport in $report.images) {
+            if (-not [bool]$imageReport.all_operations_match) { throw "Raw prologue/unwind mismatch in $($imageReport.image)." }
+            foreach ($function in $imageReport.functions) {
+              if (-not [bool]$function.prologue.operation_match) { throw "Function prologue mismatch in $($imageReport.image)." }
+              $runtimeFunctions++
+            }
+          }
+          if ($runtimeFunctions -ne 18) { throw "Expected 18 function/prologue correspondences, got $runtimeFunctions." }
+          if (-not [bool]$report.sidecar_co_mutation.raw_report_unchanged) {
+            throw 'Co-mutated sidecars changed the raw-PE-derived result.'
+          }
+          if (@($report.raw_mutation_rejections | Where-Object { -not $_.rejected }).Count -ne 0) {
+            throw 'At least one raw prologue/unwind mutation was not rejected.'
+          }
+
+          python Tests/Test-A4C4RawPrologueCoverage.py --report $reportPath --expected-source-sha $env:EXPECTED_SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Function-scoped mutation completeness or real stack-probe target coverage failed.' }
+          "R2.2 all-function raw prologue replay: ten images; $runtimeFunctions runtime functions; 172/172 mutations rejected." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Reconcile every intermediate unwind sidecar against final raw PE bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'Build/A4C4-NativeBufferGuardLifecycle'
+          $guardImages = @(
+            (Join-Path $root 'GuardLifecyclePositive.exe'),
+            (Join-Path $root 'GuardLeadingCorruption.exe'),
+            (Join-Path $root 'GuardTrailingCorruption.exe')
+          )
+          $probeRoot = Join-Path $root 'R1.3-Boundary'
+          $probeImages = @(Get-ChildItem -LiteralPath $probeRoot -Filter 'StackProbe_*.exe' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+          $images = @($guardImages + $probeImages)
+          $rawReport = Get-Content -LiteralPath (Join-Path $root 'r2-1-independent-unwind-replay.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          $rows = @()
+
+          foreach ($image in $images) {
+            $name = [IO.Path]::GetFileName($image)
+            $decoded = @($rawReport.images | Where-Object { $_.image -ceq $name })
+            if ($decoded.Count -ne 1) { throw "Raw PE decoder report missing or duplicated for $name." }
+            $rawDirectory = $decoded[0].exception_directory
+            if ([int]$rawDirectory.size -le 0 -or [int]$rawDirectory.record_count -le 0) {
+              throw "Final raw PE has no .pdata exception records: $name"
+            }
+
+            $unwindPath = $image + '.unwindinfo.json'
+            $linkmapPath = $image + '.unwind-linkmap.json'
+            foreach ($path in @($unwindPath,$linkmapPath)) {
+              if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing unwind sidecar: $path" }
+            }
+            $unwind = Get-Content -LiteralPath $unwindPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $linkmap = Get-Content -LiteralPath $linkmapPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -eq $unwind.PSObject.Properties['pe_pdata_emitted'] -or $null -eq $unwind.PSObject.Properties['pe_exception_directory_emitted']) {
+              throw "Intermediate unwind sidecar lacks PE emission flags: $name"
+            }
+            if ($null -eq $linkmap.exception_directory) { throw "Final link map has no exception directory: $name" }
+            $linkDirectory = $linkmap.exception_directory
+            if ([long]$linkDirectory.rva -ne [long]$rawDirectory.rva -or [long]$linkDirectory.size -ne [long]$rawDirectory.size) {
+              throw "Final link-map exception directory differs from raw PE: $name"
+            }
+            if ($null -ne $linkDirectory.PSObject.Properties['record_count'] -and [int]$linkDirectory.record_count -ne [int]$rawDirectory.record_count) {
+              throw "Final link-map record count differs from raw .pdata: $name"
+            }
+
+            $staleFlags = @()
+            if (-not [bool]$unwind.pe_pdata_emitted -and [int]$rawDirectory.size -gt 0) { $staleFlags += 'pe_pdata_emitted=false_but_raw_pe_contains_pdata' }
+            if (-not [bool]$unwind.pe_exception_directory_emitted -and [int]$rawDirectory.size -gt 0) { $staleFlags += 'pe_exception_directory_emitted=false_but_raw_pe_contains_directory' }
+            $rows += [pscustomobject][ordered]@{
+              image = $name
+              image_sha256 = (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()
+              raw_pe_exception_directory = $rawDirectory
+              intermediate_flags = [ordered]@{
+                pe_pdata_emitted = [bool]$unwind.pe_pdata_emitted
+                pe_exception_directory_emitted = [bool]$unwind.pe_exception_directory_emitted
+                pe_xdata_emitted = [bool]$unwind.pe_xdata_emitted
+              }
+              stale_intermediate_flags = $staleFlags
+              final_linkmap_exception_directory = $linkDirectory
+              authority = 'FINAL_RAW_PE_BYTES'
+            }
+          }
+
+          if ($rows.Count -ne 10) { throw "Expected ten sidecar/raw-PE reconciliations, got $($rows.Count)." }
+          $reconciliation = [ordered]@{
+            schema = 'sharnou.a4c4-r2-sidecar-raw-pe-reconciliation.v2'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            image_count = $rows.Count
+            stale_intermediate_flag_count = @($rows | Where-Object { $_.stale_intermediate_flags.Count -gt 0 }).Count
+            images = @($rows)
+            result = 'ALL_FINAL_LINKMAPS_RECONCILED_TO_RAW_PE; RAW_PE_IS_AUTHORITY'
+          }
+          $path = Join-Path $root 'r2-sidecar-raw-pe-reconciliation.json'
+          [IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $reconciliation -Depth 30),[Text.UTF8Encoding]::new($false))
+          "Sidecar reconciliation: ten images; each final link map matches the raw PE .pdata directory. Raw PE remains authoritative." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Package complete source closure, original PE images, and replay evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $build = Join-Path $root 'Build/A4C4-NativeBufferGuardLifecycle'
+          $package = Join-Path $root 'Build/A4C4-R2-Aggregate'
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+
+          if (Test-Path -LiteralPath $build -PathType Container) {
+            Copy-Item -LiteralPath $build -Destination (Join-Path $package 'Runtime') -Recurse -Force
+          }
+
+          $sourcePaths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Stage0/NC3B3BUnwindEncoder.ps1',
+            'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Tools/Verify-A4C4RawPeUnwind.py',
+            'Tools/Verify-A4C4RawPrologueUnwind.py',
+            'Tools/Verify-A4C4StackProbeBoundaries.py',
+            'Tests/Test-A4C4RawPeCoverage.py',
+            'Tests/Test-A4C4RawPrologueCoverage.py',
+            'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1',
+            'Tools/Verify-A4C4NativeBufferFrameIntegration.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/Verify-A4C4AstScratchSizing.py',
+            'Tools/NC3B3AOwnershipVerify.ps1',
+            'Tools/NC3B3BUnwindInfoVerify.ps1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tests/Test-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tests/Test-A4C4AstScratchVerifier.py',
+            'Tests/Test-A4C4R1AstScratchPlanner.ps1',
+            'Tests/A4-C4-R1.3/Generate-A4C4R13Fixtures.ps1',
+            'Tests/Test-A4C4RawPeAllocLarge.py',
+            'Tests/Test-A4C4AllocLargeDecoder.py',
+            'Tests/A4C4/PositiveNativeBufferGuardLifecycle.sharnou',
+            'Tests/Test-A4C4NativeBufferFrameIntegration.ps1',
+            'Tests/Test-A4C4NativeBufferObjectModel.ps1',
+            'Tests/Test-A4C4BufferFrameLayout.ps1',
+            'Tests/Test-A4C3PointerConstructionAndLifetimes.ps1',
+            'Tests/Test-A4C2CompilerMemoryTypes.ps1',
+            'Tests/Test-A4C1NativeMemoryContracts.ps1',
+            'Tests/Test-A4TypedNativeImports.ps1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-A4BPlannerBoundaries.ps1',
+            'Tests/Test-A4BEmittedCallRuntime.ps1',
+            'Tests/Test-NC3B3A-FunctionOwnership.ps1',
+            'Tests/Test-NC3B3BUnwindEncoder.ps1',
+            'Tests/Test-NC3B3C-PeExceptionDirectory.ps1',
+            'Tests/Test-RbxAbiPreservation.ps1',
+            'Tests/Test-PeDllExports.ps1',
+            'Tests/Test-PeDllHostInvocation.ps1',
+            'Tests/Test-StringPointerLengthAbi.ps1',
+            'Tests/Test-StackProbe.ps1',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json',
+            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Manifests/NativeScratchContract.v1.json',
+            'Manifests/NativeTempContract.v1.json',
+            'Manifests/Win64NativeMemory.v1.json',
+            'Manifests/Win64NativeMemorySignatures.v1.json',
+            'Manifests/Win64NativeImports.v1.json',
+            'Schemas/NC3B/Function-Code-Ownership-Ledger-v1.schema.json',
+            'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json',
+            '.github/workflows/a4-c4-native-buffer-guard-lifecycle.yml',
+            '.github/workflows/a4-c4-r1-3-stack-probe-windows.yml',
+            '.github/workflows/a4-c4-r2-aggregate-windows.yml',
+            'Docs/A4-C4.3-R2-Compatible-Lineage.md'
+          )
+          # Include the complete compiler manifest/schema roots and all unwind/native helper modules
+          # consumed by the exact-head compiler and independent guard/prologue verifiers.
+          $sourcePaths += @(Get-ChildItem -LiteralPath (Join-Path $root 'Manifests') -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($root.Length + 1).Replace([char]92,[char]47)
+          })
+          $sourcePaths += @(Get-ChildItem -LiteralPath (Join-Path $root 'Schemas/NC3B') -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($root.Length + 1).Replace([char]92,[char]47)
+          })
+          $sourcePaths += @(Get-ChildItem -LiteralPath (Join-Path $root 'Tools') -File | Where-Object {
+            $_.Name -like 'NC3B3*.ps1' -or $_.Name -like 'SharnouNative*.psm1'
+          } | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace([char]92,[char]47) })
+          $sourcePaths = @($sourcePaths | Sort-Object -Unique)
+
+          $sourceRoot = Join-Path $package 'R2-Source/SourceInputs'
+          $records = @()
+          foreach ($relative in $sourcePaths) {
+            $source = Join-Path $root $relative
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+              throw "Required R2 aggregate source input is absent: $relative"
+            }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $records += [pscustomobject][ordered]@{
+              path = $relative
+              size_bytes = [long](Get-Item -LiteralPath $source).Length
+              sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+              git_blob_sha1 = (git rev-parse "HEAD:$relative").Trim()
+            }
+          }
+
+          $sourceManifest = [ordered]@{
+            schema = 'sharnou.a4c4-r2-aggregate-source-manifest.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            source_count = $records.Count
+            files = $records
+          }
+          $manifestPath = Join-Path $package 'R2-Source/source-manifest.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $manifestPath) -Force | Out-Null
+          [IO.File]::WriteAllText($manifestPath,(ConvertTo-Json -InputObject $sourceManifest -Depth 40),[Text.UTF8Encoding]::new($false))
+
+          $lineagePath = Join-Path $build 'r2-compatible-lineage-identity.json'
+          if (Test-Path -LiteralPath $lineagePath -PathType Leaf) {
+            Copy-Item -LiteralPath $lineagePath -Destination (Join-Path $package 'R2-Source/lineage-identity.json') -Force
+          }
+
+          $packageInfo = [ordered]@{
+            schema = 'sharnou.a4c4-r2-aggregate-package.v1'
+            candidate_sha = $env:EXPECTED_SOURCE_SHA
+            source_manifest = 'R2-Source/source-manifest.json'
+            source_count = $records.Count
+            r2_1_raw_pe_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-1-independent-unwind-replay.json') -PathType Leaf)
+            r2_1_coverage_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-1-raw-pe-coverage.json') -PathType Leaf)
+            r2_2_raw_prologue_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-2-independent-prologue-unwind-replay.json') -PathType Leaf)
+            cross_decoder_alloc_large_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-cross-decoder-alloc-large-regression.json') -PathType Leaf)
+            sidecar_reconciliation_report_present = (Test-Path -LiteralPath (Join-Path $build 'r2-sidecar-raw-pe-reconciliation.json') -PathType Leaf)
+            checksum_manifest = 'SHA256SUMS.txt'
+            checksum_scope = 'All package files except SHA256SUMS.txt itself; no files are added after manifest generation.'
+          }
+          [IO.File]::WriteAllText((Join-Path $package 'package-info.json'),(ConvertTo-Json -InputObject $packageInfo -Depth 20),[Text.UTF8Encoding]::new($false))
+
+          $sumPath = Join-Path $package 'SHA256SUMS.txt'
+          $files = @(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.FullName -cne $sumPath } | Sort-Object FullName)
+          $lines = foreach ($file in $files) {
+            $relative = $file.FullName.Substring($package.Length + 1).Replace('\','/')
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $relative"
+          }
+          [IO.File]::WriteAllLines($sumPath,[string[]]$lines,[Text.UTF8Encoding]::new($false))
+
+          $verified = 0
+          foreach ($line in Get-Content -LiteralPath $sumPath -Encoding UTF8) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Malformed SHA256SUMS row: $line" }
+            $relativePath = $Matches[2]
+            $expectedHash = $Matches[1]
+            $path = Join-Path $package ($relativePath.Replace('/', '\'))
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "SHA256SUMS member missing: $relativePath" }
+            $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -cne $expectedHash) { throw "SHA256SUMS digest mismatch: $relativePath" }
+            $verified++
+          }
+          if ($verified -ne $files.Count) { throw 'SHA256SUMS member count differs from packaged file count.' }
+          "R2 aggregate package source inputs: $($records.Count)." >> $env:GITHUB_STEP_SUMMARY
+          "R2 aggregate package member hashes verified on runner: $verified; SHA256SUMS.txt is intentionally excluded from its own manifest." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head R2 compatible-lineage evidence (including hidden workflow source)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: A4-C4-R2-Aggregate-${{ github.sha }}
+          path: Build/A4C4-R2-Aggregate/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6

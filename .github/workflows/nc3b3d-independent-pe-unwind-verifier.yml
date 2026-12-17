@@ -1,0 +1,199 @@
+name: NC.3B.3D Independent PE32+ Unwind Verifier Qualification
+
+on:
+  pull_request:
+    branches:
+      - nc/nc-3b-3c-pe-exception-directory
+    paths:
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json'
+      - 'Docs/NC.3B.3D-Independent-PE32-Unwind-Verifier.md'
+      - '.github/workflows/nc3b3d-independent-pe-unwind-verifier.yml'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+  push:
+    branches:
+      - nc/nc-3b-3d-independent-pe-unwind-verifier
+    paths:
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json'
+      - 'Docs/NC.3B.3D-Independent-PE32-Unwind-Verifier.md'
+      - '.github/workflows/nc3b3d-independent-pe-unwind-verifier.yml'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b3d-independent-pe-unwind-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-qualification:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Bind exact PR candidate head
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw "Checked out $actual, expected $env:EXPECTED_SOURCE_SHA" }
+          if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') { throw 'Candidate SHA must be a full commit hash.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3c-pe-exception-directory') {
+            throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
+          }
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "NC.3B.3D exact source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Set up pinned regression runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Regenerate encoder and final PE integration fixtures
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3C PE writer and metadata mutation qualification
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3A ownership and unwind-prologue qualification
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3A contract baseline
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC_3B\NC3B3D\nc3a-regression-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.6 frozen baseline
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.7.1 through R2.7.10 frozen baseline
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve Stage 7A executable regressions
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.1 multi-page stack-probe regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.2 RBX preservation and caller sentinel
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve PE32+ DLL export profile and hostile mutations
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve native DLL host invocation
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve four-slot Win64 string pointer/length ABI
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Run NC.3B.3D independent PE parser and adversarial corpus
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Bind final evidence to exact candidate
+        if: always()
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw 'Final evidence checkout differs from expected exact head.' }
+          "Candidate source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          $path = '.\Build\NC3B\IndependentPEUnwind\nc3b3d-independent-pe-unwind-evidence.json'
+          if (Test-Path -LiteralPath $path) {
+            $e = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+            "NC.3B.3D: $($e.result); assertions=$($e.assertions.Count); positives=$($e.positive_cases.Count); mutations=$($e.mutations.Count)" >> $env:GITHUB_STEP_SUMMARY
+            if ($e.source_commit -ne $actual) { throw 'Evidence source_commit mismatch.' }
+          }
+
+      - name: Upload exact-head independent verifier evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3b3d-independent-pe-unwind-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/RbxAbi/
+            Build/NC3B/StackProbe/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+            Build/Stage7A/
+          if-no-files-found: warn
+          retention-days: 90

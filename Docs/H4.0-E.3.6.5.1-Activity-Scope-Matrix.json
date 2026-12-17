@@ -1,0 +1,573 @@
+{
+  "schema_id": "SHARNOU-E3.6.5.1-ACTIVITY-SCOPE-MATRIX",
+  "schema_version": 1,
+  "as_of_date": "2026-12-04",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "basis_commit": "0678a670591526e24a7fde7db3471f14a69c97ca",
+  "disposition": "PENDING_EXTERNAL_EVIDENCE_AND_INDEPENDENT_REVIEW",
+  "required_activities": [
+    "human_review",
+    "local_retention",
+    "automated_retrieval",
+    "parsing_text_mining",
+    "independent_derivation",
+    "ci_processing",
+    "expected_result_publication",
+    "redistribution",
+    "commercial_use"
+  ],
+  "scope_records": [
+    {
+      "scope_id": "isa-x86-records-unpartitioned",
+      "source_id": "isa-database-x86",
+      "scope_type": "DATASET_ALL_FIELDS",
+      "artifact": "x86.json",
+      "upstream_revision": "snapshot-2026-11-25",
+      "purpose": "CORROBORATIVE_REFERENCE",
+      "field_groups": [
+        "all x86 records; NOTICE field-to-record partition not completed"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": true
+      },
+      "rights_status": "PARTIAL",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "isa-license",
+          "path": "LICENSE",
+          "sha256": "4d3ff23234f12010c4c4f7a2e8f499a09ab8ad424bb4d5b583a143e9452d2c8e",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 3905,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher license identity; response body discarded"
+        },
+        {
+          "evidence_id": "isa-notice",
+          "path": "NOTICE",
+          "sha256": "cdcf9513b9d80ca9956f3dfe3c280716ee1ded4154a4effe172fcf74fdf58a39",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 26851,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "third-party field disclosures; response body discarded"
+        },
+        {
+          "evidence_id": "isa-manifest",
+          "path": "manifest.json",
+          "sha256": "5f47b49feb38b9e851587f3360ac16d6e1f4dd83b09f1aabb31aa6a7626a7afe",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 3905,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher manifest identity; response body discarded"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "The x86 payload is unpinned. Publisher-declared x86.json SHA-256 is not independently verified. NOTICE content has not been mapped to retained records/fields."
+    },
+    {
+      "scope_id": "x86-net-xed-derived-fields",
+      "source_id": "x86-64-net-insn",
+      "scope_type": "XED_DERIVED_FIELDS",
+      "artifact": "insn.json",
+      "upstream_revision": "site-updated-2026-11-11; dataset snapshot not pinned",
+      "purpose": "CORROBORATIVE_REFERENCE",
+      "field_groups": [
+        "instruction forms",
+        "encodings",
+        "operands",
+        "flags",
+        "exceptions",
+        "attributes",
+        "ISA metadata"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": false
+      },
+      "rights_status": "PARTIAL",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "x86-net-notice",
+          "path": "insn-NOTICE.txt",
+          "sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 587,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher provenance notice; body discarded"
+        },
+        {
+          "evidence_id": "x86-net-xed-license",
+          "path": "site XED LICENSE copy",
+          "sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 10027,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "site copy matches pinned XED LICENSE bytes"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "Publisher attributes this field group to XED, but insn.json rows and per-field provenance have not been reviewed."
+    },
+    {
+      "scope_id": "x86-net-clang-intrinsic-fields",
+      "source_id": "x86-64-net-insn",
+      "scope_type": "CLANG_INTRINSIC_FIELDS",
+      "artifact": "insn.json",
+      "upstream_revision": "site-updated-2026-11-11; dataset snapshot not pinned",
+      "purpose": "EXCLUDED_FROM_DECODER_SEMANTICS",
+      "field_groups": [
+        "Clang-derived intrinsic names and signatures"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": false
+      },
+      "rights_status": "PARTIAL",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "x86-net-notice-clang",
+          "path": "insn-NOTICE.txt",
+          "sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 587,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher provenance notice; body discarded"
+        },
+        {
+          "evidence_id": "x86-net-clang-license",
+          "path": "site llvm-LICENSE.txt mapped to clang/LICENSE.TXT",
+          "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 15140,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "technical source-path mapping; not rights clearance"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "Clang-derived intrinsic material is not a decoder semantic oracle and must not populate decoder semantic tables."
+    },
+    {
+      "scope_id": "x86-net-site-authored-summaries",
+      "source_id": "x86-64-net-insn",
+      "scope_type": "SITE_AUTHORED_SUMMARIES",
+      "artifact": "site-authored summaries in insn.json",
+      "upstream_revision": "site-updated-2026-11-11; dataset snapshot not pinned",
+      "purpose": "CORROBORATIVE_REFERENCE",
+      "field_groups": [
+        "publisher-authored summaries and explanatory prose"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": false
+      },
+      "rights_status": "PARTIAL",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "x86-net-notice-site",
+          "path": "insn-NOTICE.txt",
+          "sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 587,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher provenance notice; body discarded"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "Publisher describes a separate CC BY 4.0 class. Exact summary rows and attribution mapping remain unpinned."
+    },
+    {
+      "scope_id": "x86-net-amd-ppr-cpu-fields",
+      "source_id": "x86-64-net-insn",
+      "scope_type": "AMD_PPR_DERIVED",
+      "artifact": "insn.json",
+      "upstream_revision": "site-updated-2026-11-11; dataset snapshot not pinned",
+      "purpose": "EXCLUDED",
+      "field_groups": [
+        "AMD PPR-derived CPU/feature/processor mappings",
+        "Zen 3 through Zen 6 processor metadata"
+      ],
+      "permanent_exclusion": true,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": false
+      },
+      "rights_status": "EXCLUDED",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "x86-net-notice-amd",
+          "path": "insn-NOTICE.txt",
+          "sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 587,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "publisher source disclosure; body discarded"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "EXCLUDED",
+        "local_retention": "EXCLUDED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "rationale": "Hard exclusion: no AMD PPR-derived processor, family/model/stepping or feature field may be admitted."
+    },
+    {
+      "scope_id": "binprey-parquet-hardware-observations",
+      "source_id": "binprey-x86-hardware-vectors",
+      "scope_type": "HARDWARE_OBSERVATIONS",
+      "artifact": "Parquet/Xet/LFS processor subsets",
+      "upstream_revision": "486580e3b535be5180a3b71b81a13136cf827d96",
+      "purpose": "EMPIRICAL_OBSERVATION",
+      "field_groups": [
+        "per-CPU measured execution observations",
+        "defined output values",
+        "implementation-specific undefined-flag observations"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "NOT_CAPTURED",
+        "sha256": null,
+        "revision_pinned": true
+      },
+      "rights_status": "NOT_ADJUDICATED",
+      "provenance_status": "PARTIAL",
+      "evidence": [
+        {
+          "evidence_id": "binprey-dataset-card",
+          "path": "dataset card",
+          "sha256": "1fa869fc3dd8e498efc8ac560d866959e9c69b1bb544ae1d5b65312d48bed632",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 8088,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "dataset-card identity; not contributor grant"
+        },
+        {
+          "evidence_id": "binprey-dataset-license",
+          "path": "LICENSE",
+          "sha256": null,
+          "digest_status": "NOT_FOUND",
+          "bytes": null,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "404 at pinned dataset revision"
+        },
+        {
+          "evidence_id": "binprey-dataset-notice",
+          "path": "NOTICE",
+          "sha256": null,
+          "digest_status": "NOT_FOUND",
+          "bytes": null,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "404 at pinned dataset revision"
+        },
+        {
+          "evidence_id": "binprey-generator-license",
+          "path": "x86Tester/LICENSE",
+          "sha256": "71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 1064,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "generator license only; not dataset contributor rights"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "No Parquet identity, contributor grant, per-subset CPU provenance or generator-to-subset lineage is established. Hardware observations cannot be normative expected results."
+    },
+    {
+      "scope_id": "intel-xed-pinned-reference",
+      "source_id": "intel-xed-reference",
+      "scope_type": "REFERENCE_IMPLEMENTATION",
+      "artifact": "Intel XED source reference",
+      "upstream_revision": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
+      "purpose": "CORROBORATIVE_REFERENCE",
+      "field_groups": [
+        "reference implementation source",
+        "pinned repository LICENSE"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "IDENTITY_ONLY",
+        "sha256": null,
+        "revision_pinned": true
+      },
+      "rights_status": "PARTIAL",
+      "provenance_status": "VERIFIED",
+      "evidence": [
+        {
+          "evidence_id": "intel-xed-license",
+          "path": "LICENSE",
+          "sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+          "digest_status": "CAPTURED_SHA256",
+          "bytes": 10027,
+          "body_retained": false,
+          "verified_copy_available": false,
+          "content_reviewed": false,
+          "purpose": "pinned license file identity"
+        }
+      ],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "LIMITED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "Pinned reference identity is not a normative architectural source or Sharnou build/runtime dependency."
+    },
+    {
+      "scope_id": "intel-sdm-revision-093-source",
+      "source_id": "intel-sdm-normative-input",
+      "scope_type": "VENDOR_SPECIFICATION_INPUT",
+      "artifact": "Intel SDM revision 093 source volumes",
+      "upstream_revision": "revision-093",
+      "purpose": "NORMATIVE_CANDIDATE_BLOCKED",
+      "field_groups": [
+        "instruction specification source volumes",
+        "revision and errata applicability"
+      ],
+      "permanent_exclusion": false,
+      "target_identity": {
+        "status": "IDENTITY_ONLY",
+        "sha256": null,
+        "revision_pinned": true
+      },
+      "rights_status": "NOT_ADJUDICATED",
+      "provenance_status": "IDENTITY_ONLY",
+      "evidence": [],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "rationale": "Existing register records ten volume identities; source-use authority for retrieval, derivation, CI and commercial distribution is not cleared."
+    },
+    {
+      "scope_id": "amd-apm-derived-source",
+      "source_id": "amd-apm-derived-input",
+      "scope_type": "AMD_APM_DERIVED",
+      "artifact": "AMD APM-derived reverse-engineering inputs",
+      "upstream_revision": "source identity only; eligible revision not established",
+      "purpose": "EXCLUDED",
+      "field_groups": [
+        "AMD APM-derived architectural and processor information"
+      ],
+      "permanent_exclusion": true,
+      "target_identity": {
+        "status": "IDENTITY_ONLY",
+        "sha256": null,
+        "revision_pinned": false
+      },
+      "rights_status": "EXCLUDED",
+      "provenance_status": "PARTIAL",
+      "evidence": [],
+      "independent_review": {
+        "status": "NOT_RECORDED",
+        "reviewer_identity": null,
+        "reviewer_qualifications": null,
+        "independent_of_preparer": null,
+        "reviewed_scope_sha256": null,
+        "review_digest_sha256": null,
+        "content_reviewed": false
+      },
+      "activity_decisions": {
+        "human_review": "EXCLUDED",
+        "local_retention": "EXCLUDED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "rationale": "Explicit exclusion remains until a separate source-specific authority decision."
+    }
+  ],
+  "governance": {
+    "vendor_source_acquisition_enabled": false,
+    "b2_payload_acquisition_authorized": false,
+    "normative_corpus_frozen": false,
+    "normative_vector_count": 0,
+    "decoder_implementation_authorized": false,
+    "independent_review_required": true,
+    "no_personal_attestation_required": true,
+    "note": "Technical scope inventory only. No scope is approved for payload acquisition or normative use."
+  }
+}

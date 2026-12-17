@@ -1,0 +1,285 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_6_SOURCE_USE_AND_NORMATIVE_SCOPE_EVIDENCE",
+  "schema_version": "1.0.0",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "generated_date": "2026-12-03",
+  "source_register_binding": {
+    "path": "Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json",
+    "git_blob_sha1": "dc2267530ee7d72ac79260e2c7bfaf33bf6c2bb3",
+    "intel_sdm_revision": "Intel SDM version 093; page updated 2026-10-09 (source-discovery observation)",
+    "intel_sdm_volume_count": 10
+  },
+  "governance": {
+    "model": "EVIDENCE_ONLY",
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "owner_attestation_required": false,
+    "financial_commitment_required": false,
+    "identity_disclosure_required": false,
+    "statement": "No owner event is required or inferred. Technical dispositions derive only from authoritative source identity and reproducible evidence."
+  },
+  "source_use_assessment": {
+    "intel_sdm": {
+      "source_identity_status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+      "volume_count": 10,
+      "volumes": [
+        {
+          "volume": "1",
+          "document_id": "253665-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Basic Architecture",
+          "sha256": "f6ffc430dfa2dada4f791b1ecb462810e59827befe9a9c23f9160941eea642f9",
+          "byte_length": 3656572,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "2A",
+          "document_id": "253666-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Instruction Set Reference A-L",
+          "sha256": "87c5acb6f27e24d9d364841a0d2346c91a8482e36f403409954e2d2a8c817bac",
+          "byte_length": 3404694,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "2B",
+          "document_id": "253667-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Instruction Set Reference M-U",
+          "sha256": "a261998ace8e07f624bf3e2486bb6cfe950fb8be8d0dc9631bcecb4c5ec953e4",
+          "byte_length": 6915682,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "2C",
+          "document_id": "326018-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Instruction Set Reference V",
+          "sha256": "86651d693340a6fedb9851e459945eafbab83a877d4bbe2e4575fcfdb531bb68",
+          "byte_length": 3298721,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "2D",
+          "document_id": "334569-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Instruction Set Reference W-Z",
+          "sha256": "17b632da847e4757448e8afc950487b5d489da6c238de4551dc8cf6f799d3dcd",
+          "byte_length": 1814965,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "3A",
+          "document_id": "253668-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "System Programming Guide",
+          "sha256": "310c6a64513e8095abfc32b6a158539560f499d53444050343022f7dda240211",
+          "byte_length": 3365377,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "3B",
+          "document_id": "253669-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "System Programming Guide",
+          "sha256": "a8335f8ccb8b2e82ac51a8ff31360699fc33f334e66133e822038702f52cd276",
+          "byte_length": 3152497,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "3C",
+          "document_id": "326019-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "System Programming Guide",
+          "sha256": "8272d3a4d89306060007a3fd26fab99e29b28ba2a5052c8383278991c205d394",
+          "byte_length": 2174145,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "3D",
+          "document_id": "332831-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "System Programming Guide",
+          "sha256": "3c85eb2ebdef9ecde252ec63c16615075b35c5dc843b544508d950de2876e11e",
+          "byte_length": 1659059,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": "4",
+          "document_id": "335592-093US",
+          "revision": "093",
+          "date": "September 2026",
+          "title": "Model-Specific Registers",
+          "sha256": "79f54b67b9bb3836856f04e0c45f50406c4d4b932c64800eb788b6b705a83dbd",
+          "byte_length": 3008109,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        }
+      ],
+      "documentation_changes": {
+        "document_number": "252046-085",
+        "revision": "085",
+        "publication_date": "September 2026",
+        "sha256": "74700796277bb34a5f7d6fb8021d8eec2f20cd5ed8c1cd544a49a15fc34bb8ec",
+        "byte_length": 8377637,
+        "status": "BYTE_PINNED_AND_IDENTITY_RESOLVED"
+      },
+      "specific_notice_observation": {
+        "source": "Intel 64 and IA-32 Architectures Software Developer's Manual Documentation Changes 252046-085",
+        "location": "PDF page 2 (printed page 3), Notices & Disclaimers",
+        "register_observation": "The document permits software implementations based on the document, while limiting document modification/derivative rights and stating no other IP license. This is recorded as document text, not a legal opinion about reproducing tables, vectors, or excerpts in a public corpus.",
+        "conclusion": "The notice records a limited software-implementation allowance and separate restrictions. It is not treated as a blanket corpus-reproduction or distribution license."
+      },
+      "general_site_terms": {
+        "url": "https://www.intel.com/content/www/us/en/legal/terms-of-use.html",
+        "section": "8.1 Permission to Use",
+        "observation": "The general website terms describe limited personal/informational use and restrictions on copying, posting or other use without permission.",
+        "relationship_to_specific_notice": "NOT_ADJUDICATED"
+      },
+      "product_update_835486": {
+        "document": "835486-017US",
+        "revision": "017US",
+        "publication_date": "2026-10-14",
+        "classification": "Public",
+        "pdf_sha256": null,
+        "pdf_byte_length": null,
+        "separate_pdf_byte_pin": "NOT_PINNED",
+        "hcc_h_step_applicability": "UNRESOLVED",
+        "source_use_permission": "NOT_ADJUDICATED"
+      },
+      "source_use_permission": "NOT_ADJUDICATED",
+      "derived_corpus_distribution": "NOT_CLEARED",
+      "technical_disposition": "DEFER",
+      "deferral_reason": "The relationship among the document-specific implementation notice, general website terms, public/commercial distribution and derived-corpus use has not been independently determined."
+    },
+    "amd_apm": {
+      "combined_document": {
+        "publication": "40332",
+        "revision": "4.09",
+        "publication_date": "2026-03-09",
+        "official_page": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB",
+        "pdf_url": "https://docs.amd.com/api/khub/documents/68GKiN0gMEd6bMddsmhPwg/content",
+        "sha256": null,
+        "byte_length": null
+      },
+      "volume_inventory": [
+        {
+          "volume": 1,
+          "publication": "24592",
+          "revision": "3.24",
+          "status": "OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+        },
+        {
+          "volume": 2,
+          "publication": "24593",
+          "revision": "3.46",
+          "date": "2026-10-28",
+          "sha256": "e4130d5aa26227b6a116d75af9e0f6e5adb4c034ff0d49a3c0fe73c3f49794cf",
+          "byte_length": 15813681,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": 3,
+          "publication": "24594",
+          "revision": "3.39",
+          "date": "2026-10-28",
+          "sha256": "b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45",
+          "byte_length": 16226519,
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "volume": 4,
+          "publication": "26568",
+          "revision": "3.26",
+          "status": "OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+        },
+        {
+          "volume": 5,
+          "publication": "26569",
+          "revision": null,
+          "status": "NDA_RESTRICTED_PUBLIC_SOURCE_NOT_AVAILABLE"
+        }
+      ],
+      "acquisition_evidence": {
+        "workflow_run_id": 47150630996,
+        "source_head_sha": "2451e8d9aa6af7f136b3b9b87ecf547be7871e2f",
+        "artifact_id": 15748123367,
+        "artifact_zip_bytes": 1511,
+        "artifact_zip_sha256": "e05f0a8f60cd4551eeb2b8d358bba8f96dfa903916e1ecf5e70782809d67e3f5",
+        "candidate_count": 2,
+        "byte_pinned_count": 2,
+        "blocked_count": 0,
+        "raw_pdf_retained_or_uploaded": false
+      },
+      "observed_terms": {
+        "reverse_engineering_or_disassembly_restriction": true,
+        "no_ip_license_granted": true,
+        "unauthorized_copy_alter_distribution_or_other_use_restricted": true,
+        "source": "AMD64 Architecture Programmer's Manual, combined public-use publication 40332 Rev 4.09, page 2.",
+        "interpretation": "This records the observed notice only. Its application to technical reverse engineering, software implementation or independently derived data has not been legally determined."
+      },
+      "source_use_permission": "NOT_ADJUDICATED",
+      "derived_corpus_distribution": "NOT_CLEARED",
+      "technical_disposition": "DEFER",
+      "deferral_reason": "The notice's applicability to the intended technical implementation and independently derived vectors has not been determined. Volumes 1 and 4 lack separate byte pins; Volume 5 is NDA restricted."
+    }
+  },
+  "technical_dispositions": [
+    {
+      "scope": "Intel SDM revision-093 source-byte identity",
+      "outcome": "ACCEPT",
+      "basis": "Ten official volume identities are bound to exact SHA-256 values and byte lengths with independent re-fetch status in the canonical source register.",
+      "boundary": "Identity acceptance only; no source-use or corpus distribution rights are implied."
+    },
+    {
+      "scope": "Intel SDM-derived implementation/corpus distribution",
+      "outcome": "DEFER",
+      "basis": "The document-specific implementation notice and general terms have not been reconciled for the project's public/commercial distribution model.",
+      "boundary": "No manual-derived corpus distribution clearance is claimed."
+    },
+    {
+      "scope": "Intel product update 835486-017US",
+      "outcome": "DEFER",
+      "basis": "The PDF is not byte-pinned, HCC applicability is unresolved and source-use permission remains unadjudicated.",
+      "boundary": "No 835486-derived vectors or SKU/stepping claims."
+    },
+    {
+      "scope": "AMD APM Volumes 2 and 3 source-byte identity",
+      "outcome": "ACCEPT",
+      "basis": "Two independently implemented transports returned matching PDF bytes for each volume.",
+      "boundary": "Byte identity does not clear source-use permission."
+    },
+    {
+      "scope": "AMD APM-derived corpus or AMD processor profile",
+      "outcome": "DEFER",
+      "basis": "The combined manual carries restrictive notices and no IP license; applicability to implementation and derived vectors has not been determined.",
+      "boundary": "No AMD-derived vectors or AMD support claim."
+    },
+    {
+      "scope": "AMD APM Volumes 1, 4 and 5",
+      "outcome": "DEFER",
+      "basis": "Volumes 1 and 4 lack independent byte pins; Volume 5 is NDA restricted.",
+      "boundary": "No complete AMD APM source coverage claim."
+    }
+  ],
+  "freeze_gate": {
+    "corpus_status": "NOT_FROZEN",
+    "vector_count": 0,
+    "corpus_freeze_eligible": false,
+    "decoder_implementation_authorized": false,
+    "source_use_permission_cleared": false,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "rule": "Byte identity, document classification or owner silence cannot substitute for independent source-use clearance."
+  },
+  "status": "SOURCE_IDENTITY_PARTIALLY_ACCEPTED; SOURCE_USE_AND_DERIVED_CORPUS_DEFERRED"
+}

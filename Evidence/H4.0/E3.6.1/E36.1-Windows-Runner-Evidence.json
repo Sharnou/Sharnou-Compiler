@@ -1,0 +1,33 @@
+{
+  "schema": "SHARNOU_E36_1_WINDOWS_RUNNER_EVIDENCE_V1",
+  "status": "EXISTING_RUNNER_IDENTITY_RECONCILED_TOOLCHAIN_NOT_PROBED",
+  "source_run": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "workflow_run_id": 46655599487,
+    "job_id": 142671061339,
+    "workflow_name": "SharnouDevAgent DGA-GFX-0.5H IP-pinned HTTPS and TLS",
+    "date_utc": "2026-12-01",
+    "run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46655599487"
+  },
+  "runner": {
+    "runner_version": "2.338.2",
+    "operating_system": "Microsoft Windows Server 2025 Datacenter",
+    "os_version": "10.0.26100",
+    "image": "windows-2025-vs2026",
+    "image_version": "20261123.321.1",
+    "shell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"
+  },
+  "toolchain_inventory": {
+    "rustc": "NOT_PROBED",
+    "cargo": "NOT_PROBED",
+    "cmake": "NOT_PROBED",
+    "msvc_cl": "NOT_PROBED",
+    "linker": "NOT_PROBED",
+    "adapter_build": "NOT_RUN"
+  },
+  "limitations": [
+    "This is an existing E.3.3 runner identity, not an E.3.6.1 run.",
+    "The run did not build iced-x86, Zydis or Zycore.",
+    "No toolchain executable version or hash is asserted."
+  ]
+}
