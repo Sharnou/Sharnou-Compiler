@@ -82,6 +82,12 @@ try {
  Invoke-ComReject 'raw_void_pp_output' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2]; $p.type='void**'; $p.shape='raw_void_pp' }
  Invoke-ComReject 'untyped_com_out' { param($x) $p=(Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2]; $p.type='ComOut<T>'; $p.targetInterface='T' }
  Invoke-ComReject 'wrong_getbuffer_iid_and_comout_pair' { param($x) $m=Find-ComMethod $x 'IDXGISwapChain.GetBuffer.Texture2D'; $m.parameters[1]['interface']='ID3D11Buffer'; $m.parameters[1]['type']='IID<ID3D11Buffer>'; if ($m.parameters[1]['interface'] -cne 'ID3D11Buffer' -or $m.parameters[1]['type'] -cne 'IID<ID3D11Buffer>') { throw 'GetBuffer IID mutation did not reach the parameter dictionary.' } }
+ Invoke-ComReject 'wrong_present_scalar_type' { param($x) (Find-ComMethod $x 'IDXGISwapChain.Present').parameters[0]['type']='INT' }
+ Invoke-ComReject 'wrong_drawindexed_parameter_direction' { param($x) (Find-ComMethod $x 'ID3D11DeviceContext.DrawIndexed').parameters[2]['direction']='out' }
+ Invoke-ComReject 'wrong_comref_pointer_depth' { param($x) (Find-ComMethod $x 'ID3D11DeviceContext.IASetInputLayout').parameters[0]['pointerDepth']=2 }
+ Invoke-ComReject 'missing_pipeline_reference_retention' { param($x) $m=Find-ComMethod $x 'ID3D11DeviceContext.IASetInputLayout'; $m['ownershipEffects']=@('borrows_this') }
+ Invoke-ComReject 'unsigned_hresult_coercion' { param($x) $m=Find-ComMethod $x 'IDXGISwapChain.Present'; $m['return']['type']='ULONG'; $m['return']['signed']=$false }
+
  Invoke-ComReject 'getbuffer_missing_iid_pair' { param($x) $m=Find-ComMethod $x 'IDXGISwapChain.GetBuffer.Texture2D'; $p=$m.parameters[2]; $p.Remove('requestedIidFrom') | Out-Null }
  Invoke-ComReject 'oversized_shader_bytecode_buffer' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateVertexShader').parameters[1].maximum=4097 }
  Invoke-ComReject 'misaligned_com_out_cell' { param($x) (Find-ComMethod $x 'ID3D11Device.CreateBuffer').parameters[2].cellAlignmentBytes=4 }

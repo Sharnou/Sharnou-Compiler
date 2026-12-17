@@ -47,6 +47,62 @@ $script:ComExpectedMethods = [ordered]@{
 'ID3D11DeviceContext.ClearRenderTargetView'=@{slot=50;returnType='void';width=0;signed=$null}
 'ID3D11DeviceContext.ClearState'=@{slot=110;returnType='void';width=0;signed=$null}
 }
+$script:ComExpectedParameterContracts = [ordered]@{
+    'IUnknown.QueryInterface' = @('riid|REFIID|1|in|registered_iid_value', 'ppvObject|ComOut<T>|2|out|typed_com_out_cell')
+    'IUnknown.AddRef' = @()
+    'IUnknown.Release' = @()
+    'IDXGISwapChain.Present' = @('SyncInterval|UINT|1|in|scalar', 'Flags|UINT|2|in|scalar')
+    'IDXGISwapChain.GetBuffer.Texture2D' = @('Buffer|UINT|1|in|scalar', 'riid|IID<ID3D11Texture2D>|2|in|registered_iid_value', 'ppSurface|ComOut<ID3D11Texture2D>|3|out|typed_com_out_cell')
+    'ID3D11Device.CreateBuffer' = @('pDesc|NativeStructRef<D3D11_BUFFER_DESC>|1|in|native_struct_ref_pointer', 'pInitialData|NativeStructRef<D3D11_SUBRESOURCE_DATA>|2|in|native_struct_ref_pointer', 'ppBuffer|ComOut<ID3D11Buffer>|3|out|typed_com_out_cell')
+    'ID3D11Device.CreateTexture2D' = @('pDesc|NativeStructRef<D3D11_TEXTURE2D_DESC>|1|in|native_struct_ref_pointer', 'pInitialData|NativeStructRef<D3D11_SUBRESOURCE_DATA>|2|in|native_struct_ref_pointer', 'ppTexture2D|ComOut<ID3D11Texture2D>|3|out|typed_com_out_cell')
+    'ID3D11Device.CreateRenderTargetView' = @('pResource|ComRef<ID3D11Resource>|1|in|typed_com_ref', 'pDesc|NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC>|2|in|native_struct_ref_pointer', 'ppRTView|ComOut<ID3D11RenderTargetView>|3|out|typed_com_out_cell')
+    'ID3D11Device.CreateInputLayout' = @('pInputElementDescs|NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>|1|in|bounded_struct_array_pointer', 'NumElements|UINT|2|in|scalar', 'pShaderBytecode|NativeBufferDataRef<U8>|3|in|bounded_buffer_pointer', 'BytecodeLength|U64|4|in|bounded_buffer_length', 'ppInputLayout|ComOut<ID3D11InputLayout>|5|out|typed_com_out_cell')
+    'ID3D11Device.CreateVertexShader' = @('pShaderBytecode|NativeBufferDataRef<U8>|1|in|bounded_buffer_pointer', 'BytecodeLength|U64|2|in|bounded_buffer_length', 'pClassLinkage|NullOnly<ID3D11ClassLinkage>|3|in|null_only_interface_slot', 'ppVertexShader|ComOut<ID3D11VertexShader>|4|out|typed_com_out_cell')
+    'ID3D11Device.CreatePixelShader' = @('pShaderBytecode|NativeBufferDataRef<U8>|1|in|bounded_buffer_pointer', 'BytecodeLength|U64|2|in|bounded_buffer_length', 'pClassLinkage|NullOnly<ID3D11ClassLinkage>|3|in|null_only_interface_slot', 'ppPixelShader|ComOut<ID3D11PixelShader>|4|out|typed_com_out_cell')
+    'ID3D11DeviceContext.VSSetConstantBuffers' = @('StartSlot|UINT|1|in|scalar', 'NumBuffers|UINT|2|in|scalar', 'ppConstantBuffers|ComRefArray<ID3D11Buffer>|3|in|bounded_com_ref_array')
+    'ID3D11DeviceContext.PSSetShader' = @('pPixelShader|ComRef<ID3D11PixelShader>|1|in|typed_com_ref', 'ppClassInstances|NullOnlyArray<ID3D11ClassInstance>|2|in|null_only_array', 'NumClassInstances|UINT|3|in|scalar')
+    'ID3D11DeviceContext.VSSetShader' = @('pVertexShader|ComRef<ID3D11VertexShader>|1|in|typed_com_ref', 'ppClassInstances|NullOnlyArray<ID3D11ClassInstance>|2|in|null_only_array', 'NumClassInstances|UINT|3|in|scalar')
+    'ID3D11DeviceContext.DrawIndexed' = @('IndexCount|UINT|1|in|scalar', 'StartIndexLocation|UINT|2|in|scalar', 'BaseVertexLocation|INT|3|in|scalar')
+    'ID3D11DeviceContext.Map' = @('pResource|ComRef<ID3D11Resource>|1|in|typed_com_ref', 'Subresource|UINT|2|in|scalar', 'MapType|D3D11_MAP|3|in|scalar', 'MapFlags|UINT|4|in|scalar', 'pMappedResource|NativeStructRef<D3D11_MAPPED_SUBRESOURCE>|5|out|native_struct_ref_pointer')
+    'ID3D11DeviceContext.Unmap' = @('pResource|ComRef<ID3D11Resource>|1|in|typed_com_ref', 'Subresource|UINT|2|in|scalar')
+    'ID3D11DeviceContext.IASetInputLayout' = @('pInputLayout|ComRef<ID3D11InputLayout>|1|in|typed_com_ref')
+    'ID3D11DeviceContext.IASetVertexBuffers' = @('StartSlot|UINT|1|in|scalar', 'NumBuffers|UINT|2|in|scalar', 'ppVertexBuffers|ComRefArray<ID3D11Buffer>|3|in|bounded_com_ref_array', 'pStrides|NativeU32ArrayRef|4|in|bounded_u32_array_pointer', 'pOffsets|NativeU32ArrayRef|5|in|bounded_u32_array_pointer')
+    'ID3D11DeviceContext.IASetIndexBuffer' = @('pIndexBuffer|ComRef<ID3D11Buffer>|1|in|typed_com_ref', 'Format|DXGI_FORMAT|2|in|scalar', 'Offset|UINT|3|in|scalar')
+    'ID3D11DeviceContext.IASetPrimitiveTopology' = @('Topology|D3D11_PRIMITIVE_TOPOLOGY|1|in|scalar')
+    'ID3D11DeviceContext.OMSetRenderTargets' = @('NumViews|UINT|1|in|scalar', 'ppRenderTargetViews|ComRefArray<ID3D11RenderTargetView>|2|in|bounded_com_ref_array', 'pDepthStencilView|NullOnly<ID3D11DepthStencilView>|3|in|null_only_interface_slot')
+    'ID3D11DeviceContext.RSSetViewports' = @('NumViewports|UINT|1|in|scalar', 'pViewports|NativeStructArrayRef<D3D11_VIEWPORT>|2|in|bounded_struct_array_pointer')
+    'ID3D11DeviceContext.CopyResource' = @('pDstResource|ComRef<ID3D11Resource>|1|in|typed_com_ref', 'pSrcResource|ComRef<ID3D11Resource>|2|in|typed_com_ref')
+    'ID3D11DeviceContext.ClearRenderTargetView' = @('pRenderTargetView|ComRef<ID3D11RenderTargetView>|1|in|typed_com_ref', 'ColorRGBA|NativeFloat4Ref|2|in|fixed_float4_pointer')
+    'ID3D11DeviceContext.ClearState' = @()
+}
+$script:ComExpectedOwnershipEffects = [ordered]@{
+    'IUnknown.QueryInterface' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'IUnknown.AddRef' = @('acquires_this_ref')
+    'IUnknown.Release' = @('releases_this_ref')
+    'IDXGISwapChain.Present' = @('borrows_this')
+    'IDXGISwapChain.GetBuffer.Texture2D' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreateBuffer' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreateTexture2D' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreateRenderTargetView' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreateInputLayout' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreateVertexShader' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11Device.CreatePixelShader' = @('borrows_this', 'acquires_typed_out_ref_on_success')
+    'ID3D11DeviceContext.VSSetConstantBuffers' = @('borrows_this', 'retains_pipeline_ref:ppConstantBuffers')
+    'ID3D11DeviceContext.PSSetShader' = @('borrows_this', 'retains_pipeline_ref:pPixelShader')
+    'ID3D11DeviceContext.VSSetShader' = @('borrows_this', 'retains_pipeline_ref:pVertexShader')
+    'ID3D11DeviceContext.DrawIndexed' = @('borrows_this')
+    'ID3D11DeviceContext.Map' = @('borrows_this', 'creates_mapping_lease_on_success')
+    'ID3D11DeviceContext.Unmap' = @('borrows_this', 'consumes_mapping_lease')
+    'ID3D11DeviceContext.IASetInputLayout' = @('borrows_this', 'retains_pipeline_ref:pInputLayout')
+    'ID3D11DeviceContext.IASetVertexBuffers' = @('borrows_this', 'retains_pipeline_ref:ppVertexBuffers')
+    'ID3D11DeviceContext.IASetIndexBuffer' = @('borrows_this', 'retains_pipeline_ref:pIndexBuffer')
+    'ID3D11DeviceContext.IASetPrimitiveTopology' = @('borrows_this')
+    'ID3D11DeviceContext.OMSetRenderTargets' = @('borrows_this', 'retains_pipeline_ref:ppRenderTargetViews')
+    'ID3D11DeviceContext.RSSetViewports' = @('borrows_this')
+    'ID3D11DeviceContext.CopyResource' = @('borrows_this')
+    'ID3D11DeviceContext.ClearRenderTargetView' = @('borrows_this')
+    'ID3D11DeviceContext.ClearState' = @('borrows_this', 'releases_pipeline_refs')
+}
 function Assert-ComKeys {
     param([System.Collections.IDictionary]$Object,[string[]]$Allowed,[string]$Path)
     if ($null -eq $Object) { throw "$Path must be a JSON object." }
@@ -87,6 +143,18 @@ function Assert-ComParameter {
     Assert-ComKeys -Object $Parameter -Allowed $allowed -Path "$MethodId parameter"
     if ($Parameter.Contains('byValue') -and $Parameter.byValue -eq $true) { throw "$MethodId.$($Parameter.name): by-value parameter prohibited." }
     if ($Parameter.shape -ceq 'raw_void_pp' -or $Parameter.type -match '^\s*void\s*\*\s*\*') { throw "$MethodId.$($Parameter.name): unrestricted void** prohibited." }
+    if ($Parameter.shape -ceq 'scalar') {
+        $scalarContracts=@{
+            'UINT'=@{width=32;signed=$false}
+            'INT'=@{width=32;signed=$true}
+            'U64'=@{width=64;signed=$false}
+            'D3D11_MAP'=@{width=32;signed=$false}
+            'DXGI_FORMAT'=@{width=32;signed=$false}
+            'D3D11_PRIMITIVE_TOPOLOGY'=@{width=32;signed=$false}
+        }
+        $scalarContract=$scalarContracts[[string]$Parameter.type]
+        if ($null -eq $scalarContract -or $Parameter.widthBits -ne $scalarContract.width -or $Parameter.signed -ne $scalarContract.signed) { throw "$MethodId.$($Parameter.name): scalar width/signedness does not match the frozen Win64 type." }
+    }
     $allowedShapes=@('scalar','registered_iid_value','native_struct_ref_pointer','typed_com_ref','typed_com_out_cell','bounded_struct_array_pointer','bounded_buffer_pointer','bounded_buffer_length','null_only_interface_slot','null_only_array','bounded_com_ref_array','bounded_u32_array_pointer','fixed_float4_pointer')
     if ($Parameter.shape -cnotin $allowedShapes) { throw "$MethodId.$($Parameter.name): unregistered parameter shape '$($Parameter.shape)'." }
     if ($Parameter.shape -ceq 'typed_com_out_cell') {
@@ -106,6 +174,17 @@ function Assert-ComParameter {
     if ($Parameter.shape -in @('null_only_interface_slot','null_only_array') -and $Parameter.mustBeNull -ne $true) { throw "$MethodId.$($Parameter.name): null-only parameter is not constrained to null." }
     if ($Parameter.shape -ceq 'bounded_buffer_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.abiRole -cne 'data_pointer' -or [string]::IsNullOrWhiteSpace([string]$Parameter.abiGroup))) { throw "$MethodId.$($Parameter.name): bounded buffer pointer must have a length pair." }
     if ($Parameter.shape -ceq 'bounded_buffer_length' -and ($Parameter.abiRole -cne 'length_bytes' -or $Parameter.widthBits -ne 64 -or $Parameter.signed -ne $false -or [string]::IsNullOrWhiteSpace([string]$Parameter.abiGroup) -or $Parameter.minimum -lt 1 -or $Parameter.maximum -gt 4096)) { throw "$MethodId.$($Parameter.name): bounded shader bytecode length must be unsigned U64 within the A4-C 4096-byte ceiling." }
+    if ($Parameter.shape -ceq 'typed_com_ref' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false)) { throw "$MethodId.$($Parameter.name): ComRef<T> must remain a single pointer." }
+    if ($Parameter.shape -ceq 'registered_iid_value' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false)) { throw "$MethodId.$($Parameter.name): REFIID/IID arguments must remain typed pointer-sized references." }
+    if ($Parameter.shape -ceq 'null_only_interface_slot' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.type -notmatch '^NullOnly<[^>]+>$')) { throw "$MethodId.$($Parameter.name): null-only COM parameter must remain a typed interface pointer." }
+    if ($Parameter.shape -ceq 'null_only_array' -and ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 0)) { throw "$MethodId.$($Parameter.name): null-only interface array contract is invalid." }
+    if ($Parameter.shape -ceq 'bounded_com_ref_array') {
+        if ($Parameter.pointerDepth -ne 2 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter)) { throw "$MethodId.$($Parameter.name): bounded COM interface array extent is invalid." }
+        if ($Parameter.type -cne "ComRefArray<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): COM array type/interface identity mismatch." }
+    }
+    if ($Parameter.shape -ceq 'bounded_struct_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -lt 1 -or $Parameter.maximumCount -gt 16 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded structure array contract is invalid." }
+    if ($Parameter.shape -ceq 'bounded_u32_array_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.maximumCount -ne 1 -or [string]::IsNullOrWhiteSpace([string]$Parameter.countParameter))) { throw "$MethodId.$($Parameter.name): bounded UINT array contract is invalid." }
+    if ($Parameter.shape -ceq 'fixed_float4_pointer' -and ($Parameter.pointerDepth -ne 1 -or $Parameter.byValue -ne $false -or $Parameter.elementType -cne 'FLOAT' -or $Parameter.elementWidthBits -ne 32 -or $Parameter.elementCount -ne 4)) { throw "$MethodId.$($Parameter.name): FLOAT[4] input pointer contract is invalid." }
     if ($Parameter.shape -ceq 'typed_com_ref') {
         if (-not $script:ComExpectedInterfaces.Contains([string]$Parameter.interface)) { throw "$MethodId.$($Parameter.name): unregistered ComRef interface." }
         if ($Parameter.type -cne "ComRef<$($Parameter.interface)>") { throw "$MethodId.$($Parameter.name): ComRef type/interface identity mismatch." }
@@ -177,6 +256,11 @@ function Test-SharnouWin64ComContract {
             }
         }
         if ($identity.name -ceq 'ComOut<T>' -and ($identity.rawVoidPointerToPointerAllowed -ne $false -or $identity.initialValue -cne 'null' -or $identity.requestedIidMustMatchTarget -ne $true)) { throw 'ComOut<T> must be fail-closed, IID-bound and initialized to null.' }
+        if ($identity.name -in @('NativeStructRef<T>','ComRef<T>','ComOut<T>')) {
+            foreach ($separate in @('HANDLE','NativePointer<U8>','NativePointer<I32>','NativeBuffer<U8>','NativeBuffer<I32>','Integer','code_pointer')) {
+                if ($separate -notin @($identity.distinctFrom)) { throw "$($identity.name) does not preserve separation from $separate." }
+            }
+        }
     }
     $structNames=@($manifest.nativeStructReferences | ForEach-Object { [string]$_.name })
     foreach ($name in @('D3D11_BUFFER_DESC','D3D11_SUBRESOURCE_DATA','D3D11_TEXTURE2D_DESC','D3D11_RENDER_TARGET_VIEW_DESC','D3D11_INPUT_ELEMENT_DESC','D3D11_VIEWPORT','D3D11_MAPPED_SUBRESOURCE')) {
@@ -193,6 +277,13 @@ function Test-SharnouWin64ComContract {
         Assert-ComKeys -Object $method -Allowed @('contractId','interface','name','slot','directMethodOrdinal','byteOffset','abi','parameters','return','ownershipEffects') -Path "methods.$id"
         $expected=$script:ComExpectedMethods[$id]
         if ($null -eq $expected) { throw "Unregistered method '$id'." }
+        if (-not $script:ComExpectedParameterContracts.Contains($id)) { throw "No frozen parameter signature exists for '$id'." }
+        $expectedParameterSpecs=@($script:ComExpectedParameterContracts[$id])
+        $actualParameterSpecs=@($method.parameters | ForEach-Object { "$($_['name'])|$($_['type'])|$($_['abiIndex'])|$($_['direction'])|$($_['shape'])" })
+        if ($actualParameterSpecs.Count -ne $expectedParameterSpecs.Count) { throw "$id parameter count does not match the frozen SDK signature." }
+        for ($signatureIndex=0; $signatureIndex -lt $expectedParameterSpecs.Count; $signatureIndex++) {
+            if ($actualParameterSpecs[$signatureIndex] -cne $expectedParameterSpecs[$signatureIndex]) { throw "$id parameter $signatureIndex differs from the frozen SDK signature." }
+        }
         if ($methodMap.ContainsKey($id)) { throw "Duplicate method '$id'." }
         $iface=$interfaceMap[[string]$method.interface]
         $methodParts=$id.Split('.')
@@ -229,6 +320,10 @@ function Test-SharnouWin64ComContract {
             }
         }
         $effects=@($method.ownershipEffects | ForEach-Object { [string]$_ })
+        if (-not $script:ComExpectedOwnershipEffects.Contains($id)) { throw "No frozen COM reference-ownership contract exists for '$id'." }
+        $expectedEffects=@($script:ComExpectedOwnershipEffects[$id] | Sort-Object)
+        $actualEffects=@($effects | Sort-Object)
+        if (($actualEffects -join '|') -cne ($expectedEffects -join '|')) { throw "$id reference-ownership effects differ from the frozen COM contract." }
         if ($id -notin @('IUnknown.AddRef','IUnknown.Release') -and 'borrows_this' -notin $effects) { throw "$id must model the implicit this pointer as a borrowed reference." }
         $hasComOut=@($method.parameters | Where-Object { $_.shape -ceq 'typed_com_out_cell' }).Count -gt 0
         if ($hasComOut -and 'acquires_typed_out_ref_on_success' -notin $effects) { throw "$id has a ComOut parameter but lacks the successful output-reference acquisition effect." }
