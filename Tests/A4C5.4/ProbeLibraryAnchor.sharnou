@@ -1,0 +1,4 @@
+// Private source-language function retained for the compiler-owned unwind pipeline.
+fn C5ProbeUnwindAnchor(string first, string second) {
+    return 0;
+}
