@@ -134,6 +134,75 @@ def exact_keys(obj: dict[str, Any], required: set[str], where: str, *, allow_ext
         need(not extra, f"{where}: unexpected fields {sorted(extra)}")
 
 
+SCRATCH_EMITTER_BASE_KEYS = {
+    "builtin", "dispatch", "source_line", "scratch_byte_extent",
+    "aligned_extent_bytes", "regions", "reason",
+}
+SCRATCH_EMITTER_AVAILABILITY = {
+    "NativeBufferGuardCorruptLeading": "EnableNativeBufferGuardTestIntrinsics",
+    "NativeBufferGuardCorruptTrailing": "EnableNativeBufferGuardTestIntrinsics",
+    "AbiTestRbxClobber": "EnableInternalAbiTestIntrinsics",
+}
+
+
+def validate_scratch_emitter_case(row: Any, where: str) -> None:
+    """Validate a closed emitter record with the narrow test-only availability exception."""
+    item = require_object(row, where)
+    builtin = item.get("builtin")
+    need(isinstance(builtin, str) and bool(builtin), f"{where}: builtin must be a non-empty string")
+    keys = set(SCRATCH_EMITTER_BASE_KEYS)
+    if "availability" in item:
+        need(builtin in SCRATCH_EMITTER_AVAILABILITY,
+             f"{where}: availability is forbidden for non-test-only builtin {builtin}")
+        need(item["availability"] == SCRATCH_EMITTER_AVAILABILITY[builtin],
+             f"{where}: unapproved availability value for {builtin}: {item['availability']!r}")
+        keys.add("availability")
+    exact_keys(item, keys, where)
+    need(isinstance(item["regions"], list), f"{where}: regions must be an array")
+
+
+def validate_scratch_emitter_availability_self_tests() -> None:
+    """Exercise the three exact allowlisted annotations and adversarial negatives."""
+    base = {
+        "dispatch": "Emit-BuiltinCall",
+        "source_line": 1,
+        "scratch_byte_extent": 0,
+        "aligned_extent_bytes": 0,
+        "regions": [],
+        "reason": "self-test",
+    }
+    positives = {
+        "NativeBufferGuardCorruptLeading": "EnableNativeBufferGuardTestIntrinsics",
+        "NativeBufferGuardCorruptTrailing": "EnableNativeBufferGuardTestIntrinsics",
+        "AbiTestRbxClobber": "EnableInternalAbiTestIntrinsics",
+    }
+    for builtin, availability in positives.items():
+        validate_scratch_emitter_case(
+            {**base, "builtin": builtin, "availability": availability},
+            f"availability self-test positive {builtin}",
+        )
+
+    def must_reject(row: dict[str, Any], label: str) -> None:
+        try:
+            validate_scratch_emitter_case(row, f"availability self-test negative {label}")
+        except QualificationError:
+            return
+        raise QualificationError(f"availability self-test failed to reject {label}")
+
+    must_reject(
+        {**base, "builtin": "StringLength", "availability": "EnableNativeBufferGuardTestIntrinsics"},
+        "availability on ordinary builtin",
+    )
+    must_reject(
+        {**base, "builtin": "NativeBufferGuardCorruptLeading", "availability": "internal_guard_test_only"},
+        "unapproved guard availability enum",
+    )
+    must_reject(
+        {**base, "builtin": "AbiTestRbxClobber", "availability": "EnableNativeBufferGuardTestIntrinsics"},
+        "mismatched test-only availability enum",
+    )
+
+
 def read_required_json(root: Path, rel: str) -> Any:
     path = root / rel
     need(path.is_file(), f"required evidence missing: {rel}")
@@ -397,10 +466,9 @@ def validate_manifest_and_schemas(source: Path) -> dict[str, Any]:
          and len(scratch.get("special_dispatch", [])) == 2
          and len(scratch.get("builtin_registry_identities", [])) == 22,
          "C4 native scratch emitter/special-dispatch inventory cardinality changed")
+    validate_scratch_emitter_availability_self_tests()
     for row in scratch["emitter_cases"]:
-        exact_keys(row, {"builtin", "dispatch", "source_line", "scratch_byte_extent", "aligned_extent_bytes", "regions", "reason"},
-                   f"C4 scratch emitter case {row.get('builtin')}")
-        need(isinstance(row["regions"], list), f"C4 scratch regions must be an array: {row.get('builtin')}")
+        validate_scratch_emitter_case(row, f"C4 scratch emitter case {row.get('builtin')}")
         for region in row["regions"]:
             exact_keys(region, {"name", "start_offset_bytes", "end_offset_exclusive_bytes", "operation", "alignment_bytes"},
                        f"C4 scratch region {row.get('builtin')}")
