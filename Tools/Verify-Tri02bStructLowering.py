@@ -464,6 +464,13 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
          "raw PE .text SHA-256 differs from exact compiler ownership ledger")
     need(int(ledger["text_size_bytes"]) == text_size,
          "compiler ledger .text extent is malformed")
+    function_start = int(owner["code_start_offset"])
+    function_end = int(owner["code_end_offset"])
+    need(0 <= function_start < function_end <= text_size,
+         "entry function code range is outside raw PE .text")
+    def require_entry_instruction(offset: int, size: int, purpose: str) -> None:
+        need(function_start <= offset and offset + size <= function_end,
+             "%s instruction offset escapes the owning executable-entry function" % purpose)
 
     # Verify all zero stores span every byte of each object exactly once.
     init_by_symbol: dict[int, list[dict]] = {}
@@ -482,7 +489,9 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         need(int(event["frame_offset"]) == frame_slot
              and int(event["frame_displacement"]) == displacement,
              "NativeStruct zero-init event frame location is inconsistent")
-        decode_store(code, int(event["instruction_offset"]), 4, displacement)
+        init_instruction = int(event["instruction_offset"])
+        require_entry_instruction(init_instruction, 6, "NativeStruct zero-init MOV")
+        decode_store(code, init_instruction, 4, displacement)
     for obj in ledger_objects:
         symbol_id = int(obj["source_symbol_id"])
         rows = init_by_symbol.get(symbol_id, [])
@@ -490,8 +499,12 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         expected_offsets = list(range(0, int(obj["size_bytes"]), 4))
         need(offsets == expected_offsets,
              "zero initialization does not cover each byte of " + str(obj["name"]))
+    init_offsets = [int(event["instruction_offset"]) for event in init_events]
+    need(len(set(init_offsets)) == len(init_offsets),
+         "multiple NativeStruct zero-init events claim the same raw MOV instruction")
     ordered_init_events = sorted(init_events, key=lambda event: int(event["instruction_offset"]))
     first_init = int(ordered_init_events[0]["instruction_offset"])
+    require_entry_instruction(first_init - 2, 2, "NativeStruct zero-init XOR")
     need(first_init >= 2 and code[first_init - 2:first_init] == b"\\x31\\xC0",
          "NativeStruct full-record zero initialization is not preceded by XOR EAX,EAX")
     for previous, current in zip(ordered_init_events, ordered_init_events[1:]):
@@ -531,8 +544,18 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
                  "compiler field type differs from closed layout manifest")
             need(int(event["field_alignment_bytes"]) == int(field["alignment"]),
                  "compiler field alignment differs from closed layout manifest")
-            decode_store(code, int(event["instruction_offset"]), width, displacement)
+            instruction_offset = int(event["instruction_offset"])
+            require_entry_instruction(instruction_offset, 6 if width == 4 else 7,
+                                       "NativeStruct typed field MOV")
+            decode_store(code, instruction_offset, width, displacement)
             field_store_count += 1
+
+    typed_instruction_offsets = [int(event["instruction_offset"]) for event in store_events]
+    address_instruction_offsets = [int(event["instruction_offset"]) for event in address_events]
+    need(len(set(typed_instruction_offsets)) == len(typed_instruction_offsets),
+         "multiple typed field-store events claim the same raw MOV instruction")
+    need(set(init_offsets).isdisjoint(typed_instruction_offsets),
+         "zero-initialization and typed assignment events alias the same raw MOV instruction")
 
     # NativeStruct local -> NativeStructRef<T> argument lowering must materialize
     # the exact object base, not an address of a 16-byte language descriptor.
@@ -550,7 +573,9 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
              and int(event["frame_displacement"]) == displacement
              and event.get("target_struct") == obj.get("target_struct"),
              "NativeStruct address event disagrees with owning local object")
-        decode_lea(code, int(event["instruction_offset"]), displacement)
+        address_instruction = int(event["instruction_offset"])
+        require_entry_instruction(address_instruction, 7, "NativeStructRef LEA")
+        decode_lea(code, address_instruction, displacement)
     for obj in ledger_objects:
         rows = address_by_symbol.get(int(obj["source_symbol_id"]), [])
         need(len(rows) == 1,
@@ -623,6 +648,10 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         "typed_qword_store_count": qword_store_count,
         "zero_init_dword_store_count": len(init_events),
         "native_struct_ref_address_count": len(address_events),
+        "entry_function_code_start_offset": function_start,
+        "entry_function_code_end_offset": function_end,
+        "entry_function_code_length": function_end - function_start,
+        "distinct_zero_and_typed_store_instruction_offsets": len(set(init_offsets + typed_instruction_offsets)),
         "runtime_bytes_expected": len(expected_runtime),
         "runtime_bytes_observed": len(runtime_bytes),
         "runtime_bytes_sha256": sha256(runtime_bytes),
