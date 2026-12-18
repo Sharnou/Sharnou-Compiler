@@ -829,7 +829,7 @@ function Generate-SharnouC4ComProbePe {
     if ($ExpectedHeadSha -notmatch '^[a-fA-F0-9]{40}$') { throw 'C4 requires the exact full source commit SHA.' }
     $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
     $env:SHARNOU_EXACT_HEAD_SHA=$ExpectedHeadSha.ToLowerInvariant()
-    $env:EXPECTED_SOURCE_SHA=$ExpectedHeadSha.ToLowerInvariant()
+    $env:EXPECTED_SOURCE_SHA=(Get-FileHash -LiteralPath $SourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
     & $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $compiler -Source $SourcePath -Output $OutputPath -EnableTri02cComVtableLowering -EnableTri02cComRuntimeProbe -C4TracePath $TracePath
     if ($LASTEXITCODE -ne 0) { throw "C4 compiler failed with exit code $LASTEXITCODE." }
     return [pscustomobject]@{
