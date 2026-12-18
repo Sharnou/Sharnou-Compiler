@@ -25,6 +25,7 @@ on:
       - 'Tools/Verify-Tri02bStructLowering.py'
       - 'Tools/Verify-A4C4RawPrologueUnwind.py'
       - 'Stage0/SharnouCompiler.ps1'
+      - '.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml'
       - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
   workflow_dispatch:
 permissions:
@@ -69,24 +70,15 @@ jobs:
             'Tools/SharnouNativeBufferObjectModel.psm1',
             'Tools/SharnouNativeMemoryBorrow.psm1',
             'Tools/SharnouNativeMemory.psm1',
-            'Tests/Test-A4DTri02bStructLayouts.ps1',
-            'Tests/Test-A4DTri02bFieldStores.ps1',
-            'Tests/Fixtures/TRI-0.2B-Field-Stores.sharnou',
-            'Tests/Fixtures/TRI-0.2B-Field-Stores.expected.json',
-            'Tools/Verify-Tri02bStructLowering.py',
-            'Tools/Verify-A4C4RawPrologueUnwind.py',
             'Tools/SharnouPEVerify.ps1',
             'Tools/NC3B3AOwnershipVerify.ps1',
             'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
-            'Schemas/Native/NativeBufferGuardProfile.v1.json',
-            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
-            'Manifests/NativeScratchContract.v1.json',
-            'Manifests/NativeTempContract.v1.json',
             'Stage0/NC3B3BUnwindEncoder.ps1',
             'Stage0/NC3B3CPeExceptionIntegrate.ps1',
             'Stage0/NC3B4C1NativePersonality.ps1',
             'Stage0/A4BWin64CallBoundaryProbe.ps1',
             'Stage0/A4C5NativeMemoryProbe.ps1',
+            'Tests/Test-A4DTri02bStructLayouts.ps1',
             'Tests/Test-A4DTri02bStage0Resolution.ps1',
             'Tests/Test-A4DTri02bFieldStores.ps1',
             'Stage0/SharnouCompiler.ps1'
@@ -179,6 +171,23 @@ jobs:
             'Tools/SharnouNativeMemory.psm1',
             'Tests/Test-A4DTri02bStructLayouts.ps1',
             'Tests/Test-A4DTri02bStage0Resolution.ps1',
+            'Tests/Test-A4DTri02bFieldStores.ps1',
+            'Tests/Fixtures/TRI-0.2B-Field-Stores.sharnou',
+            'Tests/Fixtures/TRI-0.2B-Field-Stores.expected.json',
+            'Tools/Verify-Tri02bStructLowering.py',
+            'Tools/Verify-A4C4RawPrologueUnwind.py',
+            'Tools/SharnouPEVerify.ps1',
+            'Tools/NC3B3AOwnershipVerify.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json',
+            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Manifests/NativeScratchContract.v1.json',
+            'Manifests/NativeTempContract.v1.json',
+            'Stage0/NC3B3BUnwindEncoder.ps1',
+            'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Stage0/NC3B4C1NativePersonality.ps1',
+            'Stage0/A4BWin64CallBoundaryProbe.ps1',
+            'Stage0/A4C5NativeMemoryProbe.ps1',
             'Stage0/SharnouCompiler.ps1',
             '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
           )
