@@ -292,6 +292,8 @@ jobs:
                  $audit.tri_02b_b5_native_struct_source_reconciliation -cne 'PASS_EXACT_NATIVE_STRUCT_POINTER_LOWERING_NO_SCRATCH_DELTA' -or
                  $audit.tri_02b_b5_scratch_temp_slot_helper_count -ne 6 -or
                  $audit.tri_02b_b5_scratch_delta_bytes -ne 0 -or
+                 $audit.tri_02b_b5_native_struct_predicate_checked -ne $true -or
+                 $audit.tri_02b_b5_local_object_lookup_checked -ne $true -or
                 $audit.audited_emitter_helper_count -le 0 -or
                 'Emit-BuiltinCall' -notin $helpers -or 'Emit-WindowPumpCore' -notin $helpers -or
                 'Get-TempSlotPosition' -notin $helpers) {
