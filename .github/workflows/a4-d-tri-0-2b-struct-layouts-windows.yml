@@ -94,9 +94,13 @@ jobs:
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02bStage0Resolution.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
           if($LASTEXITCODE -ne 0){throw 'TRI-0.2B B.4 Stage0 resolution suite failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json
-          if($r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.positive_cases -ne 2 -or $r.negative_cases -ne 14 -or $r.resolved_layout_count -ne 16 -or $r.resolved_symbol_count -ne 18 -or $r.ast_audit_file -cne 'b4-struct-ast.json' -or $r.field_load_store_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'B.4 Stage0 resolution report failed assertions.'}
+          if($r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.positive_cases -ne 2 -or $r.negative_cases -ne 20 -or $r.resolved_layout_count -ne 16 -or $r.resolved_symbol_count -ne 18 -or $r.ast_audit_file -cne 'b4-struct-ast.json' -or $r.field_load_store_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'B.4 Stage0 resolution report failed assertions.'}
           $ast=Join-Path (Split-Path -Parent $report) 'b4-struct-ast.json'
           if(-not(Test-Path $ast -PathType Leaf) -or (Get-FileHash $ast -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.ast_audit_sha256){throw 'B.4 canonical AST evidence SHA-256 mismatch.'}
+          foreach($fixture in $r.positive_fixtures){
+            $fixturePath=Join-Path (Split-Path -Parent $report) $fixture.file
+            if(-not(Test-Path $fixturePath -PathType Leaf) -or (Get-Item $fixturePath).Length -ne $fixture.size_bytes -or (Get-FileHash $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixture.sha256){throw "B.4 positive fixture evidence mismatch: $($fixture.file)"}
+          }
       - name: Replay inherited TRI-0.2A contract
         shell: pwsh
         run: |
@@ -148,6 +152,11 @@ jobs:
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/tri-0-2a-report.json') (Join-Path $pkg 'tri-0-2a-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-stage0-resolution-report.json') (Join-Path $pkg 'b4-stage0-resolution-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-struct-ast.json') (Join-Path $pkg 'b4-struct-ast.json')
+          $fixtureRoot=Join-Path $pkg 'Fixtures'
+          New-Item -ItemType Directory -Path $fixtureRoot -Force|Out-Null
+          foreach($fixtureName in @('b4-fixture-all_16_registered_layouts.sharnou','b4-fixture-typed_parameter_call_binding.sharnou')){
+            Copy-Item (Join-Path $root ('Build/TRI-0.2B/'+$fixtureName)) (Join-Path $fixtureRoot $fixtureName)
+          }
           $sm=[ordered]@{schema='sharnou.tri-0-2b.source-manifest.v1';candidate_commit=$env:EXPECTED_SHA;files=@($rows.ToArray())}
           [IO.File]::WriteAllText((Join-Path $pkg 'source-manifest.json'),(ConvertTo-Json $sm -Depth 20),[Text.UTF8Encoding]::new($false))
           $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_LAYOUT_CONTRACT_AND_B4_STAGE0_RESOLUTION';b1_b3_result='PASS_TRI_0_2B_LAYOUT_CONTRACT';b4_result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION';stage0_touched=$true;field_load_store_lowering=$false;generated_pe_image=$false;a4_c6_aggregate='NOT_RUN_IN_B1_B4_STAGE'}
@@ -249,6 +258,13 @@ jobs:
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File (Join-Path $source 'Tests/Test-A4DTri02bStage0Resolution.ps1') -RepositoryRoot $source -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $b4 -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded B.4 Stage0 resolution replay failed.'}
           $b4r=Get-Content $b4 -Raw|ConvertFrom-Json
-          if($b4r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $b4r.candidate_commit -cne $env:EXPECTED_SHA -or $b4r.positive_cases -ne 2 -or $b4r.negative_cases -ne 14 -or $b4r.resolved_layout_count -ne 16 -or $b4r.resolved_symbol_count -ne 18 -or $b4r.ast_audit_file -cne 'b4-struct-ast.json' -or $b4r.field_load_store_lowering -ne $false -or $b4r.generated_pe_image -ne $false){throw 'Downloaded B.4 replay report invalid.'}
+          if($b4r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $b4r.candidate_commit -cne $env:EXPECTED_SHA -or $b4r.positive_cases -ne 2 -or $b4r.negative_cases -ne 20 -or $b4r.resolved_layout_count -ne 16 -or $b4r.resolved_symbol_count -ne 18 -or $b4r.ast_audit_file -cne 'b4-struct-ast.json' -or $b4r.field_load_store_lowering -ne $false -or $b4r.generated_pe_image -ne $false){throw 'Downloaded B.4 replay report invalid.'}
           $b4ast=Join-Path (Split-Path -Parent $b4) 'b4-struct-ast.json'
           if(-not(Test-Path $b4ast -PathType Leaf) -or (Get-FileHash $b4ast -Algorithm SHA256).Hash.ToLowerInvariant() -cne $b4r.ast_audit_sha256){throw 'Downloaded B.4 AST audit SHA-256 mismatch.'}
+          foreach($fixture in $b4r.positive_fixtures){
+            $generatedFixture=Join-Path (Split-Path -Parent $b4) $fixture.file
+            $packagedFixture=Join-Path (Join-Path $replay 'Fixtures') $fixture.file
+            foreach($fixturePath in @($generatedFixture,$packagedFixture)){
+              if(-not(Test-Path $fixturePath -PathType Leaf) -or (Get-Item $fixturePath).Length -ne $fixture.size_bytes -or (Get-FileHash $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixture.sha256){throw "Downloaded B.4 positive fixture evidence mismatch: $($fixture.file)"}
+            }
+          }

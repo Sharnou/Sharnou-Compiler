@@ -24,6 +24,7 @@ $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
 $script:B4PositiveCount=[int]0
 $script:B4NegativeCount=[int]0
 $script:CaseRecords=[Collections.Generic.List[object]]::new()
+$script:PositiveFixtureRecords=[Collections.Generic.List[object]]::new()
 $tempRoot=Join-Path ([IO.Path]::GetTempPath()) ('sharnou-tri02b-b4-'+[Guid]::NewGuid().ToString('N'))
 $canonicalAuditPath=Join-Path (Split-Path -Parent $ReportPath) 'b4-struct-ast.json'
 if(Test-Path -LiteralPath $canonicalAuditPath){Remove-Item -LiteralPath $canonicalAuditPath -Force}
@@ -77,7 +78,16 @@ function Add-PositiveCase {
     if($run.exit_code -ne 0){throw "B.4 positive fixture '$Name' failed (exit $($run.exit_code)): $($run.stderr) $($run.stdout)"}
     if($run.output_exists){throw "B.4 AST-only fixture '$Name' generated a PE image."}
     if(-not $run.audit_exists){throw "B.4 AST-only fixture '$Name' did not emit its required audit JSON."}
+    $fixtureFile='b4-fixture-'+$Name+'.sharnou'
+    $fixturePath=Join-Path (Split-Path -Parent $ReportPath) $fixtureFile
+    Copy-Item -LiteralPath $run.source_path -Destination $fixturePath -Force
+    $fixtureHash=(Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $fixtureSize=[long](Get-Item -LiteralPath $fixturePath).Length
+    $script:PositiveFixtureRecords.Add([pscustomobject][ordered]@{file=$fixtureFile;size_bytes=$fixtureSize;sha256=$fixtureHash})
     $audit=Get-Content -LiteralPath $run.audit_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 80
+    if($Name -ceq 'all_16_registered_layouts' -and $audit.sourceSha256 -cne $fixtureHash){
+        throw 'B.4 AST audit source SHA-256 does not match its preserved positive fixture.'
+    }
     if($audit.schema -cne 'sharnou.compiler.tri-0-2b-native-struct-ast.v1' -or
        $audit.contractVersion -ne 1 -or
        $audit.sourceCommit -cne $ExpectedHeadSha.ToLowerInvariant() -or
@@ -181,10 +191,16 @@ fn forward_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) {
         @{name='local_reference_copy';source='fn bad(NativeStructRef<D3D11_BUFFER_DESC> value) { let copied = value; return 0; }'},
         @{name='field_store_not_enabled';source='fn bad(NativeStructRef<D3D11_BUFFER_DESC> value) { value.ByteWidth = 1; return 0; }'},
         @{name='field_projection_not_enabled';source='fn bad(NativeStructRef<D3D11_BUFFER_DESC> value) { let result = value.ByteWidth; return result; }'},
-        @{name='typed_call_mismatch';source='fn take_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) { return 0; } fn bad(NativeStructRef<D3D11_TEXTURE2D_DESC> value) { let result = take_buffer(value); return result; }'}
+        @{name='typed_call_mismatch';source='fn take_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) { return 0; } fn bad(NativeStructRef<D3D11_TEXTURE2D_DESC> value) { let result = take_buffer(value); return result; }'},
+        @{name='handle_identity_not_struct';source='fn bad(NativeStructRef<Handle> value) { return 0; }'},
+        @{name='native_pointer_u8_not_struct';source='fn bad(NativeStructRef<NativePointer<U8>> value) { return 0; }'},
+        @{name='native_pointer_i32_not_struct';source='fn bad(NativeStructRef<NativePointer<I32>> value) { return 0; }'},
+        @{name='native_buffer_u8_not_struct';source='fn bad(NativeStructRef<NativeBuffer<U8>> value) { return 0; }'},
+        @{name='com_ref_not_struct';source='fn bad(NativeStructRef<ComRef<ID3D11Device>> value) { return 0; }'},
+        @{name='com_out_not_struct';source='fn bad(NativeStructRef<ComOut<ID3D11Device>> value) { return 0; }'}
     )
     foreach($case in $negativeCases){Add-NegativeCase -Name $case.name -SourceText $case.source}
-    if($script:B4PositiveCount -ne 2 -or $script:B4NegativeCount -ne 14){throw "B.4 case-count mismatch: positive=$script:B4PositiveCount negative=$script:B4NegativeCount"}
+    if($script:B4PositiveCount -ne 2 -or $script:B4NegativeCount -ne 20){throw "B.4 case-count mismatch: positive=$script:B4PositiveCount negative=$script:B4NegativeCount"}
     $report=[pscustomobject][ordered]@{
         schema='sharnou.compiler.tri-0-2b-stage0-resolution-tests.v1'
         candidate_commit=$ExpectedHeadSha.ToLowerInvariant()
@@ -196,6 +212,8 @@ fn forward_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) {
         resolved_symbol_count=18
         ast_audit_file='b4-struct-ast.json'
         ast_audit_sha256=(Get-FileHash -LiteralPath $canonicalAuditPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        positive_fixture_count=$script:PositiveFixtureRecords.Count
+        positive_fixtures=@($script:PositiveFixtureRecords.ToArray())
         root_type_count=7
         nested_type_count=9
         all_registered_layouts_qualified=$true
