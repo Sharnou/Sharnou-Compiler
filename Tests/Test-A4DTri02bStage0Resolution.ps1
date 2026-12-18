@@ -21,8 +21,8 @@ if(-not $SkipGitHeadCheck){
 }
 if(-not [Environment]::Is64BitOperatingSystem){throw 'B.4 Stage0 resolution tests require a Win64 runner.'}
 $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
-$script:PositiveCases=0
-$script:NegativeCases=0
+$script:B4PositiveCount=[int]0
+$script:B4NegativeCount=[int]0
 $script:CaseRecords=[Collections.Generic.List[object]]::new()
 $tempRoot=Join-Path ([IO.Path]::GetTempPath()) ('sharnou-tri02b-b4-'+[Guid]::NewGuid().ToString('N'))
 $canonicalAuditPath=Join-Path (Split-Path -Parent $ReportPath) 'b4-struct-ast.json'
@@ -108,7 +108,7 @@ function Add-PositiveCase {
             throw "B.4 audit symbol '$($symbol.symbol)' has invalid identity, extent, alignment or ABI policy."
         }
     }
-    $script:PositiveCases++
+    $script:B4PositiveCount=[int]$script:B4PositiveCount+1
     $script:CaseRecords.Add([pscustomobject][ordered]@{
         case=$Name;expected='PASS';actual='PASS';symbols=$ExpectedSymbols
         pe_generated=$false;field_access_lowered=$false
@@ -122,7 +122,7 @@ function Add-NegativeCase {
     if($run.output_exists){throw "B.4 adversarial fixture '$Name' unexpectedly produced a PE image."}
     if($run.audit_exists){throw "B.4 adversarial fixture '$Name' unexpectedly emitted a successful AST audit."}
     $detail=($run.stderr+[Environment]::NewLine+$run.stdout).Trim()
-    $script:NegativeCases++
+    $script:B4NegativeCount=[int]$script:B4NegativeCount+1
     $script:CaseRecords.Add([pscustomobject][ordered]@{
         case=$Name;expected='REJECT';actual='REJECT';exit_code=$run.exit_code
         diagnostic=if($detail.Length -gt 1200){$detail.Substring([Math]::Max(0,$detail.Length-1200))}else{$detail}
@@ -138,8 +138,8 @@ try{
         'D3D11_TEX2DMS_RTV','D3D11_TEX2DMS_ARRAY_RTV','D3D11_TEX3D_RTV'
     )
     $positiveLines=[Collections.Generic.List[string]]::new()
-    for($i=0;$i -lt $layoutNames.Count;$i++){
-        $positiveLines.Add(("fn resolve_{0:D2}(NativeStructRef<{1}> value) {{ return 0; }}" -f $i,$layoutNames[$i]))
+    for($layoutIndex=[int]0;$layoutIndex -lt $layoutNames.Count;$layoutIndex=([int]$layoutIndex+1)){
+        $positiveLines.Add(("fn resolve_{0:D2}(NativeStructRef<{1}> value) {{ return 0; }}" -f $layoutIndex,$layoutNames[$layoutIndex]))
     }
     $positiveSource=$positiveLines -join [Environment]::NewLine
     $positiveAudit=Add-PositiveCase -Name 'all_16_registered_layouts' -SourceText $positiveSource -ExpectedSymbols 16
@@ -184,14 +184,14 @@ fn forward_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) {
         @{name='typed_call_mismatch';source='fn take_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) { return 0; } fn bad(NativeStructRef<D3D11_TEXTURE2D_DESC> value) { let result = take_buffer(value); return result; }'}
     )
     foreach($case in $negativeCases){Add-NegativeCase -Name $case.name -SourceText $case.source}
-    if($script:PositiveCases -ne 2 -or $script:NegativeCases -ne 14){throw "B.4 case-count mismatch: positive=$script:PositiveCases negative=$script:NegativeCases"}
+    if($script:B4PositiveCount -ne 2 -or $script:B4NegativeCount -ne 14){throw "B.4 case-count mismatch: positive=$script:B4PositiveCount negative=$script:B4NegativeCount"}
     $report=[pscustomobject][ordered]@{
         schema='sharnou.compiler.tri-0-2b-stage0-resolution-tests.v1'
         candidate_commit=$ExpectedHeadSha.ToLowerInvariant()
         result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION'
-        positive_cases=$script:PositiveCases
-        negative_cases=$script:NegativeCases
-        total_cases=$script:PositiveCases+$script:NegativeCases
+        positive_cases=$script:B4PositiveCount
+        negative_cases=$script:B4NegativeCount
+        total_cases=$script:B4PositiveCount+$script:B4NegativeCount
         resolved_layout_count=16
         resolved_symbol_count=18
         ast_audit_file='b4-struct-ast.json'
@@ -212,6 +212,12 @@ fn forward_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) {
     New-Item -ItemType Directory -Path $parent -Force|Out-Null
     [IO.File]::WriteAllText($ReportPath,($report | ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
     $report|ConvertTo-Json -Depth 5
+}
+catch{
+    Write-Host ("B.4 test harness fatal: {0}" -f $_.Exception.Message)
+    Write-Host $_.InvocationInfo.PositionMessage
+    if($_.ScriptStackTrace){Write-Host $_.ScriptStackTrace}
+    throw
 }
 finally{
     if(Test-Path -LiteralPath $tempRoot){Remove-Item -LiteralPath $tempRoot -Recurse -Force}
