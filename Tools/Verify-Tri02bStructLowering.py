@@ -422,6 +422,21 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
              "NativeStruct local size differs from independent expected layout")
         expected_runtime.extend(expected_bytes)
         object_expected_fields[name] = fields
+
+    required_rtv_arms = {
+        "Buffer", "Texture1D", "Texture1DArray", "Texture2D",
+        "Texture2DArray", "Texture2DMS", "Texture2DMSArray", "Texture3D",
+    }
+    covered_rtv_arms: set[str] = set()
+    for name, fields in object_expected_fields.items():
+        if str(expected_object_map[name]["type"]) != "D3D11_RENDER_TARGET_VIEW_DESC":
+            continue
+        for field in fields:
+            for selection in field["union_selections"]:
+                if selection["union_path"] == "D3D11_RENDER_TARGET_VIEW_DESC.$anonymous0":
+                    covered_rtv_arms.add(selection["arm"])
+    need(covered_rtv_arms == required_rtv_arms,
+         "fixture does not select all eight registered D3D11_RENDER_TARGET_VIEW_DESC union arms")
     compare_runtime_bytes(runtime_bytes, bytes(expected_runtime))
 
     init_events = owner.get("native_struct_init_events", [])
@@ -510,6 +525,8 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
                  "compiler field metadata disagrees with independent manifest arithmetic")
             need(str(event["field_type"]) == str(field["type"]),
                  "compiler field type differs from closed layout manifest")
+            need(int(event["field_alignment_bytes"]) == int(field["alignment"]),
+                 "compiler field alignment differs from closed layout manifest")
             decode_store(code, int(event["instruction_offset"]), width, displacement)
             field_store_count += 1
 
@@ -581,7 +598,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         "gpu_readback_executed": False,
         "object_count": len(objects),
         "root_structure_count": 7,
-        "rtv_outer_union_arms_covered": 8,
+        "rtv_outer_union_arms_covered": len(covered_rtv_arms),
         "nested_dxgi_sample_desc_paths": [
             field["path"] for field in object_expected_fields["texture"]
             if field["path"].startswith("SampleDesc.")
