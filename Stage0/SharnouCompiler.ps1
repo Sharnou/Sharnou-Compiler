@@ -491,7 +491,14 @@ function Parse-Primary {
                         Throw-SourceError -Line $arg.Line -Column $arg.Column -Message 'Guard corruption test intrinsic requires an explicitly enabled, direct compiler-owned NativeBuffer local variable.'
                     }
                 } elseif ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) {
-                    Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type)
+                    $actual=$callArguments[$argIndex]
+                    $expected=[string]$expectedParameters[$argIndex]
+                    $expectedMatch=[regex]::Match($expected,'^NativeStructRef<([A-Za-z_][A-Za-z0-9_]*)>$')
+                    $actualMatch=[regex]::Match([string]$actual.Type,'^NativeStruct<([A-Za-z_][A-Za-z0-9_]*)>$')
+                    $sameStruct=($expectedMatch.Success -and $actualMatch.Success -and $expectedMatch.Groups[1].Value -ceq $actualMatch.Groups[1].Value)
+                    if(-not ($sameStruct -and $actual.Kind -ceq 'Variable' -and [int]$actual.SymbolId -gt 0)){
+                        Throw-SourceError -Line $actual.Line -Column $actual.Column -Message ("Argument {0} of '{1}' must be {2}, not {3}; only a direct same-layout NativeStruct<T> local may bind to NativeStructRef<T>." -f ($argIndex + 1), $name, $expected, $actual.Type)
+                    }
                 }
                 if ($isNativeMemoryBorrow -and $callArguments[$argIndex].Kind -cne 'Variable') {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("C5 borrow argument {0} of '{1}' must be one direct variable; computed expressions and separate pointer/length values are prohibited." -f ($argIndex + 1), $name)
@@ -2824,6 +2831,124 @@ function Emit-NativeBufferGuardFailureStubs {
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC))
     }
 }
+function Get-NativeStructLocalObjectBySymbol {
+    param([int]$SymbolId)
+    if($null -eq $script:ActiveContext){throw 'NativeStruct object lookup has no active frame.'}
+    $rows=@($script:ActiveContext.NativeStructLocalObjects|Where-Object{[int]$_.source_symbol_id -eq $SymbolId})
+    if($rows.Count -ne 1){throw "NativeStruct object lookup for symbol $SymbolId returned $($rows.Count) objects."}
+    return $rows[0]
+}
+function Emit-NativeStructZeroInitialize {
+    param([object]$Context)
+    if($Context.NativeStructLocalObjects.Count -eq 0){return}
+    if($script:ActiveContext -ne $Context){throw 'NativeStruct zero initialization escaped its owning function.'}
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    foreach($object in $Context.NativeStructLocalObjects){
+        $size=[int]$object.size_bytes
+        if($size -le 0 -or ($size % 4) -ne 0){throw "Invalid NativeStruct extent for $($object.name)."}
+        for($offset=0;$offset -lt $size;$offset+=4){
+            $slot=[int]$object.frame_offset+$offset
+            if($slot+4 -gt [int]$object.frame_end_offset){throw "NativeStruct zeroing exceeds $($object.name)."}
+            $at=[int]$script:Code.Count
+            Emit-StoreEaxFrame -SlotPosition $slot
+            $Context.NativeStructInitEvents.Add([pscustomobject][ordered]@{
+                kind='zero_initialize';instruction_offset=$at;source_symbol_id=[int]$object.source_symbol_id
+                target_struct=[string]$object.target_struct;object_offset_bytes=$offset
+                frame_offset=$slot;frame_displacement=[int](Get-FrameDisp -SlotPosition $slot)
+                width_bytes=4;zero_value=0
+            })
+        }
+    }
+}
+function Emit-NativeStructFieldStore {
+    param([object]$Statement)
+    if($null -eq $script:ActiveContext){throw 'NativeStruct field store has no frame owner.'}
+    $object=Get-NativeStructLocalObjectBySymbol -SymbolId ([int]$Statement.SymbolId)
+    if([string]$object.target_struct -cne [string]$Statement.TargetStruct -or [string]$object.owner_function_id -cne [string]$script:ActiveContext.FunctionId){
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct field store crossed its local-object/function ownership boundary.'
+    }
+    $offset=[long]$Statement.FieldOffsetBytes
+    $width=[int]$Statement.FieldSizeBytes
+    if($offset -lt 0 -or $width -notin @(4,8) -or $offset+$width -gt [long]$object.size_bytes){
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct field store exceeds the registered object extent.'
+    }
+    $frame=[long]$object.frame_offset+$offset
+    if($frame+$width -gt [long]$object.frame_end_offset -or $frame+$width -gt [long]$script:ActiveContext.SubAllocationBytes -or $frame -gt [int]::MaxValue){
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct field store escapes the allocated stack frame.'
+    }
+    if($frame % [int]$Statement.FieldAlignmentBytes -ne 0){
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct field address violates its declared alignment.'
+    }
+    $value=$Statement.Expression
+    $bits=$null
+    $sourceKind=''
+    if([string]$Statement.FieldType -ceq 'FLOAT'){
+        if($value.Kind -cne 'Float'){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'FLOAT store requires an IEEE-754 binary32 literal.'}
+        $bits=[UInt32]([BitConverter]::ToUInt32([BitConverter]::GetBytes([single]$value.Value),0))
+        $sourceKind='float32_immediate'
+        Emit-Bytes -Bytes ([byte[]]@(0xB8))
+        Emit-U32 -Value ([UInt32]$bits)
+    }elseif($width -eq 4){
+        if($value.Type -cne 'Integer'){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'DWORD store requires a 32-bit integer or enum value.'}
+        $constant=Get-ConstantValue -Node $value
+        if($constant.Known){$bits=[UInt32]([UInt64]([long]$constant.Value) -band [UInt64]0xFFFFFFFF)}
+        $sourceKind='integer32'
+        Emit-IntegerExpression -Node $value
+    }else{
+        if($value.Type -notin @('NativePointer<U8>','NativePointer<I32>')){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'QWORD store requires a typed 64-bit NativePointer value.'}
+        if($value.Kind -eq 'NullPointer'){$bits=[UInt64]0;$sourceKind='null_pointer64'}else{$sourceKind='typed_pointer64'}
+        Emit-IntegerExpression -Node $value
+    }
+    $instructionOffset=[int]$script:Code.Count
+    if($width -eq 4){Emit-StoreEaxFrame -SlotPosition ([int]$frame)}else{Emit-StoreRaxFrame -SlotPosition ([int]$frame)}
+    $script:ActiveContext.NativeStructStoreEvents.Add([pscustomobject][ordered]@{
+        kind='typed_field_store';instruction_offset=$instructionOffset
+        source_symbol_id=[int]$object.source_symbol_id;source_local=[string]$object.name
+        target_struct=[string]$object.target_struct;field_path=[string]$Statement.FieldPath
+        field_type=[string]$Statement.FieldType;field_offset_bytes=[int]$offset
+        field_width_bytes=$width;field_alignment_bytes=[int]$Statement.FieldAlignmentBytes
+        frame_offset=[int]$frame;frame_displacement=[int](Get-FrameDisp -SlotPosition ([int]$frame))
+        source_kind=$sourceKind;value_bits=$bits;union_selections=@($Statement.UnionSelections)
+    })
+}
+function Emit-NativeStructDump {
+    param([object]$Statement)
+    $expr=$Statement.Expression
+    if($null -eq $script:ActiveContext -or $expr.Kind -cne 'Variable' -or
+       (-not (Test-SharnouNativeStructSourceType -TypeName ([string]$expr.Type)) -and -not (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expr.Type)))){
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'dump_struct requires a direct NativeStruct<T> local or NativeStructRef<T> parameter.'
+    }
+    $h=Get-TempSlotPosition -Depth $script:TempDepth
+    $p=Get-TempSlotPosition -Depth ($script:TempDepth+1)
+    $w=Get-TempSlotPosition -Depth ($script:TempDepth+2)
+    Emit-Bytes -Bytes ([byte[]]@(0xB9,0xF5,0xFF,0xFF,0xFF,0x48,0x83,0xEC,0x20))
+    Emit-CallIat -TargetRva ([UInt32]0x3070)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
+    Emit-StoreRaxFrame -SlotPosition $h
+    Emit-IntegerExpression -Node $expr
+    Emit-StoreRaxFrame -SlotPosition $p
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-StoreEaxFrame -SlotPosition $w
+    Emit-LoadRaxFrame -SlotPosition $h
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))
+    Emit-LoadRaxFrame -SlotPosition $p
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2,0x41,0xB8))
+    Emit-U32 -Value ([UInt32]$Statement.SizeBytes)
+    Emit-LeaR9Frame -SlotPosition $w
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30,0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
+    $callOffset=[int]$script:Code.Count
+    Emit-CallIat -TargetRva ([UInt32]0x3078)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x30,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
+    Emit-LoadEaxFrame -SlotPosition $w
+    Emit-Bytes -Bytes ([byte[]]@(0x3D))
+    Emit-U32 -Value ([UInt32]$Statement.SizeBytes)
+    Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
+    Emit-NativeBufferCallCheckpoint -CheckpointKind 'statement:dump_struct'
+    $Statement|Add-Member -NotePropertyName EmittedWriteFileCallOffset -NotePropertyValue $callOffset -Force
+}
+
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
@@ -2834,6 +2959,10 @@ function Emit-Statement {
             if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
             elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
+                if($Statement.Expression.Kind -cne 'NativeStructCreate'){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct local binding must use its compiler-owned constructor.'}
+                # Payload is compiler-owned frame storage and was zeroed on function entry.
+            }
             elseif ($Statement.Type.StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)) {
                 if ($Statement.Expression.Kind -ne 'Call' -or $Statement.Expression.Builtin -cne 'NativeBufferCreate') {
                     Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeBuffer code generation requires its compiler-owned constructor expression.'
@@ -3069,7 +3198,7 @@ function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
  if($null -eq $Node){throw "Null AST expression at $Path."}
  switch -CaseSensitive ([string]$Node.Kind){
-  {$_ -in @('Integer','String','Variable','AddressOf','NullPointer')}{return 0}
+  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer')}{return 0}
   'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
   {$_ -in @('Binary','Comparison')}{
    $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
@@ -3113,6 +3242,7 @@ function Measure-A4C4AstExpressionTempSlots {
     for($i=0;$i -lt $argc;$i++){$n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i) $Context ("$Path.arguments[$i]") $CallSites;$high=[Math]::Max([int]$high,[int]($i+$n));$high=[Math]::Max([int]$high,[int]($i+1))}
    }
    if($builtin -cne 'NativeBufferCreate'-and $Context.NativeBufferRequests.Count -gt 0){$high=[Math]::Max([int]$high,1)}
+   if($builtin -cne 'NativeBufferCreate'-and $Context.NativeStructRequests.Count -gt 0){$high=[Math]::Max([int]$high,1)}
    $raw=if($null -eq $entry){[long]0}else{[long]$entry.scratch_byte_extent}
    $al=if($null -eq $entry){[long]0}else{[long]$entry.aligned_extent_bytes}
    $entryForCallSite=$entry
@@ -3155,6 +3285,7 @@ function Measure-A4C4AstStatementsTempSlots {
  for($i=0;$i -lt @($Statements).Count;$i++){
   $s=$Statements[$i];$p="$Path.statements[$i]";$need=0
   switch -CaseSensitive ([string]$s.Kind){
+   'NativeStructDump'{$need=3}
    {$_ -in @('Let','Assign','Print','Return')}{
     if($null -ne $s.Expression){
      if($s.Kind -eq 'Let'-and ([string]$s.Type).StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)){
@@ -3163,6 +3294,8 @@ function Measure-A4C4AstStatementsTempSlots {
      }else{$need=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.expression') $CallSites}
     }
    }
+   'NativeStructFieldStore'{$need=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.field_value') $CallSites}
+   'NativeStructDump'{$need=3}
    'Block'{$need=Measure-A4C4AstStatementsTempSlots @($s.Statements) $Context ($p+'.block') $CallSites}
    'If'{
     $c=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.condition') $CallSites
@@ -3240,6 +3373,55 @@ function Set-FrameSize {
         $Context.NativeBufferGuardTrailingFailureLabel = '__nb_guard_trailing_fail_' + $labelOwner
         $required = [int][Math]::Max([long]$baseRequired,[long]$layout.frame_end_offset)
     }
+    $Context.NativeStructFrameLayout=$null
+    $Context.NativeStructLocalObjects.Clear()
+    if($Context.NativeStructRequests.Count -gt 0){
+        if($script:OutputKind -ne 'Executable'){throw 'TRI-0.2B NativeStruct stack objects are supported only in executable images.'}
+        [long]$structCursor=$required
+        $structStart=$structCursor
+        $structRows=[Collections.Generic.List[object]]::new()
+        foreach($request in @($Context.NativeStructRequests.ToArray()|Sort-Object symbol_id)){
+            $size=[long]$request.size_bytes
+            $alignment=[int]$request.alignment_bytes
+            if($size -le 0 -or $size -gt 0x100000 -or $alignment -notin @(4,8)){
+                throw "Invalid NativeStruct size/alignment for '$($request.target_struct)'."
+            }
+            $structCursor=[long](Align-Up -Value ([int]$structCursor) -Alignment $alignment)
+            $start=[long]$structCursor
+            $end=$start+$size
+            if($end -gt 0x100000 -or $end -le $start){throw "NativeStruct '$($request.name)' exceeds the one-megabyte frame limit."}
+            $object=[pscustomobject][ordered]@{
+                source_symbol_id=[int]$request.symbol_id
+                name=[string]$request.name
+                target_struct=[string]$request.target_struct
+                size_bytes=[int]$size
+                alignment_bytes=$alignment
+                frame_offset=[int]$start
+                frame_end_offset=[int]$end
+                frame_displacement=[int]($start-0xF0)
+                owner_scope_id=[int]$request.owner_scope_id
+                owner_function_id=[string]$request.owner_function_id
+                zero_initialize=$true
+            }
+            if($object.frame_offset % $alignment -ne 0){throw "NativeStruct '$($request.name)' received a misaligned frame offset."}
+            if([string]$object.owner_function_id -cne [string]$Context.FunctionId){throw "NativeStruct '$($request.name)' crossed a function frame ownership boundary."}
+            $Context.NativeStructLocalObjects.Add($object)
+            $structRows.Add($object)
+            $structCursor=$end
+        }
+        $Context.NativeStructFrameLayout=[pscustomobject][ordered]@{
+            schema='sharnou.compiler.native-struct-frame-layout.v1'
+            function_id=[string]$Context.FunctionId
+            frame_base_offset=[long]$structStart
+            frame_end_offset=[long]$structCursor
+            allocated_bytes=[long]($structCursor-$structStart)
+            object_count=$structRows.Count
+            objects=@($structRows.ToArray())
+            pointer_only_abi=$true
+            by_value_allowed=$false
+        }
+        $required=[int](Align-Up -Value ([int]$structCursor) -Alignment 16)
+    }
     $extraPushCount = [int]$Context.SavedNonvolatileRegisters.Count
     $subAllocation = (Align-Up -Value ($required + (8 * $extraPushCount)) -Alignment 0x10) - (8 * $extraPushCount)
     if ($subAllocation -lt $required -or $subAllocation -le 0xF0 -or ($subAllocation % 8) -ne 0) {
@@ -3254,6 +3436,11 @@ function Set-FrameSize {
     if (($Context.TotalStackDeltaBytes % 16) -ne 8) { throw 'Windows x64 stack-alignment invariant failed after nonvolatile pushes and local allocation.' }
 
     if ($Context.NativeBufferLocalObjects.Count -gt 0 -and ([string]::IsNullOrEmpty($Context.NativeBufferGuardLeadingFailureLabel) -or [string]::IsNullOrEmpty($Context.NativeBufferGuardTrailingFailureLabel))) { throw 'NativeBuffer frame has no distinct leading/trailing guard-failure routes.' }
+    foreach($object in $Context.NativeStructLocalObjects){
+        if([int]$object.frame_end_offset -gt $Context.RequiredLocalBytes -or [int]$object.frame_end_offset -gt $Context.SubAllocationBytes){
+            throw "NativeStruct '$($object.name)' escapes the final compiler-owned frame allocation."
+        }
+    }
 }
 function Bind-SharnouNativeMemoryBorrowCalls {
     [CmdletBinding()]
@@ -3773,22 +3960,21 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); NativeStructRequests=[System.Collections.Generic.List[object]]::new(); NativeStructFrameLayout=$null; NativeStructLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeStructInitEvents=[System.Collections.Generic.List[object]]::new(); NativeStructStoreEvents=[System.Collections.Generic.List[object]]::new(); NativeStructActiveUnionArms=[System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::Ordinal); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 $script:MainContext.RootScopeId = Get-CurrentLexicalScopeId
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
-if ($script:NativeStructRefUsageRecords.Count -gt 0 -and -not $script:Tri02bStructAstOnlyEnabled) {
-    $firstStructRef = $script:NativeStructRefUsageRecords[0]
-    Throw-SourceError -Line ([int]$firstStructRef.line) -Column ([int]$firstStructRef.column) -Message 'NativeStructRef<T> is currently admitted only by -Tri02bStructAstOnly; PE lowering and field access are deferred to later TRI-0.2B gates.'
-}
 if ($script:Tri02bStructAstOnlyEnabled) {
     if ($OutputKind -ne 'Executable' -or $EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableNativeBufferGuardTestIntrinsics -or $C5BorrowAstOnly -or $EnableC5NativeMemoryProbe -or $EnableInternalAbiTestIntrinsics) {
         throw '-Tri02bStructAstOnly is an isolated pre-emission audit mode and cannot be combined with other compiler test/runtime profiles.'
     }
     if ($script:NativeStructRefUsageRecords.Count -lt 1) {
         throw '-Tri02bStructAstOnly requires at least one resolved NativeStructRef<T> parameter.'
+    }
+    if($script:MainContext.NativeStructRequests.Count -gt 0 -or @($script:Functions.Values|Where-Object{$_.Context.NativeStructRequests.Count -gt 0}).Count -gt 0){
+        throw 'PRE_EMISSION_B4 remains strictly type-resolution only; NativeStruct<T> stack allocation belongs to B.5.'
     }
     $sourceCommitForAudit = [string]$env:SHARNOU_EXACT_HEAD_SHA
     if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommitForAudit = [string]$env:EXPECTED_SOURCE_SHA }
@@ -3906,6 +4092,7 @@ if ($script:OutputKind -eq 'Executable') {
     Mark-CodeLabel -Label '__entry'
     Emit-Prologue -Context $context
     Emit-NativeBufferDescriptorReset -Context $context
+    Emit-NativeStructZeroInitialize -Context $context
     Emit-ExecutableStartup
     foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
     Emit-NativeBufferScopeCleanup -ScopeId ([int]$context.RootScopeId)
@@ -3934,6 +4121,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $functionObject.Label
     Emit-Prologue -Context $context -Function $functionObject
     Emit-NativeBufferDescriptorReset -Context $context
+    Emit-NativeStructZeroInitialize -Context $context
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
     Emit-NativeBufferScopeCleanup -ScopeId ([int]$context.RootScopeId)
@@ -4376,6 +4564,10 @@ foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
         sub_allocation_bytes = [int]$context.SubAllocationBytes
         native_buffer_frame_layout = $context.NativeBufferFrameLayout
         native_buffer_local_objects = @($context.NativeBufferLocalObjects.ToArray())
+        native_struct_frame_layout = $context.NativeStructFrameLayout
+        native_struct_local_objects = @($context.NativeStructLocalObjects.ToArray())
+        native_struct_init_events = @($context.NativeStructInitEvents.ToArray())
+        native_struct_store_events = @($context.NativeStructStoreEvents.ToArray())
         native_buffer_guard_profile = if ($context.NativeBufferLocalObjects.Count -gt 0) { $script:NativeBufferGuardProfile } else { $null }
         native_buffer_guard_events = @($context.NativeBufferGuardEvents.ToArray())
         native_buffer_guard_failure_labels = if ($context.NativeBufferLocalObjects.Count -gt 0) {
