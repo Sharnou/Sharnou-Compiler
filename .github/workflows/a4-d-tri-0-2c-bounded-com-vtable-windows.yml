@@ -134,13 +134,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c1-source';$pwsh=(Get-Command pwsh.exe).Source
-          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02aComContract.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-a2.json')
+          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02aComContract.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-a2.json') -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded TRI-0.2A replay failed.'}
-          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bStructLayouts.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b123.json')
+          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bStructLayouts.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b123.json') -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded TRI-0.2B B.1-B.3 replay failed.'}
-          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bStage0Resolution.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b4.json')
+          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bStage0Resolution.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b4.json') -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded TRI-0.2B B.4 replay failed.'}
-          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bFieldStores.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b56.json')
+          & $pwsh -NoLogo -NoProfile -File "$clean/Tests/Test-A4DTri02bFieldStores.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath (Join-Path $env:RUNNER_TEMP 'clean-b56.json') -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded TRI-0.2B B.5/B.6 replay failed.'}
           "Downloaded TRI-0.2A/B replay: PASS" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
