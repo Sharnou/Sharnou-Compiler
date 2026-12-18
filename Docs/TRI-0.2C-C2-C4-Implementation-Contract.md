@@ -35,10 +35,10 @@ For Map, CreateInputLayout, and IASetVertexBuffers the manifest defines five exp
 ### Argument lowering
 Evaluate each source argument exactly once into compiler temporary slots before populating argument registers:
 - `ComRef<T>`: load the validated 64-bit interface pointer value.
-- `ComOut<T>`: pass the address of its 8-byte, 8-byte-aligned, zero-initialized local cell; never pass the cell contents.
+- `ComOut<T>`: allocate an 8-byte cell in a 16-byte-aligned compiler scratch slot, zero-initialize it, and pass its address with `LEA RAX,[RBP-disp32]`; never pass the cell contents. After the indirect call, copy the resulting pointer back to the function's caller-owned `ComOut<T>` cell using volatile R10/R11 without clobbering EAX (HRESULT/ULONG). This preserves the accepted C.1 cell ownership model while giving each native call a fresh zeroed output cell.
 - `RegisteredIID<T>`: pass the address of a 16-byte read-only GUID blob. Encode Windows GUID memory byte order, not ASCII text.
 - `NativeStructRef<T>`: pass only its compiler-validated address/value.
-- `ComRefArray<T>`, `NativeU32ArrayRef`, `NativeBufferDataRef<U8>`, `NullOnly<T>`, and `NullOnlyArray<T>`: use only existing compiler-owned validated representations; reject unproven pointers.
+- `ComRefArray<T>`, `NativeU32ArrayRef`, `NativeBufferDataRef<U8>`, `NullOnly<T>`, and `NullOnlyArray<T>`: use only existing compiler-owned validated representations; enforce manifest count/maximum bounds and NativeBuffer capacity; reject unproven pointers.
 - Scalars: follow the planner's width and signedness extension.
 
 After staging, set ABI registers/stack slots, load the vtable pointer into R10 using `MOV R10,[RCX]`, then call exactly `[R10 + (vtable_slot * 8)]`. Keep the HRESULT low 32 bits in EAX and preserve signed-return semantics. Restore RSP and temporary depth on all exits.
@@ -58,7 +58,7 @@ Verify:
 - every register and stack argument placement against the frozen contract and independent ABI recomputation;
 - 32-byte shadow space, complete outgoing frame, 16-byte callsite alignment;
 - HRESULT result handling in EAX;
-- ComOut address and 8-byte cell identity;
+- ComOut local-cell allocation/zero-init, address staging, caller-cell copyback offsets/bytes/hash, and 8-byte alignment;
 - RegisteredIID address and exact 16-byte GUID bytes;
 - .pdata/.xdata coverage and unwind operations matching emitted prologues.
 

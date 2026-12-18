@@ -8,6 +8,7 @@ function Read-SharnouC1AdditionalParameterType {
     $token=$Tokens[$cursor]
     $genericNames=@('ComRefArray','NullOnly','NullOnlyArray','NativeStructArrayRef','NativeBufferDataRef')
     if($token.Kind -eq 'Identifier' -and $token.Text -cin $genericNames){
+        if($token.Text -cin @('ComRefArray','NullOnly','NullOnlyArray') -and -not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $token.Line -Column $token.Column -Message 'COM array/null-only parameter types require -Tri02cComAstOnly or -EnableTri02cComVtableLowering.'}
         $generic=[string]$token.Text;$cursor++
         if($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '<'){
             Throw-SourceError -Line $token.Line -Column $token.Column -Message "$generic<T> requires an explicit target identity."
@@ -122,7 +123,7 @@ function New-SharnouComVariableNode {
 
 function New-SharnouComMethodCallNode {
     param([object]$Receiver,[string]$MethodName,[object[]]$CallArguments,[string]$SyntaxForm,[int]$Line=1,[int]$Column=1)
-    if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Line -Column $Column -Message 'COM method-call syntax is restricted to PRE_EMISSION_C1.'}
+    if(-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $Line -Column $Column -Message 'COM method-call syntax requires -Tri02cComAstOnly or -EnableTri02cComVtableLowering.'}
     $rm=[regex]::Match([string]$Receiver.Type,'^(ComRef|ComOut)<([A-Za-z_][A-Za-z0-9_]*)>$')
     if(-not $rm.Success -or $Receiver.Kind -cne 'Variable'){
         Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Receiver -Interface ([string]$Receiver.Type) -Method $MethodName -Message "COM receiver must be a direct ComRef<T> or ComOut<T> variable; received '$($Receiver.Type)'."
@@ -185,7 +186,7 @@ function Read-SharnouComGenericInterfaceArgument {
 function Try-Parse-SharnouC1ComPrimary {
     param([string]$Name,[object]$Token)
     if($Name -in @('com_out','registered_iid')){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "$Name<T> is restricted to PRE_EMISSION_C1."}
+        if(-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "$Name<T> requires -Tri02cComAstOnly or -EnableTri02cComVtableLowering."}
         $target=Read-SharnouComGenericInterfaceArgument -IntrinsicName $Name -Line $Token.Line -Column $Token.Column
         $type=if($Name -ceq 'com_out'){"ComOut<$target>"}else{"RegisteredIID<$target>"}
         $null=Expect-Text -Text '(' -Description "'(' after $Name type argument"
@@ -207,7 +208,7 @@ function Try-Parse-SharnouC1ComPrimary {
         return $node
     }
     if($Name -ceq 'com_call'){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'com_call is restricted to PRE_EMISSION_C1.'}
+        if(-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'com_call requires -Tri02cComAstOnly or -EnableTri02cComVtableLowering.'}
         $null=Expect-Text -Text '(' -Description "'(' after com_call"
         $receiver=Parse-Expression;$null=Expect-Text -Text ',' -Description "',' after com_call receiver"
         $method=Get-CurrentToken
@@ -219,7 +220,7 @@ function Try-Parse-SharnouC1ComPrimary {
         return (New-SharnouComMethodCallNode -Receiver $receiver -MethodName $methodName -CallArguments ($arguments.ToArray()) -SyntaxForm 'com_call' -Line $Token.Line -Column $Token.Column)
     }
     if(Test-CurrentText '.'){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'Typed COM member calls are restricted to PRE_EMISSION_C1.'}
+        if(-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'Typed COM member calls require -Tri02cComAstOnly or -EnableTri02cComVtableLowering.'}
         $symbol=Find-Variable -Name $Name
         if($null -eq $symbol){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "COM receiver '$Name' is not a declared variable."}
         $receiver=New-SharnouComVariableNode -Symbol $symbol -Token $Token

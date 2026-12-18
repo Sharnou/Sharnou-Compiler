@@ -1,0 +1,130 @@
+name: TRI-0.2C C.2 bounded Win64 COM lowering
+on:
+  push:
+    branches: ['a4-d/tri-0-2c-bounded-com-vtable-20261218']
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Stage0/SharnouC1ComOwnership.ps1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouWin64ComContracts.psm1'
+      - 'Tools/SharnouWin64ComSemantics.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Manifests/Win64D3D11ComContracts.v1.json'
+      - 'Tests/Test-A4DTri02cComLowering.ps1'
+      - 'Tests/Test-A4DTri02cComAstBinding.ps1'
+      - '.github/workflows/a4-d-tri-0-2c-c2-com-lowering-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tri-0-2c-c2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+      TRI02B_ACCEPTED_SHA: 9b0a2386c4cfa1a0d47809b065c1a268608eaa01
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify exact head and Windows Server 2022
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $head -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $head"}
+          git merge-base --is-ancestor $env:TRI02B_ACCEPTED_SHA $head
+          if($LASTEXITCODE -ne 0){throw 'Candidate is not descended from accepted TRI-0.2B.'}
+          $os=Get-CimInstance Win32_OperatingSystem
+          if($env:ImageOS -cne 'win22' -or $os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348 -or -not [Environment]::Is64BitProcess){throw 'Expected Windows Server 2022 x64.'}
+      - name: PowerShell parser preflight
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $files=@('Stage0/SharnouCompiler.ps1','Stage0/SharnouC1ComMethodSyntax.ps1','Stage0/SharnouC1ComOwnership.ps1','Tools/SharnouWin64Abi.psm1','Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1','Tools/SharnouNativeBufferObjectModel.psm1','Tests/Test-A4DTri02cComLowering.ps1','Tests/Test-A4DTri02cComAstBinding.ps1')
+          foreach($r in $files){$p=Join-Path $env:GITHUB_WORKSPACE $r;$t=$null;$e=$null;[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$t,[ref]$e)|Out-Null;if(@($e).Count){$d=@($e|ForEach-Object{"line $($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber) $($_.Message)"});throw "$r parser error: $($d -join '; ')"}}
+      - name: C.2 generated PE and callsite sidecar tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$report='Build/TRI-0.2C-C2/c2-lowering-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComLowering.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'C.2 lowering suite failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.result -cne 'PASS_TRI_0_2C_C2_BOUNDED_WIN64_COM_VTABLE_LOWERING' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.unique_contract_count -ne 26 -or $r.native_runtime_executed -ne $false -or $r.ownership_pre_frame_gate_verified -ne $true -or $r.clearstate_slot110_disp32_verified -ne $true){throw 'C.2 evidence report assertions failed.'}
+      - name: Prove accepted C.1 AST-only mode remains unchanged
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$report='Build/TRI-0.2C-C2/c1-mode-isolation-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComAstBinding.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'C.1 AST-only mode regression.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.machine_code_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'C.1 no-emission profile changed.'}
+      - name: Package exact source, PE and sidecar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$p='artifacts/TRI-0.2C-C2';New-Item -ItemType Directory $p -Force|Out-Null
+          git archive --format=zip HEAD --output="$p/exact-source.zip";if($LASTEXITCODE -ne 0){throw 'git archive failed.'}
+          foreach($n in @('positive-all-contracts.exe','positive-all-contracts.tri02c-com-callsites.json','c2-lowering-report.json')){$f=Join-Path 'Build/TRI-0.2C-C2/artifacts' $n;if(-not(Test-Path $f -PathType Leaf)){throw "Missing evidence $f"};Copy-Item $f $p -Force}
+          Copy-Item 'Build/TRI-0.2C-C2/c1-mode-isolation-report.json' $p -Force
+          $info=[ordered]@{schema='sharnou.tri-0-2c-c2-evidence.v1';candidate_commit=$env:EXPECTED_SOURCE_SHA.ToLowerInvariant();result='PASS_TRI_0_2C_C2_BOUNDED_WIN64_COM_VTABLE_LOWERING';source_archive_sha256=(Get-FileHash "$p/exact-source.zip" -Algorithm SHA256).Hash.ToLowerInvariant()}
+          [IO.File]::WriteAllText("$p/package-info.json",($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+          $rows=[Collections.Generic.List[string]]::new();foreach($f in Get-ChildItem $p -File|Sort-Object Name){$rows.Add(((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$f.Name))}
+          [IO.File]::WriteAllLines("$p/SHA256SUMS.txt",$rows.ToArray(),[Text.ASCIIEncoding]::new())
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c2-exact-head-evidence
+          path: artifacts/TRI-0.2C-C2/
+          if-no-files-found: error
+          retention-days: 30
+
+  clean-download-replay:
+    needs: exact-head
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tri-0-2c-c2-exact-head-evidence
+          path: downloaded
+      - name: Verify evidence and extract exact-source archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$p='downloaded';$info=Get-Content "$p/package-info.json" -Raw|ConvertFrom-Json
+          if($info.candidate_commit -cne $env:EXPECTED_SOURCE_SHA){throw 'Artifact candidate SHA mismatch.'}
+          foreach($line in Get-Content "$p/SHA256SUMS.txt"){if($line -notmatch '^([0-9a-f]{64})  (.+)$'){throw 'Malformed SHA256SUMS entry.'};$f=Join-Path $p $Matches[2];if(-not(Test-Path $f -PathType Leaf) -or (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Matches[1]){throw "Artifact hash mismatch: $($Matches[2])"}}
+          if((Get-FileHash "$p/exact-source.zip" -Algorithm SHA256).Hash.ToLowerInvariant() -cne $info.source_archive_sha256){throw 'Exact-source ZIP digest mismatch.'}
+          $clean=Join-Path $env:RUNNER_TEMP 'tri02c-c2-source';if(Test-Path $clean){Remove-Item $clean -Recurse -Force};New-Item -ItemType Directory $clean -Force|Out-Null;Expand-Archive "$p/exact-source.zip" -DestinationPath $clean -Force
+          foreach($r in @('Stage0/SharnouCompiler.ps1','Stage0/SharnouC1ComMethodSyntax.ps1','Stage0/SharnouC1ComOwnership.ps1','Tools/SharnouWin64Abi.psm1','Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1','Tools/SharnouNativeBufferObjectModel.psm1','Manifests/Win64D3D11ComContracts.v1.json','Tests/Test-A4DTri02cComLowering.ps1','Tests/Test-A4DTri02cComAstBinding.ps1')){if(-not(Test-Path (Join-Path $clean $r) -PathType Leaf)){throw "Downloaded source is incomplete: $r"}}
+      - name: Replay C.2 from downloaded source only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c2-source';$replay=Join-Path $env:RUNNER_TEMP 'tri02c-c2-replay';New-Item -ItemType Directory $replay -Force|Out-Null;$report=Join-Path $replay 'c2-lowering-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComLowering.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Clean-source C.2 replay failed.'};$r=Get-Content $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.unique_contract_count -ne 26 -or $r.native_runtime_executed -ne $false){throw 'Clean-source C.2 evidence mismatch.'}
+          Copy-Item $report 'clean-c2-lowering-report.json' -Force;Copy-Item (Join-Path $replay 'artifacts/positive-all-contracts.tri02c-com-callsites.json') 'clean-c2-callsite-sidecar.json' -Force
+      - name: Replay C.1 AST-only from downloaded source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c2-source';$report=Join-Path $env:RUNNER_TEMP 'clean-c1-mode-isolation.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComAstBinding.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Clean-source C.1 replay failed.'};$r=Get-Content $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.machine_code_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'C.1 AST-only profile changed.'};Copy-Item $report 'clean-c1-mode-isolation-report.json' -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c2-clean-source-replay
+          path: |
+            clean-c2-lowering-report.json
+            clean-c2-callsite-sidecar.json
+            clean-c1-mode-isolation-report.json
+          if-no-files-found: error
+          retention-days: 30

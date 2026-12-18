@@ -13,6 +13,7 @@ param(
     [switch] $C5BorrowAstOnly,
     [switch] $Tri02bStructAstOnly,
     [switch] $Tri02cComAstOnly,
+    [switch] $EnableTri02cComVtableLowering,
     [switch] $EnableC5NativeMemoryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
@@ -67,6 +68,8 @@ $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
 $script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardTestIntrinsics
 $script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:Tri02cComAstOnlyEnabled = [bool]$Tri02cComAstOnly
+$script:Tri02cComVtableLoweringEnabled = [bool]$EnableTri02cComVtableLowering
+if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw '-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.' }
 $script:C5NativeMemoryProbeEnabled = [bool]$EnableC5NativeMemoryProbe
 $script:C5NativeMemoryProbeDefinitions = @()
 $script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
@@ -463,7 +466,7 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
-        if($name -in @('com_out','registered_iid','com_call') -or ($script:Tri02cComAstOnlyEnabled -and (Test-CurrentText '.'))) {
+        if($name -in @('com_out','registered_iid','com_call') -or (($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled) -and (Test-CurrentText '.'))) {
             $comNode=Try-Parse-SharnouC1ComPrimary -Name $name -Token $token
             if($null -ne $comNode){return $comNode}
         }
@@ -860,6 +863,7 @@ function Read-FunctionParameterTypeFromTokenArray {
         return $canonical
     }
     if ($token.Kind -eq 'Identifier' -and $token.Text -cin @('ComRef','ComOut','RegisteredIID')) {
+        if (-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'COM reference/output/IID parameter types require -Tri02cComAstOnly or -EnableTri02cComVtableLowering.' }
         $genericName = [string]$token.Text
         $cursor++
         if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '<') {
@@ -1088,7 +1092,7 @@ function Parse-Statement {
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
-    if($script:Tri02cComAstOnlyEnabled){
+    if($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled){
         $isComCall=($token.Text -ceq 'com_call')
         if(-not $isComCall -and ($script:TokenIndex+3) -lt $script:Tokens.Length){
             $t1=$script:Tokens[$script:TokenIndex+1];$t2=$script:Tokens[$script:TokenIndex+2];$t3=$script:Tokens[$script:TokenIndex+3]
@@ -1396,6 +1400,7 @@ function Get-ExpressionNodeCount {
     $count = 1
     if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
     elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
+    elseif ($Node.Kind -eq 'ComMethodCall') { $count += (Get-ExpressionNodeCount -Node $Node.Left); foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     return [int]$count
 }
@@ -2580,6 +2585,365 @@ function Emit-Win64NativeMemoryBorrowCall {
     $script:C5BorrowCallsiteRecords.Add([pscustomobject]$callsite)
 }
 
+function Get-Tri02cComBytesSha256 {
+    param([byte[]]$Bytes)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant()) }
+    finally { $sha.Dispose() }
+}
+function Register-Tri02cComGuidBlob {
+    param([Parameter(Mandatory=$true)][string]$InterfaceName)
+    if(-not $script:ComInterfaceMap.ContainsKey($InterfaceName)){throw "C.2 rejected unregistered IID '$InterfaceName'."}
+    $key='TRI02C_GUID_'+$InterfaceName
+    if($script:DataMap.ContainsKey($key)){return $script:DataMap[$key]}
+    $guid=[Guid]::Parse([string]$script:ComInterfaceMap[$InterfaceName].iid)
+    $bytes=[byte[]]$guid.ToByteArray()
+    if($bytes.Length -ne 16){throw 'Registered IID is not exactly 16 bytes.'}
+    $aligned=Align-Up -Value ([int]$script:DataLength) -Alignment 16
+    if($aligned -gt $script:DataLength){
+        $padding=[byte[]]::new($aligned-$script:DataLength)
+        $script:DataItems.Add([pscustomobject]@{Value=($key+'_ALIGN');Offset=[int]$script:DataLength;Bytes=$padding})
+        $script:DataLength+=$padding.Length
+    }
+    $item=[pscustomobject]@{Value=$key;Offset=[int]$script:DataLength;Bytes=$bytes;Alignment=16;Kind='RegisteredIID'}
+    if(($item.Offset%16)-ne 0){throw 'Registered IID .rdata offset is not 16-byte aligned.'}
+    $script:DataItems.Add($item);$script:DataMap.Add($key,$item);$script:DataLength+=16
+    return $item
+}
+function New-Tri02cComScalarDescriptor {
+    param([string]$Name,[int]$WidthBits,[bool]$Signed)
+    if($WidthBits -notin @(8,16,32,64)){throw "Unsupported scalar width $WidthBits for '$Name'."}
+    $extension='None'
+    if($WidthBits -lt 64){$extension=if($Signed){'SignExtend'}else{'ZeroExtend'}}
+    return [pscustomobject]@{Name=$Name;CanonicalType=$Name;Kind='Scalar';AbiClass='Integer';WidthBits=$WidthBits;Signed=$Signed;Extension=$extension;Supported=$true}
+}
+function New-Tri02cComPointerDescriptor {
+    param([string]$Name)
+    return [pscustomobject]@{Name=$Name;CanonicalType=$Name;Kind='Pointer';AbiClass='Pointer';WidthBits=64;Signed=$false;Extension='None';Supported=$true}
+}
+function New-Tri02cComWin64Signature {
+    param([Parameter(Mandatory=$true)][object]$Method)
+    $parameters=[Collections.Generic.List[object]]::new()
+    $receiverType='ComRef<'+[string]$Method.interface+'>'
+    $receiver=New-Tri02cComPointerDescriptor -Name $receiverType
+    $parameters.Add([pscustomobject]@{Ordinal=0;Name='this';Type='Pointer';CanonicalType=$receiverType;TypeDescriptor=$receiver;AbiClass='Pointer';WidthBits=64;Signed=$false})
+    for($i=0;$i -lt @($Method.parameters).Count;$i++){
+        $p=$Method.parameters[$i]
+        if([int]$p.abiIndex -ne ($i+1)){throw "Manifest ABI ordinal mismatch in '$($Method.contractId).$($p.name)'."}
+        if([string]$p.shape -ceq 'scalar' -or [string]$p.shape -ceq 'bounded_buffer_length'){
+            $descriptor=New-Tri02cComScalarDescriptor -Name ([string]$p.type) -WidthBits ([int]$p.widthBits) -Signed ([bool]$p.signed)
+        }else{$descriptor=New-Tri02cComPointerDescriptor -Name ([string]$p.type)}
+        $parameters.Add([pscustomobject]@{
+            Ordinal=($i+1);Name=[string]$p.name;Type=$(if($descriptor.AbiClass -ceq 'Pointer'){'Pointer'}else{'Integer'})
+            CanonicalType=[string]$descriptor.CanonicalType;TypeDescriptor=$descriptor
+            AbiClass=[string]$descriptor.AbiClass;WidthBits=[int]$descriptor.WidthBits;Signed=[bool]$descriptor.Signed
+        })
+    }
+    $returnDescriptor=if([string]$Method.return.type -match '^(void|VOID)$'){
+        [pscustomobject]@{Name='void';CanonicalType='void';Kind='Void';AbiClass='Void';WidthBits=0;Signed=$false;Extension='None';Supported=$true}
+    }else{
+        New-Tri02cComScalarDescriptor -Name ([string]$Method.return.type) -WidthBits ([int]$Method.return.widthBits) -Signed ([bool]$Method.return.signed)
+    }
+    return [pscustomobject]@{
+        Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false
+        Parameters=$parameters.ToArray();ParameterCount=$parameters.Count;ReturnType=[string]$returnDescriptor.CanonicalType
+        ReturnCanonicalType=[string]$returnDescriptor.CanonicalType;ReturnWidthBits=[int]$returnDescriptor.WidthBits
+        ReturnSigned=[bool]$returnDescriptor.Signed;ReturnDescriptor=$returnDescriptor
+    }
+}
+function Get-Tri02cComNativeBufferObject {
+    param([object]$Node)
+    if($null -eq $script:ActiveContext -or $Node.Kind -cne 'Variable' -or [string]$Node.Type -cne 'NativeBuffer<U8>'){return $null}
+    $rows=@($script:ActiveContext.NativeBufferLocalObjects|Where-Object{
+        [int]$_.source_symbol_id -eq [int]$Node.SymbolId -and
+        [string]$_.owner_function_id -ceq [string]$script:ActiveContext.FunctionId -and
+        [string]$_.canonical_type -ceq 'NativeBuffer<U8>'
+    })
+    if($rows.Count -ne 1){return $null}
+    return $rows[0]
+}
+function Assert-Tri02cComBoundedArguments {
+    param([object]$Node,[object]$Method)
+    $parameters=@($Method.parameters)
+    for($i=0;$i -lt $parameters.Count;$i++){
+        $p=$parameters[$i]
+        if([string]$p.shape -in @('bounded_struct_array_pointer','bounded_com_ref_array','bounded_u32_array_pointer')){
+            $countIndex=-1
+            for($j=0;$j -lt $parameters.Count;$j++){if([string]$parameters[$j].name -ceq [string]$p.countParameter){$countIndex=$j;break}}
+            if($countIndex -lt 0){throw "No count parameter declared for '$($Method.contractId).$($p.name)'."}
+            $count=Get-ConstantValue -Node $Node.Arguments[$countIndex]
+            if(-not $count.Known -or $count.Type -cne 'Integer' -or [long]$count.Value -lt 0 -or [long]$count.Value -gt [long]$p.maximumCount){
+                Throw-SourceError -Line $Node.Arguments[$countIndex].Line -Column $Node.Arguments[$countIndex].Column -Message "C.2 '$($p.name)' extent must be a compile-time count in [0,$($p.maximumCount)]."
+            }
+        }
+        if([string]$p.shape -ceq 'scalar'){
+            $hasMinimum=($null -ne $p.PSObject.Properties['minimum'])
+            $hasMaximum=($null -ne $p.PSObject.Properties['maximum'])
+            $hasConstant=($null -ne $p.PSObject.Properties['constant'])
+            if($hasMinimum -or $hasMaximum -or $hasConstant){
+                $scalar=Get-ConstantValue -Node $Node.Arguments[$i]
+                if(-not $scalar.Known -or $scalar.Type -cne 'Integer'){
+                    Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message "C.2 '$($p.name)' requires a compile-time integer under its frozen method contract."
+                }
+                if($hasMinimum -and [long]$scalar.Value -lt [long]$p.minimum){
+                    Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message "C.2 '$($p.name)' is below manifest minimum $($p.minimum)."
+                }
+                if($hasMaximum -and [long]$scalar.Value -gt [long]$p.maximum){
+                    Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message "C.2 '$($p.name)' exceeds manifest maximum $($p.maximum)."
+                }
+                if($hasConstant -and [long]$scalar.Value -ne [long]$p.constant){
+                    Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message "C.2 '$($p.name)' must equal manifest constant $($p.constant)."
+                }
+            }
+        }
+        if([string]$p.shape -ceq 'bounded_buffer_length'){
+            $pointerIndex=-1
+            for($j=0;$j -lt $parameters.Count;$j++){
+                if([string]$parameters[$j].abiGroup -ceq [string]$p.abiGroup -and [string]$parameters[$j].abiRole -ceq 'data_pointer'){$pointerIndex=$j;break}
+            }
+            if($pointerIndex -lt 0){throw "No ABI-grouped buffer pointer for '$($Method.contractId).$($p.name)'."}
+            $length=Get-ConstantValue -Node $Node.Arguments[$i]
+            $buffer=Get-Tri02cComNativeBufferObject -Node $Node.Arguments[$pointerIndex]
+            if(-not $length.Known -or $length.Type -cne 'Integer' -or [long]$length.Value -lt 1 -or [long]$length.Value -gt [long]$p.maximum -or $null -eq $buffer -or [long]$length.Value -gt [long]$buffer.capacity_bytes){
+                Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message 'C.2 byte length exceeds its compiler-owned NativeBuffer capacity or manifest maximum.'
+            }
+        }
+    }
+}
+function Emit-Tri02cComArgumentValue {
+    param([object]$Argument,[object]$Parameter,[string]$GenericInterfaceTarget='')
+    $type=[string]$Parameter.type
+    switch([string]$Parameter.shape){
+        'scalar'{
+            if([string]$Argument.Type -cne 'Integer'){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 scalar '$($Parameter.name)' requires an integer expression."}
+            $descriptor=New-Tri02cComScalarDescriptor -Name $type -WidthBits ([int]$Parameter.widthBits) -Signed ([bool]$Parameter.signed)
+            $constant=Get-ConstantValue -Node $Argument
+            if($constant.Known){
+                $v=[long]$constant.Value
+                if($descriptor.Signed -and $descriptor.WidthBits -lt 64){
+                    $limit=[long][Math]::Pow(2.0,([int]$descriptor.WidthBits-1))
+                    if($v -lt (-$limit) -or $v -gt ($limit-1)){
+                        Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "Value is outside signed $($descriptor.WidthBits)-bit range for '$type'."
+                    }
+                }elseif(-not $descriptor.Signed){
+                    if($v -lt 0){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "Negative value is outside unsigned range for '$type'."}
+                    if($descriptor.WidthBits -lt 63){
+                        $maximum=([long]1 -shl [int]$descriptor.WidthBits)-1
+                        if($v -gt $maximum){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "Value is outside unsigned $($descriptor.WidthBits)-bit range for '$type'."}
+                    }
+                }
+            }
+            Emit-IntegerExpression -Node $Argument
+            return 'ScalarValue'
+        }
+        'bounded_buffer_length'{
+            $constant=Get-ConstantValue -Node $Argument
+            if(-not $constant.Known -or $constant.Type -cne 'Integer' -or [long]$constant.Value -lt 1 -or [long]$constant.Value -gt [long]$Parameter.maximum){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' must be a bounded compile-time integer."}
+            Emit-IntegerExpression -Node $Argument
+            return 'BoundedNativeBufferLength'
+        }
+        'registered_iid_value'{
+            if($Argument.Kind -ceq 'RegisteredIIDExpression'){
+                $target=[string]$Argument.TargetInterface
+                if($type -cne 'RegisteredIID<T>' -and $type -cne ('RegisteredIID<'+$target+'>')){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message 'RegisteredIID target differs from frozen contract.'}
+                $item=Register-Tri02cComGuidBlob -InterfaceName $target
+                Emit-DataAddress -DataItem $item
+                return ('RegisteredIIDRdataPointer:'+ $target)
+            }
+            if($Argument.Kind -cne 'Variable' -or [string]$Argument.Type -notmatch '^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$'){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' requires RegisteredIID<T>."}
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Argument.Slot*16))
+            return 'RegisteredIIDParameterPointer'
+        }
+        'typed_com_ref'{
+            if($Argument.Kind -cne 'Variable' -or [string]$Argument.Type -cne $type){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' requires exact $type."}
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Argument.Slot*16))
+            return 'ComRefPointerValue'
+        }
+        'typed_com_out_cell'{
+            $cell=$Argument
+            if($cell.Kind -ceq 'ComOutExpression'){$cell=$cell.Operand}
+            $expectedCellType=$type
+            if($type -ceq 'ComOut<T>'){
+                if([string]::IsNullOrWhiteSpace($GenericInterfaceTarget)){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message 'C.2 generic ComOut<T> has no IID-bound interface target.'}
+                $expectedCellType='ComOut<'+$GenericInterfaceTarget+'>'
+            }
+            if($cell.Kind -cne 'Variable' -or [string]$cell.Type -cne $expectedCellType){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' requires exact caller-owned $expectedCellType cell."}
+            # ComOut<T> is a caller-owned, 8-byte cell passed by address. The cell contents are not loaded.
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$cell.Slot*16))
+            return 'CallerOwnedComOutCellAddress'
+        }
+        'native_struct_ref_pointer'{
+            $nativeValue=$type -replace '^NativeStructRef<(.+)>$','NativeStruct<$1>'
+            if(([string]$Argument.Type -cne $type -and [string]$Argument.Type -cne $nativeValue) -or $Argument.Kind -cne 'Variable'){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' requires compiler-owned $type storage/reference."}
+            Emit-IntegerExpression -Node $Argument
+            return 'CompilerValidatedNativeStructPointer'
+        }
+        'bounded_buffer_pointer'{
+            $buffer=Get-Tri02cComNativeBufferObject -Node $Argument
+            if($null -eq $buffer){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message 'C.2 shader bytecode must be a compiler-owned NativeBuffer<U8> local.'}
+            Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
+            return 'CompilerOwnedNativeBufferPayloadPointer'
+        }
+        {$_ -in @('bounded_struct_array_pointer','bounded_com_ref_array','bounded_u32_array_pointer','fixed_float4_pointer')}{
+            if($Argument.Kind -cne 'Variable' -or [string]$Argument.Type -cne $type){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 '$($Parameter.name)' requires exact compiler-bound $type."}
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Argument.Slot*16))
+            return 'CompilerBoundArrayPointer'
+        }
+        {$_ -in @('null_only_interface_slot','null_only_array')}{
+            if($Argument.Kind -cne 'Variable' -or [string]$Argument.Type -cne $type){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 null-only '$($Parameter.name)' requires exact $type identity."}
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+            return 'ContractNullPointer'
+        }
+        default{Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "No C.2 lowering rule exists for frozen shape '$($Parameter.shape)'."}
+    }
+}
+function Emit-Tri02cComVtableCall {
+    param([Parameter(Mandatory=$true)][object]$Node)
+    if(-not $script:Tri02cComVtableLoweringEnabled -or $null -eq $script:ActiveContext){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C.2 lowering is unavailable outside its explicit executable profile.'}
+    if([string]$Node.FunctionId -cne [string]$script:ActiveContext.FunctionId){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C.2 call crossed its compiler-owned function boundary.'}
+    $resolved=Resolve-SharnouComMethodContract -ReceiverInterface ([string]$Node.ReceiverInterface) -MethodName ([string]$Node.Name) -Line $Node.Line -Column $Node.Column
+    $method=$resolved.Contract
+    if([string]$method.contractId -cne [string]$Node.ContractId -or [int]$method.slot -ne [int]$Node.VTableSlot -or @($Node.Arguments).Count -ne @($method.parameters).Count){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C.2 callsite failed frozen manifest identity/arity revalidation.'}
+    Assert-Tri02cComBoundedArguments -Node $Node -Method $method
+    $signature=New-Tri02cComWin64Signature -Method $method
+    $argumentCount=1+@($Node.Arguments).Count
+    $plan=Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount
+    if([int]$plan.FrameSize -lt 0x20 -or ([int]$plan.FrameSize%16)-ne 0 -or [int]$plan.ShadowSpaceBytes -ne 0x20 -or [int]$plan.CallSiteAlignment -ne 16){throw "Invalid Win64 call frame for '$($method.contractId)'."}
+    if([string]$plan.Arguments[0].Register -cne 'RCX'){throw 'C.2 planner did not place this in RCX.'}
+    foreach($p in @($method.parameters)){
+        $place=$plan.Arguments[[int]$p.abiIndex];$declared=$p.abiLocation
+        if(($declared.kind -ceq 'register' -and ($place.Location -cne 'Register' -or [string]$place.Register -cne [string]$declared.register)) -or
+           ($declared.kind -ceq 'stack' -and ($place.Location -cne 'Stack' -or [int]$place.StackOffset -ne [int]$declared.callerStackOffsetBytes))){
+            throw "Planner placement differs from frozen manifest at '$($method.contractId).$($p.name)'."
+        }
+    }
+    if(([int]$script:ActiveContext.TotalStackDeltaBytes%16)-ne 8){throw 'C.2 callsite cannot prove Win64 stack alignment.'}
+    $base=[int]$script:TempDepth;$sequenceStart=[int]$script:Code.Count
+    $staging=[Collections.Generic.List[object]]::new()
+    $outCellCopies=[Collections.Generic.List[object]]::new()
+    $receiver=$Node.Left
+    if($receiver.Kind -cne 'Variable' -or [string]$receiver.Type -notmatch '^(ComRef|ComOut)<[A-Za-z_][A-Za-z0-9_]*>$' -or
+       [string]$receiver.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+        Throw-SourceError -Line $receiver.Line -Column $receiver.Column -Message 'C.2 receiver must be a direct function-owned ComRef<T>/ComOut<T> variable.'
+    }
+    $receiverTemp=Get-TempSlotPosition -Depth $script:TempDepth
+    $receiverStart=[int]$script:Code.Count
+    Emit-LoadRaxFrame -SlotPosition (0x80+([int]$receiver.Slot*16))
+    if([string]$receiver.Type -like 'ComOut<*>'){Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x00))}
+    Emit-StoreRaxFrame -SlotPosition $receiverTemp
+    $staging.Add([pscustomobject][ordered]@{
+        ordinal=0;name='this';canonical_type=('ComRef<'+[string]$Node.ReceiverInterface+'>')
+        source_symbol=[string]$receiver.Name;source_type=[string]$receiver.Type
+        staging_kind=$(if([string]$receiver.Type -like 'ComOut<*>'){'DereferenceCallerOutputCell'}else{'LoadComRefPointer'})
+        staging_start_offset=$receiverStart;staging_end_offset=[int]$script:Code.Count
+        temporary_frame_displacement=[int](Get-FrameDisp -SlotPosition $receiverTemp)
+        location='Register';register='RCX';stack_offset=-1
+    })
+    $script:TempDepth++
+    for($i=0;$i -lt $Node.Arguments.Count;$i++){
+        $argument=$Node.Arguments[$i];$parameter=$method.parameters[$i]
+        $temp=Get-TempSlotPosition -Depth $script:TempDepth
+        $stageStart=[int]$script:Code.Count
+        $argumentName=''
+        if($argument.PSObject.Properties['Name']){$argumentName=[string]$argument.Name}
+        if([string]$parameter.shape -ceq 'typed_com_out_cell'){
+            $cell=$argument
+            if($cell.Kind -ceq 'ComOutExpression'){$cell=$cell.Operand}
+            if($null -eq $cell -or $cell.Kind -cne 'Variable' -or [string]$cell.Type -cne [string]$parameter.type -or
+               [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "C.2 '$($parameter.name)' requires the matching function-owned ComOut<T> cell."
+            }
+            # A fresh 16-byte-aligned scratch slot supplies the required 8-byte
+            # zero-initialized native output cell. Pass its address, not contents.
+            Emit-StoreZero64Frame -SlotPosition $temp
+            $argumentName=[string]$cell.Name
+            $stagingKind='ZeroInitializedLocalComOutCellAddress'
+            $outCellCopies.Add([pscustomobject]@{
+                ordinal=[int]($i+1);source_symbol=[string]$cell.Name;source_slot_position=(0x80+([int]$cell.Slot*16))
+                local_cell_slot_position=[int]$temp;local_cell_displacement=[int](Get-FrameDisp -SlotPosition $temp)
+            })
+        }else{
+            $stagingKind=Emit-Tri02cComArgumentValue -Argument $argument -Parameter $parameter -GenericInterfaceTarget ([string]$Node.GenericInterfaceTarget)
+            Emit-StoreRaxFrame -SlotPosition $temp
+        }
+        $place=$plan.Arguments[$i+1]
+        $staging.Add([pscustomobject][ordered]@{
+            ordinal=[int]$place.Ordinal;name=[string]$parameter.name;canonical_type=[string]$parameter.type
+            source_symbol=$argumentName;source_type=[string]$argument.Type;staging_kind=$stagingKind
+            shape=[string]$parameter.shape;staging_start_offset=$stageStart;staging_end_offset=[int]$script:Code.Count
+            temporary_frame_displacement=[int](Get-FrameDisp -SlotPosition $temp)
+            location=[string]$place.Location;register=[string]$place.Register;stack_offset=[int]$place.StackOffset
+        })
+        $script:TempDepth++
+    }
+    $frameAllocationOffset=[int]$script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value ([int]$plan.FrameSize)
+    $placements=[Collections.Generic.List[object]]::new()
+    foreach($place in $plan.Arguments){
+        $temp=Get-TempSlotPosition -Depth ($base+[int]$place.Ordinal)
+        $localOut=@($outCellCopies|Where-Object{[int]$_.ordinal -eq [int]$place.Ordinal})
+        if($localOut.Count -eq 1){Emit-LeaRaxFrame -SlotPosition $temp}else{Emit-LoadRaxFrame -SlotPosition $temp}
+        switch([string]$place.Extension){
+            'SignExtend'{if($place.WidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($place.WidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($place.WidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
+            'ZeroExtend'{if($place.WidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($place.WidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($place.WidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
+        }
+        if($place.Location -ceq 'Register'){Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex ([int]$place.Ordinal)}
+        elseif($place.Location -ceq 'Stack'){Emit-StackArgumentRax -Offset ([int]$place.StackOffset)}
+        else{throw "Unknown Win64 placement '$($place.Location)'."}
+        $placements.Add([pscustomobject][ordered]@{
+            ordinal=[int]$place.Ordinal;name=[string]$place.Name;canonical_type=[string]$place.CanonicalType
+            abi_class=[string]$place.AbiClass;width_bits=[int]$place.WidthBits;signed=[bool]$place.Signed
+            extension=[string]$place.Extension;location=[string]$place.Location
+            register=[string]$place.Register;stack_offset=[int]$place.StackOffset
+        })
+    }
+    $vtableOffset=[int]$script:Code.Count
+    # Correct AMD64 encoding: MOV R10,[RCX] = 4C 8B 11.
+    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x11))
+    $callOffset=[int]$script:Code.Count;$displacement=[int]([int]$method.slot*8)
+    if($displacement -le 0x7F){Emit-Bytes -Bytes ([byte[]]@(0x41,0xFF,0x52,[byte]$displacement))}
+    else{Emit-Bytes -Bytes ([byte[]]@(0x41,0xFF,0x92));Emit-I32 -Value $displacement}
+    $callEnd=[int]$script:Code.Count
+    $copyBackRecords=[Collections.Generic.List[object]]::new()
+    foreach($outCell in $outCellCopies){
+        $copyStart=[int]$script:Code.Count
+        # Keep EAX (HRESULT/ULONG) intact. R10 receives the caller cell address,
+        # R11 receives the fresh local cell contents, then [R10] is updated.
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$outCell.source_slot_position))
+        Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x9D));Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$outCell.local_cell_slot_position))
+        Emit-Bytes -Bytes ([byte[]]@(0x4D,0x89,0x1A))
+        $copyBackRecords.Add([pscustomobject][ordered]@{
+            ordinal=[int]$outCell.ordinal;source_symbol=[string]$outCell.source_symbol
+            caller_cell_pointer_displacement=[int](Get-FrameDisp -SlotPosition ([int]$outCell.source_slot_position))
+            local_cell_displacement=[int]$outCell.local_cell_displacement
+            copyback_start_offset=$copyStart;copyback_end_offset=[int]$script:Code.Count
+            instruction_bytes_hex='';instruction_sha256=''
+        })
+    }
+    $frameReleaseOffset=[int]$script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value ([int]$plan.FrameSize)
+    if([string]$plan.ReturnExtension -ceq 'SignExtend' -and [int]$plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}
+    elseif([string]$plan.ReturnExtension -ceq 'ZeroExtend' -and [int]$plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}
+    $returnEnd=[int]$script:Code.Count;$script:TempDepth=$base
+    $script:Tri02cComCallsiteRecords.Add([pscustomobject][ordered]@{
+        contract_id=[string]$method.contractId;receiver_interface=[string]$Node.ReceiverInterface
+        declaring_interface=[string]$resolved.DeclaringInterface;inherited_dispatch=[bool]$resolved.IsInherited
+        receiver_symbol=[string]$receiver.Name;receiver_type=[string]$receiver.Type
+        function_id=[string]$script:ActiveContext.FunctionId;source_line=[int]$Node.Line;source_column=[int]$Node.Column
+        vtable_slot=[int]$method.slot;slot_displacement_bytes=$displacement;argument_count=$argumentCount
+        outgoing_frame_size=[int]$plan.FrameSize;shadow_space_bytes=[int]$plan.ShadowSpaceBytes
+        stack_argument_count=[int]$plan.StackArgumentCount;stack_argument_bytes=[int]$plan.StackArgumentBytes
+        call_site_alignment=[int]$plan.CallSiteAlignment
+        sequence_start_offset=$sequenceStart;frame_allocation_offset=$frameAllocationOffset
+        vtable_load_offset=$vtableOffset;call_instruction_offset=$callOffset
+        call_instruction_end_offset=$callEnd;frame_release_offset=$frameReleaseOffset
+        return_normalization_end_offset=$returnEnd;sequence_end_offset=$returnEnd
+        staging=@($staging.ToArray());placements=@($placements.ToArray());out_cell_copybacks=@($copyBackRecords.ToArray())
+        return_type=[string]$method.return.type;return_width_bits=[int]$method.return.widthBits
+        return_signed=$method.return.signed;machine_code_lowering=$true
+    })
+}
+
 function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
@@ -2663,6 +3027,11 @@ function Emit-IntegerExpression {
                 }
                 default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
             }
+            return
+        }
+        'ComMethodCall' {
+            if ([string]$Node.Type -ceq 'Void') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Void COM methods must be emitted as statements.' }
+            Emit-Tri02cComVtableCall -Node $Node
             return
         }
         'Call' {
@@ -3083,6 +3452,7 @@ function Emit-NativeStructDump {
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
+        'ComCallStatement' { Emit-Tri02cComVtableCall -Node $Statement.Expression; return }
         'NativeStructFieldStore' { Emit-NativeStructFieldStore -Statement $Statement; return }
         'NativeStructDump' { Emit-NativeStructDump -Statement $Statement; return }
         'Let' {
@@ -3329,12 +3699,21 @@ function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
  if($null -eq $Node){throw "Null AST expression at $Path."}
  switch -CaseSensitive ([string]$Node.Kind){
-  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate')}{return 0}
+  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate','ComOutExpression','RegisteredIIDExpression')}{return 0}
   'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
   {$_ -in @('Binary','Comparison')}{
    $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
    $r=Measure-A4C4AstExpressionTempSlots $Node.Right ($BaseDepth+1) $Context ($Path+'.right') $CallSites
    return [int][Math]::Max([long]$l,[long](1+$r))
+  }
+  'ComMethodCall'{
+   $high=1
+   for($i=0;$i -lt @($Node.Arguments).Count;$i++){
+    $n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i+1) $Context ("$Path.arguments[$i]") $CallSites
+    $high=[Math]::Max([int]$high,[int]($i+2))
+    $high=[Math]::Max([int]$high,[int]($i+1+$n))
+   }
+   return [int]$high
   }
   'Call'{
    $builtin=[string]$Node.Builtin;$kind='language_function';$target='';$entry=$null;$high=0;$argc=@($Node.Arguments).Count
@@ -3417,7 +3796,7 @@ function Measure-A4C4AstStatementsTempSlots {
   $s=$Statements[$i];$p="$Path.statements[$i]";$need=0
   switch -CaseSensitive ([string]$s.Kind){
    'NativeStructDump'{$need=3}
-   {$_ -in @('Let','Assign','Print','Return')}{
+   {$_ -in @('Let','Assign','Print','Return','ComCallStatement')}{
     if($null -ne $s.Expression){
      if($s.Kind -eq 'Let'-and ([string]$s.Type).StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)){
       if($s.Expression.Kind -cne 'Call'-or [string]$s.Expression.Builtin -cne 'NativeBufferCreate'){throw "NativeBuffer local at $p is not a compiler-owned constructor AST."}
@@ -4199,6 +4578,45 @@ if ($script:Tri02cComAstOnlyEnabled) {
     Write-Host "TRI-0.2C C.1 COM semantic binding completed without PE emission: $auditPath"
     Write-Host ("C.1 interfaces={0}; methods={1}; typed symbols={2}; machine-code lowering=0; PE generation=0" -f $script:ComInterfaceMap.Count,$script:ComMethodMap.Count,$orderedComSymbols.Count)
     return
+}
+
+if ($script:Tri02cComVtableLoweringEnabled) {
+    if ($OutputKind -ne 'Executable' -or $script:Tri02bStructAstOnlyEnabled -or
+        $EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or
+        $EnableNativeBufferGuardTestIntrinsics -or $C5BorrowAstOnly -or
+        $EnableC5NativeMemoryProbe -or $EnableInternalAbiTestIntrinsics) {
+        throw '-EnableTri02cComVtableLowering is an isolated executable lowering profile and cannot be combined with other compiler qualification modes.'
+    }
+    if ($script:ComTypeUsageRecords.Count -lt 1 -or $script:ComMethodCallRecords.Count -lt 1) {
+        throw '-EnableTri02cComVtableLowering requires typed COM parameters and at least one manifest-bound method call.'
+    }
+    $null=Assert-SharnouComMethodContractRegistry
+    $sourceCommitForC2=[string]$env:SHARNOU_EXACT_HEAD_SHA
+    if($sourceCommitForC2 -notmatch '^[a-fA-F0-9]{40}$'){$sourceCommitForC2=[string]$env:EXPECTED_SOURCE_SHA}
+    if($sourceCommitForC2 -notmatch '^[a-fA-F0-9]{40}$'){throw 'C.2 qualification requires a 40-character exact source commit SHA.'}
+    if(Test-Path -LiteralPath $script:ComDiagnosticOutputPath){Remove-Item -LiteralPath $script:ComDiagnosticOutputPath -Force}
+    $script:Tri02cComCallsiteRecords=[Collections.Generic.List[object]]::new()
+    try {
+        $script:Tri02cComOwnershipAnalysis=Invoke-SharnouC1ComOwnershipAnalysis -FunctionRecords @($script:Functions.Values) -SymbolRecords @($script:ComTypeUsageRecords.ToArray()) -MainContext $script:MainContext -MainStatements @($script:MainStatements.ToArray())
+    } catch {
+        $diagnostic=$null
+        if($null -ne $_.Exception.Data -and $_.Exception.Data.Contains('SharnouC1ComDiagnostic')){$diagnostic=$_.Exception.Data['SharnouC1ComDiagnostic']}
+        if($null -ne $diagnostic){
+            $envelope=[pscustomobject][ordered]@{
+                schema='sharnou.compiler.tri-0-2c-c2-diagnostics.v1'
+                source_commit=$sourceCommitForC2.ToLowerInvariant()
+                semantic_gate='PRE_FRAME_ALLOCATION_C2'
+                diagnostics=@($diagnostic)
+            }
+            [IO.File]::WriteAllText($script:ComDiagnosticOutputPath,($envelope|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
+        }
+        throw
+    }
+    if($null -eq $script:Tri02cComOwnershipAnalysis -or
+       $script:Tri02cComOwnershipAnalysis.sourceCallOwnershipFlowIntegrated -ne $true -or
+       $script:Tri02cComOwnershipAnalysis.sourceMapLeaseFlowIntegrated -ne $true) {
+        throw 'C.2 pre-emission gate lacks integrated ownership and Map/Unmap lease evidence.'
+    }
 }
 
 if ($script:Tri02bStructAstOnlyEnabled) {
@@ -5097,6 +5515,85 @@ if($script:C5BorrowImportsActive){
 } elseif(Test-Path -LiteralPath $c5BorrowCallsiteSidecarPath) {
     Remove-Item -LiteralPath $c5BorrowCallsiteSidecarPath -Force
 }
+
+$tri02cComCallsiteSidecarPath=$outputFullPath+'.tri02c-com-callsites.json'
+if($script:Tri02cComVtableLoweringEnabled){
+    if($script:Tri02cComCallsiteRecords.Count -ne $script:ComMethodCallRecords.Count -or $script:Tri02cComCallsiteRecords.Count -lt 1){
+        throw 'C.2 emitted callsite count does not equal parsed manifest-bound COM call count.'
+    }
+    $contexts=[Collections.Generic.List[object]]::new()
+    $contexts.Add($script:MainContext)
+    foreach($fn in $script:Functions.Values){$contexts.Add($fn.Context)}
+    $contextById=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach($ctx in $contexts){if($null -ne $ctx -and -not $contextById.ContainsKey([string]$ctx.FunctionId)){$contextById.Add([string]$ctx.FunctionId,$ctx)}}
+    $calls=[Collections.Generic.List[object]]::new()
+    foreach($record in $script:Tri02cComCallsiteRecords){
+        $fid=[string]$record.function_id
+        if(-not $contextById.ContainsKey($fid)){throw "C.2 sidecar cannot resolve owning function '$fid'."}
+        $owner=$contextById[$fid]
+        $start=[int]$record.sequence_start_offset;$end=[int]$record.sequence_end_offset
+        $callStart=[int]$record.call_instruction_offset;$callEnd=[int]$record.call_instruction_end_offset
+        $vtableStart=[int]$record.vtable_load_offset
+        if($start -lt [int]$owner.CodeStartOffset -or $end -gt [int]$owner.CodeEndOffset -or
+           $end -le $start -or $callStart -lt $start -or $callEnd -le $callStart -or
+           $callEnd -gt $end -or $vtableStart -lt $start -or $vtableStart -ge $callStart -or $end -gt $codeBytes.Length){
+            throw "C.2 sidecar call range violates code/function containment for '$fid'."
+        }
+        $sequence=[byte[]]::new($end-$start);[Buffer]::BlockCopy($codeBytes,$start,$sequence,0,$sequence.Length)
+        $call=[byte[]]::new($callEnd-$callStart);[Buffer]::BlockCopy($codeBytes,$callStart,$call,0,$call.Length)
+        $dispatch=[byte[]]::new($callEnd-$vtableStart);[Buffer]::BlockCopy($codeBytes,$vtableStart,$dispatch,0,$dispatch.Length)
+        $record|Add-Member -NotePropertyName function_code_start_offset -NotePropertyValue ([int]$owner.CodeStartOffset) -Force
+        $record|Add-Member -NotePropertyName function_code_end_offset -NotePropertyValue ([int]$owner.CodeEndOffset) -Force
+        $record|Add-Member -NotePropertyName call_instruction_rva -NotePropertyValue ([UInt32](0x1000+$callStart)) -Force
+        $record|Add-Member -NotePropertyName vtable_load_rva -NotePropertyValue ([UInt32](0x1000+$vtableStart)) -Force
+        $record|Add-Member -NotePropertyName exact_call_bytes_hex -NotePropertyValue (([BitConverter]::ToString($call)).Replace('-','').ToLowerInvariant()) -Force
+        $record|Add-Member -NotePropertyName exact_call_bytes_sha256 -NotePropertyValue (Get-Tri02cComBytesSha256 -Bytes $call) -Force
+        $record|Add-Member -NotePropertyName dispatch_bytes_hex -NotePropertyValue (([BitConverter]::ToString($dispatch)).Replace('-','').ToLowerInvariant()) -Force
+        $record|Add-Member -NotePropertyName dispatch_bytes_sha256 -NotePropertyValue (Get-Tri02cComBytesSha256 -Bytes $dispatch) -Force
+        $record|Add-Member -NotePropertyName sequence_bytes_hex -NotePropertyValue (([BitConverter]::ToString($sequence)).Replace('-','').ToLowerInvariant()) -Force
+        $record|Add-Member -NotePropertyName sequence_sha256 -NotePropertyValue (Get-Tri02cComBytesSha256 -Bytes $sequence) -Force
+        foreach($copy in @($record.out_cell_copybacks)){
+            $copyStart=[int]$copy.copyback_start_offset;$copyEnd=[int]$copy.copyback_end_offset
+            if($copyStart -lt $start -or $copyEnd -le $copyStart -or $copyEnd -gt $end){throw 'C.2 output-cell copyback escapes its callsite sequence.'}
+            $copyBytes=[byte[]]::new($copyEnd-$copyStart);[Buffer]::BlockCopy($codeBytes,$copyStart,$copyBytes,0,$copyBytes.Length)
+            $copy|Add-Member -NotePropertyName instruction_bytes_hex -NotePropertyValue (([BitConverter]::ToString($copyBytes)).Replace('-','').ToLowerInvariant()) -Force
+            $copy|Add-Member -NotePropertyName instruction_sha256 -NotePropertyValue (Get-Tri02cComBytesSha256 -Bytes $copyBytes) -Force
+        }
+        $calls.Add($record)
+    }
+    $iids=[Collections.Generic.List[object]]::new()
+    foreach($item in $script:DataItems){
+        if($item.PSObject.Properties['Kind'] -and [string]$item.Kind -ceq 'RegisteredIID'){
+            $iids.Add([pscustomobject][ordered]@{
+                key=[string]$item.Value;data_offset=[int]$item.Offset;data_rva=[UInt32]([UInt64]$dataRva+[UInt64]$item.Offset)
+                alignment_bytes=16;bytes_hex=([BitConverter]::ToString([byte[]]$item.Bytes)).Replace('-','').ToLowerInvariant()
+                sha256=(Get-Tri02cComBytesSha256 -Bytes ([byte[]]$item.Bytes))
+            })
+        }
+    }
+    $sidecar=[pscustomobject][ordered]@{
+        schema='sharnou.compiler.tri-0-2c-com-vtable-callsites.v1'
+        contract_version=1;qualification='C2_BOUNDED_WIN64_COM_VTABLE_LOWERING'
+        source_commit=$sourceCommit.ToLowerInvariant()
+        source_sha256=(Get-FileHash -LiteralPath $sourceFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        com_manifest_sha256=[string]$script:Win64ComContractValidation.manifest_sha256
+        com_schema_sha256=(Get-FileHash -LiteralPath $script:Win64ComSchemaPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        abi_module_sha256=(Get-FileHash -LiteralPath $script:Win64AbiModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        output_image_sha256=(Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        output_kind='Executable';machine='AMD64';optional_header_magic='PE32+'
+        text_rva=[UInt32]0x1000;text_size_bytes=[int]$codeBytes.Length;text_sha256=$textDigest
+        data_rva=[UInt32]$dataRva;data_size_bytes=[int]$dataBytes.Length
+        method_contract_count=[int]$script:ComMethodMap.Count
+        parsed_call_count=[int]$script:ComMethodCallRecords.Count;emitted_call_count=$calls.Count
+        ownership_analysis=$script:Tri02cComOwnershipAnalysis;registered_iids=$iids.ToArray()
+        machine_code_lowering=$true;generated_pe_image=$true;native_runtime_executed=$false
+        calls=$calls.ToArray()
+    }
+    [IO.File]::WriteAllText($tri02cComCallsiteSidecarPath,($sidecar|ConvertTo-Json -Depth 64),[Text.UTF8Encoding]::new($false))
+} elseif(Test-Path -LiteralPath $tri02cComCallsiteSidecarPath) {
+    Remove-Item -LiteralPath $tri02cComCallsiteSidecarPath -Force
+}
+
 $nativeTypeAuditPath = $outputFullPath + '.native-types.json'
 $nativeTypeIdentitySummary = @($script:NativeTypeRegistry.Identities.Values | Sort-Object CanonicalType | ForEach-Object {
     [pscustomobject][ordered]@{
