@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from VerifyTri02cComRuntimeProbe import VerificationError  # type: ignore
+class VerificationError(Exception):
+    pass
 
 
 def require(condition: bool, message: str) -> None:
