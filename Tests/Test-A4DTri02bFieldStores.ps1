@@ -201,7 +201,7 @@ $report=[pscustomobject][ordered]@{
     candidate_commit=$ExpectedHeadSha.ToLowerInvariant()
     result='PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING'
     positive_cases=1
-    negative_cases=$script:NegativeCases.Count
+    negative_case_count=$script:NegativeCases.Count
     total_cases=1+$script:NegativeCases.Count
     generated_pe_image=$true
     native_runtime_executed=$true
@@ -225,7 +225,7 @@ $report=[pscustomobject][ordered]@{
     unwind_result='PASS_RAW_PE_PROLOGUE_UNWIND_CORRESPONDENCE'
     unwind_runtime_function_count=[int]$unwind.images[0].exception_directory.record_count
     compiler_runs=@($script:CompilerRuns.ToArray())
-    negative_cases=@($script:NegativeCases.ToArray())
+    negative_case_results=@($script:NegativeCases.ToArray())
     evidence_files=@(
         [pscustomobject]@{path='TRI-0.2B-Field-Stores.exe';sha256=(Get-FileHash -LiteralPath $imagePath -Algorithm SHA256).Hash.ToLowerInvariant()},
         [pscustomobject]@{path='TRI-0.2B-Field-Stores.runtime.bin';sha256=(Get-FileHash -LiteralPath $runtimeBytesPath -Algorithm SHA256).Hash.ToLowerInvariant()},
