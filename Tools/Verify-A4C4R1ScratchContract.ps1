@@ -262,6 +262,8 @@ foreach($name in $auditedEmitterRoots){$pending.Add($name)}
 $auditedFunctionRows=[Collections.Generic.List[object]]::new()
 $c53EmitBuiltinCallReconciliation=$null
 $c53EmitWin64PlaceNativeCallReconciliation=$null
+$tri02bB5NativeStructSourceReconciliation=$null
+$tri02bB5ScratchTempSlotHelperCount=[int]0
 $sha=[Security.Cryptography.SHA256]::Create()
 try{
     while($pending.Count -gt 0){
@@ -358,6 +360,54 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
             $c53EmitWin64PlaceNativeCallReconciliation='PASS_EXACT_C5_3_CALLSITE_INSTRUMENTATION'
             $baselinePhase='C5.3_ACCEPTED_CALLSITE_INSTRUMENTATION'
             $expectedBody=$c53Body
+        }elseif($name -ceq 'Emit-IntegerExpression'){
+            # TRI-0.2B B.5 has one explicit NativeStruct address-lowering extension.
+            # Pin the complete emitter function, then separately prove the new
+            # branch emits an address only and does not allocate or consume a
+            # scratch temporary. All other helpers stay byte/token-identical.
+            $expectedB5HelperSha256='d909c4fe07dcf94b8fd617a1fe25f527df0ae22a7db627b2b172aab62d41851f'
+            $candidateHelperSha256=[BitConverter]::ToString(
+                $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($candidateBody))
+            ).Replace('-','').ToLowerInvariant()
+            if($candidateHelperSha256 -cne $expectedB5HelperSha256){
+                throw "Emit-IntegerExpression differs from the pinned TRI-0.2B B.5 source; observed=$candidateHelperSha256"
+            }
+            $historicalTempCalls=@(Get-AstCommandNames -InputAst $baseNode.Body | Where-Object {$_ -ceq 'Get-TempSlotPosition'}).Count
+            $candidateTempCalls=@(Get-AstCommandNames -InputAst $candidateNode.Body | Where-Object {$_ -ceq 'Get-TempSlotPosition'}).Count
+            if($candidateTempCalls -ne $historicalTempCalls){
+                throw "TRI-0.2B B.5 changed the audited Get-TempSlotPosition call count; historical=$historicalTempCalls candidate=$candidateTempCalls"
+            }
+            $nativeStructBranches=@($candidateNode.FindAll({
+                param($node)
+                if($node -isnot [System.Management.Automation.Language.IfStatementAst]){return $false}
+                $matching=@($node.Clauses | Where-Object {
+                    $_.Item1.Extent.Text -match 'Test-SharnouNativeStructSourceType'
+                })
+                return ($matching.Count -eq 1)
+            },$true))
+            if($nativeStructBranches.Count -ne 1){
+                throw "Pinned B.5 emitter must contain exactly one NativeStruct-local address branch; observed=$($nativeStructBranches.Count)"
+            }
+            $nativeStructClause=@($nativeStructBranches[0].Clauses | Where-Object {
+                $_.Item1.Extent.Text -match 'Test-SharnouNativeStructSourceType'
+            })[0]
+            $nativeStructBranchCommands=@(Get-AstCommandNames -InputAst $nativeStructClause.Item2)
+            Assert-ExactSet -Actual $nativeStructBranchCommands -Expected @(
+                'Get-NativeStructLocalObjectBySymbol','Get-FrameDisp','Get-FrameDisp','Emit-LeaRaxFrame'
+            ) -Message 'TRI-0.2B B.5 NativeStruct address branch contains an unexpected command or missing frame-address operation.'
+            foreach($forbidden in @('Get-TempSlotPosition','Emit-StoreRaxFrame','Emit-StoreEaxFrame','Emit-LoadRaxFrame','Emit-LoadEaxFrame')){
+                if($forbidden -in $nativeStructBranchCommands){
+                    throw "TRI-0.2B B.5 NativeStruct local-address branch unexpectedly consumes scratch helper '$forbidden'."
+                }
+            }
+            if($candidateBody -notmatch 'Test-SharnouNativeStructRefSourceType' -or
+               $candidateBody -notmatch 'NativeStructAddressEvents'){
+                throw 'Pinned B.5 emitter omits NativeStructRef argument marshalling or exact LEA evidence.'
+            }
+            $tri02bB5NativeStructSourceReconciliation='PASS_EXACT_NATIVE_STRUCT_POINTER_LOWERING_NO_SCRATCH_DELTA'
+            $tri02bB5ScratchTempSlotHelperCount=$candidateTempCalls
+            $baselinePhase='TRI_0_2B_B5_NATIVE_STRUCT_REF_LOWERING'
+            $expectedBody=$candidateBody
         }else{
             if($candidateBody -cne $baseBody){throw "Audited scratch emitter/helper source changed without a new source audit: $name"}
             $baselinePhase='R1.1_AUDITED_SOURCE'
@@ -542,9 +592,12 @@ $report=[ordered]@{
     accepted_c5_3_source_git_blob_sha1=$c53TreeBlob
     c5_3_emit_builtin_call_reconciliation=$c53EmitBuiltinCallReconciliation
     c5_3_emit_win64_place_native_call_reconciliation=$c53EmitWin64PlaceNativeCallReconciliation
+    tri_02b_b5_native_struct_source_reconciliation=$tri02bB5NativeStructSourceReconciliation
+    tri_02b_b5_scratch_temp_slot_helper_count=$tri02bB5ScratchTempSlotHelperCount
+    tri_02b_b5_scratch_delta_bytes=0
     audited_emitter_helper_count=$auditedFunctionRows.Count
     audited_emitter_helpers=@($auditedFunctionRows.ToArray())
-    source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_AND_C5_3'
+    source_audit_relation='R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_C5_3_AND_TRI02B_B5'
     source_line_count=$sourceLines.Length
     power_shell_version=[string]$PSVersionTable.PSVersion
     emitter_case_count=$actualEmitterCases.Count
