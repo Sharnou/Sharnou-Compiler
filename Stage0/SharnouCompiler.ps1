@@ -2849,9 +2849,16 @@ function Emit-Tri02cComVtableCall {
         if([string]$parameter.shape -ceq 'typed_com_out_cell'){
             $cell=$argument
             if($cell.Kind -ceq 'ComOutExpression'){$cell=$cell.Operand}
-            if($null -eq $cell -or $cell.Kind -cne 'Variable' -or [string]$cell.Type -cne [string]$parameter.type -or
+            $expectedCellType=[string]$parameter.type
+            if($expectedCellType -ceq 'ComOut<T>'){
+                if([string]::IsNullOrWhiteSpace([string]$Node.GenericInterfaceTarget)){
+                    Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'C.2 generic ComOut<T> output cell has no matching QueryInterface IID target.'
+                }
+                $expectedCellType='ComOut<'+[string]$Node.GenericInterfaceTarget+'>'
+            }
+            if($null -eq $cell -or $cell.Kind -cne 'Variable' -or [string]$cell.Type -cne $expectedCellType -or
                [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
-                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "C.2 '$($parameter.name)' requires the matching function-owned ComOut<T> cell."
+                Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "C.2 '$($parameter.name)' requires the matching function-owned $expectedCellType cell."
             }
             # A fresh 16-byte-aligned scratch slot supplies the required 8-byte
             # zero-initialized native output cell. Pass its address, not contents.
