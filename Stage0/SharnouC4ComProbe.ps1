@@ -745,7 +745,13 @@ function Write-SharnouC4ComProbeSidecar {
     }
     $vtableRows=[Collections.Generic.List[object]]::new()
     foreach ($obj in $script:C4Objects) {
-        $entries=@($script:C4VtableStores | Where-Object { $_.object_name -ceq $obj.name } | Sort-Object slot)
+        $entries=@($script:C4VtableStores | Where-Object { $_.object_name -ceq $obj.name } | Sort-Object slot | ForEach-Object {
+            [pscustomobject][ordered]@{
+                object_name=$_.object_name;slot=$_.slot;target_label=$_.target_label
+                target_text_offset=[int]$script:CodeLabels[[string]$_.target_label]
+                lea_instruction_offset=$_.lea_instruction_offset;store_instruction_offset=$_.store_instruction_offset
+            }
+        })
         $vtableRows.Add([pscustomobject][ordered]@{
             object_name=$obj.name;interface=$obj.interface;interface_id=$obj.interface_id
             local_offset=$obj.vtable.local_offset;slot_count=111;entries=$entries
