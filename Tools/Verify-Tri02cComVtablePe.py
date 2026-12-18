@@ -227,7 +227,7 @@ class PEImage:
         require(pos == size, "PE: base-relocation directory has trailing bytes")
 
 
-def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
+def _check_unwind(pe: PEImage, c4_probe_sidecar: dict[str, Any] | None = None) -> tuple[dict[str, int], list[dict[str, int]]]:
     text = pe.sections[".text"]
     pdata = pe.sections[".pdata"]
     xdata = pe.sections[".xdata"]
@@ -323,14 +323,31 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
             "frame_offset_bytes": frame_offset,
         })
         previous_end = end
-    # The final three bytes are a frameless leaf stub (xor eax,eax; ret),
-    # which needs no RUNTIME_FUNCTION record. All framed functions are
-    # continuously represented by .pdata before this exact leaf tail.
+    # Framed language functions are covered by .pdata. C.4 appends
+    # compiler-generated frameless COM target leaves before the fixed worker.
     text_bytes = pe.section_bytes(".text")
     covered = previous_end - text.virtual_address
     require(0 <= covered <= text.virtual_size, ".pdata: function-table end escapes .text")
-    require(text_bytes[covered:text.virtual_size] == bytes((0x31,0xC0,0xC3)),
-            ".text: untracked tail is not the expected frameless leaf stub")
+    if c4_probe_sidecar is None:
+        require(text_bytes[covered:text.virtual_size] == bytes((0x31,0xC0,0xC3)),
+                ".text: untracked tail is not the expected frameless leaf stub")
+    else:
+        worker_offset = int(c4_probe_sidecar.get("worker_offset", -1))
+        target_rows = c4_probe_sidecar.get("targets")
+        require(isinstance(target_rows, list) and len(target_rows) >= 40,
+                "C4 sidecar: emitted target leaf coverage is incomplete")
+        cursor = covered
+        for target in sorted(target_rows, key=lambda x: int(x.get("start_offset", -1))):
+            begin, end = int(target.get("start_offset", -1)), int(target.get("end_offset", -1))
+            require(begin == cursor and end > begin and end <= worker_offset,
+                    "C4 sidecar: target leaf ranges are not contiguous after .pdata")
+            require(sha256(text_bytes[begin:end]) == str(target.get("sha256", "")),
+                    "C4 sidecar: raw target leaf bytes/hash mismatch")
+            cursor = end
+        require(cursor == worker_offset and worker_offset + 3 == text.virtual_size,
+                "C4 sidecar: target sequence does not terminate at worker callback")
+        require(text_bytes[worker_offset:worker_offset + 3] == bytes((0x31,0xC0,0xC3)),
+                ".text: C4 worker callback is not the expected frameless leaf stub")
     require(len(set(unwind_rvas)) == len(unwind_rvas), ".pdata: duplicate UNWIND_INFO pointer")
     expected_unwind_rvas = [xdata.virtual_address + i * 12 for i in range(len(records))]
     require(unwind_rvas == expected_unwind_rvas,
@@ -642,13 +659,24 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
                      expected_commit: str | None = None,
                      expected_source_sha256: str | None = None,
                      schema_bytes: bytes | None = None,
-                     abi_module_bytes: bytes | None = None) -> dict[str, Any]:
+                     abi_module_bytes: bytes | None = None,
+                     c4_probe_sidecar_bytes: bytes | None = None) -> dict[str, Any]:
     try:
         sidecar = json.loads(sidecar_bytes.decode("utf-8"))
         manifest = json.loads(manifest_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise VerificationError("C3: malformed JSON input") from exc
     require(isinstance(sidecar, dict) and isinstance(manifest, dict), "C3: JSON roots must be objects")
+    c4_probe_sidecar = None
+    if c4_probe_sidecar_bytes is not None:
+        try:
+            c4_probe_sidecar = json.loads(c4_probe_sidecar_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise VerificationError("C4: malformed runtime-probe sidecar JSON") from exc
+        require(isinstance(c4_probe_sidecar, dict) and c4_probe_sidecar.get("schema") == "sharnou.compiler.tri-0-2c-com-runtime-probe.v1",
+                "C4: unsupported runtime-probe sidecar schema")
+        require(c4_probe_sidecar.get("output_image_sha256") == sha256(pe_bytes),
+                "C4: runtime-probe sidecar output-image hash mismatch")
     require(sidecar.get("schema") == "sharnou.compiler.tri-0-2c-com-vtable-callsites.v1",
             "C3: unsupported callsite sidecar schema")
     require(sidecar.get("qualification") == "C2_BOUNDED_WIN64_COM_VTABLE_LOWERING",
@@ -713,7 +741,7 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
     for left, right in zip(ordered, ordered[1:]):
         require(left[1] <= right[0],
                 f"C3: overlapping emitted callsite ranges {left[2]} and {right[2]}")
-    pdata_stats, unwind_records = _check_unwind(pe)
+    pdata_stats, unwind_records = _check_unwind(pe, c4_probe_sidecar)
     # Every callsite's function interval must exactly match one raw .pdata entry.
     pdata_ranges = {(x["begin_rva"] - pe.sections[".text"].virtual_address,
                      x["end_rva"] - pe.sections[".text"].virtual_address)
@@ -746,6 +774,7 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
         "registered_iid_rdata_bytes_verified": True,
         "pdata_xdata_and_prologue_unwind_verified": True,
         "native_runtime_executed": False,
+        "c4_runtime_probe_sidecar_verified": c4_probe_sidecar is not None,
     }
 
 
@@ -759,6 +788,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="SHA-256 of the original positive .sharnou fixture source")
     parser.add_argument("--schema", help="Frozen COM manifest JSON schema")
     parser.add_argument("--abi-module", help="Win64 ABI module whose source hash is recorded in the sidecar")
+    parser.add_argument("--c4-sidecar", help="Optional C.4 sidecar binding compiler-generated runtime target leaves")
     parser.add_argument("--report", help="Write the JSON verifier report to this path")
     args = parser.parse_args(argv)
     try:
@@ -767,9 +797,10 @@ def main(argv: list[str] | None = None) -> int:
         manifest_bytes = Path(args.manifest).read_bytes()
         schema_bytes = Path(args.schema).read_bytes() if args.schema else None
         abi_module_bytes = Path(args.abi_module).read_bytes() if args.abi_module else None
+        c4_probe_sidecar_bytes = Path(args.c4_sidecar).read_bytes() if args.c4_sidecar else None
         report = verify_artifacts(pe_bytes, sidecar_bytes, manifest_bytes,
                                   args.expected_commit, args.expected_source_sha256,
-                                  schema_bytes, abi_module_bytes)
+                                  schema_bytes, abi_module_bytes, c4_probe_sidecar_bytes)
         rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
         if args.report:
             Path(args.report).parent.mkdir(parents=True, exist_ok=True)
