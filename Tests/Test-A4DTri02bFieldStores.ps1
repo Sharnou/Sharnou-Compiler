@@ -162,6 +162,7 @@ if($b6.result -cne 'PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING' -or
    $b6.object_count -ne 14 -or $b6.root_structure_count -ne 7 -or
    $b6.rtv_outer_union_arms_covered -ne 8 -or $b6.typed_field_store_count -ne 68 -or
    $b6.native_struct_ref_address_count -ne 14 -or $b6.runtime_bytes_observed -ne $expectedByteCount -or
+   $b6.typed_dword_store_count -ne 65 -or $b6.typed_qword_store_count -ne 3 -or
    $b6.native_d3d11_invoked -ne $false -or $b6.com_dispatch_executed -ne $false){
     throw 'Independent TRI-0.2B B.5/B.6 verification report failed its exact qualification boundary.'
 }
@@ -212,6 +213,8 @@ $report=[pscustomobject][ordered]@{
     rtv_union_arms=8
     native_struct_object_count=14
     typed_field_store_count=[int]$b6.typed_field_store_count
+    typed_dword_store_count=[int]$b6.typed_dword_store_count
+    typed_qword_store_count=[int]$b6.typed_qword_store_count
     native_struct_zero_init_dword_count=[int]$b6.zero_init_dword_store_count
     native_struct_ref_address_count=[int]$b6.native_struct_ref_address_count
     runtime_dump_bytes=[long]$runtimeByteCount
