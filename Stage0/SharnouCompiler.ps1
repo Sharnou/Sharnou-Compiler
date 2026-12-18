@@ -2495,8 +2495,14 @@ function Emit-IntegerExpression {
         'Variable' {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
-            if (Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type) -or $Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
-            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: integer or typed pointer expression expected, found '$($Node.Type)'."
+            if (Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type) -or $Node.Type -eq 'Pointer' -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type))) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            if(Test-SharnouNativeStructSourceType -TypeName ([string]$Node.Type)){
+                $object=Get-NativeStructLocalObjectBySymbol -SymbolId ([int]$Node.SymbolId)
+                if([string]$object.target_struct -cne [string]$Node.NativeStructLayoutDescriptor.Name){throw 'NativeStruct local descriptor/object identity mismatch during address lowering.'}
+                Emit-LeaRaxFrame -SlotPosition ([int]$object.frame_offset)
+                return
+            }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: integer, pointer, or compiler-owned NativeStruct address expression expected, found '$($Node.Type)'."
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }; return }
         'Comparison' {
@@ -2564,7 +2570,7 @@ function Emit-IntegerExpression {
                     Emit-StringExpression -Node $argument
                     Emit-StoreRaxFrame -SlotPosition $tempSlot
                     Emit-StoreEdxFrame -SlotPosition ($tempSlot + 8)
-                } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$argument.Type) -or $argument.Type -eq 'Pointer') {
+                } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$argument.Type) -or $argument.Type -eq 'Pointer' -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$argument.Type)) -or (Test-SharnouNativeStructSourceType -TypeName ([string]$argument.Type))) {
                     Emit-IntegerExpression -Node $argument
                     Emit-StoreRaxFrame -SlotPosition $tempSlot
                 } else {
@@ -2585,7 +2591,7 @@ function Emit-IntegerExpression {
                     Emit-LoadEaxFrame -SlotPosition ($tempSlot + 8)
                     Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex ($registerIndex + 1)
                     $registerIndex += 2
-                } elseif (Test-SharnouNativePointerSourceType -TypeName $parameterType -or $parameterType -eq 'Pointer') {
+                } elseif (Test-SharnouNativePointerSourceType -TypeName $parameterType -or $parameterType -eq 'Pointer' -or (Test-SharnouNativeStructRefSourceType -TypeName $parameterType)) {
                     if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Native pointer/handle argument does not fit the four Windows x64 integer argument registers.' }
                     Emit-LoadRaxFrame -SlotPosition $tempSlot
                     Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex $registerIndex
@@ -2821,6 +2827,8 @@ function Emit-NativeBufferGuardFailureStubs {
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
+        'NativeStructFieldStore' { Emit-NativeStructFieldStore -Statement $Statement; return }
+        'NativeStructDump' { Emit-NativeStructDump -Statement $Statement; return }
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
             if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
@@ -3509,7 +3517,7 @@ function Emit-Prologue {
                     default { throw 'String byte length exceeds Windows x64 argument registers.' }
                 }
                 $registerIndex += 2
-            } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Function.Parameters[$i].Type)) {
+            } elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Function.Parameters[$i].Type) -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Function.Parameters[$i].Type))) {
                 # HANDLE and NativePointer<T> are full-width Win64 pointer-class values.
                 # Never home these through the 32-bit integer argument registers.
                 switch ($registerIndex) {
