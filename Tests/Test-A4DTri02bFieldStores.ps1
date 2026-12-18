@@ -191,6 +191,7 @@ $negativeFixtures=@(
     @{name='pointer_field_rejects_integer';source='let value = NativeStruct<D3D11_SUBRESOURCE_DATA>(); value.pSysMem = 7;'},
     @{name='float_field_rejects_integer';source='let value = NativeStruct<D3D11_VIEWPORT>(); value.Width = 720;'},
     @{name='native_struct_by_value_parameter';source='fn bad(D3D11_BUFFER_DESC value) { return 0; }'},
+    @{name='native_struct_constructor_by_value_parameter';source='fn bad(NativeStruct<D3D11_BUFFER_DESC> value) { return 0; }'},
     @{name='native_struct_local_copy';source='let value = NativeStruct<D3D11_BUFFER_DESC>(); let copied = value;'},
     @{name='native_struct_by_value_return';source='fn bad() { let value = NativeStruct<D3D11_BUFFER_DESC>(); return value; }'}
 )
