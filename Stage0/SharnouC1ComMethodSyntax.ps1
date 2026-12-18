@@ -73,19 +73,41 @@ function Resolve-SharnouComMethodContract {
 
 function Test-SharnouComMethodArgument {
     param([object]$Argument,[object]$ParameterContract)
-    $expected=[string]$ParameterContract.type;$actual=[string]$Argument.Type
-    if($expected -match '^ComRef<([A-Za-z_][A-Za-z0-9_]*)>$'){return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')}
+    $expected=[string]$ParameterContract.type
+    $actual=[string]$Argument.Type
+
+    if($expected -match '^ComRef<([A-Za-z_][A-Za-z0-9_]*)>$'){
+        return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')
+    }
     if($expected -ceq 'ComOut<T>'){
-        return ([regex]::IsMatch($actual,'^ComOut<[A-Za-z_][A-Za-z0-9_]*>
-    if($expected -match '^(ComRefArray|NullOnly|NullOnlyArray|NativeStructArrayRef)<([A-Za-z_][A-Za-z0-9_]*)>$'){return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')}
+        return ($actual -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$' -and $Argument.Kind -in @('Variable','ComOutExpression'))
+    }
+    if($expected -ceq 'RegisteredIID<T>'){
+        return ($actual -match '^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$' -and $Argument.Kind -in @('Variable','RegisteredIIDExpression'))
+    }
+    if($expected -match '^ComOut<([A-Za-z_][A-Za-z0-9_]*)>$'){
+        return ($actual -ceq $expected -and $Argument.Kind -in @('Variable','ComOutExpression'))
+    }
+    if($expected -match '^RegisteredIID<([A-Za-z_][A-Za-z0-9_]*)>$'){
+        return ($actual -ceq $expected -and $Argument.Kind -in @('Variable','RegisteredIIDExpression'))
+    }
+    if($expected -match '^(ComRefArray|NullOnly|NullOnlyArray|NativeStructArrayRef)<([A-Za-z_][A-Za-z0-9_]*)>$'){
+        return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')
+    }
     if($expected -match '^NativeStructRef<([A-Za-z_][A-Za-z0-9_]*)>$'){
         $target=[string]$Matches[1]
         if($actual -ceq $expected){return ($Argument.Kind -ceq 'Variable')}
         return ($actual -ceq "NativeStruct<$target>" -and $Argument.Kind -ceq 'Variable' -and [int]$Argument.SymbolId -gt 0)
     }
-    if($expected -ceq 'NativeBufferDataRef<U8>'){return (($actual -ceq $expected -or $actual -ceq 'NativeBuffer<U8>') -and $Argument.Kind -ceq 'Variable')}
-    if($expected -in @('NativeU32ArrayRef','NativeFloat4Ref')){return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')}
-    if($expected -match '^(UINT|INT|U64|D3D11_[A-Za-z0-9_]+|DXGI_[A-Za-z0-9_]+)$'){return ($actual -ceq 'Integer')}
+    if($expected -ceq 'NativeBufferDataRef<U8>'){
+        return (($actual -ceq $expected -or $actual -ceq 'NativeBuffer<U8>') -and $Argument.Kind -ceq 'Variable')
+    }
+    if($expected -in @('NativeU32ArrayRef','NativeFloat4Ref')){
+        return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')
+    }
+    if($expected -match '^(UINT|INT|U64|D3D11_[A-Za-z0-9_]+|DXGI_[A-Za-z0-9_]+)$'){
+        return ($actual -ceq 'Integer')
+    }
     return $false
 }
 
