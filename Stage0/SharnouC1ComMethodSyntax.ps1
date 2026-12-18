@@ -123,7 +123,7 @@ function New-SharnouComVariableNode {
 function New-SharnouComMethodCallNode {
     param([object]$Receiver,[string]$MethodName,[object[]]$CallArguments,[string]$SyntaxForm,[int]$Line=1,[int]$Column=1)
     if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Line -Column $Column -Message 'COM method-call syntax is restricted to PRE_EMISSION_C1.'}
-    $rm=[regex]::Match([string]$Receiver.Type,'^(ComRef|ComOut)<([A-Za-z_][A-Za-z0-9_]*)>
+    $rm=[regex]::Match([string]$Receiver.Type,'^(ComRef|ComOut)<([A-Za-z_][A-Za-z0-9_]*)>$')
     if(-not $rm.Success -or $Receiver.Kind -cne 'Variable'){
         Throw-SourceError -Line $Receiver.Line -Column $Receiver.Column -Message "COM receiver must be a direct ComRef<T> or ComOut<T> variable; received '$($Receiver.Type)'."
     }
@@ -295,80 +295,3 @@ function Assert-SharnouComMethodContractRegistry {
     return $node
 }
 
-function Read-SharnouComGenericInterfaceArgument {
-    param([string]$IntrinsicName,[int]$Line=1,[int]$Column=1)
-    $null=Expect-Text -Text '<' -Description "'<' after $IntrinsicName"
-    $target=Get-CurrentToken
-    if($target.Kind -ne 'Identifier'){Throw-SourceError -Line $target.Line -Column $target.Column -Message "$IntrinsicName<T> requires a named registered interface."}
-    $targetName=[string]$target.Text;Move-NextToken|Out-Null
-    $null=Expect-Text -Text '>' -Description "'>' after $IntrinsicName interface"
-    if(-not $script:ComInterfaceMap.ContainsKey($targetName)){Throw-SourceError -Line $target.Line -Column $target.Column -Message "$IntrinsicName target '$targetName' is not registered."}
-    return $targetName
-}
-
-function Try-Parse-SharnouC1ComPrimary {
-    param([string]$Name,[object]$Token)
-    if($Name -in @('com_out','registered_iid')){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "$Name<T> is restricted to PRE_EMISSION_C1."}
-        $target=Read-SharnouComGenericInterfaceArgument -IntrinsicName $Name -Line $Token.Line -Column $Token.Column
-        $type=if($Name -ceq 'com_out'){"ComOut<$target>"}else{"RegisteredIID<$target>"}
-        $null=Expect-Text -Text '(' -Description "'(' after $Name type argument"
-        if($Name -ceq 'com_out'){
-            $cell=Parse-Expression;$null=Expect-Text -Text ')' -Description "')' after com_out cell"
-            if($cell.Type -cne $type -or $cell.Kind -cne 'Variable'){
-                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires a direct ComOut<$target> variable; received '$($cell.Type)'."
-            }
-            $node=New-AstNode -Kind 'ComOutExpression' -Type $type -Operand $cell -Line $Token.Line -Column $Token.Column
-            $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
-            $node | Add-Member -NotePropertyName CellSymbolId -NotePropertyValue ([int]$cell.SymbolId)
-            $script:ComExpressionRecords.Add([pscustomobject]@{kind='ComOut';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;line=[int]$Token.Line;column=[int]$Token.Column})
-            return $node
-        }
-        $null=Expect-Text -Text ')' -Description "')' after registered_iid; no arguments are permitted"
-        $node=New-AstNode -Kind 'RegisteredIIDExpression' -Type $type -Line $Token.Line -Column $Token.Column
-        $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
-        $script:ComExpressionRecords.Add([pscustomobject]@{kind='RegisteredIID';target_interface=$target;line=[int]$Token.Line;column=[int]$Token.Column})
-        return $node
-    }
-    if($Name -ceq 'com_call'){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'com_call is restricted to PRE_EMISSION_C1.'}
-        $null=Expect-Text -Text '(' -Description "'(' after com_call"
-        $receiver=Parse-Expression;$null=Expect-Text -Text ',' -Description "',' after com_call receiver"
-        $method=Get-CurrentToken
-        if($method.Kind -ne 'Identifier'){Throw-SourceError -Line $method.Line -Column $method.Column -Message 'com_call requires a registered method identifier; arbitrary vtable slots and function pointers are prohibited.'}
-        $methodName=[string]$method.Text;Move-NextToken|Out-Null
-        $arguments=[Collections.Generic.List[object]]::new()
-        while(Test-CurrentText ','){Move-NextToken|Out-Null;$arguments.Add((Parse-Expression))}
-        $null=Expect-Text -Text ')' -Description "')' after com_call arguments"
-        return (New-SharnouComMethodCallNode -Receiver $receiver -MethodName $methodName -CallArguments ($arguments.ToArray()) -SyntaxForm 'com_call' -Line $Token.Line -Column $Token.Column)
-    }
-    if(Test-CurrentText '.'){
-        if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'Typed COM member calls are restricted to PRE_EMISSION_C1.'}
-        $symbol=Find-Variable -Name $Name
-        if($null -eq $symbol){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "COM receiver '$Name' is not a declared variable."}
-        $receiver=New-SharnouComVariableNode -Symbol $symbol -Token $Token
-        Move-NextToken|Out-Null
-        $method=Get-CurrentToken
-        if($method.Kind -ne 'Identifier'){Throw-SourceError -Line $method.Line -Column $method.Column -Message 'Expected a registered COM method name after receiver dot.'}
-        $methodName=[string]$method.Text;Move-NextToken|Out-Null
-        $null=Expect-Text -Text '(' -Description "'(' after COM method name"
-        $arguments=[Collections.Generic.List[object]]::new()
-        if(-not (Test-CurrentText ')')){
-            while($true){$arguments.Add((Parse-Expression));if(Test-CurrentText ','){Move-NextToken|Out-Null;continue};break}
-        }
-        $null=Expect-Text -Text ')' -Description "')' after COM method arguments"
-        return (New-SharnouComMethodCallNode -Receiver $receiver -MethodName $methodName -CallArguments ($arguments.ToArray()) -SyntaxForm 'typed_member' -Line $Token.Line -Column $Token.Column)
-    }
-    return $null
-}
-
-function Assert-SharnouComMethodContractRegistry {
-    if(@($script:Win64ComManifest.methods).Count -ne 26 -or $script:ComMethodMap.Count -ne 26){throw 'C.1 requires exactly the frozen 26-method COM contract set.'}
-    foreach($method in @($script:Win64ComManifest.methods)){
-        $resolved=Resolve-SharnouComMethodContract -ReceiverInterface ([string]$method.interface) -MethodName ([string]$method.name)
-        if([string]$resolved.Contract.contractId -cne [string]$method.contractId -or [int]$resolved.VTableSlot -ne [int]$method.slot){
-            throw "C.1 method resolver failed frozen contract '$($method.contractId)'."
-        }
-    }
-    return 26
-}

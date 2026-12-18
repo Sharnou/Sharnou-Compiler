@@ -156,7 +156,8 @@ function Assert-SharnouC1ComReferenceLive {
             }
             Throw-SharnouC1ComDiagnostic -Code 'COM-005' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState $reference.State -Message "Release on '$SymbolKey' has no caller-owned AddRef/acquisition token; pipeline-retained tokens are not caller-releasable."
         }
-    }        if([string]$reference.State -ceq 'null'){
+    }else{
+        if([string]$reference.State -ceq 'null'){
             Throw-SharnouC1ComDiagnostic -Code 'COM-004' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState 'null' -Message "ComOut<$($reference.Interface)> accessed before a successful HRESULT branch."
         }
         if([string]$reference.State -ceq 'consumed_or_released' -or [int]$reference.Tokens -le 0 -and -not [bool]$reference.BorrowedAnchor -and [int]$reference.PipelineRetains -le 0){
