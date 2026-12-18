@@ -129,7 +129,7 @@ jobs:
              $r.generated_pe_image -ne $true -or $r.native_runtime_executed -ne $true -or
              $r.root_struct_count -ne 7 -or $r.rtv_union_arms -ne 8 -or
              $r.native_struct_object_count -ne 14 -or $r.typed_field_store_count -ne 68 -or
-             $r.native_struct_ref_address_count -ne 14 -or $r.runtime_dump_bytes -ne 316 -or
+             $r.negative_case_count -ne 9 -or $r.native_struct_ref_address_count -ne 14 -or $r.runtime_dump_bytes -ne 316 -or
              $r.native_d3d11_invoked -ne $false -or $r.com_dispatch_executed -ne $false -or
              $r.gpu_readback_executed -ne $false -or $r.unwind_result -cne 'PASS_RAW_PE_PROLOGUE_UNWIND_CORRESPONDENCE'){
             throw 'B.5/B.6 executable lowering report failed exact acceptance assertions.'
@@ -322,7 +322,7 @@ jobs:
              $b56r.candidate_commit -cne $env:EXPECTED_SHA -or
              $b56r.generated_pe_image -ne $true -or $b56r.native_runtime_executed -ne $true -or
              $b56r.native_struct_object_count -ne 14 -or $b56r.typed_field_store_count -ne 68 -or
-             $b56r.native_struct_ref_address_count -ne 14 -or $b56r.runtime_dump_bytes -ne 316 -or
+             $b56r.negative_case_count -ne 9 -or $b56r.native_struct_ref_address_count -ne 14 -or $b56r.runtime_dump_bytes -ne 316 -or
              $b56r.native_d3d11_invoked -ne $false -or $b56r.com_dispatch_executed -ne $false -or
              $b56r.gpu_readback_executed -ne $false){throw 'Downloaded B.5/B.6 report failed exact assertions.'}
           $a2=Join-Path $env:RUNNER_TEMP 'tri-0-2a-replay.json'
