@@ -128,7 +128,7 @@ fn pipeline_retention_clear(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11In
     $flowAudit=Get-Content -LiteralPath $flow.audit_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 96
     $analysis=$flowAudit.ownershipAnalysis
     if($flowAudit.sourceCallOwnershipFlowIntegrated -ne $true -or $flowAudit.sourceMapLeaseFlowIntegrated -ne $true -or
-       $analysis.callsVisited -ne 17 -or $analysis.hresultBranchRefinements -ne 3 -or
+       $analysis.callsVisited -ne 11 -or $analysis.hresultBranchRefinements -ne 3 -or
        $analysis.mapLeaseStarts -ne 1 -or $analysis.mapLeaseEnds -ne 1 -or
        $analysis.addRefEffects -ne 0 -or $analysis.releaseEffects -ne 2 -or
        $analysis.functionReports.Count -ne 4 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
