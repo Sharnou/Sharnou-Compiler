@@ -3212,7 +3212,7 @@ function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
  if($null -eq $Node){throw "Null AST expression at $Path."}
  switch -CaseSensitive ([string]$Node.Kind){
-  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer')}{return 0}
+  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate')}{return 0}
   'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
   {$_ -in @('Binary','Comparison')}{
    $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
