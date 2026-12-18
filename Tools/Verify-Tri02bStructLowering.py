@@ -199,9 +199,20 @@ def resolve_field(layouts: dict[str, dict], root_type: str,
             "union_path": current_type + "." + str(union_field["name"]),
             "arm": str(arm["name"]),
         })
-        need(part_index < len(parts) - 1,
-             "union arm path must continue to a scalar member")
-        current_type = str(arm["type"])
+        arm_type = str(arm["type"])
+        if arm_type in layouts:
+            need(part_index < len(parts) - 1,
+                 "aggregate union arm path must continue to a scalar member")
+            current_type = arm_type
+            continue
+        need(part_index == len(parts) - 1,
+             "scalar union arm cannot contain child fields")
+        return {
+            "offset": offset, "width": int(arm["sizeBytes"]),
+            "alignment": int(arm["alignmentBytes"]),
+            "type": arm_type,
+            "union_selections": selections,
+        }
 
     raise VerifyError("field path did not resolve to a scalar: " + field_path)
 
