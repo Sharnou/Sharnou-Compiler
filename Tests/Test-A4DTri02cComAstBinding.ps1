@@ -303,7 +303,6 @@ fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descr
         flow_positive_source_cases=1;flow_negative_source_cases=$flowNegativeCount
         source_call_ownership_flow_integrated=$true;source_map_lease_flow_integrated=$true
         pre_emission_only=$true;machine_code_lowering=$false;generated_pe_image=$false;native_runtime_executed=$false
-        source_call_ownership_flow_integrated=$false;source_map_lease_flow_integrated=$false
         cases=@($cases.ToArray())
     }
     $parent=Split-Path -Parent $ReportPath;New-Item -ItemType Directory -Path $parent -Force|Out-Null
