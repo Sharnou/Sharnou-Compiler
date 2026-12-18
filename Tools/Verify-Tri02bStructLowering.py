@@ -490,9 +490,13 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         expected_offsets = list(range(0, int(obj["size_bytes"]), 4))
         need(offsets == expected_offsets,
              "zero initialization does not cover each byte of " + str(obj["name"]))
-    first_init = min(int(event["instruction_offset"]) for event in init_events)
-    need(first_init >= 2 and code[first_init - 2:first_init] == b"\x31\xC0",
+    ordered_init_events = sorted(init_events, key=lambda event: int(event["instruction_offset"]))
+    first_init = int(ordered_init_events[0]["instruction_offset"])
+    need(first_init >= 2 and code[first_init - 2:first_init] == b"\\x31\\xC0",
          "NativeStruct full-record zero initialization is not preceded by XOR EAX,EAX")
+    for previous, current in zip(ordered_init_events, ordered_init_events[1:]):
+        need(int(current["instruction_offset"]) == int(previous["instruction_offset"]) + 6,
+             "zero-initialization store stream is not contiguous; EAX could have changed between stores")
 
     # Every expected source field must map to one verified raw MOV with its
     # manifest-derived displacement and exact operand width.
@@ -587,6 +591,17 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         runtime_rejected = True
     need(runtime_rejected, "runtime memory-byte mutation was not rejected")
 
+    dword_store_count = sum(
+        1 for fields in object_expected_fields.values()
+        for field in fields if int(field["width"]) == 4
+    )
+    qword_store_count = sum(
+        1 for fields in object_expected_fields.values()
+        for field in fields if int(field["width"]) == 8
+    )
+    need(dword_store_count == 65 and qword_store_count == 3,
+         "expected Win64 typed-store width distribution is not 65 DWORD plus 3 QWORD pointer stores")
+
     return {
         "schema": "sharnou.tri-0-2b.raw-struct-lowering-evidence.v1",
         "candidate_commit": args.expected_source_sha.lower(),
@@ -604,6 +619,8 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
             if field["path"].startswith("SampleDesc.")
         ],
         "typed_field_store_count": field_store_count,
+        "typed_dword_store_count": dword_store_count,
+        "typed_qword_store_count": qword_store_count,
         "zero_init_dword_store_count": len(init_events),
         "native_struct_ref_address_count": len(address_events),
         "runtime_bytes_expected": len(expected_runtime),
