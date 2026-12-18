@@ -740,6 +740,8 @@ function Write-SharnouC4ComProbeSidecar {
             object_name=$target.object_name;interface=$target.interface;interface_id=$target.interface_id
             slot=$target.slot;contract_id=$target.contract_id;label=$target.label
             argument_count=$target.argument_count;behavior=$target.behavior
+            iid_key=$(if ($null -ne $target.iid_item) { [string]$target.iid_item.Value } else { $null })
+            iid_data_offset=$(if ($null -ne $target.iid_item) { [int]$target.iid_item.Offset } else { $null })
             start_offset=$target.start_offset;end_offset=$target.end_offset;sha256=$digest
         })
     }
