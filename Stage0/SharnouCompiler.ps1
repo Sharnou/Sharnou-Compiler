@@ -1199,6 +1199,7 @@ function Parse-Statement {
         $stmt|Add-Member -NotePropertyName FieldOffsetBytes -NotePropertyValue ([int]$field.OffsetBytes)
         $stmt|Add-Member -NotePropertyName FieldSizeBytes -NotePropertyValue ([int]$field.SizeBytes)
         $stmt|Add-Member -NotePropertyName FieldAlignmentBytes -NotePropertyValue ([int]$field.AlignmentBytes)
+        $stmt|Add-Member -NotePropertyName FieldSigned -NotePropertyValue $(if($null -eq $scalar.signed){$null}else{[bool]$scalar.signed})
         $stmt|Add-Member -NotePropertyName UnionSelections -NotePropertyValue @($field.UnionSelections)
         return $stmt
     }
@@ -2905,7 +2906,18 @@ function Emit-NativeStructFieldStore {
     }elseif($width -eq 4){
         if($value.Type -cne 'Integer'){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'DWORD store requires a 32-bit integer or enum value.'}
         $constant=Get-ConstantValue -Node $value
-        if($constant.Known){$bits=[UInt32]([UInt64]([long]$constant.Value) -band [UInt64]0xFFFFFFFF)}
+        if($constant.Known){
+            $signedValue=[long]$constant.Value
+            if(-not [bool]$Statement.FieldSigned -and $signedValue -lt 0){
+                Throw-SourceError -Line $value.Line -Column $value.Column -Message "Unsigned 32-bit field '$($Statement.FieldPath)' cannot receive a negative value."
+            }
+            # Keep the mask in signed 64-bit arithmetic. A bare 0xFFFFFFFF literal
+            # is parsed as Int32 -1 by Windows PowerShell, and casting that value
+            # to UInt64 throws before the compiler can emit any field instruction.
+            # The mask still extracts the exact low 32-bit two's-complement pattern
+            # for signed INT/enum fields, while UINT fields reject negative values.
+            $bits=[UInt32]($signedValue -band [long][UInt32]::MaxValue)
+        }
         $sourceKind='integer32'
         Emit-IntegerExpression -Node $value
     }else{
