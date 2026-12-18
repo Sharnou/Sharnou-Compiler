@@ -195,7 +195,9 @@ def verify_frameless_leaf(code: bytes, label: str) -> dict[str, int]:
                 f"{label}: target leaf writes a Win64 nonvolatile GPR")
         require(4 not in writes, f"{label}: target leaf modifies RSP")
         if lock_prefix:
-            require(opcode == 0xFF or (opcode == 0x0F and code[start + (2 if rex else 1)] == 0xC1),
+            op2_index = start + 1 + (1 if rex else 0) + 1
+            require(opcode == 0xFF or
+                    (opcode == 0x0F and op2_index < len(code) and code[op2_index] == 0xC1),
                     f"{label}: LOCK prefix used on an unsupported instruction")
         if branch_disp is not None:
             target = pos + branch_disp
