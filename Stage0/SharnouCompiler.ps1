@@ -1079,8 +1079,11 @@ function Parse-Statement {
         if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) {
             Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage.'
         }
-        if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type) -and $expression.Kind -cne 'NativeStructCreate') {
-            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor.'
+        if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
+            if ([string]$expression.Kind -cne 'NativeStructCreate') {
+                $observedKind = if ($null -eq $expression.PSObject.Properties['Kind']) { '<missing>' } else { [string]$expression.Kind }
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor; observed AST kind='{0}', type='{1}'." -f $observedKind,[string]$expression.Type)
+            }
         }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
         if(Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)){

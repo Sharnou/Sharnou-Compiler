@@ -385,7 +385,14 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
                 $matching=@($node.Clauses | Where-Object {
                     $_.Item1.Extent.Text -match 'Test-SharnouNativeStructSourceType'
                 })
-                return ($matching.Count -eq 1)
+                if($matching.Count -ne 1){return $false}
+                # Count only the value-lowering branch that materializes a
+                # compiler-owned NativeStruct local address. The later call
+                # marshalling branch also tests the type predicate, but only
+                # chooses the 64-bit argument path and is not address lowering.
+                $branchCommands=@(Get-AstCommandNames -InputAst $matching[0].Item2)
+                return ($branchCommands -contains 'Get-NativeStructLocalObjectBySymbol' -and
+                        $branchCommands -contains 'Emit-LeaRaxFrame')
             },$true))
             if($nativeStructBranches.Count -ne 1){
                 throw "Pinned B.5 emitter must contain exactly one NativeStruct-local address branch; observed=$($nativeStructBranches.Count)"
