@@ -215,6 +215,7 @@ $negativeFixtures=@(
     @{name='conflicting_rtv_union_arms';source='let value = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>(); value.Texture2D.MipSlice = 1; value.Texture3D.MipSlice = 2;'},
     @{name='conflicting_nested_buffer_union_arms';source='let value = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>(); value.Buffer.FirstElement = 1; value.Buffer.ElementOffset = 2;'},
     @{name='pointer_field_rejects_integer';source='let value = NativeStruct<D3D11_SUBRESOURCE_DATA>(); value.pSysMem = 7;'},
+    @{name='unsigned_uint_field_rejects_negative_constant';source='let value = NativeStruct<D3D11_BUFFER_DESC>(); value.ByteWidth = -1;'},
     @{name='float_field_rejects_integer';source='let value = NativeStruct<D3D11_VIEWPORT>(); value.Width = 720;'},
     @{name='native_struct_by_value_parameter';source='fn bad(D3D11_BUFFER_DESC value) { return 0; }'},
     @{name='native_struct_constructor_by_value_parameter';source='fn bad(NativeStruct<D3D11_BUFFER_DESC> value) { return 0; }'},

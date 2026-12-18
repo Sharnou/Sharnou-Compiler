@@ -1175,6 +1175,12 @@ function Parse-Statement {
                 if($value.Type -cne 'Float' -or $width -ne 4){Throw-SourceError -Line $value.Line -Column $value.Column -Message "FLOAT field '$($field.Path)' requires a 32-bit IEEE-754 literal."}
             }else{
                 if($value.Type -cne 'Integer' -or $width -ne 4){Throw-SourceError -Line $value.Line -Column $value.Column -Message "Integer/enum field '$($field.Path)' requires one 32-bit integer value."}
+                if($null -ne $scalar.signed -and -not [bool]$scalar.signed){
+                    $constant=Get-ConstantValue -Node $value
+                    if($constant.Known -and [long]$constant.Value -lt 0){
+                        Throw-SourceError -Line $value.Line -Column $value.Column -Message "Unsigned 32-bit field '$($field.Path)' cannot receive a negative value."
+                    }
+                }
             }
         }elseif([string]$scalar.Kind -eq 'pointer' -or [string]$scalar.Kind -eq 'alias'){
             if($value.Type -cnotin @('NativePointer<U8>','NativePointer<I32>') -or $width -ne 8){
