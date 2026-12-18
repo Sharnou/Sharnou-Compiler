@@ -49,10 +49,10 @@ def fail_closed(label: str, pe_bytes: bytes, sidecar: dict,
         # verification rather than by a stale top-level image digest.
         try:
             mutated_pe = PEImage(pe_bytes)
-            sidecar["output_image_sha256"] = sha256(pe_bytes)
+            sidecar["output_image_sha256"] = hashlib.sha256(pe_bytes).hexdigest()
             text_section = mutated_pe.sections[".text"]
             raw_text = mutated_pe.section_bytes(".text", int(sidecar["text_size_bytes"]))
-            sidecar["text_sha256"] = sha256(raw_text)
+            sidecar["text_sha256"] = hashlib.sha256(raw_text).hexdigest()
         except VerificationError:
             pass
         verify_artifacts(
