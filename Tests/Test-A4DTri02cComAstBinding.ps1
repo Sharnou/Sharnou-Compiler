@@ -28,7 +28,8 @@ function Invoke-C1BindingFixture {
     $lines=@(& $pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $compiler -Source $source -Output $output -Tri02cComAstOnly 2>&1)
     $exit=[int]$LASTEXITCODE
     $audit=$output+'.tri02c-com-ast.json'
-    return [pscustomobject]@{exit_code=$exit;output_exists=(Test-Path -LiteralPath $output -PathType Leaf);audit_path=$audit;audit_exists=(Test-Path -LiteralPath $audit -PathType Leaf);text=($lines -join [Environment]::NewLine)}
+    $diagnostics=$output+'.tri02c-com-diagnostics.json'
+    return [pscustomobject]@{exit_code=$exit;output_exists=(Test-Path -LiteralPath $output -PathType Leaf);audit_path=$audit;audit_exists=(Test-Path -LiteralPath $audit -PathType Leaf);diagnostic_path=$diagnostics;diagnostic_exists=(Test-Path -LiteralPath $diagnostics -PathType Leaf);text=($lines -join [Environment]::NewLine)}
 }
 try{
     $positiveSource=@'
@@ -60,8 +61,9 @@ fn context_clear(ComRef<ID3D11DeviceContext> context) {
     if($audit.semanticGate -cne 'PRE_EMISSION_C1' -or $audit.sourceCommit -cne $ExpectedHeadSha.ToLowerInvariant() -or
        $audit.interfaceCount -ne 16 -or $audit.methodContractCount -ne 26 -or
        $audit.methodContractResolverComplete -ne $true -or $audit.methodContractResolutionCount -ne 26 -or
-       $audit.resolvedComMethodCallCount -ne 7 -or $audit.machineCodeLowering -ne $false -or
-       $audit.generatedPeImage -ne $false -or $audit.nativeRuntimeExecuted -ne $false){
+       $audit.resolvedComMethodCallCount -ne 7 -or $audit.sourceCallOwnershipFlowIntegrated -ne $true -or
+       $audit.sourceMapLeaseFlowIntegrated -ne $true -or $audit.ownershipAnalysis.controlFlowEvaluator -cne 'C1-M1-M4' -or
+       $audit.machineCodeLowering -ne $false -or $audit.generatedPeImage -ne $false -or $audit.nativeRuntimeExecuted -ne $false){
         throw 'C1 positive AST audit failed exact-head, contract-closure, call-count, or pre-emission assertions.'
     }
     $ids=@($audit.comMethodCalls | ForEach-Object {[string]$_.contract_id})
@@ -78,6 +80,169 @@ fn context_clear(ComRef<ID3D11DeviceContext> context) {
     }
     $positive++
     $cases.Add([pscustomobject]@{case='member_and_com_call_all_required_intrinsics_inherited_iunknown';expected='PASS';actual='PASS';resolved_calls=$ids.Count;inherited_iunknown_calls=$inherited.Count})
+
+
+    # C1-M1..M4: exercise source-level ownership, both HRESULT predicates,
+    # pipeline retention/replacement/ClearState, and exact Map lease pairing.
+    $flowPositiveSource=@'
+fn create_release_ge(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+        output.Release();
+    } else {
+    }
+    return hr;
+}
+fn create_release_lt(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr < 0) {
+    } else {
+        output.Release();
+    }
+    return hr;
+}
+fn map_unmap_pair(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr >= 0) {
+        context.Unmap(resource, 0);
+    } else {
+    }
+    return hr;
+}
+fn pipeline_retention_clear(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> inputLayout, ComRef<ID3D11VertexShader> vertexShader, ComRef<ID3D11PixelShader> pixelShader, ComRefArray<ID3D11Buffer> vertexBuffers, ComRef<ID3D11Buffer> indexBuffer, ComRefArray<ID3D11RenderTargetView> renderTargets, NullOnlyArray<ID3D11ClassInstance> classInstances, NativeU32ArrayRef strides, NativeU32ArrayRef offsets, NullOnly<ID3D11DepthStencilView> depthStencil) {
+    context.IASetInputLayout(inputLayout);
+    context.VSSetShader(vertexShader, classInstances, 0);
+    context.PSSetShader(pixelShader, classInstances, 0);
+    context.IASetVertexBuffers(0, 1, vertexBuffers, strides, offsets);
+    context.IASetIndexBuffer(indexBuffer, 0, 0);
+    context.OMSetRenderTargets(1, renderTargets, depthStencil);
+    context.ClearState();
+    return 0;
+}
+'@
+    $flow=$null
+    $flow=Invoke-C1BindingFixture -Name 'positive_ownership_hresult_pipeline_map' -SourceText $flowPositiveSource
+    if($flow.exit_code -ne 0 -or $flow.output_exists -or -not $flow.audit_exists -or $flow.diagnostic_exists){
+        throw "C1-M1..M4 positive ownership/pipeline/Map fixture failed: $($flow.text)"
+    }
+    $flowAudit=Get-Content -LiteralPath $flow.audit_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 96
+    $analysis=$flowAudit.ownershipAnalysis
+    if($flowAudit.sourceCallOwnershipFlowIntegrated -ne $true -or $flowAudit.sourceMapLeaseFlowIntegrated -ne $true -or
+       $analysis.callsVisited -ne 17 -or $analysis.hresultBranchRefinements -ne 3 -or
+       $analysis.mapLeaseStarts -ne 1 -or $analysis.mapLeaseEnds -ne 1 -or
+       $analysis.addRefEffects -ne 0 -or $analysis.releaseEffects -ne 2 -or
+       $analysis.functionReports.Count -ne 4 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
+        throw 'C1-M1..M4 positive ledger report failed call, branch, pipeline or lease assertions.'
+    }
+    $cases.Add([pscustomobject]@{case='C1-M1-M4_HRESULT_pipeline_and_Map_Unmap_positive';expected='PASS';actual='PASS';calls=$analysis.callsVisited;branch_refinements=$analysis.hresultBranchRefinements;map_starts=$analysis.mapLeaseStarts;map_ends=$analysis.mapLeaseEnds})
+
+    $flowNegativeSources=[ordered]@{
+        'release_on_hresult_failure'=@{code='COM-004';source=@'
+fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr < 0) {
+        output.Release();
+    } else {
+    }
+    return hr;
+}
+'@}
+        'release_borrowed_reference'=@{code='COM-005';source=@'
+fn invalid(ComRef<ID3D11Buffer> borrowed) {
+    return borrowed.Release();
+}
+'@}
+        'double_release_owned_reference'=@{code='COM-006';source=@'
+fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+        output.Release();
+        output.Release();
+    } else {
+    }
+    return hr;
+}
+'@}
+        'use_after_release_owned_reference'=@{code='COM-007';source=@'
+fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+        output.Release();
+        output.AddRef();
+    } else {
+    }
+    return hr;
+}
+'@}
+        'owned_reference_leak_at_branch_exit'=@{code='COM-008';source=@'
+fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+    } else {
+    }
+    return hr;
+}
+'@}
+        'pipeline_join_mismatch'=@{code='COM-011';source=@'
+fn invalid(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> layout) {
+    if (1 >= 0) {
+        context.IASetInputLayout(layout);
+    } else {
+    }
+    context.ClearState();
+    return 0;
+}
+'@}
+        'Map_unmap_on_failed_hresult'=@{code='COM-010';source=@'
+fn invalid(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr < 0) {
+        context.Unmap(resource, 0);
+    } else {
+    }
+    return hr;
+}
+'@}
+        'pipeline_retention_without_ClearState'=@{code='COM-009';source=@'
+fn invalid(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> layout) {
+    context.IASetInputLayout(layout);
+    return 0;
+}
+'@}
+        'unclosed_Map_lease'=@{code='COM-010';source=@'
+fn invalid(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr >= 0) {
+    } else {
+    }
+    return hr;
+}
+'@}
+        'wrong_subresource_Unmap'=@{code='COM-010';source=@'
+fn invalid(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr >= 0) {
+        context.Unmap(resource, 1);
+    } else {
+    }
+    return hr;
+}
+'@}
+    }
+    $flowNegativeCount=0
+    foreach($entry in $flowNegativeSources.GetEnumerator()){
+        $n=Invoke-C1BindingFixture -Name $entry.Key -SourceText $entry.Value.source
+        if($n.exit_code -eq 0 -or $n.output_exists -or $n.audit_exists -or -not $n.diagnostic_exists){
+            throw "C1 semantic negative '$($entry.Key)' did not reject with a structured diagnostic sidecar. $($n.text)"
+        }
+        $diag=Get-Content -LiteralPath $n.diagnostic_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 24
+        if(@($diag.diagnostics).Count -ne 1 -or [string]$diag.diagnostics[0].code -cne [string]$entry.Value.code -or
+           [string]$diag.diagnostics[0].severity -cne 'error' -or $null -eq $diag.diagnostics[0].sourceLocation){
+            throw "C1 semantic negative '$($entry.Key)' emitted an invalid diagnostic; expected $($entry.Value.code)."
+        }
+        $flowNegativeCount++
+        $cases.Add([pscustomobject]@{case=$entry.Key;expected=$entry.Value.code;actual=$diag.diagnostics[0].code;structured_diagnostic=$true;pe_generated=$false})
+    }
 
     $negativeSources=[ordered]@{
         'derived_method_on_iunknown'=@'
@@ -135,6 +300,8 @@ fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descr
         result='PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION'
         interface_count=16;method_contract_count=26;resolved_method_contract_count=26;resolved_method_call_count=7
         positive_source_cases=$positive;negative_source_cases=$negative
+        flow_positive_source_cases=1;flow_negative_source_cases=$flowNegativeCount
+        source_call_ownership_flow_integrated=$true;source_map_lease_flow_integrated=$true
         pre_emission_only=$true;machine_code_lowering=$false;generated_pe_image=$false;native_runtime_executed=$false
         source_call_ownership_flow_integrated=$false;source_map_lease_flow_integrated=$false
         cases=@($cases.ToArray())
