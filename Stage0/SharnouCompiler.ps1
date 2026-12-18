@@ -11,6 +11,7 @@ param(
     [switch] $EnableA4BCallBoundaryProbe,
     [switch] $EnableNativeBufferGuardTestIntrinsics,
     [switch] $C5BorrowAstOnly,
+    [switch] $Tri02bStructAstOnly,
     [switch] $EnableC5NativeMemoryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
@@ -23,6 +24,9 @@ $ErrorActionPreference = 'Stop'
 $script:Win64AbiModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
 if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { throw 'Required Sharnou Win64 ABI module is missing.' }
 Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
+$script:Win64StructLayoutsModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64StructLayouts.psm1'))
+if (-not (Test-Path -LiteralPath $script:Win64StructLayoutsModulePath -PathType Leaf)) { throw 'Required TRI-0.2B Win64 structure-layout registry module is missing.' }
+Import-Module -Name $script:Win64StructLayoutsModulePath -Force -ErrorAction Stop
 $script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeTypeIdentity.psm1'))
 if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
 $script:NativeBufferLayoutModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferLayout.psm1'))
@@ -54,6 +58,7 @@ $script:NextSourceSymbolId = 1
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:A4BCallBoundaryProbeEnabled = [bool]$EnableA4BCallBoundaryProbe
 $script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardTestIntrinsics
+$script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:C5NativeMemoryProbeEnabled = [bool]$EnableC5NativeMemoryProbe
 $script:C5NativeMemoryProbeDefinitions = @()
 $script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
@@ -347,13 +352,18 @@ function Declare-Variable {
     if ($null -ne $script:NativeTypeRegistry -and $script:NativeTypeRegistry.Identities.ContainsKey($Type)) {
         $typeDescriptor = Get-SharnouNativeTypeIdentity -Registry $script:NativeTypeRegistry -TypeName $Type
     }
+    $structLayoutDescriptor = $null
+    if (Test-SharnouNativeStructRefSourceType -TypeName $Type) {
+        $structLayoutDescriptor = Resolve-NativeStructRefSourceDescriptor -TypeName $Type -Line $Line -Column $Column
+    }
     $ownerScopeId = Get-CurrentLexicalScopeId
     $ownerFunctionId = [string]$script:ActiveContext.FunctionId
     $isPointer = $Type -in @('NativePointer<U8>','NativePointer<I32>')
     $pointerOrigin = if ($isPointer -and $Origin -ceq 'borrowed_parameter') { 'borrowed_parameter' } else { '' }
+    $symbolId = [int]$script:NextSourceSymbolId
     $symbol = [pscustomobject]@{
-        Name=$Name; Type=$Type; TypeDescriptor=$typeDescriptor; Slot=$slot
-        SymbolId=[int]$script:NextSourceSymbolId
+        Name=$Name; Type=$Type; TypeDescriptor=$typeDescriptor; NativeStructLayoutDescriptor=$structLayoutDescriptor; Slot=$slot
+        SymbolId=$symbolId
         OwnerScopeId=$ownerScopeId; OwnerFunctionId=$ownerFunctionId; FrameId=$ownerFunctionId
         StorageKind='StackLocal'
         PointerProvenance=$pointerOrigin; PointeeSymbolId=-1
@@ -363,6 +373,23 @@ function Declare-Variable {
         PointeeSlot=-1; StaticDataValue=''
     }
     $script:NextSourceSymbolId++
+    if ($null -ne $structLayoutDescriptor) {
+        $script:NativeStructRefUsageRecords.Add([pscustomobject][ordered]@{
+            symbol_id=$symbolId
+            symbol=$Name
+            function_id=$ownerFunctionId
+            scope_id=$ownerScopeId
+            binding_kind='parameter'
+            source_type=$Type
+            target_struct=[string]$structLayoutDescriptor.Name
+            size_bytes=[int]$structLayoutDescriptor.SizeBytes
+            alignment_bytes=[int]$structLayoutDescriptor.AlignmentBytes
+            pointer_only_abi=[bool]$structLayoutDescriptor.PointerOnlyAbi
+            by_value_allowed=[bool]$structLayoutDescriptor.ByValueAllowed
+            line=[int]$Line
+            column=[int]$Column
+        })
+    }
     $scope.Add($Name, $symbol)
     $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
     return $symbol
@@ -523,6 +550,10 @@ function Parse-Primary {
         $node | Add-Member -NotePropertyName SymbolId -NotePropertyValue ([int]$symbol.SymbolId)
         $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int]$symbol.OwnerScopeId)
         $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$symbol.OwnerFunctionId)
+        if ($null -ne $symbol.NativeStructLayoutDescriptor) {
+            $node | Add-Member -NotePropertyName NativeStructLayoutDescriptor -NotePropertyValue $symbol.NativeStructLayoutDescriptor
+            $node | Add-Member -NotePropertyName NativeStructTarget -NotePropertyValue ([string]$symbol.NativeStructLayoutDescriptor.Name)
+        }
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
             $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue ([int]$symbol.PointeeSymbolId)
@@ -741,6 +772,37 @@ function Read-FunctionParameterTypeFromTokenArray {
         $Index.Value = $cursor
         return $canonical
     }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativeStructRef') {
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '<') {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeStructRef<T> requires one explicitly registered structure identity inside angle brackets.'
+        }
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Kind -ne 'Identifier') {
+            $bad = $Tokens[[Math]::Min($cursor,$Tokens.Length-1)]
+            Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'NativeStructRef<T> requires a named structure identity.'
+        }
+        $structName = [string]$Tokens[$cursor].Text
+        $structToken = $Tokens[$cursor]
+        $cursor++
+        if ($cursor -ge $Tokens.Length -or $Tokens[$cursor].Text -cne '>') {
+            $bad = $Tokens[[Math]::Min($cursor,$Tokens.Length-1)]
+            Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'Expected > after NativeStructRef structure identity.'
+        }
+        $cursor++
+        if ($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($structName)) {
+            Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' is not one of the compiler-owned sixteen Win64 structure layouts."
+        }
+        $descriptor = Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $structName
+        if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) {
+            Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' does not satisfy the pointer-only ABI contract."
+        }
+        $Index.Value = $cursor
+        return "NativeStructRef<$structName>"
+    }
+    if ($token.Kind -eq 'Identifier' -and $null -ne $script:NativeStructLayoutRegistry -and $script:NativeStructLayoutRegistry.Layouts.ContainsKey([string]$token.Text)) {
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message "Structure '$($token.Text)' cannot be passed by value; use NativeStructRef<$($token.Text)>."
+    }
     if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativeBuffer') {
         Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeBuffer<T> is a compiler-local descriptor and cannot be a Win64 function parameter or by-value argument.'
     }
@@ -756,6 +818,25 @@ function Read-CurrentFunctionParameterType {
 function Test-SharnouNativePointerSourceType {
     param([string]$TypeName)
     return ($TypeName -ceq 'Handle' -or $TypeName -ceq 'NativePointer<U8>' -or $TypeName -ceq 'NativePointer<I32>')
+}
+function Test-SharnouNativeStructRefSourceType {
+    param([string]$TypeName)
+    return ($TypeName -cmatch '^NativeStructRef<[A-Za-z_][A-Za-z0-9_]*>$')
+}
+function Resolve-NativeStructRefSourceDescriptor {
+    param([string]$TypeName,[int]$Line,[int]$Column)
+    if (-not (Test-SharnouNativeStructRefSourceType -TypeName $TypeName)) {
+        Throw-SourceError -Line $Line -Column $Column -Message "Malformed NativeStructRef type '$TypeName'."
+    }
+    $target = $TypeName.Substring('NativeStructRef<'.Length,$TypeName.Length-'NativeStructRef<'.Length-1)
+    if ($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($target)) {
+        Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not in the closed compiler-owned Win64 structure registry."
+    }
+    $descriptor = Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $target
+    if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) {
+        Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not pointer-only."
+    }
+    return $descriptor
 }
 
 function Collect-FunctionHeaders {
@@ -786,7 +867,7 @@ function Collect-FunctionHeaders {
                     $i = [int]$parameterIndex.Value
                     if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after its declared type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'NativeStructRef', 'U8', 'I32') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -880,6 +961,9 @@ function Parse-Statement {
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
+        if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) {
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'B.4 does not permit copying a borrowed NativeStructRef into local storage; pass the reference directly to a typed function parameter.'
+        }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
         if ($symbol.Type.StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)) {
             if ($expression.Kind -ne 'Call' -or $expression.Builtin -cne 'NativeBufferCreate' -or [string]$expression.Type -cne [string]$symbol.Type) {
@@ -915,11 +999,14 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'NativeStructRef', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
+    if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$symbol.Type)) {
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeStructRef borrowed parameters are immutable in B.4.'
+    }
     if ($symbol.Type.StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)) {
         Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeBuffer local descriptors are immutable and cannot be reassigned.'
     }
@@ -948,7 +1035,7 @@ function Parse-FunctionDeclaration {
         while ($true) {
             $parameterType = Read-CurrentFunctionParameterType
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','handle','NativePointer','NativeBuffer','U8','I32','print','let','fn','return','import','if','else','while','null') -contains $paramToken.Text) {
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','handle','NativePointer','NativeBuffer','NativeStructRef','U8','I32','print','let','fn','return','import','if','else','while','null') -contains $paramToken.Text) {
                 Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after its declared type.'
             }
             $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
@@ -3333,7 +3420,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'), ($outputFullPath + '.c5-borrow-calls.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'), ($outputFullPath + '.c5-borrow-calls.json'), ($outputFullPath + '.tri02b-struct-ast.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -3343,6 +3430,10 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeTypeRegistry = Read-SharnouNativeTypeIdentityRegistry -RepositoryRoot ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 $script:NativeTypeUsageRecords = [System.Collections.Generic.List[object]]::new()
+$script:NativeStructLayoutManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64D3D11StructLayouts.v1.json'))
+$script:NativeStructLayoutSchemaPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Schemas\Native\Win64D3D11StructLayouts.v1.schema.json'))
+$script:NativeStructLayoutRegistry = Read-SharnouWin64StructLayoutRegistry -ManifestPath $script:NativeStructLayoutManifestPath -SchemaPath $script:NativeStructLayoutSchemaPath
+$script:NativeStructRefUsageRecords = [System.Collections.Generic.List[object]]::new()
 $script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
 $script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
 foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Values) {
@@ -3486,6 +3577,59 @@ $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 $script:MainContext.RootScopeId = Get-CurrentLexicalScopeId
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
+
+if ($script:NativeStructRefUsageRecords.Count -gt 0 -and -not $script:Tri02bStructAstOnlyEnabled) {
+    $firstStructRef = $script:NativeStructRefUsageRecords[0]
+    Throw-SourceError -Line ([int]$firstStructRef.line) -Column ([int]$firstStructRef.column) -Message 'NativeStructRef<T> is currently admitted only by -Tri02bStructAstOnly; PE lowering and field access are deferred to later TRI-0.2B gates.'
+}
+if ($script:Tri02bStructAstOnlyEnabled) {
+    if ($OutputKind -ne 'Executable' -or $EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableNativeBufferGuardTestIntrinsics -or $C5BorrowAstOnly -or $EnableC5NativeMemoryProbe -or $EnableInternalAbiTestIntrinsics) {
+        throw '-Tri02bStructAstOnly is an isolated pre-emission audit mode and cannot be combined with other compiler test/runtime profiles.'
+    }
+    if ($script:NativeStructRefUsageRecords.Count -lt 1) {
+        throw '-Tri02bStructAstOnly requires at least one resolved NativeStructRef<T> parameter.'
+    }
+    $sourceCommitForAudit = [string]$env:SHARNOU_EXACT_HEAD_SHA
+    if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommitForAudit = [string]$env:EXPECTED_SOURCE_SHA }
+    if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') {
+        throw 'TRI-0.2B AST-only evidence requires the exact 40-character source commit environment value.'
+    }
+    $auditPath = $outputFullPath + '.tri02b-struct-ast.json'
+    $orderedSymbols = @($script:NativeStructRefUsageRecords.ToArray() | Sort-Object symbol_id)
+    $audit = [pscustomobject][ordered]@{
+        schema='sharnou.compiler.tri-0-2b-native-struct-ast.v1'
+        contractVersion=1
+        sourceCommit=$sourceCommitForAudit.ToLowerInvariant()
+        sourcePath=[IO.Path]::GetFullPath($sourceFullPath)
+        sourceSha256=(Get-FileHash -LiteralPath $sourceFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        layoutManifestSha256=[string]$script:NativeStructLayoutRegistry.ManifestSha256
+        layoutSchemaSha256=[string]$script:NativeStructLayoutRegistry.SchemaSha256
+        layoutModuleSha256=(Get-FileHash -LiteralPath $script:Win64StructLayoutsModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        semanticGate='PRE_EMISSION_B4'
+        layoutRegistrySchema=[string]$script:NativeStructLayoutRegistry.Schema
+        layoutRegistryLayoutCount=[int]$script:NativeStructLayoutRegistry.LayoutCount
+        rootTypeCount=[int]$script:NativeStructLayoutRegistry.RootTypes.Count
+        nestedTypeCount=[int]$script:NativeStructLayoutRegistry.NestedTypes.Count
+        resolvedSymbolCount=$orderedSymbols.Count
+        pointerOnlyAbi=$true
+        byValueAllowed=$false
+        compilerLayoutResolution=$true
+        fieldProjectionEnabled=$false
+        fieldLoadStoreLowering=$false
+        executableImportActivation=$false
+        machineCodeLowering=$false
+        generatedPeImage=$false
+        nativeRuntimeExecuted=$false
+        symbols=$orderedSymbols
+    }
+    [IO.File]::WriteAllText($auditPath,($audit | ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+    if (Test-Path -LiteralPath $outputFullPath -PathType Leaf) {
+        throw '-Tri02bStructAstOnly unexpectedly produced a PE image.'
+    }
+    Write-Host "TRI-0.2B B.4 NativeStructRef semantic binding completed without PE emission: $auditPath"
+    Write-Host ("B.4 resolved symbols={0}; layouts={1}; field-load/store lowering=0; PE generation=0" -f $orderedSymbols.Count,$script:NativeStructLayoutRegistry.LayoutCount)
+    return
+}
 
 Initialize-A4C4ScratchPlanningContracts
 $script:FunctionContexts = [System.Collections.Generic.List[object]]::new()

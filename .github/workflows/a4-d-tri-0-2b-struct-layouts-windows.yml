@@ -4,10 +4,22 @@ on:
     branches: ['a4-d/tri-0-2b-struct-layouts-20261217']
     paths:
       - 'Manifests/Win64D3D11StructLayouts.v1.json'
+      - 'Manifests/Win64NativeMemory.v1.json'
+      - 'Manifests/Win64NativeMemorySignatures.v1.json'
+      - 'Manifests/Win64NativeMemoryBorrowSignatures.v1.json'
+      - 'Manifests/Win64NativeImports.v1.json'
       - 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
       - 'Tools/SharnouWin64StructLayouts.psm1'
       - 'Tools/Verify-Win64D3D11StructLayouts.py'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouNativeTypeIdentity.psm1'
+      - 'Tools/SharnouNativeBufferLayout.psm1'
+      - 'Tools/SharnouNativeBufferObjectModel.psm1'
+      - 'Tools/SharnouNativeMemoryBorrow.psm1'
+      - 'Tools/SharnouNativeMemory.psm1'
       - 'Tests/Test-A4DTri02bStructLayouts.ps1'
+      - 'Tests/Test-A4DTri02bStage0Resolution.ps1'
+      - 'Stage0/SharnouCompiler.ps1'
       - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
   workflow_dispatch:
 permissions:
@@ -44,7 +56,18 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          foreach($p in @('Tools/SharnouWin64StructLayouts.psm1','Tests/Test-A4DTri02bStructLayouts.ps1')){
+          foreach($p in @(
+            'Tools/SharnouWin64StructLayouts.psm1',
+            'Tools/SharnouWin64Abi.psm1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tools/SharnouNativeMemoryBorrow.psm1',
+            'Tools/SharnouNativeMemory.psm1',
+            'Tests/Test-A4DTri02bStructLayouts.ps1',
+            'Tests/Test-A4DTri02bStage0Resolution.ps1',
+            'Stage0/SharnouCompiler.ps1'
+          )){
             $t=$null;$e=$null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $env:GITHUB_WORKSPACE $p),[ref]$t,[ref]$e)|Out-Null
             if(@($e).Count){throw "$p parse failure: $(@($e|ForEach-Object Message)-join '; ')"}
@@ -63,6 +86,17 @@ jobs:
           $py=& python 'Tools/Verify-Win64D3D11StructLayouts.py' --manifest 'Manifests/Win64D3D11StructLayouts.v1.json' --schema 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
           if($LASTEXITCODE -ne 0){throw 'Independent Python verifier failed.'}
           [IO.File]::WriteAllText((Join-Path $out 'independent-python-report.json'),($py -join [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+      - name: Run B.4 Stage0 NativeStructRef semantic-resolution suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-0.2B/b4-stage0-resolution-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02bStage0Resolution.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'TRI-0.2B B.4 Stage0 resolution suite failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SHA -or $r.positive_cases -ne 2 -or $r.negative_cases -ne 14 -or $r.resolved_layout_count -ne 16 -or $r.resolved_symbol_count -ne 18 -or $r.ast_audit_file -cne 'b4-struct-ast.json' -or $r.field_load_store_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'B.4 Stage0 resolution report failed assertions.'}
+          $ast=Join-Path (Split-Path -Parent $report) 'b4-struct-ast.json'
+          if(-not(Test-Path $ast -PathType Leaf) -or (Get-FileHash $ast -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.ast_audit_sha256){throw 'B.4 canonical AST evidence SHA-256 mismatch.'}
       - name: Replay inherited TRI-0.2A contract
         shell: pwsh
         run: |
@@ -82,7 +116,26 @@ jobs:
           if(Test-Path $pkg){Remove-Item $pkg -Recurse -Force}
           $srcRoot=Join-Path $pkg 'Source'
           New-Item -ItemType Directory -Path $srcRoot -Force|Out-Null
-          $paths=@('Manifests/Win64D3D11StructLayouts.v1.json','Schemas/Native/Win64D3D11StructLayouts.v1.schema.json','Tools/SharnouWin64StructLayouts.psm1','Tools/Verify-Win64D3D11StructLayouts.py','Tests/Test-A4DTri02bStructLayouts.ps1','.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml')
+          $paths=@(
+            'Manifests/Win64D3D11StructLayouts.v1.json',
+            'Manifests/Win64NativeMemory.v1.json',
+            'Manifests/Win64NativeMemorySignatures.v1.json',
+            'Manifests/Win64NativeMemoryBorrowSignatures.v1.json',
+            'Manifests/Win64NativeImports.v1.json',
+            'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json',
+            'Tools/SharnouWin64StructLayouts.psm1',
+            'Tools/Verify-Win64D3D11StructLayouts.py',
+            'Tools/SharnouWin64Abi.psm1',
+            'Tools/SharnouNativeTypeIdentity.psm1',
+            'Tools/SharnouNativeBufferLayout.psm1',
+            'Tools/SharnouNativeBufferObjectModel.psm1',
+            'Tools/SharnouNativeMemoryBorrow.psm1',
+            'Tools/SharnouNativeMemory.psm1',
+            'Tests/Test-A4DTri02bStructLayouts.ps1',
+            'Tests/Test-A4DTri02bStage0Resolution.ps1',
+            'Stage0/SharnouCompiler.ps1',
+            '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
+          )
           $rows=[Collections.Generic.List[object]]::new()
           foreach($rel in $paths){
             $src=Join-Path $root $rel;$blob=(git rev-parse "HEAD:$rel").Trim().ToLowerInvariant()
@@ -93,9 +146,11 @@ jobs:
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/struct-layout-test-report.json') (Join-Path $pkg 'struct-layout-test-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/independent-python-report.json') (Join-Path $pkg 'independent-python-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/tri-0-2a-report.json') (Join-Path $pkg 'tri-0-2a-report.json')
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-stage0-resolution-report.json') (Join-Path $pkg 'b4-stage0-resolution-report.json')
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-struct-ast.json') (Join-Path $pkg 'b4-struct-ast.json')
           $sm=[ordered]@{schema='sharnou.tri-0-2b.source-manifest.v1';candidate_commit=$env:EXPECTED_SHA;files=@($rows.ToArray())}
           [IO.File]::WriteAllText((Join-Path $pkg 'source-manifest.json'),(ConvertTo-Json $sm -Depth 20),[Text.UTF8Encoding]::new($false))
-          $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_LAYOUT_CONTRACT';stage0_touched=$false;a4_c6_aggregate='NOT_RUN_IN_B1_B3_STAGE'}
+          $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_LAYOUT_CONTRACT_AND_B4_STAGE0_RESOLUTION';b1_b3_result='PASS_TRI_0_2B_LAYOUT_CONTRACT';b4_result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION';stage0_touched=$true;field_load_store_lowering=$false;generated_pe_image=$false;a4_c6_aggregate='NOT_RUN_IN_B1_B4_STAGE'}
           [IO.File]::WriteAllText((Join-Path $pkg 'package-info.json'),(ConvertTo-Json $info -Depth 10),[Text.UTF8Encoding]::new($false))
           $sum=Join-Path $pkg 'SHA256SUMS.txt';$lines=[Collections.Generic.List[string]]::new()
           foreach($file in @(Get-ChildItem $pkg -Recurse -File|Sort-Object FullName)){
@@ -190,3 +245,10 @@ jobs:
           $a2=Join-Path $env:RUNNER_TEMP 'tri-0-2a-replay.json'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02aComContract.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $a2
           if($LASTEXITCODE -ne 0){throw 'Inherited TRI-0.2A replay failed.'}
+          $b4=Join-Path $env:RUNNER_TEMP 'tri-0-2b-b4-replay-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File (Join-Path $source 'Tests/Test-A4DTri02bStage0Resolution.ps1') -RepositoryRoot $source -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $b4 -SkipGitHeadCheck
+          if($LASTEXITCODE -ne 0){throw 'Downloaded B.4 Stage0 resolution replay failed.'}
+          $b4r=Get-Content $b4 -Raw|ConvertFrom-Json
+          if($b4r.result -cne 'PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION' -or $b4r.candidate_commit -cne $env:EXPECTED_SHA -or $b4r.positive_cases -ne 2 -or $b4r.negative_cases -ne 14 -or $b4r.resolved_layout_count -ne 16 -or $b4r.resolved_symbol_count -ne 18 -or $b4r.ast_audit_file -cne 'b4-struct-ast.json' -or $b4r.field_load_store_lowering -ne $false -or $b4r.generated_pe_image -ne $false){throw 'Downloaded B.4 replay report invalid.'}
+          $b4ast=Join-Path (Split-Path -Parent $b4) 'b4-struct-ast.json'
+          if(-not(Test-Path $b4ast -PathType Leaf) -or (Get-FileHash $b4ast -Algorithm SHA256).Hash.ToLowerInvariant() -cne $b4r.ast_audit_sha256){throw 'Downloaded B.4 AST audit SHA-256 mismatch.'}

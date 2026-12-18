@@ -34,19 +34,24 @@ function Test-SharnouWin64StructLayouts {
         [Parameter(Mandatory=$true)][string]$SchemaPath,
         [string]$ExpectedHeadSha='',
         [string]$VerifierPath=(Join-Path $PSScriptRoot 'Verify-Win64D3D11StructLayouts.py'),
-        [switch]$SkipGitHeadCheck
+        [switch]$SkipGitHeadCheck,
+        [switch]$SkipIndependentPython
     )
-    foreach ($path in @($ManifestPath,$SchemaPath,$VerifierPath)) { if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "TRI-0.2B required source is missing: $path" } }
+    $requiredPaths=@($ManifestPath,$SchemaPath)
+    if (-not $SkipIndependentPython) { $requiredPaths += $VerifierPath }
+    foreach ($path in $requiredPaths) { if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "TRI-0.2B required source is missing: $path" } }
     if (-not $SkipGitHeadCheck -and $ExpectedHeadSha) {
         $head=(& git -C (Split-Path -Parent $PSScriptRoot) rev-parse HEAD).Trim()
         if ($LASTEXITCODE -ne 0 -or $head -cne $ExpectedHeadSha) { throw "Exact-head mismatch: expected=$ExpectedHeadSha actual=$head" }
     }
-    $python=Get-Command python -ErrorAction Stop
-    # Capture stdout so the verifier's JSON report does not leak into this function's
-    # success pipeline and turn the returned contract object into an array.
-    $pythonReport = & $python.Source $VerifierPath --manifest $ManifestPath --schema $SchemaPath --verify
-    if ($LASTEXITCODE -ne 0) { throw "Independent Python structure-layout verification failed with exit code $LASTEXITCODE." }
-    if (@($pythonReport).Count -ne 1) { throw 'Independent Python verifier did not emit exactly one report line.' }
+    if (-not $SkipIndependentPython) {
+        $python=Get-Command python -ErrorAction Stop
+        # Capture stdout so the verifier's JSON report does not leak into this function's
+        # success pipeline and turn the returned contract object into an array.
+        $pythonReport = & $python.Source $VerifierPath --manifest $ManifestPath --schema $SchemaPath --verify
+        if ($LASTEXITCODE -ne 0) { throw "Independent Python structure-layout verification failed with exit code $LASTEXITCODE." }
+        if (@($pythonReport).Count -ne 1) { throw 'Independent Python verifier did not emit exactly one report line.' }
+    }
 
     $manifest=Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 100
     Assert-SharnouStructLayoutKeys $manifest @('schema','contractVersion','target','sourceBaseline','scalarTypes','rootTypes','nestedTypes','layouts','paddingPolicy','qualificationBoundary','exclusions') 'Manifest'
@@ -160,4 +165,65 @@ function Test-SharnouWin64StructLayouts {
         padding='zero_unrecorded_interior_or_tail_padding'
     }
 }
-Export-ModuleMember -Function Test-SharnouWin64StructLayouts
+
+function Read-SharnouWin64StructLayoutRegistry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$ManifestPath,
+        [Parameter(Mandatory=$true)][string]$SchemaPath,
+        [string]$VerifierPath=(Join-Path $PSScriptRoot 'Verify-Win64D3D11StructLayouts.py')
+    )
+    # Stage0 consumes only the PowerShell-validated closed registry. The independent
+    # Python implementation remains a separate CI acceptance oracle, not a compiler
+    # runtime prerequisite.
+    $validation=Test-SharnouWin64StructLayouts -ManifestPath $ManifestPath -SchemaPath $SchemaPath -VerifierPath $VerifierPath -SkipGitHeadCheck -SkipIndependentPython
+    if ($validation.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT' -or $validation.layout_count -ne 16) {
+        throw 'Stage0 refused an unqualified TRI-0.2B structure-layout registry.'
+    }
+    $manifest=Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 100
+    $layouts=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    foreach ($layout in $manifest.layouts) {
+        $name=[string]$layout.name
+        if ($layouts.ContainsKey($name)) { throw "Duplicate Stage0 structure-layout identity '$name'." }
+        $descriptor=[pscustomobject][ordered]@{
+            Schema='sharnou.compiler.native-struct-layout-descriptor.v1'
+            Name=$name
+            Kind=[string]$layout.kind
+            SizeBytes=[int]$layout.sizeBytes
+            AlignmentBytes=[int]$layout.alignmentBytes
+            PointerOnlyAbi=([string]$layout.abi.externalCallPassing -ceq 'pointer_only')
+            ByValueAllowed=[bool]$layout.abi.byValueAllowed
+            Fields=@($layout.fields)
+            Layout=$layout
+        }
+        if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) {
+            throw "Stage0 structure '$name' violates the pointer-only ABI boundary."
+        }
+        $layouts.Add($name,$descriptor)
+    }
+    if ($layouts.Count -ne 16) { throw "Stage0 closed structure registry must contain 16 layouts; found $($layouts.Count)." }
+    return [pscustomobject][ordered]@{
+        Schema='sharnou.compiler.native-struct-layout-registry.v1'
+        ContractVersion=1
+        ManifestPath=[IO.Path]::GetFullPath($ManifestPath)
+        SchemaPath=[IO.Path]::GetFullPath($SchemaPath)
+        ManifestSha256=(Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        SchemaSha256=(Get-FileHash -LiteralPath $SchemaPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        LayoutCount=$layouts.Count
+        RootTypes=@($manifest.rootTypes)
+        NestedTypes=@($manifest.nestedTypes)
+        Layouts=$layouts
+    }
+}
+function Resolve-SharnouWin64StructLayout {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][object]$Registry,
+        [Parameter(Mandatory=$true)][string]$Name
+    )
+    if ($null -eq $Registry -or $null -eq $Registry.Layouts -or -not $Registry.Layouts.ContainsKey($Name)) {
+        throw "NativeStructRef target '$Name' is not in the closed sixteen-layout registry."
+    }
+    return $Registry.Layouts[$Name]
+}
+Export-ModuleMember -Function Test-SharnouWin64StructLayouts, Read-SharnouWin64StructLayoutRegistry, Resolve-SharnouWin64StructLayout
