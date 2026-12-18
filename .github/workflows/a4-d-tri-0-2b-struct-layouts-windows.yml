@@ -30,6 +30,7 @@ on:
       - 'Manifests/NativeScratchContract.v1.json'
       - 'Manifests/NativeTempContract.v1.json'
       - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B4B2HandlerData.ps1'
       - '.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml'
       - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
   workflow_dispatch:
@@ -82,6 +83,7 @@ jobs:
             'Tools/Test-A4C4R1ScratchContract.ps1',
             'Stage0/NC3B3BUnwindEncoder.ps1',
             'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Stage0/NC3B4B2HandlerData.ps1',
             'Stage0/NC3B4C1NativePersonality.ps1',
             'Stage0/A4BWin64CallBoundaryProbe.ps1',
             'Stage0/A4C5NativeMemoryProbe.ps1',
@@ -196,6 +198,7 @@ jobs:
             'Manifests/NativeTempContract.v1.json',
             'Stage0/NC3B3BUnwindEncoder.ps1',
             'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Stage0/NC3B4B2HandlerData.ps1',
             'Stage0/NC3B4C1NativePersonality.ps1',
             'Stage0/A4BWin64CallBoundaryProbe.ps1',
             'Stage0/A4C5NativeMemoryProbe.ps1',
@@ -226,6 +229,7 @@ jobs:
           foreach($fixtureName in @('b4-fixture-all_16_registered_layouts.sharnou','b4-fixture-typed_parameter_call_binding.sharnou')){
             Copy-Item (Join-Path $root ('Build/TRI-0.2B/'+$fixtureName)) (Join-Path $fixtureRoot $fixtureName)
           }
+          if(-not ($rows | Where-Object {$_.path -ceq 'Stage0/NC3B4B2HandlerData.ps1'})){throw 'Required PE HandlerData parser module is missing from the packaged source closure.'}
           $sm=[ordered]@{schema='sharnou.tri-0-2b.source-manifest.v1';candidate_commit=$env:EXPECTED_SHA;files=@($rows.ToArray())}
           [IO.File]::WriteAllText((Join-Path $pkg 'source-manifest.json'),(ConvertTo-Json $sm -Depth 20),[Text.UTF8Encoding]::new($false))
           $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING';b1_b3_result='PASS_TRI_0_2B_LAYOUT_CONTRACT';b4_result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION';b5_b6_result='PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING';stage0_touched=$true;field_load_store_lowering=$true;generated_pe_image=$true;native_runtime_executed=$true;native_d3d11_invoked=$false;com_dispatch_executed=$false;gpu_readback_executed=$false;a4_c6_aggregate='SEPARATE_REUSABLE_WORKFLOW_JOB'}
@@ -307,6 +311,7 @@ jobs:
           $source=Join-Path $replay 'Source'
           $sm=Get-Content (Join-Path $replay 'source-manifest.json') -Raw|ConvertFrom-Json
           if($sm.candidate_commit -cne $env:EXPECTED_SHA){throw 'Source manifest candidate mismatch.'}
+          if(-not (@($sm.files | ForEach-Object {[string]$_.path}) -ccontains 'Stage0/NC3B4B2HandlerData.ps1')){throw 'Downloaded source closure omits the required NC.3B.4B.2 HandlerData parser module.'}
           foreach($row in $sm.files){
             $p=Join-Path $source $row.path;$blob=(git rev-parse "HEAD:$($row.path)").Trim().ToLowerInvariant()
             $sha=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
