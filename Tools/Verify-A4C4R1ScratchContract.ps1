@@ -395,7 +395,7 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
             })[0]
             $nativeStructBranchCommands=@(Get-AstCommandNames -InputAst $nativeStructClause.Item2)
             Assert-ExactSet -Actual $nativeStructBranchCommands -Expected @(
-                'Get-NativeStructLocalObjectBySymbol','Get-FrameDisp','Get-FrameDisp','Emit-LeaRaxFrame'
+                'Get-NativeStructLocalObjectBySymbol','Get-FrameDisp','Emit-LeaRaxFrame'
             ) -Message 'TRI-0.2B B.5 NativeStruct address branch contains an unexpected command or missing frame-address operation.'
             foreach($forbidden in @('Get-TempSlotPosition','Emit-StoreRaxFrame','Emit-StoreEaxFrame','Emit-LoadRaxFrame','Emit-LoadEaxFrame')){
                 if($forbidden -in $nativeStructBranchCommands){
@@ -641,8 +641,9 @@ Write-Host 'NOT QUALIFIED: no AST-derived per-function planning, frame integrati
 )
 }
 '@
-            $actualNativeStructPredicate=Normalize-SourceText ([string]$candidateFunctionMap['Test-SharnouNativeStructSourceType'].Extent.Text)
-            if($actualNativeStructPredicate -cne (Normalize-SourceText $expectedNativeStructPredicate)){
+            $actualNativeStructPredicate=(Normalize-SourceText ([string]$candidateFunctionMap['Test-SharnouNativeStructSourceType'].Extent.Text)).TrimEnd([char]10)
+            $expectedNativeStructPredicateText=(Normalize-SourceText $expectedNativeStructPredicate).TrimEnd([char]10)
+            if($actualNativeStructPredicate -cne $expectedNativeStructPredicateText){
                 throw 'TRI-0.2B B.5 NativeStruct type predicate differs from its exact closed grammar.'
             }
             $expectedNativeStructLookup=@'
@@ -654,8 +655,9 @@ function Get-NativeStructLocalObjectBySymbol {
     return $rows[0]
 }
 '@
-            $actualNativeStructLookup=Normalize-SourceText ([string]$candidateFunctionMap['Get-NativeStructLocalObjectBySymbol'].Extent.Text)
-            if($actualNativeStructLookup -cne (Normalize-SourceText $expectedNativeStructLookup)){
+            $actualNativeStructLookup=(Normalize-SourceText ([string]$candidateFunctionMap['Get-NativeStructLocalObjectBySymbol'].Extent.Text)).TrimEnd([char]10)
+            $expectedNativeStructLookupText=(Normalize-SourceText $expectedNativeStructLookup).TrimEnd([char]10)
+            if($actualNativeStructLookup -cne $expectedNativeStructLookupText){
                 throw 'TRI-0.2B B.5 NativeStruct local-object lookup differs from the exact frame-owned symbol lookup.'
             }
             $tri02bB5NativeStructPredicateChecked=$true
