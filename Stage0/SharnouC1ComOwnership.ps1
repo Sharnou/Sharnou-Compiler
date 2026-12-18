@@ -524,10 +524,10 @@ function Invoke-SharnouC1ComStatements {
 }
 function Invoke-SharnouC1ComOwnershipAnalysis {
     param(
-        [Parameter(Mandatory=$true)][object[]]$FunctionRecords,
-        [Parameter(Mandatory=$true)][object[]]$SymbolRecords,
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$FunctionRecords,
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$SymbolRecords,
         [Parameter(Mandatory=$true)][object]$MainContext,
-        [Parameter(Mandatory=$true)][object[]]$MainStatements
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$MainStatements
     )
     $reports=[Collections.Generic.List[object]]::new()
     $allCalls=0;$allJoins=0;$allRefinements=0;$allBindings=0;$allMapStarts=0;$allUnmaps=0;$allReleaseEffects=0;$allAddRefEffects=0
