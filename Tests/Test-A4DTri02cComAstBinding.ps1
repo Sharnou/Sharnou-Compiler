@@ -112,19 +112,28 @@ fn map_unmap_pair(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> re
 fn pipeline_shaders(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11VertexShader> vertexShader, ComRef<ID3D11PixelShader> pixelShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
     context.VSSetShader(vertexShader, classInstances, 0);
     context.PSSetShader(pixelShader, classInstances, 0);
+    context.ClearState();
     return 0;
 }
 fn pipeline_vertex_buffers(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> vertexBuffers, NativeU32ArrayRef strides, NativeU32ArrayRef offsets) {
     context.IASetVertexBuffers(0, 1, vertexBuffers, strides, offsets);
+    context.ClearState();
     return 0;
 }
 fn pipeline_index_buffer(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Buffer> indexBuffer) {
     context.IASetIndexBuffer(indexBuffer, 0, 0);
+    context.ClearState();
     return 0;
 }
 fn pipeline_layout_targets_clear(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> inputLayout, ComRefArray<ID3D11RenderTargetView> renderTargets, NullOnly<ID3D11DepthStencilView> depthStencil) {
     context.IASetInputLayout(inputLayout);
     context.OMSetRenderTargets(1, renderTargets, depthStencil);
+    context.ClearState();
+    return 0;
+}
+fn pipeline_layout_replacement(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> firstLayout, ComRef<ID3D11InputLayout> secondLayout) {
+    context.IASetInputLayout(firstLayout);
+    context.IASetInputLayout(secondLayout);
     context.ClearState();
     return 0;
 }
@@ -137,10 +146,10 @@ fn pipeline_layout_targets_clear(ComRef<ID3D11DeviceContext> context, ComRef<ID3
     $flowAudit=Get-Content -LiteralPath $flow.audit_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 96
     $analysis=$flowAudit.ownershipAnalysis
     if($flowAudit.sourceCallOwnershipFlowIntegrated -ne $true -or $flowAudit.sourceMapLeaseFlowIntegrated -ne $true -or
-       $analysis.callsVisited -ne 11 -or $analysis.hresultBranchRefinements -ne 3 -or
+       $analysis.callsVisited -ne 17 -or $analysis.hresultBranchRefinements -ne 3 -or
        $analysis.mapLeaseStarts -ne 1 -or $analysis.mapLeaseEnds -ne 1 -or
        $analysis.addRefEffects -ne 0 -or $analysis.releaseEffects -ne 2 -or
-       $analysis.functionReports.Count -ne 7 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
+       $analysis.functionReports.Count -ne 8 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
         throw 'C1-M1..M4 positive ledger report failed call, branch, pipeline or lease assertions.'
     }
     $cases.Add([pscustomobject]@{case='C1-M1-M4_HRESULT_pipeline_and_Map_Unmap_positive';expected='PASS';actual='PASS';calls=$analysis.callsVisited;branch_refinements=$analysis.hresultBranchRefinements;map_starts=$analysis.mapLeaseStarts;map_ends=$analysis.mapLeaseEnds})
