@@ -144,7 +144,7 @@ function Assert-SharnouC1ComReferenceLive {
         Throw-SharnouC1ComDiagnostic -Code 'COM-012' -Node $Node -Interface $reference.Interface -Method $MethodName -OwnershipState $reference.State -Message "Lexical borrow for COM symbol '$SymbolKey' expired at scope $($reference.ScopeId); use occurs in scope $scope."
     }
     if($ForRelease){
-        if([int]$reference.TokenScopes.Count -le 0){
+        if($reference.TokenScopes.Count -le 0){
             if([string]$reference.State -ceq 'null'){
                 Throw-SharnouC1ComDiagnostic -Code 'COM-004' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState $reference.State -Message "Release on null ComOut<$($reference.Interface)> is invalid."
             }
@@ -154,9 +154,9 @@ function Assert-SharnouC1ComReferenceLive {
             if([bool]$reference.BorrowedAnchor){
                 Throw-SharnouC1ComDiagnostic -Code 'COM-005' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState 'borrowed' -Message "Release on borrowed ComRef<$($reference.Interface)> is prohibited without a matching AddRef token."
             }
+            Throw-SharnouC1ComDiagnostic -Code 'COM-005' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState $reference.State -Message "Release on '$SymbolKey' has no caller-owned AddRef/acquisition token; pipeline-retained tokens are not caller-releasable."
         }
-    }else{
-        if([string]$reference.State -ceq 'null'){
+    }        if([string]$reference.State -ceq 'null'){
             Throw-SharnouC1ComDiagnostic -Code 'COM-004' -Node $Node -Interface $reference.Interface -Method $MethodName -VTableSlot ([int]$Node.VTableSlot) -OwnershipState 'null' -Message "ComOut<$($reference.Interface)> accessed before a successful HRESULT branch."
         }
         if([string]$reference.State -ceq 'consumed_or_released' -or [int]$reference.Tokens -le 0 -and -not [bool]$reference.BorrowedAnchor -and [int]$reference.PipelineRetains -le 0){
@@ -456,7 +456,7 @@ function Invoke-SharnouC1ComStatements {
             'Print' {$null=Invoke-SharnouC1ComExpression -State $State -Expression $statement.Expression}
             'NativeStructFieldStore' {$null=Invoke-SharnouC1ComExpression -State $State -Expression $statement.Expression}
             'Block' {
-                Invoke-SharnouC1ComStatements -State $State -Statements @($statement.Statements) -ScopeId ([int]$statement.ScopeId)
+                $State=Invoke-SharnouC1ComStatements -State $State -Statements @($statement.Statements) -ScopeId ([int]$statement.ScopeId)
                 Assert-SharnouC1ComScopeExit -State $State -ScopeId ([int]$statement.ScopeId) -Node $statement
             }
             'If' {
@@ -480,13 +480,13 @@ function Invoke-SharnouC1ComStatements {
                     $thenState.BranchRefinements=[int]$thenState.BranchRefinements+1
                     $elseState.BranchRefinements=[int]$elseState.BranchRefinements+1
                 }
-                Invoke-SharnouC1ComStatements -State $thenState -Statements @($statement.Statements) -ScopeId ([int]$statement.ThenScopeId)
+                $thenState=Invoke-SharnouC1ComStatements -State $thenState -Statements @($statement.Statements) -ScopeId ([int]$statement.ThenScopeId)
                 if([int]$statement.ThenScopeId -gt 0){Assert-SharnouC1ComScopeExit -State $thenState -ScopeId ([int]$statement.ThenScopeId) -Node $statement}
                 if([int]$statement.ElseScopeId -gt 0){
-                    Invoke-SharnouC1ComStatements -State $elseState -Statements @($statement.ElseStatements) -ScopeId ([int]$statement.ElseScopeId)
+                    $elseState=Invoke-SharnouC1ComStatements -State $elseState -Statements @($statement.ElseStatements) -ScopeId ([int]$statement.ElseScopeId)
                     Assert-SharnouC1ComScopeExit -State $elseState -ScopeId ([int]$statement.ElseScopeId) -Node $statement
                 }else{
-                    Invoke-SharnouC1ComStatements -State $elseState -Statements @($statement.ElseStatements) -ScopeId $ScopeId
+                    $elseState=Invoke-SharnouC1ComStatements -State $elseState -Statements @($statement.ElseStatements) -ScopeId $ScopeId
                 }
                 $State=Join-SharnouC1ComStates -ThenState $thenState -ElseState $elseState -IfNode $statement
                 $State.BranchRefinements=[int]$State.BranchRefinements
@@ -494,7 +494,7 @@ function Invoke-SharnouC1ComStatements {
             'While' {
                 $before=Copy-SharnouC1ComState -State $State
                 $loop=Copy-SharnouC1ComState -State $State
-                Invoke-SharnouC1ComStatements -State $loop -Statements @($statement.Statements) -ScopeId ([int]$statement.BodyScopeId)
+                $loop=Invoke-SharnouC1ComStatements -State $loop -Statements @($statement.Statements) -ScopeId ([int]$statement.BodyScopeId)
                 Assert-SharnouC1ComScopeExit -State $loop -ScopeId ([int]$statement.BodyScopeId) -Node $statement
                 $State=Join-SharnouC1ComStates -ThenState $before -ElseState $loop -IfNode $statement
             }
