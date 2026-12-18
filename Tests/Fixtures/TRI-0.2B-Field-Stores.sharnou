@@ -1,0 +1,124 @@
+fn dump_buffer(NativeStructRef<D3D11_BUFFER_DESC> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_subresource(NativeStructRef<D3D11_SUBRESOURCE_DATA> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_texture(NativeStructRef<D3D11_TEXTURE2D_DESC> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_rtv(NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_input(NativeStructRef<D3D11_INPUT_ELEMENT_DESC> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_viewport(NativeStructRef<D3D11_VIEWPORT> value) {
+    dump_struct(value);
+    return 0;
+}
+fn dump_mapped(NativeStructRef<D3D11_MAPPED_SUBRESOURCE> value) {
+    dump_struct(value);
+    return 0;
+}
+let buffer = NativeStruct<D3D11_BUFFER_DESC>();
+buffer.ByteWidth = 270544960;
+buffer.Usage = 2;
+buffer.BindFlags = 4;
+buffer.CPUAccessFlags = 8;
+buffer.MiscFlags = 16;
+buffer.StructureByteStride = 20;
+let dump_result_0 = dump_buffer(buffer);
+let subresource = NativeStruct<D3D11_SUBRESOURCE_DATA>();
+subresource.pSysMem = null<NativePointer<U8>>;
+subresource.SysMemPitch = 19088743;
+subresource.SysMemSlicePitch = 36984440;
+let dump_result_1 = dump_subresource(subresource);
+let texture = NativeStruct<D3D11_TEXTURE2D_DESC>();
+texture.Width = 1920;
+texture.Height = 1080;
+texture.MipLevels = 5;
+texture.ArraySize = 2;
+texture.Format = 28;
+texture.SampleDesc.Count = 4;
+texture.SampleDesc.Quality = 1;
+texture.Usage = 0;
+texture.BindFlags = 8;
+texture.CPUAccessFlags = 16;
+texture.MiscFlags = 32;
+let dump_result_2 = dump_texture(texture);
+let rtv_buffer = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_buffer.Format = 28;
+rtv_buffer.ViewDimension = 1;
+rtv_buffer.Buffer.ElementOffset = 11;
+rtv_buffer.Buffer.ElementWidth = 13;
+let dump_result_3 = dump_rtv(rtv_buffer);
+let rtv_texture1d = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture1d.Format = 28;
+rtv_texture1d.ViewDimension = 2;
+rtv_texture1d.Texture1D.MipSlice = 21;
+let dump_result_4 = dump_rtv(rtv_texture1d);
+let rtv_texture1d_array = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture1d_array.Format = 28;
+rtv_texture1d_array.ViewDimension = 3;
+rtv_texture1d_array.Texture1DArray.MipSlice = 22;
+rtv_texture1d_array.Texture1DArray.FirstArraySlice = 23;
+rtv_texture1d_array.Texture1DArray.ArraySize = 24;
+let dump_result_5 = dump_rtv(rtv_texture1d_array);
+let rtv_texture2d = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture2d.Format = 28;
+rtv_texture2d.ViewDimension = 4;
+rtv_texture2d.Texture2D.MipSlice = 25;
+let dump_result_6 = dump_rtv(rtv_texture2d);
+let rtv_texture2d_array = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture2d_array.Format = 28;
+rtv_texture2d_array.ViewDimension = 5;
+rtv_texture2d_array.Texture2DArray.MipSlice = 26;
+rtv_texture2d_array.Texture2DArray.FirstArraySlice = 27;
+rtv_texture2d_array.Texture2DArray.ArraySize = 28;
+let dump_result_7 = dump_rtv(rtv_texture2d_array);
+let rtv_texture2d_ms = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture2d_ms.Format = 28;
+rtv_texture2d_ms.ViewDimension = 6;
+rtv_texture2d_ms.Texture2DMS.UnusedField_NothingToDefine = 29;
+let dump_result_8 = dump_rtv(rtv_texture2d_ms);
+let rtv_texture2d_ms_array = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture2d_ms_array.Format = 28;
+rtv_texture2d_ms_array.ViewDimension = 7;
+rtv_texture2d_ms_array.Texture2DMSArray.FirstArraySlice = 30;
+rtv_texture2d_ms_array.Texture2DMSArray.ArraySize = 31;
+let dump_result_9 = dump_rtv(rtv_texture2d_ms_array);
+let rtv_texture3d = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>();
+rtv_texture3d.Format = 28;
+rtv_texture3d.ViewDimension = 8;
+rtv_texture3d.Texture3D.MipSlice = 32;
+rtv_texture3d.Texture3D.FirstWSlice = 33;
+rtv_texture3d.Texture3D.WSize = 34;
+let dump_result_10 = dump_rtv(rtv_texture3d);
+let input = NativeStruct<D3D11_INPUT_ELEMENT_DESC>();
+input.SemanticName = null<NativePointer<U8>>;
+input.SemanticIndex = 0;
+input.Format = 28;
+input.InputSlot = 1;
+input.AlignedByteOffset = 12;
+input.InputSlotClass = 1;
+input.InstanceDataStepRate = 0;
+let dump_result_11 = dump_input(input);
+let viewport = NativeStruct<D3D11_VIEWPORT>();
+viewport.TopLeftX = 0.5;
+viewport.TopLeftY = 1.5;
+viewport.Width = 1280;
+viewport.Height = 720;
+viewport.MinDepth = 0;
+viewport.MaxDepth = 1;
+let dump_result_12 = dump_viewport(viewport);
+let mapped = NativeStruct<D3D11_MAPPED_SUBRESOURCE>();
+mapped.pData = null<NativePointer<U8>>;
+mapped.RowPitch = 256;
+mapped.DepthPitch = 1024;
+let dump_result_13 = dump_mapped(mapped);
