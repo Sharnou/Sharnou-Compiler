@@ -24,6 +24,10 @@ on:
       - 'Tests/Fixtures/TRI-0.2B-Field-Stores.expected.json'
       - 'Tools/Verify-Tri02bStructLowering.py'
       - 'Tools/Verify-A4C4RawPrologueUnwind.py'
+      - 'Tools/Verify-A4C4R1ScratchContract.ps1'
+      - 'Tests/Test-A4C4R1ScratchContract.ps1'
+      - 'Manifests/NativeScratchContract.v1.json'
+      - 'Manifests/NativeTempContract.v1.json'
       - 'Stage0/SharnouCompiler.ps1'
       - '.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml'
       - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
@@ -73,6 +77,8 @@ jobs:
             'Tools/SharnouPEVerify.ps1',
             'Tools/NC3B3AOwnershipVerify.ps1',
             'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Tools/Verify-A4C4R1ScratchContract.ps1',
+            'Tests/Test-A4C4R1ScratchContract.ps1',
             'Stage0/NC3B3BUnwindEncoder.ps1',
             'Stage0/NC3B3CPeExceptionIntegrate.ps1',
             'Stage0/NC3B4C1NativePersonality.ps1',
