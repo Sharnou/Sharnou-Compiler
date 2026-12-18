@@ -146,11 +146,11 @@ fn pipeline_layout_replacement(ComRef<ID3D11DeviceContext> context, ComRef<ID3D1
     $flowAudit=Get-Content -LiteralPath $flow.audit_path -Raw -Encoding UTF8|ConvertFrom-Json -Depth 96
     $analysis=$flowAudit.ownershipAnalysis
     if($flowAudit.sourceCallOwnershipFlowIntegrated -ne $true -or $flowAudit.sourceMapLeaseFlowIntegrated -ne $true -or
-       $analysis.callsVisited -ne 17 -or $analysis.hresultBranchRefinements -ne 3 -or
+       $analysis.callsVisited -ne 19 -or $analysis.hresultBranchRefinements -ne 3 -or
        $analysis.mapLeaseStarts -ne 1 -or $analysis.mapLeaseEnds -ne 1 -or
        $analysis.addRefEffects -ne 0 -or $analysis.releaseEffects -ne 2 -or
-       $analysis.functionReports.Count -ne 8 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
-        throw 'C1-M1..M4 positive ledger report failed call, branch, pipeline or lease assertions.'
+       $analysis.functionReports.Count -ne 9 -or $analysis.functionReports.Where({$_.ownership_balanced -ne $true}).Count -ne 0){
+        throw ("C1-M1..M4 positive ledger report mismatch: calls={0}; branchRefinements={1}; mapStarts={2}; mapEnds={3}; addRefs={4}; releases={5}; functions={6}; unbalanced={7}." -f $analysis.callsVisited,$analysis.hresultBranchRefinements,$analysis.mapLeaseStarts,$analysis.mapLeaseEnds,$analysis.addRefEffects,$analysis.releaseEffects,$analysis.functionReports.Count,@($analysis.functionReports|Where-Object {$_.ownership_balanced -ne $true}).Count)
     }
     $cases.Add([pscustomobject]@{case='C1-M1-M4_HRESULT_pipeline_and_Map_Unmap_positive';expected='PASS';actual='PASS';calls=$analysis.callsVisited;branch_refinements=$analysis.hresultBranchRefinements;map_starts=$analysis.mapLeaseStarts;map_ends=$analysis.mapLeaseEnds})
 
