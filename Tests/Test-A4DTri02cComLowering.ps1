@@ -110,26 +110,32 @@ fn map_unmap(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resourc
 }
 fn ctx_vs_constants(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers) {
     context.VSSetConstantBuffers(0, 1, buffers);
+    context.ClearState();
     return 0;
 }
 fn ctx_ps_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11PixelShader> pixelShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
     context.PSSetShader(pixelShader, classInstances, 0);
+    context.ClearState();
     return 0;
 }
 fn ctx_vs_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11VertexShader> vertexShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
     context.VSSetShader(vertexShader, classInstances, 0);
+    context.ClearState();
     return 0;
 }
 fn ctx_input_layout(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> layout) {
     context.IASetInputLayout(layout);
+    context.ClearState();
     return 0;
 }
 fn ctx_vertex_buffers(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers, NativeU32ArrayRef strides, NativeU32ArrayRef offsets) {
     context.IASetVertexBuffers(0, 1, buffers, strides, offsets);
+    context.ClearState();
     return 0;
 }
 fn ctx_index_buffer(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Buffer> indexBuffer) {
     context.IASetIndexBuffer(indexBuffer, 0, 0);
+    context.ClearState();
     return 0;
 }
 fn ctx_topology(ComRef<ID3D11DeviceContext> context) {
@@ -138,6 +144,7 @@ fn ctx_topology(ComRef<ID3D11DeviceContext> context) {
 }
 fn ctx_render_targets(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11RenderTargetView> renderTargets, NullOnly<ID3D11DepthStencilView> depthStencil) {
     context.OMSetRenderTargets(1, renderTargets, depthStencil);
+    context.ClearState();
     return 0;
 }
 fn ctx_viewports(ComRef<ID3D11DeviceContext> context, NativeStructArrayRef<D3D11_VIEWPORT> viewports) {
