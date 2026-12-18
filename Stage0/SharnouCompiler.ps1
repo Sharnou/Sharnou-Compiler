@@ -1162,8 +1162,9 @@ function Parse-Statement {
         $null=Expect-Text -Text '=' -Description "'=' after typed structure field"
         $value=Parse-Expression
         Validate-ConstantArithmetic -Node $value
-        if($value.Kind -notin @('Integer','Float','NullPointer','AddressOf','Variable')){
-            Throw-SourceError -Line $value.Line -Column $value.Column -Message 'NativeStruct field values must be scalar literals, typed pointers, or compiler-owned address expressions.'
+        if($value.Kind -notin @('Integer','Float','NullPointer','AddressOf','Variable','Unary') -or
+           ($value.Kind -ceq 'Unary' -and $value.Type -cne 'Integer')){
+            Throw-SourceError -Line $value.Line -Column $value.Column -Message 'NativeStruct field values must be scalar literals, signed 32-bit integer expressions, typed pointers, or compiler-owned address expressions.'
         }
         $null=Expect-Text -Text ';' -Description "';' after NativeStruct field store"
         $scalar=$script:NativeStructLayoutRegistry.ScalarTypes[[string]$field.Type]
