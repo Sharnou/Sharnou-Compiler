@@ -1,0 +1,376 @@
+{
+  "schema": "sharnou.tri-0-2b-struct-lowering-fixture.v1",
+  "description": "Positive executable fixture for all seven root NativeStruct layouts, nested DXGI_SAMPLE_DESC fields, all eight D3D11_RENDER_TARGET_VIEW_DESC union arms, 32-bit scalar/enum/float stores, 64-bit pointer stores, and NativeStructRef<T> argument address lowering.",
+  "objects": [
+    {
+      "name": "buffer",
+      "type": "D3D11_BUFFER_DESC",
+      "fn": "dump_buffer",
+      "fields": {
+        "ByteWidth": {
+          "kind": "u32",
+          "value": 270544960
+        },
+        "Usage": {
+          "kind": "u32",
+          "value": 2
+        },
+        "BindFlags": {
+          "kind": "u32",
+          "value": 4
+        },
+        "CPUAccessFlags": {
+          "kind": "u32",
+          "value": 8
+        },
+        "MiscFlags": {
+          "kind": "u32",
+          "value": 16
+        },
+        "StructureByteStride": {
+          "kind": "u32",
+          "value": 20
+        }
+      }
+    },
+    {
+      "name": "subresource",
+      "type": "D3D11_SUBRESOURCE_DATA",
+      "fn": "dump_subresource",
+      "fields": {
+        "pSysMem": {
+          "kind": "null64",
+          "value": 0
+        },
+        "SysMemPitch": {
+          "kind": "u32",
+          "value": 19088743
+        },
+        "SysMemSlicePitch": {
+          "kind": "u32",
+          "value": 36984440
+        }
+      }
+    },
+    {
+      "name": "texture",
+      "type": "D3D11_TEXTURE2D_DESC",
+      "fn": "dump_texture",
+      "fields": {
+        "Width": {
+          "kind": "u32",
+          "value": 1920
+        },
+        "Height": {
+          "kind": "u32",
+          "value": 1080
+        },
+        "MipLevels": {
+          "kind": "u32",
+          "value": 5
+        },
+        "ArraySize": {
+          "kind": "u32",
+          "value": 2
+        },
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "SampleDesc.Count": {
+          "kind": "u32",
+          "value": 4
+        },
+        "SampleDesc.Quality": {
+          "kind": "u32",
+          "value": 1
+        },
+        "Usage": {
+          "kind": "u32",
+          "value": 0
+        },
+        "BindFlags": {
+          "kind": "u32",
+          "value": 8
+        },
+        "CPUAccessFlags": {
+          "kind": "u32",
+          "value": 16
+        },
+        "MiscFlags": {
+          "kind": "u32",
+          "value": 32
+        }
+      }
+    },
+    {
+      "name": "rtv_buffer",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 1
+        },
+        "Buffer.ElementOffset": {
+          "kind": "u32",
+          "value": 11
+        },
+        "Buffer.ElementWidth": {
+          "kind": "u32",
+          "value": 13
+        }
+      }
+    },
+    {
+      "name": "rtv_texture1d",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 2
+        },
+        "Texture1D.MipSlice": {
+          "kind": "u32",
+          "value": 21
+        }
+      }
+    },
+    {
+      "name": "rtv_texture1d_array",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 3
+        },
+        "Texture1DArray.MipSlice": {
+          "kind": "u32",
+          "value": 22
+        },
+        "Texture1DArray.FirstArraySlice": {
+          "kind": "u32",
+          "value": 23
+        },
+        "Texture1DArray.ArraySize": {
+          "kind": "u32",
+          "value": 24
+        }
+      }
+    },
+    {
+      "name": "rtv_texture2d",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 4
+        },
+        "Texture2D.MipSlice": {
+          "kind": "u32",
+          "value": 25
+        }
+      }
+    },
+    {
+      "name": "rtv_texture2d_array",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 5
+        },
+        "Texture2DArray.MipSlice": {
+          "kind": "u32",
+          "value": 26
+        },
+        "Texture2DArray.FirstArraySlice": {
+          "kind": "u32",
+          "value": 27
+        },
+        "Texture2DArray.ArraySize": {
+          "kind": "u32",
+          "value": 28
+        }
+      }
+    },
+    {
+      "name": "rtv_texture2d_ms",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 6
+        },
+        "Texture2DMS.UnusedField_NothingToDefine": {
+          "kind": "u32",
+          "value": 29
+        }
+      }
+    },
+    {
+      "name": "rtv_texture2d_ms_array",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 7
+        },
+        "Texture2DMSArray.FirstArraySlice": {
+          "kind": "u32",
+          "value": 30
+        },
+        "Texture2DMSArray.ArraySize": {
+          "kind": "u32",
+          "value": 31
+        }
+      }
+    },
+    {
+      "name": "rtv_texture3d",
+      "type": "D3D11_RENDER_TARGET_VIEW_DESC",
+      "fn": "dump_rtv",
+      "fields": {
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "ViewDimension": {
+          "kind": "u32",
+          "value": 8
+        },
+        "Texture3D.MipSlice": {
+          "kind": "u32",
+          "value": 32
+        },
+        "Texture3D.FirstWSlice": {
+          "kind": "u32",
+          "value": 33
+        },
+        "Texture3D.WSize": {
+          "kind": "u32",
+          "value": 34
+        }
+      }
+    },
+    {
+      "name": "input",
+      "type": "D3D11_INPUT_ELEMENT_DESC",
+      "fn": "dump_input",
+      "fields": {
+        "SemanticName": {
+          "kind": "null64",
+          "value": 0
+        },
+        "SemanticIndex": {
+          "kind": "u32",
+          "value": 0
+        },
+        "Format": {
+          "kind": "u32",
+          "value": 28
+        },
+        "InputSlot": {
+          "kind": "u32",
+          "value": 1
+        },
+        "AlignedByteOffset": {
+          "kind": "u32",
+          "value": 12
+        },
+        "InputSlotClass": {
+          "kind": "u32",
+          "value": 1
+        },
+        "InstanceDataStepRate": {
+          "kind": "u32",
+          "value": 0
+        }
+      }
+    },
+    {
+      "name": "viewport",
+      "type": "D3D11_VIEWPORT",
+      "fn": "dump_viewport",
+      "fields": {
+        "TopLeftX": {
+          "kind": "f32",
+          "value": 0.5
+        },
+        "TopLeftY": {
+          "kind": "f32",
+          "value": 1.5
+        },
+        "Width": {
+          "kind": "f32",
+          "value": 1280
+        },
+        "Height": {
+          "kind": "f32",
+          "value": 720
+        },
+        "MinDepth": {
+          "kind": "f32",
+          "value": 0
+        },
+        "MaxDepth": {
+          "kind": "f32",
+          "value": 1
+        }
+      }
+    },
+    {
+      "name": "mapped",
+      "type": "D3D11_MAPPED_SUBRESOURCE",
+      "fn": "dump_mapped",
+      "fields": {
+        "pData": {
+          "kind": "null64",
+          "value": 0
+        },
+        "RowPitch": {
+          "kind": "u32",
+          "value": 256
+        },
+        "DepthPitch": {
+          "kind": "u32",
+          "value": 1024
+        }
+      }
+    }
+  ]
+}
