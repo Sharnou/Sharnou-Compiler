@@ -25,6 +25,7 @@ on:
       - 'Tools/Verify-Tri02bStructLowering.py'
       - 'Tools/Verify-A4C4RawPrologueUnwind.py'
       - 'Tools/Verify-A4C4R1ScratchContract.ps1'
+      - 'Tools/Verify-A4C6IndependentAggregate.py'
       - 'Tests/Test-A4C4R1ScratchContract.ps1'
       - 'Manifests/NativeScratchContract.v1.json'
       - 'Manifests/NativeTempContract.v1.json'
