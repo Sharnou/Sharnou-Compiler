@@ -44,6 +44,22 @@ function Throw-SharnouC1ComDiagnostic {
     $line=1;$column=1
     if($null -ne $Node){if($null -ne $Node.PSObject.Properties['Line']){$line=[int]$Node.Line};if($null -ne $Node.PSObject.Properties['Column']){$column=[int]$Node.Column}}
     $diagnostic=New-SharnouC1ComDiagnostic -Code $Code -Interface $Interface -Method $Method -VTableSlot $VTableSlot -Line $line -Column $column -OwnershipState $OwnershipState -Message $Message
+    $diagnosticPath=[string]$script:ComDiagnosticOutputPath
+    if(-not [string]::IsNullOrWhiteSpace($diagnosticPath)){
+        try{
+            $parent=Split-Path -Parent $diagnosticPath
+            if(-not [string]::IsNullOrWhiteSpace($parent)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
+            $commit=[string]$env:SHARNOU_EXACT_HEAD_SHA
+            if($commit -notmatch '^[a-fA-F0-9]{40}$'){$commit=[string]$env:EXPECTED_SOURCE_SHA}
+            $envelope=[pscustomobject][ordered]@{
+                schema='sharnou.compiler.tri-0-2c-c1-diagnostics.v1'
+                sourceCommit=$commit.ToLowerInvariant()
+                semanticGate='PRE_EMISSION_C1'
+                diagnostics=@($diagnostic)
+            }
+            [IO.File]::WriteAllText($diagnosticPath,($envelope|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+        }catch{}
+    }
     $exception=[InvalidOperationException]::new($Message)
     $exception.Data['SharnouC1ComDiagnostic']=$diagnostic
     throw $exception

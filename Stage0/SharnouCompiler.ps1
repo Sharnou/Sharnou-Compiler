@@ -3967,6 +3967,8 @@ $script:ComMethodCallRecords = [System.Collections.Generic.List[object]]::new()
 $script:ComExpressionRecords = [System.Collections.Generic.List[object]]::new()
 . (Join-Path $PSScriptRoot 'SharnouC1ComMethodSyntax.ps1')
 . (Join-Path $PSScriptRoot 'SharnouC1ComOwnership.ps1')
+$script:ComDiagnosticOutputPath = $outputFullPath + '.tri02c-com-diagnostics.json'
+if (Test-Path -LiteralPath $script:ComDiagnosticOutputPath) { Remove-Item -LiteralPath $script:ComDiagnosticOutputPath -Force }
 $script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
 $script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
 foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Values) {
@@ -4129,7 +4131,7 @@ if ($script:Tri02cComAstOnlyEnabled) {
     $resolvedMethodContractCount = Assert-SharnouComMethodContractRegistry
     $orderedComMethodCalls = @($script:ComMethodCallRecords.ToArray())
     $orderedComExpressions = @($script:ComExpressionRecords.ToArray())
-    $diagnosticPath = $auditPath + '.diagnostics.json'
+    $diagnosticPath = $script:ComDiagnosticOutputPath
     if (Test-Path -LiteralPath $diagnosticPath) { Remove-Item -LiteralPath $diagnosticPath -Force }
     try {
         $ownershipAnalysis = Invoke-SharnouC1ComOwnershipAnalysis -FunctionRecords @($script:Functions.Values) -SymbolRecords $orderedComSymbols -MainContext $script:MainContext -MainStatements @($script:MainStatements.ToArray())
