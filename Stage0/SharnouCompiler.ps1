@@ -2699,7 +2699,13 @@ function Assert-Tri02cComBoundedArguments {
         if([string]$p.shape -ceq 'bounded_buffer_length'){
             $pointerIndex=-1
             for($j=0;$j -lt $parameters.Count;$j++){
-                if([string]$parameters[$j].abiGroup -ceq [string]$p.abiGroup -and [string]$parameters[$j].abiRole -ceq 'data_pointer'){$pointerIndex=$j;break}
+                $candidateGroup=$parameters[$j].PSObject.Properties['abiGroup']
+                $candidateRole=$parameters[$j].PSObject.Properties['abiRole']
+                if($null -ne $candidateGroup -and $null -ne $candidateRole -and
+                   [string]$candidateGroup.Value -ceq [string]$p.abiGroup -and
+                   [string]$candidateRole.Value -ceq 'data_pointer'){
+                    $pointerIndex=$j;break
+                }
             }
             if($pointerIndex -lt 0){throw "No ABI-grouped buffer pointer for '$($Method.contractId).$($p.name)'."}
             $length=Get-ConstantValue -Node $Node.Arguments[$i]
