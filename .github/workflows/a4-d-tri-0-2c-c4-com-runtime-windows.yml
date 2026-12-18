@@ -1,0 +1,93 @@
+name: TRI-0.2C C.4-C.6 COM Runtime Qualification
+
+on:
+  push:
+    branches:
+      - a4-d/tri-0-2c-c4-com-runtime-probe-20261219
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exact-head:
+    name: Exact-head Windows Server 2022 probe
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Python and PowerShell execution hosts
+        shell: pwsh
+        run: |
+          py -3 --version
+          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          if ($LASTEXITCODE -ne 0) { throw "Execution host qualification failed." }
+
+      - name: Build, execute, and independently audit C.4/C.5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File Tests/Test-A4DTri02cComRuntimeProbe.ps1 -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "C.4/C.5 exact-head qualification failed." }
+
+      - name: Upload exact-head qualification package
+        uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c4-evidence-${{ github.sha }}
+          path: Build/TRI-0.2C-C4/artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  clean-download-replay:
+    name: Clean-download Windows Server 2022 replay and C.6 closure
+    needs: exact-head
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the exact candidate source for independent replay
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download exact-head evidence package onto a clean runner
+        uses: actions/download-artifact@v4
+        with:
+          name: tri-0-2c-c4-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}\tri-0-2c-c4-download
+
+      - name: Verify package, replay C.2/C.3, re-execute C.4, and close C.6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'tri-0-2c-c4-download'
+          & pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File Tests/Test-A4DTri02cComRuntimeProbe.ps1 -RepositoryRoot $env:GITHUB_WORKSPACE -ArtifactRoot $package -ExpectedHeadSha $env:GITHUB_SHA -ReplayArtifacts
+          if ($LASTEXITCODE -ne 0) { throw "C.4/C.5 clean-download replay or C.6 closure failed." }
+
+      - name: Upload independent clean-download replay and C.6 closure
+        uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c4-c6-clean-replay-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}\tri-0-2c-c4-download\clean-download-c4-runtime-audit-report.json
+            ${{ runner.temp }}\tri-0-2c-c4-download\exact-head-c4-runtime-audit-replay.json
+            ${{ runner.temp }}\tri-0-2c-c4-download\clean-replay-c3-report.json
+            ${{ runner.temp }}\tri-0-2c-c4-download\tri-0-2c-c6-closure-report.json
+            ${{ runner.temp }}\tri-0-2c-c4-download\clean-replay-run\c4-runtime-trace.bin
+          if-no-files-found: error
+          retention-days: 14
