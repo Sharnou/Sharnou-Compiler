@@ -243,7 +243,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $source=Join-Path (Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay') 'Source'
+          $replay=Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay'
+          $source=Join-Path $replay 'Source'
           $report=Join-Path $env:RUNNER_TEMP 'tri-0-2b-replay-report.json'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File (Join-Path $source 'Tests/Test-A4DTri02bStructLayouts.ps1') -RepositoryRoot $source -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report -SkipGitHeadCheck
           if($LASTEXITCODE -ne 0){throw 'Downloaded B.1-B.3 replay failed.'}
