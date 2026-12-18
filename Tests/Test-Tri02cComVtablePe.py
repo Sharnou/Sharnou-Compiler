@@ -41,7 +41,8 @@ def fixture_hash(test_script: Path) -> str:
 
 def fail_closed(label: str, pe_bytes: bytes, sidecar: dict,
                 manifest_bytes: bytes, schema_bytes: bytes, abi_bytes: bytes,
-                expected_commit: str, source_hash: str) -> None:
+                expected_commit: str, source_hash: str,
+                c4_sidecar: dict | None = None) -> None:
     try:
         # Rebind only the outer image/.text integrity claims for PE-byte mutations.
         # The semantic byte ranges and sidecar callsite claims remain unchanged,
@@ -53,6 +54,8 @@ def fail_closed(label: str, pe_bytes: bytes, sidecar: dict,
             text_section = mutated_pe.sections[".text"]
             raw_text = mutated_pe.section_bytes(".text", int(sidecar["text_size_bytes"]))
             sidecar["text_sha256"] = hashlib.sha256(raw_text).hexdigest()
+            if c4_sidecar is not None:
+                c4_sidecar["output_image_sha256"] = hashlib.sha256(pe_bytes).hexdigest()
         except VerificationError:
             pass
         verify_artifacts(
@@ -63,6 +66,7 @@ def fail_closed(label: str, pe_bytes: bytes, sidecar: dict,
             source_hash,
             schema_bytes,
             abi_bytes,
+            json.dumps(c4_sidecar, separators=(",", ":"), ensure_ascii=False).encode("utf-8") if c4_sidecar is not None else None,
         )
     except VerificationError:
         return
@@ -90,7 +94,8 @@ def call_row(sidecar: dict, predicate: Callable[[dict], bool]) -> dict:
 
 def run_mutations(pe_bytes: bytes, sidecar: dict, manifest_bytes: bytes,
                   schema_bytes: bytes, abi_bytes: bytes,
-                  expected_commit: str, source_hash: str) -> list[str]:
+                  expected_commit: str, source_hash: str,
+                  c4_sidecar: dict | None = None) -> list[str]:
     pe, text_raw, rdata_raw = pe_offsets(pe_bytes)
     passed: list[str] = []
 
@@ -174,7 +179,7 @@ def run_mutations(pe_bytes: bytes, sidecar: dict, manifest_bytes: bytes,
 
     for label, mutated in cases:
         fail_closed(label, mutated, copy.deepcopy(sidecar), manifest_bytes, schema_bytes,
-                    abi_bytes, expected_commit, source_hash)
+                    abi_bytes, expected_commit, source_hash, copy.deepcopy(c4_sidecar))
         passed.append(label)
 
     # Sidecar-only mutations: preserve original PE bytes and alter metadata claims.
@@ -229,6 +234,7 @@ def main() -> int:
                         help="C.2 test script containing the exact positive source fixture")
     parser.add_argument("--expected-commit", required=True)
     parser.add_argument("--report", required=True)
+    parser.add_argument("--c4-sidecar", help="C.4 runtime-probe sidecar for appended frameless target leaves")
     args = parser.parse_args()
 
     pe_bytes = Path(args.pe).read_bytes()
@@ -237,11 +243,13 @@ def main() -> int:
     schema_bytes = Path(args.schema).read_bytes()
     abi_bytes = Path(args.abi_module).read_bytes()
     source_hash = fixture_hash(Path(args.source_test))
+    c4_sidecar_bytes = Path(args.c4_sidecar).read_bytes() if args.c4_sidecar else None
+    c4_sidecar = json.loads(c4_sidecar_bytes) if c4_sidecar_bytes is not None else None
     verified = verify_artifacts(pe_bytes, sidecar_bytes, manifest_bytes,
                                  args.expected_commit, source_hash,
-                                 schema_bytes, abi_bytes)
+                                 schema_bytes, abi_bytes, c4_sidecar_bytes)
     mutations = run_mutations(pe_bytes, json.loads(sidecar_bytes), manifest_bytes,
-                              schema_bytes, abi_bytes, args.expected_commit, source_hash)
+                              schema_bytes, abi_bytes, args.expected_commit, source_hash, c4_sidecar)
     report = dict(verified)
     report.update({
         "adversarial_mutation_count": len(mutations),
