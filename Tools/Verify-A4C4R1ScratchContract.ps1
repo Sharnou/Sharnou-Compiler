@@ -364,10 +364,13 @@ if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNod
             $expectedBody=$c53Body
         }elseif($name -ceq 'Emit-IntegerExpression'){
             # TRI-0.2B B.5 has one explicit NativeStruct address-lowering extension.
+            # The pinned body includes parser-safe parentheses around command predicates
+            # so PowerShell does not bind -or as a command argument; this is syntax-only
+            # and preserves the six-helper scratch contract and zero-scratch address branch.
             # Pin the complete emitter function, then separately prove the new
             # branch emits an address only and does not allocate or consume a
             # scratch temporary. All other helpers stay byte/token-identical.
-            $expectedB5HelperSha256='d909c4fe07dcf94b8fd617a1fe25f527df0ae22a7db627b2b172aab62d41851f'
+            $expectedB5HelperSha256='2a67c7271500c09a63a21e07807545bceb34e45351fe42f046b0e1777fbf8164'
             $candidateHelperSha256=[BitConverter]::ToString(
                 $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($candidateBody))
             ).Replace('-','').ToLowerInvariant()

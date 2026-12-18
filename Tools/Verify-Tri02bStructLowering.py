@@ -524,7 +524,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     ordered_init_events = sorted(init_events, key=lambda event: int(event["instruction_offset"]))
     first_init = int(ordered_init_events[0]["instruction_offset"])
     require_entry_instruction(first_init - 2, 2, "NativeStruct zero-init XOR")
-    need(first_init >= 2 and code[first_init - 2:first_init] == b"\\x31\\xC0",
+    need(first_init >= 2 and code[first_init - 2:first_init] == b"\x31\xC0",
          "NativeStruct full-record zero initialization is not preceded by XOR EAX,EAX")
     for previous, current in zip(ordered_init_events, ordered_init_events[1:]):
         need(int(current["instruction_offset"]) == int(previous["instruction_offset"]) + 6,
