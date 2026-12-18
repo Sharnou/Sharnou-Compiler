@@ -19,6 +19,11 @@ on:
       - 'Tools/SharnouNativeMemory.psm1'
       - 'Tests/Test-A4DTri02bStructLayouts.ps1'
       - 'Tests/Test-A4DTri02bStage0Resolution.ps1'
+      - 'Tests/Test-A4DTri02bFieldStores.ps1'
+      - 'Tests/Fixtures/TRI-0.2B-Field-Stores.sharnou'
+      - 'Tests/Fixtures/TRI-0.2B-Field-Stores.expected.json'
+      - 'Tools/Verify-Tri02bStructLowering.py'
+      - 'Tools/Verify-A4C4RawPrologueUnwind.py'
       - 'Stage0/SharnouCompiler.ps1'
       - '.github/workflows/a4-d-tri-0-2b-struct-layouts-windows.yml'
   workflow_dispatch:
@@ -65,7 +70,25 @@ jobs:
             'Tools/SharnouNativeMemoryBorrow.psm1',
             'Tools/SharnouNativeMemory.psm1',
             'Tests/Test-A4DTri02bStructLayouts.ps1',
+            'Tests/Test-A4DTri02bFieldStores.ps1',
+            'Tests/Fixtures/TRI-0.2B-Field-Stores.sharnou',
+            'Tests/Fixtures/TRI-0.2B-Field-Stores.expected.json',
+            'Tools/Verify-Tri02bStructLowering.py',
+            'Tools/Verify-A4C4RawPrologueUnwind.py',
+            'Tools/SharnouPEVerify.ps1',
+            'Tools/NC3B3AOwnershipVerify.ps1',
+            'Tools/Verify-A4C4NativeBufferGuardLifecycle.ps1',
+            'Schemas/Native/NativeBufferGuardProfile.v1.json',
+            'Schemas/Native/NativeBufferLocalObject.v1.schema.json',
+            'Manifests/NativeScratchContract.v1.json',
+            'Manifests/NativeTempContract.v1.json',
+            'Stage0/NC3B3BUnwindEncoder.ps1',
+            'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+            'Stage0/NC3B4C1NativePersonality.ps1',
+            'Stage0/A4BWin64CallBoundaryProbe.ps1',
+            'Stage0/A4C5NativeMemoryProbe.ps1',
             'Tests/Test-A4DTri02bStage0Resolution.ps1',
+            'Tests/Test-A4DTri02bFieldStores.ps1',
             'Stage0/SharnouCompiler.ps1'
           )){
             $t=$null;$e=$null
@@ -101,6 +124,25 @@ jobs:
             $fixturePath=Join-Path (Split-Path -Parent $report) $fixture.file
             if(-not(Test-Path $fixturePath -PathType Leaf) -or (Get-Item $fixturePath).Length -ne $fixture.size_bytes -or (Get-FileHash $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixture.sha256){throw "B.4 positive fixture evidence mismatch: $($fixture.file)"}
           }
+      - name: Run B.5+B.6 emitted NativeStruct PE, raw instruction and Windows memory-byte audit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-0.2B/b5-b6-struct-lowering-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02bFieldStores.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'TRI-0.2B B.5/B.6 executable lowering or independent raw-byte verification failed.'}
+          $r=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING' -or
+             $r.candidate_commit -cne $env:EXPECTED_SHA -or
+             $r.generated_pe_image -ne $true -or $r.native_runtime_executed -ne $true -or
+             $r.root_struct_count -ne 7 -or $r.rtv_union_arms -ne 8 -or
+             $r.native_struct_object_count -ne 14 -or $r.typed_field_store_count -ne 68 -or
+             $r.native_struct_ref_address_count -ne 14 -or $r.runtime_dump_bytes -ne 316 -or
+             $r.native_d3d11_invoked -ne $false -or $r.com_dispatch_executed -ne $false -or
+             $r.gpu_readback_executed -ne $false -or $r.unwind_result -cne 'PASS_RAW_PE_PROLOGUE_UNWIND_CORRESPONDENCE'){
+            throw 'B.5/B.6 executable lowering report failed exact acceptance assertions.'
+          }
+          "B.5/B.6 result: $($r.result); PE SHA-256: $($r.image_sha256); runtime memory bytes: $($r.runtime_dump_bytes)" >> $env:GITHUB_STEP_SUMMARY
       - name: Replay inherited TRI-0.2A contract
         shell: pwsh
         run: |
@@ -152,6 +194,13 @@ jobs:
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/tri-0-2a-report.json') (Join-Path $pkg 'tri-0-2a-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-stage0-resolution-report.json') (Join-Path $pkg 'b4-stage0-resolution-report.json')
           Copy-Item (Join-Path $root 'Build/TRI-0.2B/b4-struct-ast.json') (Join-Path $pkg 'b4-struct-ast.json')
+          Copy-Item (Join-Path $root 'Build/TRI-0.2B/b5-b6-struct-lowering-report.json') (Join-Path $pkg 'b5-b6-struct-lowering-report.json')
+          $b56Root=Join-Path $root 'Build/TRI-0.2B-B5B6'
+          foreach($evidenceName in @('TRI-0.2B-Field-Stores.exe','TRI-0.2B-Field-Stores.runtime.bin','TRI-0.2B-Field-Stores.exe.nc3b3a.json','TRI-0.2B-Field-Stores.exe.unwindinfo.bin','TRI-0.2B-Field-Stores.exe.unwindinfo.json','TRI-0.2B-Field-Stores.exe.unwind-linkmap.json','struct-lowering-report.json','raw-prologue-unwind-report.json')){
+            $evidenceSource=Join-Path $b56Root $evidenceName
+            if(-not(Test-Path -LiteralPath $evidenceSource -PathType Leaf)){throw "B.5/B.6 evidence output missing from package: $evidenceName"}
+            Copy-Item -LiteralPath $evidenceSource -Destination (Join-Path $pkg $evidenceName)
+          }
           $fixtureRoot=Join-Path $pkg 'Fixtures'
           New-Item -ItemType Directory -Path $fixtureRoot -Force|Out-Null
           foreach($fixtureName in @('b4-fixture-all_16_registered_layouts.sharnou','b4-fixture-typed_parameter_call_binding.sharnou')){
@@ -159,7 +208,7 @@ jobs:
           }
           $sm=[ordered]@{schema='sharnou.tri-0-2b.source-manifest.v1';candidate_commit=$env:EXPECTED_SHA;files=@($rows.ToArray())}
           [IO.File]::WriteAllText((Join-Path $pkg 'source-manifest.json'),(ConvertTo-Json $sm -Depth 20),[Text.UTF8Encoding]::new($false))
-          $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_LAYOUT_CONTRACT_AND_B4_STAGE0_RESOLUTION';b1_b3_result='PASS_TRI_0_2B_LAYOUT_CONTRACT';b4_result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION';stage0_touched=$true;field_load_store_lowering=$false;generated_pe_image=$false;a4_c6_aggregate='NOT_RUN_IN_B1_B4_STAGE'}
+          $info=[ordered]@{schema='sharnou.tri-0-2b.evidence.v1';candidate_commit=$env:EXPECTED_SHA;result='PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING';b1_b3_result='PASS_TRI_0_2B_LAYOUT_CONTRACT';b4_result='PASS_TRI_0_2B_B4_PRE_EMISSION_TYPE_RESOLUTION';b5_b6_result='PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING';stage0_touched=$true;field_load_store_lowering=$true;generated_pe_image=$true;native_runtime_executed=$true;native_d3d11_invoked=$false;com_dispatch_executed=$false;gpu_readback_executed=$false;a4_c6_aggregate='SEPARATE_REUSABLE_WORKFLOW_JOB'}
           [IO.File]::WriteAllText((Join-Path $pkg 'package-info.json'),(ConvertTo-Json $info -Depth 10),[Text.UTF8Encoding]::new($false))
           $sum=Join-Path $pkg 'SHA256SUMS.txt';$lines=[Collections.Generic.List[string]]::new()
           foreach($file in @(Get-ChildItem $pkg -Recurse -File|Sort-Object FullName)){
@@ -178,8 +227,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  cumulative-a4-c6:
+    name: Inherited A4-C1 through A4-C6 exact-head and downloaded aggregate replay
+    uses: ./.github/workflows/a4-d-tri-0-2a-com-contract-windows.yml
+
   clean-download-replay:
-    needs: exact-head
+    needs: [exact-head, cumulative-a4-c6]
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -252,6 +305,17 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Downloaded-source Python replay failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json
           if($r.candidate_commit -cne $env:EXPECTED_SHA -or $r.result -cne 'PASS_TRI_0_2B_LAYOUT_CONTRACT'){throw 'Downloaded replay report invalid.'}
+          $b56=Join-Path $env:RUNNER_TEMP 'tri-0-2b-b5-b6-replay-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File (Join-Path $source 'Tests/Test-A4DTri02bFieldStores.ps1') -RepositoryRoot $source -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $b56 -SkipGitHeadCheck
+          if($LASTEXITCODE -ne 0){throw 'Downloaded B.5/B.6 exact-source executable and runtime-byte replay failed.'}
+          $b56r=Get-Content $b56 -Raw|ConvertFrom-Json
+          if($b56r.result -cne 'PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING' -or
+             $b56r.candidate_commit -cne $env:EXPECTED_SHA -or
+             $b56r.generated_pe_image -ne $true -or $b56r.native_runtime_executed -ne $true -or
+             $b56r.native_struct_object_count -ne 14 -or $b56r.typed_field_store_count -ne 68 -or
+             $b56r.native_struct_ref_address_count -ne 14 -or $b56r.runtime_dump_bytes -ne 316 -or
+             $b56r.native_d3d11_invoked -ne $false -or $b56r.com_dispatch_executed -ne $false -or
+             $b56r.gpu_readback_executed -ne $false){throw 'Downloaded B.5/B.6 report failed exact assertions.'}
           $a2=Join-Path $env:RUNNER_TEMP 'tri-0-2a-replay.json'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -File 'Tests/Test-A4DTri02aComContract.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SHA -ReportPath $a2
           if($LASTEXITCODE -ne 0){throw 'Inherited TRI-0.2A replay failed.'}
