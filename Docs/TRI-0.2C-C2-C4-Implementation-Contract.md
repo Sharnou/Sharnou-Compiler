@@ -3,7 +3,7 @@
 Baseline: `5ce3fe63d2927ab31dc56fec44b976e32e93cc20`  
 Branch: `a4-d/tri-0-2c-bounded-com-vtable-20261218`
 
-This document defines the next implementation gates. It does not claim C.2, C.3, or C.4 is implemented or accepted.
+This document records the accepted C.1 and C.2 gates and governs the remaining C.3 and C.4 qualification work.
 
 ## C.1 disposition
 
@@ -14,6 +14,21 @@ The downloaded `tri-0-2c-c1-evidence` archive SHA-256 is `ae6f4652ef488a6429cc9a
 The AST-binding report and clean AST replay confirm 16 interfaces, 26/26 method contracts, 10 resolved method calls, one flow-positive fixture, ten flow-negative fixtures, `source_call_ownership_flow_integrated=true`, `source_map_lease_flow_integrated=true`, and all three execution flags false (`machine_code_lowering`, `generated_pe_image`, `native_runtime_executed`). The separate type-semantic report deliberately sets the two flow flags false because it is the isolated type/identity/ledger suite; the AST-binding report is the flow integration evidence. Preserve that distinction in future reporting.
 
 ## C.2 — bounded Win64 COM vtable-call lowering
+
+
+**Disposition: ACCEPTED** at 0f46c9be677c8f3c6d4e5326d685e0f818b92871.
+
+Workflow run 50392663463 completed successfully on both Windows Server 2022 jobs:
+
+- Exact-head job 155474442362: C.2 generated PE/callsite suite, C.1 AST-only regression, evidence packaging, and upload all passed.
+
+- Clean downloaded-source replay job 155475346766: exact-source archive validation, C.2 replay, C.1 AST-only replay, and replay-artifact upload all passed.
+
+The exact-head artifact is tri-0-2c-c2-exact-head-evidence (artifact 17269830609, 2,349,656 bytes). The clean replay artifact is tri-0-2c-c2-clean-source-replay (artifact 17269362011, 19,055 bytes). Both were downloaded. The exact-source archive SHA-256 is 8f664f048d68ab872cdb39f8e971f3ea4e69b7fc9c9e1e445ff98986905fa595; the generated PE SHA-256 is c129814cb1532f3a1d172b0a18b32d359d1adab74e969a501b13b7c400260cdd; the sidecar SHA-256 is 2f06056308b8ffa223a1006ae88fa142c31f212b00b60a6bed64cceb2ca54124. All package SHA256SUMS entries were recomputed successfully. The clean replay C.2 report and callsite sidecar, and the C.1 replay report, were byte-identical to exact-head outputs.
+
+Independent inspection of the downloaded raw artifacts confirmed 43 emitted callsites covering all 26 frozen contracts. All 43 callsite sequence, dispatch and indirect-call byte ranges and hashes matched raw .text; ABI placements matched the manifest; Map, CreateInputLayout, and IASetVertexBuffers used six ABI arguments and 0x30-byte frames with stack arguments at 0x20 and 0x28; ClearState slot 110 used displacement 0x370 and bytes 41 FF 92 70 03 00 00; both registered 16-byte IIDs matched raw .rdata; all nine ComOut<T> zero-initialized local-cell, LEA-address, and R10/R11 copyback sequences matched raw .text; and all 25 framed functions had corresponding .pdata/.xdata unwind records. The C.2 report records nine negative cases, including default-mode syntax rejection, manifest-bound array length, and a pre-frame COM-010 Map-lease rejection.
+
+C.2 qualifies bounded machine-code lowering and generated PE evidence only. native_runtime_executed=false is intentional. It does not qualify runtime COM dispatch; C.3 and C.4 remain separate gates.
 
 ### Opt-in boundary
 - Add a dedicated executable lowering switch, separate from `-Tri02cComAstOnly`.

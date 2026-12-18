@@ -1,0 +1,202 @@
+name: TRI-0.2C C.3 independent raw COM PE verification
+
+on:
+  push:
+    branches: ['a4-d/tri-0-2c-bounded-com-vtable-20261218']
+    paths:
+      - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Tests/Test-Tri02cComVtablePe.py'
+      - 'Tests/Test-A4DTri02cComLowering.ps1'
+      - 'Tests/Test-A4DTri02cComAstBinding.ps1'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouWin64ComContracts.psm1'
+      - 'Tools/SharnouWin64ComSemantics.psm1'
+      - 'Schemas/Native/Win64D3D11ComContracts.v1.schema.json'
+      - 'Manifests/Win64D3D11ComContracts.v1.json'
+      - 'Docs/TRI-0.2C-C2-C4-Implementation-Contract.md'
+      - '.github/workflows/a4-d-tri-0-2c-c3-independent-com-pe-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tri-0-2c-c3-independent-pe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+      TRI02C_C2_ACCEPTED_SHA: 0f46c9be677c8f3c6d4e5326d685e0f818b92871
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify exact candidate and Windows Server 2022 x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $head=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $head -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $head"}
+          git merge-base --is-ancestor $env:TRI02C_C2_ACCEPTED_SHA $head
+          if($LASTEXITCODE -ne 0){throw 'Candidate is not descended from accepted C.2.'}
+          $os=Get-CimInstance Win32_OperatingSystem
+          if($env:ImageOS -cne 'win22' -or $os.Caption -notmatch 'Windows Server 2022' -or [int]$os.BuildNumber -ne 20348 -or -not [Environment]::Is64BitProcess){throw 'Expected Windows Server 2022 x64.'}
+          $python=(Get-Command py.exe -ErrorAction Stop).Source
+          & $python -3 --version
+          if($LASTEXITCODE -ne 0){throw 'Python 3 is unavailable.'}
+
+      - name: Compile independent Python sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $python=(Get-Command py.exe -ErrorAction Stop).Source
+          & $python -3 -m py_compile 'Tools/Verify-Tri02cComVtablePe.py' 'Tests/Test-Tri02cComVtablePe.py'
+          if($LASTEXITCODE -ne 0){throw 'C.3 Python verifier or adversarial harness did not compile.'}
+
+      - name: Rebuild C.2 PE on C.3 exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report='Build/TRI-0.2C-C3/c2-lowering-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComLowering.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'C.2 exact-head PE fixture build failed.'}
+          $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.result -cne 'PASS_TRI_0_2C_C2_BOUNDED_WIN64_COM_VTABLE_LOWERING' -or $r.unique_contract_count -ne 26 -or $r.native_runtime_executed -ne $false){throw 'C.2 baseline report mismatch.'}
+
+      - name: Independently decode PE and replay 23 adversarial mutations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $python=(Get-Command py.exe -ErrorAction Stop).Source
+          $a='Build/TRI-0.2C-C3/artifacts'
+          $report='Build/TRI-0.2C-C3/c3-independent-pe-report.json'
+          $args=@('Tests/Test-Tri02cComVtablePe.py',
+            '--pe',(Join-Path $a 'positive-all-contracts.exe'),
+            '--sidecar',(Join-Path $a 'positive-all-contracts.tri02c-com-callsites.json'),
+            '--manifest','Manifests/Win64D3D11ComContracts.v1.json',
+            '--schema','Schemas/Native/Win64D3D11ComContracts.v1.schema.json',
+            '--abi-module','Tools/SharnouWin64Abi.psm1',
+            '--source-test','Tests/Test-A4DTri02cComLowering.ps1',
+            '--expected-commit',$env:EXPECTED_SOURCE_SHA,
+            '--report',$report)
+          & $python -3 @args
+          if($LASTEXITCODE -ne 0){throw 'C.3 raw-PE verification or adversarial mutation corpus failed.'}
+          $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.result -cne 'PASS_TRI_0_2C_C3_INDEPENDENT_RAW_PE_VERIFICATION' -or
+             $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or
+             $r.callsite_count -ne 43 -or $r.unique_contract_count -ne 26 -or
+             $r.registered_iid_count -ne 2 -or $r.function_count -ne 25 -or
+             $r.unwind_record_count -ne 25 -or $r.adversarial_mutation_count -ne 23 -or
+             $r.adversarial_mutations_rejected -ne 23 -or
+             $r.pe_only_mutations_rejected -ne 16 -or $r.sidecar_only_mutations_rejected -ne 7 -or
+             $r.native_runtime_executed -ne $false){throw 'C.3 verifier report failed the acceptance contract.'}
+
+      - name: Prove C.1 AST-only remains isolated
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report='Build/TRI-0.2C-C3/c1-mode-isolation-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComAstBinding.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'C.1 AST-only regression failed.'}
+          $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.machine_code_lowering -ne $false -or $r.generated_pe_image -ne $false -or $r.source_map_lease_flow_integrated -ne $true){throw 'C.1 no-emission/flow boundary changed.'}
+
+      - name: Package exact-source PE and C.3 reports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$p='artifacts/TRI-0.2C-C3'
+          New-Item -ItemType Directory -Path $p -Force|Out-Null
+          git archive --format=zip HEAD --output="$p/exact-source.zip"
+          if($LASTEXITCODE -ne 0){throw 'Exact-source archive failed.'}
+          $generated='Build/TRI-0.2C-C3/artifacts'
+          foreach($n in @('positive-all-contracts.exe','positive-all-contracts.tri02c-com-callsites.json')){$f=Join-Path $generated $n;if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "Missing generated C.2 input: $f"};Copy-Item -LiteralPath $f -Destination $p -Force}
+          foreach($f in @('Build/TRI-0.2C-C3/c2-lowering-report.json','Build/TRI-0.2C-C3/c3-independent-pe-report.json','Build/TRI-0.2C-C3/c1-mode-isolation-report.json')){if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "Missing C.3 report: $f"};Copy-Item -LiteralPath $f -Destination $p -Force}
+          $info=[ordered]@{schema='sharnou.tri-0-2c-c3-evidence.v1';candidate_commit=$env:EXPECTED_SOURCE_SHA.ToLowerInvariant();c2_accepted_commit=$env:TRI02C_C2_ACCEPTED_SHA;result='PASS_TRI_0_2C_C3_INDEPENDENT_RAW_PE_VERIFICATION';qualification='RAW_PE_DECODE_ABI_GUID_UNWIND_AND_ADVERSARIAL_MUTATIONS_NO_RUNTIME_EXECUTION';source_archive_sha256=(Get-FileHash -LiteralPath "$p/exact-source.zip" -Algorithm SHA256).Hash.ToLowerInvariant()}
+          [IO.File]::WriteAllText("$p/package-info.json",($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+          $rows=[Collections.Generic.List[string]]::new()
+          foreach($f in Get-ChildItem -LiteralPath $p -File|Sort-Object Name){$rows.Add(((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$f.Name))}
+          [IO.File]::WriteAllLines("$p/SHA256SUMS.txt",$rows.ToArray(),[Text.ASCIIEncoding]::new())
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c3-exact-head-evidence
+          path: artifacts/TRI-0.2C-C3/
+          if-no-files-found: error
+          retention-days: 30
+
+  clean-download-replay:
+    needs: exact-head
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tri-0-2c-c3-exact-head-evidence
+          path: downloaded
+
+      - name: Verify hashes and extract exact source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$p='downloaded'
+          $info=Get-Content -LiteralPath "$p/package-info.json" -Raw|ConvertFrom-Json
+          if($info.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $info.c2_accepted_commit -cne '0f46c9be677c8f3c6d4e5326d685e0f818b92871'){throw 'C.3 package identity mismatch.'}
+          foreach($line in Get-Content -LiteralPath "$p/SHA256SUMS.txt"){if($line -notmatch '^([0-9a-f]{64})  (.+)$'){throw 'Malformed SHA256SUMS entry.'};$f=Join-Path $p $Matches[2];if(-not(Test-Path -LiteralPath $f -PathType Leaf) -or (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Matches[1]){throw "Artifact digest mismatch: $($Matches[2])"}}
+          if((Get-FileHash -LiteralPath "$p/exact-source.zip" -Algorithm SHA256).Hash.ToLowerInvariant() -cne $info.source_archive_sha256){throw 'C.3 source archive digest mismatch.'}
+          $clean=Join-Path $env:RUNNER_TEMP 'tri02c-c3-source'
+          if(Test-Path -LiteralPath $clean){Remove-Item -LiteralPath $clean -Recurse -Force}
+          New-Item -ItemType Directory -Path $clean -Force|Out-Null
+          Expand-Archive -LiteralPath "$p/exact-source.zip" -DestinationPath $clean -Force
+          foreach($r in @('Tools/Verify-Tri02cComVtablePe.py','Tests/Test-Tri02cComVtablePe.py','Tests/Test-A4DTri02cComLowering.ps1','Tests/Test-A4DTri02cComAstBinding.ps1','Manifests/Win64D3D11ComContracts.v1.json','Schemas/Native/Win64D3D11ComContracts.v1.schema.json','Tools/SharnouWin64Abi.psm1','Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1')){if(-not(Test-Path -LiteralPath (Join-Path $clean $r) -PathType Leaf)){throw "Downloaded source closure missing: $r"}}
+
+      - name: Rebuild C.2 PE from downloaded source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c3-source';$replay=Join-Path $env:RUNNER_TEMP 'tri02c-c3-replay'
+          New-Item -ItemType Directory -Path $replay -Force|Out-Null
+          $report=Join-Path $replay 'c2-lowering-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComLowering.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Clean-source C.2 PE reproduction failed.'}
+
+      - name: Independently decode clean-source PE and mutations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $clean=Join-Path $env:RUNNER_TEMP 'tri02c-c3-source';$replay=Join-Path $env:RUNNER_TEMP 'tri02c-c3-replay';$artifacts=Join-Path $replay 'artifacts'
+          $python=(Get-Command py.exe -ErrorAction Stop).Source;$report=Join-Path $replay 'c3-independent-pe-report.json'
+          $args=@("$clean/Tests/Test-Tri02cComVtablePe.py",'--pe',(Join-Path $artifacts 'positive-all-contracts.exe'),'--sidecar',(Join-Path $artifacts 'positive-all-contracts.tri02c-com-callsites.json'),'--manifest',(Join-Path $clean 'Manifests/Win64D3D11ComContracts.v1.json'),'--schema',(Join-Path $clean 'Schemas/Native/Win64D3D11ComContracts.v1.schema.json'),'--abi-module',(Join-Path $clean 'Tools/SharnouWin64Abi.psm1'),'--source-test',(Join-Path $clean 'Tests/Test-A4DTri02cComLowering.ps1'),'--expected-commit',$env:EXPECTED_SOURCE_SHA,'--report',$report)
+          & $python -3 @args
+          if($LASTEXITCODE -ne 0){throw 'Clean-source C.3 verifier or mutations failed.'}
+          $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.result -cne 'PASS_TRI_0_2C_C3_INDEPENDENT_RAW_PE_VERIFICATION' -or $r.callsite_count -ne 43 -or $r.adversarial_mutation_count -ne 23 -or $r.native_runtime_executed -ne $false){throw 'Clean-source C.3 report mismatch.'}
+          Copy-Item -LiteralPath $report -Destination 'clean-c3-independent-pe-report.json' -Force
+          Copy-Item -LiteralPath (Join-Path $artifacts 'positive-all-contracts.tri02c-com-callsites.json') -Destination 'clean-c3-callsite-sidecar.json' -Force
+
+      - name: Replay C.1 AST-only from downloaded source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c3-source';$report=Join-Path $env:RUNNER_TEMP 'clean-c1-mode-isolation.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComAstBinding.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Clean-source C.1 AST-only replay failed.'}
+          $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json -Depth 80
+          if($r.machine_code_lowering -ne $false -or $r.generated_pe_image -ne $false){throw 'C.1 AST-only profile changed.'}
+          Copy-Item -LiteralPath $report -Destination 'clean-c1-mode-isolation-report.json' -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-0-2c-c3-clean-source-replay
+          path: |
+            clean-c3-independent-pe-report.json
+            clean-c3-callsite-sidecar.json
+            clean-c1-mode-isolation-report.json
+          if-no-files-found: error
+          retention-days: 30
