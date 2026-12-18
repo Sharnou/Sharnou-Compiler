@@ -14,6 +14,8 @@ param(
     [switch] $Tri02bStructAstOnly,
     [switch] $Tri02cComAstOnly,
     [switch] $EnableTri02cComVtableLowering,
+    [switch] $EnableTri02cComRuntimeProbe,
+    [string] $C4TracePath = '',
     [switch] $EnableC5NativeMemoryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
@@ -35,6 +37,9 @@ Import-Module -Name $script:Win64ComContractsModulePath -Force -ErrorAction Stop
 $script:Win64ComSemanticsModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64ComSemantics.psm1'))
 if (-not (Test-Path -LiteralPath $script:Win64ComSemanticsModulePath -PathType Leaf)) { throw 'Required TRI-0.2C COM semantics module is missing.' }
 Import-Module -Name $script:Win64ComSemanticsModulePath -Force -ErrorAction Stop
+$script:C4ComProbeModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'SharnouC4ComProbe.ps1'))
+if (-not (Test-Path -LiteralPath $script:C4ComProbeModulePath -PathType Leaf)) { throw 'Required TRI-0.2C C.4 COM runtime-probe module is missing.' }
+. $script:C4ComProbeModulePath
 $script:NativeTypeIdentityModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeTypeIdentity.psm1'))
 if (-not (Test-Path -LiteralPath $script:NativeTypeIdentityModulePath -PathType Leaf)) { throw 'Required Sharnou native type-identity module is missing.' }
 $script:NativeBufferLayoutModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouNativeBufferLayout.psm1'))
@@ -69,6 +74,8 @@ $script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardT
 $script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:Tri02cComAstOnlyEnabled = [bool]$Tri02cComAstOnly
 $script:Tri02cComVtableLoweringEnabled = [bool]$EnableTri02cComVtableLowering
+$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cComRuntimeProbe
+if ($script:C4RuntimeProbeEnabled -and (-not $script:Tri02cComVtableLoweringEnabled -or [string]::IsNullOrWhiteSpace($C4TracePath))) { throw '-EnableTri02cComRuntimeProbe requires -EnableTri02cComVtableLowering and a non-empty -C4TracePath.' }
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw '-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.' }
 $script:C5NativeMemoryProbeEnabled = [bool]$EnableC5NativeMemoryProbe
 $script:C5NativeMemoryProbeDefinitions = @()
@@ -4343,7 +4350,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'), ($outputFullPath + '.c5-borrow-calls.json'), ($outputFullPath + '.tri02b-struct-ast.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.native-types.json'), ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-buffers.json'), ($outputFullPath + '.native-buffer-guards.json'), ($outputFullPath + '.c5-borrow-ast.json'), ($outputFullPath + '.c5-borrow-calls.json'), ($outputFullPath + '.tri02b-struct-ast.json'), ($outputFullPath + '.tri02c-com-runtime-probe.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -4762,6 +4769,7 @@ $script:DataItems = [System.Collections.Generic.List[object]]::new()
 $script:DataMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:DataLength = 8 # reserved absolute entry-point anchor, patched by the base-relocation directory
 $script:UniqueLabel = 0
+if ($script:C4RuntimeProbeEnabled) { Initialize-SharnouC4ComProbe -TracePath $C4TracePath }
 
 if ($script:OutputKind -eq 'Executable') {
     $context = $script:MainContext
@@ -4772,6 +4780,7 @@ if ($script:OutputKind -eq 'Executable') {
     Emit-NativeBufferDescriptorReset -Context $context
     Emit-NativeStructZeroInitialize -Context $context
     Emit-ExecutableStartup
+    if ($script:C4RuntimeProbeEnabled) { Emit-SharnouC4ComProbeBootstrap }
     foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
     Emit-NativeBufferScopeCleanup -ScopeId ([int]$context.RootScopeId)
     Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0x31,0xC0))
@@ -4829,6 +4838,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3))
     $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__dllmain'; kind='dll_entry_leaf'; code_start_offset=$leafStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 }
+if ($script:C4RuntimeProbeEnabled) { Emit-SharnouC4ComProbeTargets }
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
 $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
@@ -4867,7 +4877,7 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:A4BCallBoundaryProbeEnabled -or $script:C5BorrowImportsActive) { 0x1000 } else { 0x800 }
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($script:C4RuntimeProbeEnabled) { 0x9000 } elseif ($script:A4BCallBoundaryProbeEnabled -or $script:C5BorrowImportsActive) { 0x1000 } else { 0x800 }
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
@@ -4939,6 +4949,7 @@ for ($rangeIndex = 0; $rangeIndex -lt $orderedContexts.Count; $rangeIndex++) {
 }
 foreach ($fixup in $script:CodeFixups) {
     if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
+    elseif ($fixup.Kind -eq 'C4Data') { $targetRva = [long]$idataRva + [long]$fixup.Target.Offset }
     elseif ($fixup.Kind -eq 'Iat') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }
     elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call' -or $fixup.Kind -eq 'CodeAddress') {
         if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
@@ -5108,6 +5119,10 @@ $script:StdLibIatOffsets = @{
     'GetCurrentProcess' = [UInt32]0x178; 'GetProcessId' = [UInt32]0x180; 'GetCurrentProcessId' = [UInt32]0x188; 'IsProcessorFeaturePresent' = [UInt32]0x190
 }
 
+if ($script:C4RuntimeProbeEnabled) {
+    if ($idata.Length -lt ($script:C4RegionIdataOffset + $script:C4RegionSize)) { throw 'C4 mutable runtime data region is not backed by writable .idata storage.' }
+    Set-Bytes -Buffer $idata -Offset $script:C4RegionIdataOffset -Bytes $script:C4RegionBytes
+}
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
 $reloc = [byte[]]::new(0x200)
 Set-U32 -Buffer $reloc -Offset 0 -Value $dataRva; Set-U32 -Buffer $reloc -Offset 4 -Value 12; Set-U16 -Buffer $reloc -Offset 8 -Value 0xA000; Set-U16 -Buffer $reloc -Offset 10 -Value 0
@@ -5617,6 +5632,10 @@ if($script:Tri02cComVtableLoweringEnabled){
     [IO.File]::WriteAllText($tri02cComCallsiteSidecarPath,($sidecar|ConvertTo-Json -Depth 64),[Text.UTF8Encoding]::new($false))
 } elseif(Test-Path -LiteralPath $tri02cComCallsiteSidecarPath) {
     Remove-Item -LiteralPath $tri02cComCallsiteSidecarPath -Force
+}
+if ($script:C4RuntimeProbeEnabled) {
+    if (-not (Test-Path -LiteralPath $tri02cComCallsiteSidecarPath -PathType Leaf)) { throw 'C4 sidecar requires the C.2 callsite evidence sidecar.' }
+    Write-SharnouC4ComProbeSidecar -OutputPath $outputFullPath -SourceCommit $sourceCommit -C2SidecarPath $tri02cComCallsiteSidecarPath -IdataRva $idataRva -WorkerOffset $workerStart -CodeBytes $codeBytes
 }
 
 $nativeTypeAuditPath = $outputFullPath + '.native-types.json'
