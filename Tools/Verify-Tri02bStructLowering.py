@@ -217,7 +217,7 @@ def resolve_field(layouts: dict[str, dict], root_type: str,
     raise VerifyError("field path did not resolve to a scalar: " + field_path)
 
 
-def encode_fixture_object(layouts: dict[str, dict], item: dict) -> tuple[bytes, list[dict]]:
+def encode_fixture_object(layouts: dict[str, dict], scalar_types: dict[str, dict], item: dict) -> tuple[bytes, list[dict]]:
     type_name = str(item["type"])
     need(type_name in layouts, "fixture contains an unregistered NativeStruct type")
     size = int(layouts[type_name]["sizeBytes"])
@@ -248,6 +248,14 @@ def encode_fixture_object(layouts: dict[str, dict], item: dict) -> tuple[bytes, 
             number = int(raw_value)
             need(0 <= number <= 0xFFFFFFFF, "u32 fixture value is out of range")
             encoded = struct.pack("<I", number)
+        elif kind == "i32":
+            scalar = scalar_types.get(str(resolved["type"]))
+            need(resolved["width"] == 4 and scalar is not None and scalar.get("signed") is True,
+                 "i32 fixture value does not target a registered signed 32-bit field")
+            number = int(raw_value)
+            need(-(1 << 31) <= number <= (1 << 31) - 1,
+                 "i32 fixture value is outside the signed INT32 range")
+            encoded = struct.pack("<i", number)
         elif kind == "f32":
             need(resolved["width"] == 4 and resolved["type"] == "FLOAT",
                  "f32 fixture value does not target a FLOAT field")
@@ -295,6 +303,16 @@ def decode_store(code: bytes, offset: int, width: int, expected_displacement: in
     return {"offset": offset, "width": width, "displacement": displacement}
 
 
+def decode_mov_eax_immediate(code: bytes, store_offset: int, expected_bits: int) -> dict:
+    immediate_offset = store_offset - 5
+    need(immediate_offset >= 0 and code[immediate_offset] == 0xB8,
+         "DWORD field-store is not preceded by MOV EAX,imm32")
+    actual = struct.unpack_from("<I", code, immediate_offset + 1)[0]
+    need(actual == expected_bits,
+         "raw MOV EAX immediate differs from independent manifest/fixture bits")
+    return {"offset": immediate_offset, "bits": actual}
+
+
 def decode_lea(code: bytes, offset: int, expected_displacement: int) -> dict:
     need(0 <= offset and offset + 7 <= len(code), "LEA instruction escapes .text")
     need(code[offset:offset + 3] == b"\x48\x8D\x85",
@@ -339,6 +357,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
          and manifest.get("target", {}).get("endianness") == "little",
          "layout manifest target is not Win64 AMD64 little-endian PE32+")
     layouts = {str(item["name"]): item for item in manifest["layouts"]}
+    scalar_types = {str(item["name"]): item for item in manifest.get("scalarTypes", [])}
     need(len(layouts) == 16, "closed manifest must contain exactly sixteen layouts")
 
     functions = ledger.get("functions")
@@ -417,7 +436,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         actual = actual_object_map[name]
         need(actual.get("target_struct") == type_name,
              "NativeStruct local type differs from fixture for " + name)
-        expected_bytes, fields = encode_fixture_object(layouts, item)
+        expected_bytes, fields = encode_fixture_object(layouts, scalar_types, item)
         need(int(actual["size_bytes"]) == len(expected_bytes),
              "NativeStruct local size differs from independent expected layout")
         expected_runtime.extend(expected_bytes)
@@ -518,6 +537,9 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         symbol_id = int(event["source_symbol_id"])
         stores_by_symbol.setdefault(symbol_id, []).append(event)
     field_store_count = 0
+    dword_immediates_verified = 0
+    signed_int32_field_count = 0
+    unsigned_uint32_high_range_field_count = 0
     for name, item in expected_object_map.items():
         obj = actual_object_map[name]
         symbol_id = int(obj["source_symbol_id"])
@@ -548,6 +570,17 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
             require_entry_instruction(instruction_offset, 6 if width == 4 else 7,
                                        "NativeStruct typed field MOV")
             decode_store(code, instruction_offset, width, displacement)
+            if width == 4:
+                expected_bits = int.from_bytes(bytes.fromhex(str(field["expected_hex"])), "little")
+                decode_mov_eax_immediate(code, instruction_offset, expected_bits)
+                event_bits = event.get("value_bits")
+                need(event_bits is not None and int(event_bits) == expected_bits,
+                     "compiler DWORD value_bits differs from independently encoded field bits")
+                dword_immediates_verified += 1
+                if field["kind"] == "i32":
+                    signed_int32_field_count += 1
+                elif field["kind"] == "u32" and expected_bits > 0x7FFFFFFF:
+                    unsigned_uint32_high_range_field_count += 1
             field_store_count += 1
 
     typed_instruction_offsets = [int(event["instruction_offset"]) for event in store_events]
@@ -626,6 +659,12 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
     )
     need(dword_store_count == 65 and qword_store_count == 3,
          "expected Win64 typed-store width distribution is not 65 DWORD plus 3 QWORD pointer stores")
+    need(dword_immediates_verified == 65,
+         "not all 65 typed DWORD stores have independently decoded MOV EAX immediates")
+    need(signed_int32_field_count == 1,
+         "positive fixture must prove one negative signed INT32/DXGI_FORMAT field")
+    need(unsigned_uint32_high_range_field_count == 1,
+         "positive fixture must prove a UINT32 value above INT32_MAX")
 
     return {
         "schema": "sharnou.tri-0-2b.raw-struct-lowering-evidence.v1",
@@ -646,6 +685,9 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         "typed_field_store_count": field_store_count,
         "typed_dword_store_count": dword_store_count,
         "typed_qword_store_count": qword_store_count,
+        "dword_immediates_verified": dword_immediates_verified,
+        "signed_int32_field_count": signed_int32_field_count,
+        "unsigned_uint32_high_range_field_count": unsigned_uint32_high_range_field_count,
         "zero_init_dword_store_count": len(init_events),
         "native_struct_ref_address_count": len(address_events),
         "entry_function_code_start_offset": function_start,

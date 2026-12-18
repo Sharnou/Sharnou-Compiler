@@ -384,6 +384,36 @@
             }
           }
         },
+        "native_struct_frame_layout": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "native_struct_local_objects": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "native_struct_init_events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "native_struct_store_events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "native_struct_address_events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
         "native_buffer_frame_layout": {
           "type": [
             "object",

@@ -408,7 +408,7 @@ function Parse-Primary {
         Move-NextToken | Out-Null
         $number = [long]0
         $parsed = [long]::TryParse([string]$token.Text, [System.Globalization.NumberStyles]::None, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$number)
-        if (-not $parsed -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported signed 32-bit range.' }
+        if (-not $parsed -or $number -gt [long][UInt32]::MaxValue) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported 32-bit immediate range.' }
         return (New-IntegerNode -Value $number -Line $token.Line -Column $token.Column)
     }
     if ($token.Kind -eq 'Float') {
@@ -2909,24 +2909,34 @@ function Emit-NativeStructFieldStore {
         $bits=[UInt32]([BitConverter]::ToUInt32([BitConverter]::GetBytes([single]$value.Value),0))
         $sourceKind='float32_immediate'
         Emit-Bytes -Bytes ([byte[]]@(0xB8))
-        Emit-U32 -Value ([UInt32]$bits)
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$bits))
     }elseif($width -eq 4){
         if($value.Type -cne 'Integer'){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'DWORD store requires a 32-bit integer or enum value.'}
         $constant=Get-ConstantValue -Node $value
         if($constant.Known){
             $signedValue=[long]$constant.Value
-            if(-not [bool]$Statement.FieldSigned -and $signedValue -lt 0){
-                Throw-SourceError -Line $value.Line -Column $value.Column -Message "Unsigned 32-bit field '$($Statement.FieldPath)' cannot receive a negative value."
+            if([bool]$Statement.FieldSigned){
+                if($signedValue -lt [int]::MinValue -or $signedValue -gt [int]::MaxValue){
+                    Throw-SourceError -Line $value.Line -Column $value.Column -Message "Signed 32-bit field '$($Statement.FieldPath)' is outside the INT32 range."
+                }
+            }else{
+                if($signedValue -lt 0 -or $signedValue -gt [long][UInt32]::MaxValue){
+                    Throw-SourceError -Line $value.Line -Column $value.Column -Message "Unsigned 32-bit field '$($Statement.FieldPath)' is outside the UINT32 range."
+                }
             }
-            # Keep the mask in signed 64-bit arithmetic. A bare 0xFFFFFFFF literal
-            # is parsed as Int32 -1 by Windows PowerShell, and casting that value
-            # to UInt64 throws before the compiler can emit any field instruction.
-            # The mask still extracts the exact low 32-bit two's-complement pattern
-            # for signed INT/enum fields, while UINT fields reject negative values.
+            # Extract the exact little-endian two's-complement/unsigned bit pattern
+            # without converting a negative Int32 through UInt64 (which throws in
+            # Windows PowerShell). The same immediate encoding is independently
+            # decoded from .text and compared with the runtime struct dump.
             $bits=[UInt32]($signedValue -band [long][UInt32]::MaxValue)
         }
         $sourceKind='integer32'
-        Emit-IntegerExpression -Node $value
+        if($constant.Known){
+            Emit-Bytes -Bytes ([byte[]]@(0xB8))
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$bits))
+        }else{
+            Emit-IntegerExpression -Node $value
+        }
     }else{
         if($value.Type -notin @('NativePointer<U8>','NativePointer<I32>')){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'QWORD store requires a typed 64-bit NativePointer value.'}
         if($value.Kind -eq 'NullPointer'){$bits=[UInt64]0;$sourceKind='null_pointer64'}else{$sourceKind='typed_pointer64'}
@@ -2967,7 +2977,7 @@ function Emit-NativeStructDump {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))
     Emit-LoadRaxFrame -SlotPosition $p
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2,0x41,0xB8))
-    Emit-U32 -Value ([UInt32]$Statement.SizeBytes)
+    Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$Statement.SizeBytes))
     Emit-LeaR9Frame -SlotPosition $w
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30,0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
     $callOffset=[int]$script:Code.Count
@@ -2976,7 +2986,7 @@ function Emit-NativeStructDump {
     Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
     Emit-LoadEaxFrame -SlotPosition $w
     Emit-Bytes -Bytes ([byte[]]@(0x3D))
-    Emit-U32 -Value ([UInt32]$Statement.SizeBytes)
+    Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$Statement.SizeBytes))
     Emit-JumpConditional -ConditionCode 0x85 -Label (Get-ActiveFailureLabel)
     Emit-NativeBufferCallCheckpoint -CheckpointKind 'statement:dump_struct'
     $Statement|Add-Member -NotePropertyName EmittedWriteFileCallOffset -NotePropertyValue $callOffset -Force

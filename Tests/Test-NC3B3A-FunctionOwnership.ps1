@@ -112,7 +112,24 @@ print("NC3B3A ownership test");
     $prologueOperationSchema = $ownershipSchema.'$defs'.prologueOperation
     $branchEdgeSchema = $ownershipSchema.'$defs'.branchEdge
     $leafRangeSchema = $ownershipSchema.'$defs'.leafRange
+    $nativeStructProperties = @(
+        'native_struct_frame_layout',
+        'native_struct_local_objects',
+        'native_struct_init_events',
+        'native_struct_store_events',
+        'native_struct_address_events'
+    )
+    $declaredFunctionProperties = @($functionSchema.properties.PSObject.Properties.Name)
+    $missingNativeStructProperties = @($nativeStructProperties | Where-Object { $declaredFunctionProperties -notcontains $_ })
+    Record-Result -Name 'Function-record schema explicitly allowlists all five NativeStruct properties' -Success ($missingNativeStructProperties.Count -eq 0) -Detail "Missing: $($missingNativeStructProperties -join ', ')."
+    Record-Result -Name 'Function-record schema continues to reject every unapproved property' -Success ($functionSchema.additionalProperties -eq $false)
     Record-Result -Name 'Every DLL function record conforms to v1 schema allowlist and required fields' -Success (@($dllFunctions | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $functionSchema) }).Count -eq 0)
+    $dllNativeMetadataComplete = $true
+    foreach($record in $dllFunctions){foreach($propertyName in $nativeStructProperties){if($null -eq $record.PSObject.Properties[$propertyName]){$dllNativeMetadataComplete=$false}}}
+    Record-Result -Name 'All five NativeStruct metadata properties are serialized on DLL function records' -Success $dllNativeMetadataComplete
+    $dllUnknownProperty = Get-ObjectClone $dllFunctions[0]
+    $dllUnknownProperty | Add-Member -NotePropertyName 'unapproved_native_struct_probe' -NotePropertyValue $true
+    Record-Result -Name 'DLL function-record allowlist rejects an unapproved property' -Success (-not (Test-SchemaObjectShape -Record $dllUnknownProperty -SchemaNode $functionSchema))
     Record-Result -Name 'Every prologue operation record conforms to v1 schema allowlist and required fields' -Success (@($dllFunctions | ForEach-Object { $_.prologue_operations } | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $prologueOperationSchema) }).Count -eq 0)
     Record-Result -Name 'Every DLL branch edge conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.branch_edges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $branchEdgeSchema) }).Count -eq 0)
     Record-Result -Name 'Every DLL leaf range conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.leaf_ranges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $leafRangeSchema) }).Count -eq 0)
@@ -144,7 +161,14 @@ print("NC3B3A ownership test");
     Record-Result -Name 'Independent verifier accepts actual executable .text bytes and ownership ledger' -Success $true
     $exeLedger = Get-Content -LiteralPath $exeLedgerPath -Raw | ConvertFrom-Json
     Record-Result -Name 'Executable ownership sidecar root conforms to v1 schema allowlist and required fields' -Success (Test-SchemaObjectShape -Record $exeLedger -SchemaNode $ownershipSchema)
-    Record-Result -Name 'Every executable function record conforms to v1 schema allowlist and required fields' -Success (@($exeLedger.functions | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $functionSchema) }).Count -eq 0)
+    $exeFunctions = @($exeLedger.functions)
+    Record-Result -Name 'Every executable function record conforms to v1 schema allowlist and required fields' -Success (@($exeFunctions | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $functionSchema) }).Count -eq 0)
+    $exeNativeMetadataComplete = $true
+    foreach($record in $exeFunctions){foreach($propertyName in $nativeStructProperties){if($null -eq $record.PSObject.Properties[$propertyName]){$exeNativeMetadataComplete=$false}}}
+    Record-Result -Name 'All five NativeStruct metadata properties are serialized on executable function records' -Success $exeNativeMetadataComplete
+    $exeUnknownProperty = Get-ObjectClone $exeFunctions[0]
+    $exeUnknownProperty | Add-Member -NotePropertyName 'unapproved_native_struct_probe' -NotePropertyValue $true
+    Record-Result -Name 'Executable function-record allowlist rejects an unapproved property' -Success (-not (Test-SchemaObjectShape -Record $exeUnknownProperty -SchemaNode $functionSchema))
     $entry = @($exeLedger.functions | Where-Object { $_.kind -eq 'executable_entry' }) | Select-Object -First 1
     Record-Result -Name 'Executable entry has an explicit exclusive code range and private failure label' -Success ($null -ne $entry -and $entry.failure_label -ceq '__entry_runtime_fail')
     Record-Result -Name 'GetStdHandle startup initialization begins after PrologueEndOffset' -Success ([int]$entry.entry_initialization_start_offset -ge [int]$entry.prologue_end_offset)

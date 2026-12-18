@@ -27,7 +27,7 @@ fn dump_mapped(NativeStructRef<D3D11_MAPPED_SUBRESOURCE> value) {
     return 0;
 }
 let buffer = NativeStruct<D3D11_BUFFER_DESC>();
-buffer.ByteWidth = 270544960;
+buffer.ByteWidth = 4294967295;
 buffer.Usage = 2;
 buffer.BindFlags = 4;
 buffer.CPUAccessFlags = 8;
@@ -44,7 +44,7 @@ texture.Width = 1920;
 texture.Height = 1080;
 texture.MipLevels = 5;
 texture.ArraySize = 2;
-texture.Format = 28;
+texture.Format = -1;
 texture.SampleDesc.Count = 4;
 texture.SampleDesc.Quality = 1;
 texture.Usage = 0;

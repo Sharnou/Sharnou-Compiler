@@ -189,6 +189,8 @@ if($b6.result -cne 'PASS_TRI_0_2B_B5_B6_NATIVE_STRUCT_LOWERING' -or
    $b6.rtv_outer_union_arms_covered -ne 8 -or $b6.typed_field_store_count -ne 68 -or
    $b6.native_struct_ref_address_count -ne 14 -or $b6.runtime_bytes_observed -ne $expectedByteCount -or
    $b6.typed_dword_store_count -ne 65 -or $b6.typed_qword_store_count -ne 3 -or
+   $b6.zero_init_dword_store_count -ne 79 -or $b6.dword_immediates_verified -ne 65 -or
+   $b6.signed_int32_field_count -ne 1 -or $b6.unsigned_uint32_high_range_field_count -ne 1 -or
    $b6.native_d3d11_invoked -ne $false -or $b6.com_dispatch_executed -ne $false){
     throw 'Independent TRI-0.2B B.5/B.6 verification report failed its exact qualification boundary.'
 }
@@ -216,6 +218,7 @@ $negativeFixtures=@(
     @{name='conflicting_nested_buffer_union_arms';source='let value = NativeStruct<D3D11_RENDER_TARGET_VIEW_DESC>(); value.Buffer.FirstElement = 1; value.Buffer.ElementOffset = 2;'},
     @{name='pointer_field_rejects_integer';source='let value = NativeStruct<D3D11_SUBRESOURCE_DATA>(); value.pSysMem = 7;'},
     @{name='unsigned_uint_field_rejects_negative_constant';source='let value = NativeStruct<D3D11_BUFFER_DESC>(); value.ByteWidth = -1;'},
+    @{name='unsigned_uint_field_rejects_overflow_constant';source='let value = NativeStruct<D3D11_BUFFER_DESC>(); value.ByteWidth = 4294967296;'},
     @{name='float_field_rejects_integer';source='let value = NativeStruct<D3D11_VIEWPORT>(); value.Width = 720;'},
     @{name='native_struct_by_value_parameter';source='fn bad(D3D11_BUFFER_DESC value) { return 0; }'},
     @{name='native_struct_constructor_by_value_parameter';source='fn bad(NativeStruct<D3D11_BUFFER_DESC> value) { return 0; }'},
@@ -243,6 +246,9 @@ $report=[pscustomobject][ordered]@{
     typed_field_store_count=[int]$b6.typed_field_store_count
     typed_dword_store_count=[int]$b6.typed_dword_store_count
     typed_qword_store_count=[int]$b6.typed_qword_store_count
+    dword_immediates_verified=[int]$b6.dword_immediates_verified
+    signed_int32_field_count=[int]$b6.signed_int32_field_count
+    unsigned_uint32_high_range_field_count=[int]$b6.unsigned_uint32_high_range_field_count
     native_struct_zero_init_dword_count=[int]$b6.zero_init_dword_store_count
     native_struct_ref_address_count=[int]$b6.native_struct_ref_address_count
     runtime_dump_bytes=[long]$runtimeByteCount
