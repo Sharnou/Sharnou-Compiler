@@ -546,7 +546,7 @@ function Invoke-SharnouC1ComOwnershipAnalysis {
         if($null -ne $context.ReturnExpression){$null=Invoke-SharnouC1ComExpression -State $state -Expression $context.ReturnExpression}
         Assert-SharnouC1ComScopeExit -State $state -ScopeId $context.RootScopeId -Node $context -FunctionExit $true
         foreach($reference in $state.Ledger.References.Values){
-            if([int]$reference.PipelineRetains -ne 0 -or [int]$reference.Tokens -gt [int]$reference.PipelineRetains){
+            if([int]$reference.Tokens -gt [int]$reference.PipelineRetains){
                 Throw-SharnouC1ComDiagnostic -Code 'COM-008' -Node $context -Interface $reference.Interface -OwnershipState ("tokens={0};pipeline={1}" -f $reference.Tokens,$reference.PipelineRetains) -Message "Function '$($context.Name)' exits with outstanding COM ownership on symbol '$($reference.Symbol)'."
             }
         }
