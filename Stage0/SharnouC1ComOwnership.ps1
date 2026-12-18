@@ -268,6 +268,10 @@ function Invoke-SharnouC1ComMethodCall {
         Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $Call -Interface ([string]$Call.ReceiverInterface) -Method ([string]$Call.Name) -VTableSlot ([int]$Call.VTableSlot) -Message "ComMethodCall '$contractId' is absent from the frozen manifest."
     }
     $contract=$script:ComMethodMap[$contractId]
+    $needsHResultRefinement=(@($contract.ownershipEffects) -contains 'acquires_typed_out_ref_on_success' -or @($contract.ownershipEffects) -contains 'creates_mapping_lease_on_success')
+    if($needsHResultRefinement -and -not $CaptureHResult){
+        Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $Call -Interface ([string]$Call.ReceiverInterface) -Method ([string]$Call.Name) -VTableSlot ([int]$Call.VTableSlot) -Message "Ownership-producing HRESULT call '$contractId' must be assigned to an HRESULT variable and refined by a success/failure control-flow branch."
+    }
     if([int]$Call.VTableSlot -ne [int]$contract.slot){
         Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $Call -Interface ([string]$Call.ReceiverInterface) -Method ([string]$Call.Name) -VTableSlot ([int]$Call.VTableSlot) -Message "AST vtable slot $($Call.VTableSlot) does not match manifest slot $($contract.slot) for '$contractId'."
     }
@@ -567,6 +571,15 @@ function Invoke-SharnouC1ComOwnershipAnalysis {
         $state=New-SharnouC1ComState -FunctionId $context.FunctionId -RootScopeId $context.RootScopeId -SymbolRecords $SymbolRecords
         $state=Invoke-SharnouC1ComStatements -State $state -Statements @($context.Statements) -ScopeId $context.RootScopeId
         if($null -ne $context.ReturnExpression){$null=Invoke-SharnouC1ComExpression -State $state -Expression $context.ReturnExpression}
+        foreach($pendingKey in @($state.Pending.Keys)){
+            $pending=$state.Pending[[int]$pendingKey]
+            if([string]$pending.Kind -ceq 'ComOut'){
+                Throw-SharnouC1ComDiagnostic -Code 'COM-008' -Node $pending.Call -Interface ([string]$pending.Call.ReceiverInterface) -Method ([string]$pending.Call.Name) -VTableSlot ([int]$pending.Call.VTableSlot) -OwnershipState 'unrefined_hresult_output' -Message "HRESULT from '$($pending.Call.ContractId)' was not success/failure-refined; the COM output may contain an untracked owned reference."
+            }
+            if([string]$pending.Kind -ceq 'Map'){
+                Throw-SharnouC1ComDiagnostic -Code 'COM-010' -Node $pending.Call -Interface ([string]$pending.Call.ReceiverInterface) -Method 'Map' -VTableSlot ([int]$pending.Call.VTableSlot) -OwnershipState 'unrefined_hresult_map' -Message 'Map HRESULT was not success/failure-refined; mapping lease ownership cannot be determined.'
+            }
+        }
         Assert-SharnouC1ComScopeExit -State $state -ScopeId $context.RootScopeId -Node $context -FunctionExit $true
         foreach($reference in $state.Ledger.References.Values){
             if([int]$reference.Tokens -gt [int]$reference.PipelineRetains){
