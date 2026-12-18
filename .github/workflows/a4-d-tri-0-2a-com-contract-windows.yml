@@ -1,6 +1,7 @@
 name: TRI-0.2A contract qualification with inherited A4-C aggregate replay (Windows Server 2022)
 
 on:
+  workflow_call:
   push:
     branches:
       - 'a4-d/tri-0-2a-com-contract-20261217'
