@@ -963,12 +963,21 @@ def verify_c4(root: Path, expected: str, source: Path) -> dict[str, Any]:
              f"C4 R1.1 {label}: source-only contract report incomplete/overclaims")
         positive = candidate_report(root, expected, rel + ".positive.json")
         expected_source_audit_relation = (
-            "R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_AND_C5_3"
+            "R1.1_EMITTER_CLOSURE_RECONCILED_WITH_ACCEPTED_R1.2_C5_3_AND_TRI02B_B5"
         )
         need(
             positive.get("source_audit_relation") == expected_source_audit_relation,
             f"C4 R1.1 {label}: source audit lineage relation mismatch: "
             f"{positive.get('source_audit_relation')!r}",
+        )
+        need(
+            positive.get("tri_02b_b5_native_struct_source_reconciliation")
+            == "PASS_EXACT_NATIVE_STRUCT_POINTER_LOWERING_NO_SCRATCH_DELTA"
+            and positive.get("tri_02b_b5_scratch_temp_slot_helper_count") == 6
+            and positive.get("tri_02b_b5_scratch_delta_bytes") == 0
+            and positive.get("tri_02b_b5_native_struct_predicate_checked") is True
+            and positive.get("tri_02b_b5_local_object_lookup_checked") is True,
+            f"C4 R1.1 {label}: TRI-0.2B B.5 source/scratch reconciliation is incomplete",
         )
         need(
             positive.get("accepted_c5_3_source_commit")
