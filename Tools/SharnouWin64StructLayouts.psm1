@@ -181,6 +181,17 @@ function Read-SharnouWin64StructLayoutRegistry {
         throw 'Stage0 refused an unqualified TRI-0.2B structure-layout registry.'
     }
     $manifest=Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 100
+    $scalarTypes=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    foreach($scalar in $manifest.scalarTypes){
+        $scalarName=[string]$scalar.name
+        if($scalarTypes.ContainsKey($scalarName)){throw "Duplicate Stage0 scalar layout identity '$scalarName'."}
+        $scalarTypes.Add($scalarName,[pscustomobject][ordered]@{
+            Name=$scalarName;Kind=[string]$scalar.kind;Representation=[string]$scalar.representation
+            WidthBytes=[int]$scalar.widthBytes;AlignmentBytes=[int]$scalar.alignmentBytes
+            Signed=$scalar.signed;AliasOf=$scalar.aliasOf
+        })
+    }
+    if($scalarTypes.Count -ne 9){throw "Stage0 scalar layout registry must contain 9 scalar identities; found $($scalarTypes.Count)."}
     $layouts=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
     foreach ($layout in $manifest.layouts) {
         $name=[string]$layout.name
@@ -210,6 +221,8 @@ function Read-SharnouWin64StructLayoutRegistry {
         ManifestSha256=(Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
         SchemaSha256=(Get-FileHash -LiteralPath $SchemaPath -Algorithm SHA256).Hash.ToLowerInvariant()
         LayoutCount=$layouts.Count
+        ScalarTypeCount=$scalarTypes.Count
+        ScalarTypes=$scalarTypes
         RootTypes=@($manifest.rootTypes)
         NestedTypes=@($manifest.nestedTypes)
         Layouts=$layouts

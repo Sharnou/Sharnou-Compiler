@@ -203,9 +203,14 @@ function Initialize-Tokens {
         }
         if ([char]::IsDigit($ch)) {
             $start = $i; $startColumn = $column
-            while ($i -lt $Text.Length -and [char]::IsDigit($Text[$i])) { if ([int]$Text[$i] -gt 127) { Throw-SourceError -Line $line -Column $column -Message 'Integer literals must use ASCII decimal digits.' }; $i++; $column++ }
+            while ($i -lt $Text.Length -and [char]::IsDigit($Text[$i])) { if ([int]$Text[$i] -gt 127) { Throw-SourceError -Line $line -Column $column -Message 'Numeric literals must use ASCII decimal digits.' }; $i++; $column++ }
+            $isFloat = $false
+            if($i -lt $Text.Length -and $Text[$i] -eq '.' -and ($i+1) -lt $Text.Length -and [char]::IsDigit($Text[$i+1])){
+                $isFloat=$true;$i++;$column++
+                while($i -lt $Text.Length -and [char]::IsDigit($Text[$i])){$i++;$column++}
+            }
             $numberText = $Text.Substring($start, $i - $start)
-            Add-Token -Kind 'Integer' -Text $numberText -Value $numberText -Line $line -Column $startColumn
+            Add-Token -Kind $(if($isFloat){'Float'}else{'Integer'}) -Text $numberText -Value $numberText -Line $line -Column $startColumn
             continue
         }
         if ([char]::IsLetter($ch) -or $ch -eq '_') {
@@ -227,7 +232,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>&'.Contains([string]$ch)) {
+        if ('+-*/=();{},<>&.'.Contains([string]$ch)) {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -271,6 +276,7 @@ function New-Statement {
     return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; SymbolId=$SymbolId; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; File = [string]$script:SourceDisplay; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
+function New-FloatNode { param([single]$Value,[int]$Line,[int]$Column) return (New-AstNode -Kind 'Float' -Type 'Float' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
 function Push-Scope {
     $scopeId = [int]$script:NextLexicalScopeId
@@ -355,6 +361,8 @@ function Declare-Variable {
     $structLayoutDescriptor = $null
     if (Test-SharnouNativeStructRefSourceType -TypeName $Type) {
         $structLayoutDescriptor = Resolve-NativeStructRefSourceDescriptor -TypeName $Type -Line $Line -Column $Column
+    } elseif(Test-SharnouNativeStructSourceType -TypeName $Type){
+        $structLayoutDescriptor = Resolve-NativeStructSourceDescriptor -TypeName $Type -Line $Line -Column $Column
     }
     $ownerScopeId = Get-CurrentLexicalScopeId
     $ownerFunctionId = [string]$script:ActiveContext.FunctionId
@@ -403,10 +411,31 @@ function Parse-Primary {
         if (-not $parsed -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported signed 32-bit range.' }
         return (New-IntegerNode -Value $number -Line $token.Line -Column $token.Column)
     }
+    if ($token.Kind -eq 'Float') {
+        Move-NextToken | Out-Null
+        $single=[single]0
+        try{$single=[single]::Parse([string]$token.Text,[System.Globalization.CultureInfo]::InvariantCulture)}catch{Throw-SourceError -Line $token.Line -Column $token.Column -Message 'FLOAT literal is outside the IEEE-754 binary32 range.'}
+        if([single]::IsNaN($single)-or[single]::IsInfinity($single)){Throw-SourceError -Line $token.Line -Column $token.Column -Message 'FLOAT literal must be finite IEEE-754 binary32.'}
+        return (New-FloatNode -Value $single -Line $token.Line -Column $token.Column)
+    }
     if ($token.Kind -eq 'String') { Move-NextToken | Out-Null; return (New-StringNode -Value ([string]$token.Value) -Line $token.Line -Column $token.Column) }
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
+        if($name -ceq 'NativeStruct'){
+            $null=Expect-Text -Text '<' -Description "'<' after NativeStruct"
+            $structToken=Get-CurrentToken
+            if($structToken.Kind -ne 'Identifier'){Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message 'NativeStruct<T> requires a registered structure identity.'}
+            $structName=[string]$structToken.Text;Move-NextToken|Out-Null
+            $null=Expect-Text -Text '>' -Description "'>' after NativeStruct identity"
+            $null=Expect-Text -Text '(' -Description "'(' after NativeStruct type"
+            $null=Expect-Text -Text ')' -Description "')' after NativeStruct constructor; no arguments are permitted"
+            $descriptor=Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $structName
+            if(-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed){Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message 'NativeStruct storage requires the pointer-only ABI layout contract.'}
+            $node=New-AstNode -Kind 'NativeStructCreate' -Type "NativeStruct<$structName>" -Line $token.Line -Column $token.Column
+            $node|Add-Member -NotePropertyName NativeStructLayoutDescriptor -NotePropertyValue $descriptor
+            return $node
+        }
         if ($name -ceq 'null') {
             if (-not (Test-CurrentText '<')) {
                 Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Typed null requires the explicit form null<NativePointer<U8>> or null<NativePointer<I32>>.'
@@ -612,8 +641,14 @@ function Parse-Unary {
     if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
+        if($next.Kind -eq 'Float'){
+            Move-NextToken|Out-Null
+            $value=[single]::Parse([string]$next.Text,[System.Globalization.CultureInfo]::InvariantCulture)
+            if($operator.Text -ceq '-'){$value=[single](-$value)}
+            return (New-FloatNode -Value $value -Line $operator.Line -Column $operator.Column)
+        }
         $operand = Parse-Unary
-        if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand." -f $operator.Text) }
+        if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand or FLOAT literal." -f $operator.Text) }
         return (New-AstNode -Kind 'Unary' -Type 'Integer' -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
     }
     return (Parse-Primary)
@@ -800,6 +835,9 @@ function Read-FunctionParameterTypeFromTokenArray {
         $Index.Value = $cursor
         return "NativeStructRef<$structName>"
     }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativeStruct') {
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeStruct<T> is a local-only constructor and cannot be used as a parameter or by-value function argument.'
+    }
     if ($token.Kind -eq 'Identifier' -and $null -ne $script:NativeStructLayoutRegistry -and $script:NativeStructLayoutRegistry.Layouts.ContainsKey([string]$token.Text)) {
         Throw-SourceError -Line $token.Line -Column $token.Column -Message "Structure '$($token.Text)' cannot be passed by value; use NativeStructRef<$($token.Text)>."
     }
@@ -823,6 +861,21 @@ function Test-SharnouNativeStructRefSourceType {
     param([string]$TypeName)
     return ($TypeName -cmatch '^NativeStructRef<[A-Za-z_][A-Za-z0-9_]*>$')
 }
+function Test-SharnouNativeStructSourceType {
+    param([string]$TypeName)
+    return ($TypeName -cmatch '^NativeStruct<[A-Za-z_][A-Za-z0-9_]*>$')
+}
+function Resolve-NativeStructSourceDescriptor {
+    param([string]$TypeName,[int]$Line=1,[int]$Column=1)
+    if(-not (Test-SharnouNativeStructSourceType -TypeName $TypeName)){
+        Throw-SourceError -Line $Line -Column $Column -Message "Malformed NativeStruct type '$TypeName'."
+    }
+    $target=$TypeName.Substring('NativeStruct<'.Length,$TypeName.Length-'NativeStruct<'.Length-1)
+    if($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($target)){
+        Throw-SourceError -Line $Line -Column $Column -Message "NativeStruct target '$target' is not in the closed compiler-owned Win64 structure registry."
+    }
+    return (Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $target)
+}
 function Resolve-NativeStructRefSourceDescriptor {
     param([string]$TypeName,[int]$Line,[int]$Column)
     if (-not (Test-SharnouNativeStructRefSourceType -TypeName $TypeName)) {
@@ -837,6 +890,45 @@ function Resolve-NativeStructRefSourceDescriptor {
         Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not pointer-only."
     }
     return $descriptor
+}
+function Resolve-NativeStructFieldPath {
+    param([string]$RootStruct,[string[]]$Path,[int]$Line,[int]$Column)
+    if($Path.Count -lt 1){Throw-SourceError -Line $Line -Column $Column -Message 'NativeStruct field assignment requires a field path.'}
+    $currentName=$RootStruct;[long]$baseOffset=0
+    $prefix=[Collections.Generic.List[string]]::new();$selections=[Collections.Generic.List[object]]::new()
+    for($index=0;$index -lt $Path.Count;$index++){
+        $segment=[string]$Path[$index]
+        $layout=$script:NativeStructLayoutRegistry.Layouts[$currentName].Layout
+        $direct=@($layout.fields|Where-Object{[string]$_.name -ceq $segment})
+        if($direct.Count -eq 1){
+            $field=$direct[0];$fieldOffset=[long]$baseOffset+[long]$field.offsetBytes
+            if([string]$field.kind -ceq 'nested'){
+                if($index -eq $Path.Count-1){Throw-SourceError -Line $Line -Column $Column -Message "Nested field '$segment' requires a leaf field name."}
+                $currentName=[string]$field.type;$baseOffset=$fieldOffset;$prefix.Add($segment);continue
+            }
+            if([string]$field.kind -ceq 'union'){Throw-SourceError -Line $Line -Column $Column -Message "Anonymous union '$segment' requires a named arm selector."}
+            if($index -ne $Path.Count-1){Throw-SourceError -Line $Line -Column $Column -Message "Scalar field '$segment' cannot contain child fields."}
+            return [pscustomobject][ordered]@{RootStruct=$RootStruct;Path=($Path -join '.');FieldName=$segment;Type=[string]$field.type;OffsetBytes=[int]$fieldOffset;SizeBytes=[int]$field.sizeBytes;AlignmentBytes=[int]$field.alignmentBytes;Kind=[string]$field.kind;UnionSelections=@($selections.ToArray())}
+        }
+        $armMatches=[Collections.Generic.List[object]]::new()
+        foreach($unionField in @($layout.fields|Where-Object{[string]$_.kind -ceq 'union'})){
+            foreach($arm in @($unionField.arms|Where-Object{[string]$_.name -ceq $segment})){
+                $armMatches.Add([pscustomobject]@{UnionField=$unionField;Arm=$arm})
+            }
+        }
+        if($armMatches.Count -ne 1){Throw-SourceError -Line $Line -Column $Column -Message "Unknown field or union arm '$segment' in '$currentName'."}
+        $match=$armMatches[0];$unionBase=[long]$baseOffset+[long]$match.UnionField.offsetBytes
+        $unionPath=(($prefix.ToArray()+@($currentName,[string]$match.UnionField.name)) -join '.')
+        $selections.Add([pscustomobject][ordered]@{union_path=$unionPath;arm=[string]$match.Arm.name;offset_bytes=[int]$unionBase;size_bytes=[int]$match.Arm.sizeBytes;nested_type=[string]$match.Arm.type})
+        $armType=[string]$match.Arm.type
+        if($script:NativeStructLayoutRegistry.Layouts.ContainsKey($armType)){
+            if($index -eq $Path.Count-1){Throw-SourceError -Line $Line -Column $Column -Message "Aggregate union arm '$segment' requires a leaf field."}
+            $currentName=$armType;$baseOffset=$unionBase;$prefix.Add($segment);continue
+        }
+        if($index -ne $Path.Count-1){Throw-SourceError -Line $Line -Column $Column -Message "Scalar union arm '$segment' cannot have a child field."}
+        return [pscustomobject][ordered]@{RootStruct=$RootStruct;Path=($Path -join '.');FieldName=$segment;Type=$armType;OffsetBytes=[int]$unionBase;SizeBytes=[int]$match.Arm.sizeBytes;AlignmentBytes=[int]$match.Arm.alignmentBytes;Kind='union_arm';UnionSelections=@($selections.ToArray())}
+    }
+    Throw-SourceError -Line $Line -Column $Column -Message 'Incomplete NativeStruct field path.'
 }
 
 function Collect-FunctionHeaders {
