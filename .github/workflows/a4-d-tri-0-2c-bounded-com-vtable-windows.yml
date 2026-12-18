@@ -78,7 +78,7 @@ jobs:
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComAstBinding.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
           if($LASTEXITCODE -ne 0){throw 'C1-S1/S2/S3 COM method AST binding suite failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json
-          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.interface_count -ne 16 -or $r.method_contract_count -ne 26 -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 7 -or $r.positive_source_cases -ne 1 -or $r.negative_source_cases -ne 8 -or $r.flow_positive_source_cases -ne 1 -or $r.flow_negative_source_cases -ne 10 -or $r.source_call_ownership_flow_integrated -ne $true -or $r.source_map_lease_flow_integrated -ne $true -or $r.generated_pe_image -ne $false -or $r.machine_code_lowering -ne $false){throw 'C1 method AST binding report failed exact assertions.'}
+          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.interface_count -ne 16 -or $r.method_contract_count -ne 26 -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 10 -or $r.positive_source_cases -ne 1 -or $r.negative_source_cases -ne 8 -or $r.flow_positive_source_cases -ne 1 -or $r.flow_negative_source_cases -ne 10 -or $r.source_call_ownership_flow_integrated -ne $true -or $r.source_map_lease_flow_integrated -ne $true -or $r.generated_pe_image -ne $false -or $r.machine_code_lowering -ne $false){throw 'C1 method AST binding report failed exact assertions.'}
           "C1 method AST calls=$($r.resolved_method_call_count); frozen contracts=$($r.resolved_method_contract_count); negative fixtures=$($r.negative_source_cases)" >> $env:GITHUB_STEP_SUMMARY
       - name: Replay inherited TRI-0.2A and TRI-0.2B qualification suites
         shell: pwsh
@@ -151,7 +151,7 @@ jobs:
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComAstBinding.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
           if($LASTEXITCODE -ne 0){throw 'Downloaded-source C1 AST binding replay failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json
-          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 7 -or $r.flow_positive_source_cases -ne 1 -or $r.flow_negative_source_cases -ne 10 -or $r.source_call_ownership_flow_integrated -ne $true -or $r.source_map_lease_flow_integrated -ne $true){throw 'Downloaded-source C1 AST binding report mismatch.'}
+          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 10 -or $r.flow_positive_source_cases -ne 1 -or $r.flow_negative_source_cases -ne 10 -or $r.source_call_ownership_flow_integrated -ne $true -or $r.source_map_lease_flow_integrated -ne $true){throw 'Downloaded-source C1 AST binding report mismatch.'}
           Copy-Item $report 'clean-c1-binding-report.json'
       - name: Replay inherited TRI-0.2A and TRI-0.2B from downloaded source
         shell: pwsh
