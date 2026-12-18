@@ -2513,7 +2513,7 @@ function Emit-IntegerExpression {
         'Variable' {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
-            if (Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type) -or $Node.Type -eq 'Pointer' -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type))) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            if ((Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type)) -or ([string]$Node.Type -eq 'Pointer') -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type))) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             if(Test-SharnouNativeStructSourceType -TypeName ([string]$Node.Type)){
                 $object=Get-NativeStructLocalObjectBySymbol -SymbolId ([int]$Node.SymbolId)
                 if([string]$object.target_struct -cne [string]$Node.NativeStructLayoutDescriptor.Name){throw 'NativeStruct local descriptor/object identity mismatch during address lowering.'}
