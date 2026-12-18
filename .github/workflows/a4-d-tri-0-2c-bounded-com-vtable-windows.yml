@@ -4,6 +4,7 @@ on:
     branches: ['a4-d/tri-0-2c-bounded-com-vtable-20261218']
     paths:
       - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
       - 'Tools/SharnouWin64ComContracts.psm1'
       - 'Tools/SharnouWin64ComSemantics.psm1'
       - 'Manifests/Win64D3D11ComContracts.v1.json'
@@ -11,6 +12,7 @@ on:
       - 'Manifests/Win64D3D11StructLayouts.v1.json'
       - 'Schemas/Native/Win64D3D11StructLayouts.v1.schema.json'
       - 'Tests/Test-A4DTri02cComSemantics.ps1'
+      - 'Tests/Test-A4DTri02cComAstBinding.ps1'
       - 'Tests/Test-A4DTri02aComContract.ps1'
       - 'Tests/Test-A4DTri02bStructLayouts.ps1'
       - 'Tests/Test-A4DTri02bStage0Resolution.ps1'
@@ -55,7 +57,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $files=@('Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1','Tests/Test-A4DTri02cComSemantics.ps1','Tests/Test-A4DTri02aComContract.ps1','Tests/Test-A4DTri02bStructLayouts.ps1','Tests/Test-A4DTri02bStage0Resolution.ps1','Tests/Test-A4DTri02bFieldStores.ps1','Stage0/SharnouCompiler.ps1')
+          $files=@('Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1','Tests/Test-A4DTri02cComSemantics.ps1','Tests/Test-A4DTri02aComContract.ps1','Tests/Test-A4DTri02bStructLayouts.ps1','Tests/Test-A4DTri02bStage0Resolution.ps1','Tests/Test-A4DTri02bFieldStores.ps1','Stage0/SharnouCompiler.ps1','Stage0/SharnouC1ComMethodSyntax.ps1','Tests/Test-A4DTri02cComAstBinding.ps1')
           foreach($relative in $files){$p=Join-Path $env:GITHUB_WORKSPACE $relative;$t=$null;$e=$null;[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$t,[ref]$e)|Out-Null;if(@($e).Count){$details=@($e|ForEach-Object{"line $($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber) $($_.Message)"});throw "$relative parse failure: $($details -join '; ')"}}
       - name: Run C.1 typed COM and ownership-state suite
         shell: pwsh
@@ -67,6 +69,16 @@ jobs:
           $r=Get-Content $report -Raw|ConvertFrom-Json
           if($r.result -cne 'PASS_TRI_0_2C_C1_TYPED_COM_IDENTITIES_AND_OWNERSHIP_LEDGER' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.interface_count -ne 16 -or $r.method_contract_count -ne 26 -or $r.positive_source_cases -ne 1 -or $r.negative_source_cases -ne 11 -or $r.generated_pe_image -ne $false -or $r.machine_code_lowering -ne $false){throw 'C.1 report failed exact assertions.'}
           "C.1: $($r.positive_source_cases) positive source case; $($r.negative_source_cases) negative source cases; ownership checks=$($r.ownership_state_checks)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Run C1-S1/S2/S3 COM method AST and inherited dispatch suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $report='Build/TRI-0.2C/c1-ast-binding-report.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-A4DTri02cComAstBinding.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'C1-S1/S2/S3 COM method AST binding suite failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.interface_count -ne 16 -or $r.method_contract_count -ne 26 -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 7 -or $r.positive_source_cases -ne 1 -or $r.negative_source_cases -ne 8 -or $r.generated_pe_image -ne $false -or $r.machine_code_lowering -ne $false){throw 'C1 method AST binding report failed exact assertions.'}
+          "C1 method AST calls=$($r.resolved_method_call_count); frozen contracts=$($r.resolved_method_contract_count); negative fixtures=$($r.negative_source_cases)" >> $env:GITHUB_STEP_SUMMARY
       - name: Replay inherited TRI-0.2A and TRI-0.2B qualification suites
         shell: pwsh
         run: |
@@ -86,6 +98,7 @@ jobs:
           git archive --format=zip --output="$p/exact-source.zip" HEAD
           if($LASTEXITCODE -ne 0){throw 'Exact source archive failed.'}
           Copy-Item 'Build/TRI-0.2C/c1-semantic-report.json' "$p/c1-semantic-report.json"
+          Copy-Item 'Build/TRI-0.2C/c1-ast-binding-report.json' "$p/c1-ast-binding-report.json"
           $info=[ordered]@{schema='sharnou.tri-0-2c-c1-evidence.v1';candidate_commit=$env:EXPECTED_SOURCE_SHA;result='PASS_TRI_0_2C_C1_TYPED_COM_IDENTITIES_AND_OWNERSHIP_LEDGER';qualification='PRE_EMISSION_C1';source_archive_sha256=(Get-FileHash "$p/exact-source.zip" -Algorithm SHA256).Hash.ToLowerInvariant()}
           [IO.File]::WriteAllText("$p/package-info.json",($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
           $rows=[Collections.Generic.List[string]]::new();foreach($f in Get-ChildItem $p -File|Sort-Object Name){$rows.Add(((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$f.Name))}
@@ -117,7 +130,7 @@ jobs:
           foreach($line in Get-Content "$p/SHA256SUMS.txt"){if($line -notmatch '^([0-9a-f]{64})  (.+)$'){throw 'Malformed SHA256SUMS row.'};$f=Join-Path $p $Matches[2];if(-not(Test-Path $f -PathType Leaf) -or (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Matches[1]){throw "Downloaded artifact digest mismatch: $($Matches[2])"}}
           $zip="$p/exact-source.zip";if((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $info.source_archive_sha256){throw 'Exact source archive SHA-256 mismatch.'}
           $clean=Join-Path $env:RUNNER_TEMP 'tri02c-c1-source';if(Test-Path $clean){Remove-Item $clean -Recurse -Force};Expand-Archive -LiteralPath $zip -DestinationPath $clean -Force
-          if(-not(Test-Path "$clean/Stage0/SharnouCompiler.ps1") -or -not(Test-Path "$clean/Tools/SharnouWin64ComSemantics.psm1")){throw 'Downloaded source closure incomplete.'}
+          if(-not(Test-Path "$clean/Stage0/SharnouCompiler.ps1") -or -not(Test-Path "$clean/Tools/SharnouWin64ComSemantics.psm1") -or -not(Test-Path "$clean/Stage0/SharnouC1ComMethodSyntax.ps1") -or -not(Test-Path "$clean/Tests/Test-A4DTri02cComAstBinding.ps1")){throw 'Downloaded source closure incomplete.'}
           "Downloaded exact source SHA-256: $($info.source_archive_sha256)" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/setup-python@v5
         with:
@@ -130,6 +143,15 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Downloaded-source C.1 replay failed.'}
           $r=Get-Content $report -Raw|ConvertFrom-Json;if($r.result -cne 'PASS_TRI_0_2C_C1_TYPED_COM_IDENTITIES_AND_OWNERSHIP_LEDGER' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA){throw 'Downloaded C.1 report mismatch.'}
           Copy-Item $report 'clean-c1-report.json'
+      - name: Replay C1-S1/S2/S3 AST binding from downloaded source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$clean=Join-Path $env:RUNNER_TEMP 'tri02c-c1-source';$report=Join-Path $env:RUNNER_TEMP 'clean-c1-binding.json'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File "$clean/Tests/Test-A4DTri02cComAstBinding.ps1" -RepositoryRoot $clean -ExpectedHeadSha $env:EXPECTED_SOURCE_SHA -ReportPath $report
+          if($LASTEXITCODE -ne 0){throw 'Downloaded-source C1 AST binding replay failed.'}
+          $r=Get-Content $report -Raw|ConvertFrom-Json
+          if($r.result -cne 'PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION' -or $r.candidate_commit -cne $env:EXPECTED_SOURCE_SHA -or $r.resolved_method_contract_count -ne 26 -or $r.resolved_method_call_count -ne 7){throw 'Downloaded-source C1 AST binding report mismatch.'}
+          Copy-Item $report 'clean-c1-binding-report.json'
       - name: Replay inherited TRI-0.2A and TRI-0.2B from downloaded source
         shell: pwsh
         run: |
@@ -146,6 +168,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: tri-0-2c-c1-clean-replay
-          path: clean-c1-report.json
+          path: |
+            clean-c1-report.json
+            clean-c1-binding-report.json
           if-no-files-found: error
           retention-days: 30
