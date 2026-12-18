@@ -174,7 +174,7 @@ $unwindReportPath=Join-Path $workRoot 'raw-prologue-unwind-report.json'
 $unwindExit=[int]$LASTEXITCODE
 if($unwindExit -ne 0){throw "Independent raw PE prologue/unwind verifier failed (exit=$unwindExit)."}
 $unwind=Get-Content -LiteralPath $unwindReportPath -Raw -Encoding UTF8|ConvertFrom-Json -Depth 100
-if($unwind.schema -cne 'sharnou.r2-2-raw-prologue-unwind-evidence.v1' -or
+if($unwind.schema -cne 'sharnou.r2-2-prologue-unwind-evidence.v1' -or
    @($unwind.images).Count -ne 1 -or
    $unwind.images[0].all_operations_match -ne $true -or
    $unwind.images[0].exception_directory.record_count -lt 1 -or
