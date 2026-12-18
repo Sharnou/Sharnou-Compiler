@@ -44,12 +44,38 @@ function Invoke-Stage0Compile {
         Remove-Item -LiteralPath $stale.FullName -Force
     }
     $psi=[Diagnostics.ProcessStartInfo]::new()
+    # Invoke Stage0 through a tiny same-process wrapper so terminating PowerShell
+    # errors preserve InvocationInfo and ScriptStackTrace. The previous -File-only
+    # child process reduced this to a one-line UInt64 conversion message, which was
+    # insufficient to identify the exact failing emitter/metadata path.
+    $wrapperPath=Join-Path $workRoot 'Invoke-Stage0WithDiagnosticStack.ps1'
+    if(-not(Test-Path -LiteralPath $wrapperPath -PathType Leaf)){
+        $wrapper=@'
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$CompilerPath,[Parameter(Mandatory=$true)][string]$SourcePath,[Parameter(Mandatory=$true)][string]$OutputPath)
+$ErrorActionPreference='Stop'
+try {
+    & $CompilerPath -Source $SourcePath -Output $OutputPath
+    if(-not $?) { exit 1 }
+    exit 0
+} catch {
+    $record=$_
+    [Console]::Error.WriteLine('STAGE0_EXCEPTION_RECORD_BEGIN')
+    [Console]::Error.WriteLine(($record | Format-List * -Force | Out-String))
+    [Console]::Error.WriteLine('STAGE0_SCRIPT_STACK_BEGIN')
+    [Console]::Error.WriteLine([string]$record.ScriptStackTrace)
+    [Console]::Error.WriteLine('STAGE0_EXCEPTION_RECORD_END')
+    exit 1
+}
+'@
+        [IO.File]::WriteAllText($wrapperPath,$wrapper,[Text.UTF8Encoding]::new($false))
+    }
     $psi.FileName=$pwsh
     $psi.UseShellExecute=$false
     $psi.CreateNoWindow=$true
     $psi.RedirectStandardOutput=$true
     $psi.RedirectStandardError=$true
-    foreach($arg in @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-Source',$SourcePath,'-Output',$OutputPath)){
+    foreach($arg in @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$wrapperPath,'-CompilerPath',$compilerPath,'-SourcePath',$SourcePath,'-OutputPath',$OutputPath)){
         [void]$psi.ArgumentList.Add([string]$arg)
     }
     $psi.Environment['SHARNOU_EXACT_HEAD_SHA']=$ExpectedHeadSha.ToLowerInvariant()
