@@ -247,19 +247,3 @@ function Assert-SharnouComMethodContractRegistry {
     }
     return 26
 }
-) -and $Argument.Kind -in @('Variable','ComOutExpression'))
-    }
-    if($expected -ceq 'RegisteredIID<T>'){
-        return ([regex]::IsMatch($actual,'^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>
-    if($expected -match '^(ComRefArray|NullOnly|NullOnlyArray|NativeStructArrayRef)<([A-Za-z_][A-Za-z0-9_]*)>$'){return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')}
-    if($expected -match '^NativeStructRef<([A-Za-z_][A-Za-z0-9_]*)>$'){
-        $target=[string]$Matches[1]
-        if($actual -ceq $expected){return ($Argument.Kind -ceq 'Variable')}
-        return ($actual -ceq "NativeStruct<$target>" -and $Argument.Kind -ceq 'Variable' -and [int]$Argument.SymbolId -gt 0)
-    }
-    if($expected -ceq 'NativeBufferDataRef<U8>'){return (($actual -ceq $expected -or $actual -ceq 'NativeBuffer<U8>') -and $Argument.Kind -ceq 'Variable')}
-    if($expected -in @('NativeU32ArrayRef','NativeFloat4Ref')){return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')}
-    if($expected -match '^(UINT|INT|U64|D3D11_[A-Za-z0-9_]+|DXGI_[A-Za-z0-9_]+)$'){return ($actual -ceq 'Integer')}
-    return $false
-}
-
