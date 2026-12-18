@@ -56,7 +56,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $files=@('Tools/SharnouWin64ComContracts.psm1','Tools/SharnouWin64ComSemantics.psm1','Tests/Test-A4DTri02cComSemantics.ps1','Tests/Test-A4DTri02aComContract.ps1','Tests/Test-A4DTri02bStructLayouts.ps1','Tests/Test-A4DTri02bStage0Resolution.ps1','Tests/Test-A4DTri02bFieldStores.ps1','Stage0/SharnouCompiler.ps1')
-          foreach($relative in $files){$p=Join-Path $env:GITHUB_WORKSPACE $relative;$t=$null;$e=$null;[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$t,[ref]$e)|Out-Null;if(@($e).Count){throw "$relative parse failure: $(@($e|% Message)-join '; ')"}}
+          foreach($relative in $files){$p=Join-Path $env:GITHUB_WORKSPACE $relative;$t=$null;$e=$null;[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$t,[ref]$e)|Out-Null;if(@($e).Count){$details=@($e|ForEach-Object{"line $($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber) $($_.Message)"});throw "$relative parse failure: $($details -join '; ')"}}
       - name: Run C.1 typed COM and ownership-state suite
         shell: pwsh
         run: |
