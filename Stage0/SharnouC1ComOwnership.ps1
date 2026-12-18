@@ -108,6 +108,12 @@ function New-SharnouC1ComState {
         CallsVisited=0
         BranchJoins=0
         BranchRefinements=0
+        Metrics=[pscustomobject]@{
+            CallsVisited=0;BranchJoins=0;BranchRefinements=0
+            AddRefEffects=0;ReleaseEffects=0;MapLeaseStarts=0;MapLeaseEnds=0
+            PipelineBindingCalls=0;ClearStateCalls=0
+            Events=[Collections.Generic.List[object]]::new()
+        }
     }
 }
 function Copy-SharnouC1ComState {
@@ -143,6 +149,7 @@ function Copy-SharnouC1ComState {
         FunctionId=[string]$State.FunctionId;RootScopeId=[int]$State.RootScopeId
         Ledger=$ledger;Symbols=$State.Symbols;Pending=$pending
         CallsVisited=[int]$State.CallsVisited;BranchJoins=[int]$State.BranchJoins;BranchRefinements=[int]$State.BranchRefinements
+        Metrics=$State.Metrics
     }
 }
 function Get-SharnouC1ComSymbolRecord {
@@ -251,7 +258,11 @@ function Invoke-SharnouC1PipelineOwnershipEffect {
 }
 function Invoke-SharnouC1ComMethodCall {
     param([object]$State,[object]$Call,[bool]$CaptureHResult=$false)
-    $State.CallsVisited=[int]$State.CallsVisited+1
+    $State.Metrics.CallsVisited=[int]$State.Metrics.CallsVisited+1
+    $State.Metrics.Events.Add([pscustomobject][ordered]@{
+        operation='ComMethodCall';contract_id=[string]$Call.ContractId;interface=[string]$Call.ReceiverInterface
+        method=[string]$Call.Name;vtable_slot=[int]$Call.VTableSlot;line=[int]$Call.Line;column=[int]$Call.Column
+    })
     $contractId=[string]$Call.ContractId
     if(-not $script:ComMethodMap.ContainsKey($contractId)){
         Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $Call -Interface ([string]$Call.ReceiverInterface) -Method ([string]$Call.Name) -VTableSlot ([int]$Call.VTableSlot) -Message "ComMethodCall '$contractId' is absent from the frozen manifest."
@@ -277,6 +288,8 @@ function Invoke-SharnouC1ComMethodCall {
     if($contractId -ceq 'IUnknown.AddRef'){
         $null=Add-SharnouComReferenceToken -Ledger $State.Ledger -Symbol $receiverKey
         $receiver.TokenScopes.Add([int]$scope);$receiver.EverOwned=$true
+        $State.Metrics.AddRefEffects=[int]$State.Metrics.AddRefEffects+1
+        $State.Metrics.Events.Add([pscustomobject]@{operation='AddRef';symbol=$receiverKey;line=[int]$Call.Line;column=[int]$Call.Column})
         return $null
     }
     if($contractId -ceq 'IUnknown.Release'){
@@ -288,12 +301,16 @@ function Invoke-SharnouC1ComMethodCall {
         }
         $null=Release-SharnouComReferenceToken -Ledger $State.Ledger -Symbol $receiverKey
         $receiver.TokenScopes.RemoveAt($receiver.TokenScopes.Count-1)
+        $State.Metrics.ReleaseEffects=[int]$State.Metrics.ReleaseEffects+1
+        $State.Metrics.Events.Add([pscustomobject]@{operation='Release';symbol=$receiverKey;line=[int]$Call.Line;column=[int]$Call.Column})
         if($receiver.Tokens -eq 0 -and -not $receiver.BorrowedAnchor){$receiver.EverReleased=$true}
         return $null
     }
     if($contractId -ceq 'ID3D11DeviceContext.ClearState'){
         try{Clear-SharnouComPipelineBindings -Ledger $State.Ledger}
         catch{Throw-SharnouC1ComDiagnostic -Code 'COM-009' -Node $Call -Interface $receiver.Interface -Method 'ClearState' -VTableSlot ([int]$Call.VTableSlot) -OwnershipState 'pipeline_inconsistent' -Message $_.Exception.Message}
+        $State.Metrics.ClearStateCalls=[int]$State.Metrics.ClearStateCalls+1
+        $State.Metrics.Events.Add([pscustomobject]@{operation='ClearState';line=[int]$Call.Line;column=[int]$Call.Column})
         return $null
     }
     if($contractId -ceq 'ID3D11DeviceContext.Unmap'){
@@ -309,11 +326,15 @@ function Invoke-SharnouC1ComMethodCall {
         }
         try{End-SharnouComMapLease -Ledger $State.Ledger -ResourceSymbol $resourceKey -Subresource $subresource -ScopeId ([int]$lease.scope_id)}
         catch{Throw-SharnouC1ComDiagnostic -Code 'COM-010' -Node $Call -Interface $receiver.Interface -Method 'Unmap' -VTableSlot ([int]$Call.VTableSlot) -OwnershipState 'lease_mismatch' -Message $_.Exception.Message}
+        $State.Metrics.MapLeaseEnds=[int]$State.Metrics.MapLeaseEnds+1
+        $State.Metrics.Events.Add([pscustomobject]@{operation='Unmap';resource_symbol=$resourceKey;subresource=[UInt32]$subresource;line=[int]$Call.Line;column=[int]$Call.Column})
         return $null
     }
     $pipelineEffect=@($contract.ownershipEffects | Where-Object {[string]$_ -like 'retains_pipeline_ref:*'})
     if($pipelineEffect.Count -gt 0){
         Invoke-SharnouC1PipelineOwnershipEffect -State $State -Call $Call -Contract $contract
+        $State.Metrics.PipelineBindingCalls=[int]$State.Metrics.PipelineBindingCalls+1
+        $State.Metrics.Events.Add([pscustomobject]@{operation='PipelineBinding';contract_id=$contractId;line=[int]$Call.Line;column=[int]$Call.Column})
         return $null
     }
     if($CaptureHResult -and [string]$contract.return.type -ceq 'HRESULT'){
@@ -357,6 +378,8 @@ function Complete-SharnouC1ComPendingResult {
     if([string]$Pending.Kind -ceq 'Map' -and $Succeeded){
         try{
             $null=Start-SharnouComMapLease -Ledger $State.Ledger -ResourceSymbol ([string]$Pending.ResourceSymbol) -Subresource ([UInt32]$Pending.Subresource) -HResultSucceeded $true -ScopeId $SuccessScopeId
+            $State.Metrics.MapLeaseStarts=[int]$State.Metrics.MapLeaseStarts+1
+            $State.Metrics.Events.Add([pscustomobject]@{operation='Map';resource_symbol=[string]$Pending.ResourceSymbol;subresource=[UInt32]$Pending.Subresource;line=[int]$Pending.Call.Line;column=[int]$Pending.Call.Column})
         }catch{
             Throw-SharnouC1ComDiagnostic -Code 'COM-010' -Node $Pending.Call -Interface ([string]$Pending.Call.ReceiverInterface) -Method 'Map' -VTableSlot ([int]$Pending.Call.VTableSlot) -OwnershipState 'duplicate_or_invalid_lease' -Message $_.Exception.Message
         }
@@ -438,6 +461,7 @@ function Join-SharnouC1ComStates {
         Throw-SharnouC1ComDiagnostic -Code 'COM-011' -Node $IfNode -OwnershipState 'pending_hresult_mismatch' -Message 'Pending HRESULT ownership effects differ across control-flow branches.'
     }
     $ThenState.BranchJoins=[int]$ThenState.BranchJoins+1
+    $ThenState.Metrics.BranchJoins=[int]$ThenState.Metrics.BranchJoins+1
     return $ThenState
 }
 function Invoke-SharnouC1ComExpression {
@@ -494,8 +518,7 @@ function Invoke-SharnouC1ComStatements {
                     else{Complete-SharnouC1ComPendingResult -State $elseState -Pending $pending -Succeeded $false -SuccessScopeId $elseSuccessScope -IfNode $statement}
                     $null=$thenState.Pending.Remove([int]$fact.SymbolId)
                     $null=$elseState.Pending.Remove([int]$fact.SymbolId)
-                    $thenState.BranchRefinements=[int]$thenState.BranchRefinements+1
-                    $elseState.BranchRefinements=[int]$elseState.BranchRefinements+1
+                    $State.Metrics.BranchRefinements=[int]$State.Metrics.BranchRefinements+1
                 }
                 $thenState=Invoke-SharnouC1ComStatements -State $thenState -Statements @($statement.Statements) -ScopeId ([int]$statement.ThenScopeId)
                 if([int]$statement.ThenScopeId -gt 0){Assert-SharnouC1ComScopeExit -State $thenState -ScopeId ([int]$statement.ThenScopeId) -Node $statement}
@@ -558,19 +581,20 @@ function Invoke-SharnouC1ComOwnershipAnalysis {
             Throw-SharnouC1ComDiagnostic -Code 'COM-010' -Node $context -OwnershipState 'lease_active' -Message "Function '$($context.Name)' exits with open Map leases: $(@($state.Ledger.MapLeases.Keys) -join ', ')."
         }
         $null=Assert-SharnouComOwnershipBalanced -Ledger $state.Ledger
-        $allCalls += [int]$state.CallsVisited
-        $allJoins += [int]$state.BranchJoins
-        $allRefinements += [int]$state.BranchRefinements
-        $allBindings += [int]$state.Ledger.Events.Count
-        $allMapStarts += @($state.Ledger.Events | Where-Object operation -ceq 'Map').Count
-        $allUnmaps += @($state.Ledger.Events | Where-Object operation -ceq 'Unmap').Count
-        $allReleaseEffects += @($state.Ledger.Events | Where-Object operation -ceq 'Release').Count
-        $allAddRefEffects += @($state.Ledger.Events | Where-Object operation -ceq 'AddRef').Count
+        $allCalls += [int]$state.Metrics.CallsVisited
+        $allJoins += [int]$state.Metrics.BranchJoins
+        $allRefinements += [int]$state.Metrics.BranchRefinements
+        $allBindings += [int]$state.Metrics.Events.Count
+        $allMapStarts += [int]$state.Metrics.MapLeaseStarts
+        $allUnmaps += [int]$state.Metrics.MapLeaseEnds
+        $allReleaseEffects += [int]$state.Metrics.ReleaseEffects
+        $allAddRefEffects += [int]$state.Metrics.AddRefEffects
         $reports.Add([pscustomobject][ordered]@{
             function=$context.Name;function_id=$context.FunctionId;com_references=$state.Ledger.References.Count
-            calls_visited=$state.CallsVisited;branch_joins=$state.BranchJoins;branch_refinements=$state.BranchRefinements
+            calls_visited=$state.Metrics.CallsVisited;branch_joins=$state.Metrics.BranchJoins;branch_refinements=$state.Metrics.BranchRefinements
             pipeline_slots_at_exit=$state.Ledger.Pipeline.Count;map_leases_at_exit=$state.Ledger.MapLeases.Count
-            ownership_balanced=$true;events=@($state.Ledger.Events.ToArray())
+            pipeline_binding_calls=$state.Metrics.PipelineBindingCalls;clear_state_calls=$state.Metrics.ClearStateCalls
+            ownership_balanced=$true;events=@($state.Metrics.Events.ToArray())
             unresolved_hresult_bindings=@($state.Pending.Keys | Sort-Object)
         })
     }
