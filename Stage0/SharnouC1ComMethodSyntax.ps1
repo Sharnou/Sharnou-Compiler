@@ -51,24 +51,24 @@ function Read-SharnouC1AdditionalParameterType {
 function Resolve-SharnouComMethodContract {
     param([string]$ReceiverInterface,[string]$MethodName,[int]$Line=1,[int]$Column=1)
     if(-not $script:ComInterfaceMap.ContainsKey($ReceiverInterface)){
-        Throw-SourceError -Line $Line -Column $Column -Message "COM receiver interface '$ReceiverInterface' is not registered."
+        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $null -Interface $ReceiverInterface -Method $MethodName -Message "COM receiver interface '$ReceiverInterface' is not registered."
     }
     $visited=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $cursor=$ReceiverInterface
     while(-not [string]::IsNullOrEmpty($cursor)){
-        if(-not $visited.Add($cursor)){Throw-SourceError -Line $Line -Column $Column -Message "COM inheritance cycle while resolving '$ReceiverInterface.$MethodName'."}
+        if(-not $visited.Add($cursor)){Throw-SharnouC1ComDiagnostic -Code 'COM-002' -Node $null -Interface $ReceiverInterface -Method $MethodName -Message "COM inheritance cycle while resolving '$ReceiverInterface.$MethodName'."}
         $matches=@($script:Win64ComManifest.methods | Where-Object {[string]$_.interface -ceq $cursor -and [string]$_.name -ceq $MethodName})
-        if($matches.Count -gt 1){Throw-SourceError -Line $Line -Column $Column -Message "COM method '$MethodName' is ambiguous on '$cursor'."}
+        if($matches.Count -gt 1){Throw-SharnouC1ComDiagnostic -Code 'COM-002' -Node $null -Interface $cursor -Method $MethodName -Message "COM method '$MethodName' is ambiguous on '$cursor'."}
         if($matches.Count -eq 1){
             $method=$matches[0];$total=[int]$script:ComInterfaceMap[$ReceiverInterface].totalSlotCount
             if([int]$method.slot -lt 0 -or [int]$method.slot -ge $total){
-                Throw-SourceError -Line $Line -Column $Column -Message "COM contract '$($method.contractId)' has slot $($method.slot) outside '$ReceiverInterface'."
+                Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $null -Interface $ReceiverInterface -Method $MethodName -VTableSlot ([int]$method.slot) -Message "COM contract '$($method.contractId)' has slot $($method.slot) outside '$ReceiverInterface'."
             }
             return [pscustomobject]@{Contract=$method;ReceiverInterface=$ReceiverInterface;DeclaringInterface=$cursor;IsInherited=($cursor -cne $ReceiverInterface);VTableSlot=[int]$method.slot}
         }
         $cursor=[string]$script:ComInterfaceMap[$cursor].parent
     }
-    Throw-SourceError -Line $Line -Column $Column -Message "COM method '$MethodName' is not declared by '$ReceiverInterface' or its registered base interfaces."
+    Throw-SharnouC1ComDiagnostic -Code 'COM-002' -Node $null -Interface $ReceiverInterface -Method $MethodName -Message "COM method '$MethodName' is not declared by '$ReceiverInterface' or its registered base interfaces."
 }
 
 function Test-SharnouComMethodArgument {
@@ -125,7 +125,7 @@ function New-SharnouComMethodCallNode {
     if(-not $script:Tri02cComAstOnlyEnabled){Throw-SourceError -Line $Line -Column $Column -Message 'COM method-call syntax is restricted to PRE_EMISSION_C1.'}
     $rm=[regex]::Match([string]$Receiver.Type,'^(ComRef|ComOut)<([A-Za-z_][A-Za-z0-9_]*)>$')
     if(-not $rm.Success -or $Receiver.Kind -cne 'Variable'){
-        Throw-SourceError -Line $Receiver.Line -Column $Receiver.Column -Message "COM receiver must be a direct ComRef<T> or ComOut<T> variable; received '$($Receiver.Type)'."
+        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Receiver -Interface ([string]$Receiver.Type) -Method $MethodName -Message "COM receiver must be a direct ComRef<T> or ComOut<T> variable; received '$($Receiver.Type)'."
     }
     $receiverWrapper=[string]$rm.Groups[1].Value
     $iface=[string]$rm.Groups[2].Value
@@ -137,7 +137,7 @@ function New-SharnouComMethodCallNode {
     for($i=0;$i -lt $parameters.Count;$i++){
         $arg=$CallArguments[$i]
         if(-not (Test-SharnouComMethodArgument -Argument $arg -ParameterContract $parameters[$i])){
-            Throw-SourceError -Line $arg.Line -Column $arg.Column -Message "Argument $($i+1) of '$($contract.contractId)' at vtable slot $($contract.slot) requires '$($parameters[$i].type)', not '$($arg.Type)'."
+            Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $arg -Interface $iface -Method $MethodName -VTableSlot ([int]$contract.slot) -Message "Argument $($i+1) of '$($contract.contractId)' at vtable slot $($contract.slot) requires '$($parameters[$i].type)', not '$($arg.Type)'."
         }
     }
     $genericTarget=''
@@ -145,7 +145,7 @@ function New-SharnouComMethodCallNode {
         $iid=[regex]::Match([string]$CallArguments[0].Type,'^RegisteredIID<([A-Za-z_][A-Za-z0-9_]*)>$')
         $out=[regex]::Match([string]$CallArguments[1].Type,'^ComOut<([A-Za-z_][A-Za-z0-9_]*)>$')
         if(-not $iid.Success -or -not $out.Success -or $iid.Groups[1].Value -cne $out.Groups[1].Value){
-            Throw-SourceError -Line $Line -Column $Column -Message 'IUnknown.QueryInterface at vtable slot 0 requires matching RegisteredIID<T> and ComOut<T> targets.'
+            Throw-SharnouC1ComDiagnostic -Code 'COM-003' -Node $CallArguments[0] -Interface $iface -Method 'QueryInterface' -VTableSlot 0 -Message 'IUnknown.QueryInterface at vtable slot 0 requires matching RegisteredIID<T> and ComOut<T> targets.'
         }
         $genericTarget=[string]$iid.Groups[1].Value
         $allowed=@($parameters[0].allowedInterfaces | ForEach-Object {[string]$_})
