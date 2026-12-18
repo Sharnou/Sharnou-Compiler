@@ -330,7 +330,7 @@ fn invalid(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descr
         schema='sharnou.compiler.tri-0-2c-c1-ast-binding-tests.v1'
         candidate_commit=$ExpectedHeadSha.ToLowerInvariant()
         result='PASS_TRI_0_2C_C1_METHOD_AST_AND_INHERITED_RESOLUTION'
-        interface_count=16;method_contract_count=26;resolved_method_contract_count=26;resolved_method_call_count=7
+        interface_count=16;method_contract_count=26;resolved_method_contract_count=26;resolved_method_call_count=$ids.Count
         positive_source_cases=$positive;negative_source_cases=$negative
         flow_positive_source_cases=1;flow_negative_source_cases=$flowNegativeCount
         source_call_ownership_flow_integrated=$true;source_map_lease_flow_integrated=$true
