@@ -276,6 +276,7 @@ def encode_fixture_object(layouts: dict[str, dict], scalar_types: dict[str, dict
         image[start:end] = encoded
         resolved_fields.append({
             "path": path, "offset": start, "width": len(encoded),
+            "alignment": int(resolved["alignment"]),
             "type": resolved["type"], "kind": kind,
             "expected_hex": encoded.hex(),
             "union_selections": resolved["union_selections"],
