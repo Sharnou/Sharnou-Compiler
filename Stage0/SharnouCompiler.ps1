@@ -381,7 +381,7 @@ function Declare-Variable {
         PointeeSlot=-1; StaticDataValue=''
     }
     $script:NextSourceSymbolId++
-    if ($null -ne $structLayoutDescriptor) {
+    if ($null -ne $structLayoutDescriptor -and (Test-SharnouNativeStructRefSourceType -TypeName $Type) -and $Origin -ceq 'borrowed_parameter') {
         $script:NativeStructRefUsageRecords.Add([pscustomobject][ordered]@{
             symbol_id=$symbolId
             symbol=$Name
@@ -1041,6 +1041,22 @@ function Parse-Statement {
         $whileStatement | Add-Member -NotePropertyName BodyScopeId -NotePropertyValue ([int]$body.ScopeId)
         return $whileStatement
     }
+    if($token.Text -ceq 'dump_struct'){
+        Move-NextToken|Out-Null
+        $null=Expect-Text -Text '(' -Description "'(' after dump_struct"
+        $argument=Parse-Expression
+        $null=Expect-Text -Text ')' -Description "')' after dump_struct argument"
+        $null=Expect-Text -Text ';' -Description "';' after dump_struct"
+        if($argument.Kind -cne 'Variable' -or
+           (-not (Test-SharnouNativeStructSourceType -TypeName ([string]$argument.Type)) -and -not (Test-SharnouNativeStructRefSourceType -TypeName ([string]$argument.Type))) -or
+           $null -eq $argument.NativeStructLayoutDescriptor){
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'dump_struct requires a direct compiler-owned NativeStruct<T> local or NativeStructRef<T> parameter.'
+        }
+        $stmt=New-Statement -Kind 'NativeStructDump' -Expression $argument -Line $token.Line -Column $token.Column
+        $stmt|Add-Member -NotePropertyName TargetStruct -NotePropertyValue ([string]$argument.NativeStructLayoutDescriptor.Name)
+        $stmt|Add-Member -NotePropertyName SizeBytes -NotePropertyValue ([int]$argument.NativeStructLayoutDescriptor.SizeBytes)
+        return $stmt
+    }
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
         if ($expression.Type -notin @('Integer','String')) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message "print does not accept native handle or memory-pointer type '$($expression.Type)'." }
@@ -1054,9 +1070,30 @@ function Parse-Statement {
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
         if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) {
-            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'B.4 does not permit copying a borrowed NativeStructRef into local storage; pass the reference directly to a typed function parameter.'
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage.'
+        }
+        if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type) -and $expression.Kind -cne 'NativeStructCreate') {
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor.'
         }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if(Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)){
+            $descriptor=$symbol.NativeStructLayoutDescriptor
+            if($null -eq $descriptor -or [string]$expression.NativeStructLayoutDescriptor.Name -cne [string]$descriptor.Name){
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStruct local constructor descriptor does not match the declared local identity.'
+            }
+            if($script:OutputKind -ne 'Executable'){Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'TRI-0.2B NativeStruct stack objects are qualified only in executable images.'}
+            $script:ActiveContext.NativeStructRequests.Add([pscustomobject][ordered]@{
+                symbol_id=[int]$symbol.SymbolId
+                name=[string]$symbol.Name
+                target_struct=[string]$descriptor.Name
+                size_bytes=[int]$descriptor.SizeBytes
+                alignment_bytes=[int]$descriptor.AlignmentBytes
+                owner_scope_id=[int]$symbol.OwnerScopeId
+                owner_function_id=[string]$symbol.OwnerFunctionId
+                layout_sha256=[string]$script:NativeStructLayoutRegistry.ManifestSha256
+                field_layout=$descriptor.Layout
+            })
+        }
         if ($symbol.Type.StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)) {
             if ($expression.Kind -ne 'Call' -or $expression.Builtin -cne 'NativeBufferCreate' -or [string]$expression.Type -cne [string]$symbol.Type) {
                 Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeBuffer locals must be initialized directly from one of the three compiler-owned fixed-capacity constructors; copying and aliasing are prohibited.'
@@ -1091,13 +1128,77 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'NativeStructRef', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
+    if (@('print', 'dump_struct', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'null', 'int', 'string', 'handle', 'NativePointer', 'NativeBuffer', 'NativeStruct', 'NativeStructRef', 'U8', 'I32') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword/type cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
-    if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
+    if(Test-CurrentText '.'){
+        if($null -eq $symbol -or -not (Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type))){
+            Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Typed field stores require a direct compiler-owned NativeStruct<T> local as the assignment root.'
+        }
+        $path=[Collections.Generic.List[string]]::new()
+        while(Test-CurrentText '.'){
+            Move-NextToken|Out-Null
+            $fieldToken=Get-CurrentToken
+            if($fieldToken.Kind -ne 'Identifier'){Throw-SourceError -Line $fieldToken.Line -Column $fieldToken.Column -Message 'Expected a field or union-arm identifier after dot.'}
+            $path.Add([string]$fieldToken.Text);Move-NextToken|Out-Null
+        }
+        $field=Resolve-NativeStructFieldPath -RootStruct ([string]$symbol.NativeStructLayoutDescriptor.Name) -Path ($path.ToArray()) -Line $nameToken.Line -Column $nameToken.Column
+        if([long]$field.OffsetBytes -lt 0 -or ([long]$field.OffsetBytes+[long]$field.SizeBytes) -gt [long]$symbol.NativeStructLayoutDescriptor.SizeBytes){
+            Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Field '$($field.Path)' exceeds the registered structure extent."
+        }
+        if([int]$field.OffsetBytes % [Math]::Max(1,[int]$field.AlignmentBytes) -ne 0){
+            Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Field '$($field.Path)' violates its registered alignment."
+        }
+        $null=Expect-Text -Text '=' -Description "'=' after typed structure field"
+        $value=Parse-Expression
+        Validate-ConstantArithmetic -Node $value
+        if($value.Kind -notin @('Integer','Float','NullPointer','AddressOf','Variable')){
+            Throw-SourceError -Line $value.Line -Column $value.Column -Message 'NativeStruct field values must be scalar literals, typed pointers, or compiler-owned address expressions.'
+        }
+        $null=Expect-Text -Text ';' -Description "';' after NativeStruct field store"
+        $scalar=$script:NativeStructLayoutRegistry.ScalarTypes[[string]$field.Type]
+        if($null -eq $scalar){Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Field type '$($field.Type)' is not in the closed scalar layout registry."}
+        $width=[int]$field.SizeBytes
+        if([int]$scalar.WidthBytes -ne $width){Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Field '$($field.Path)' has a layout width inconsistent with scalar registry identity '$($field.Type)'."}
+        if([string]$scalar.Kind -in @('scalar','enum')){
+            if($field.Type -ceq 'FLOAT'){
+                if($value.Type -cne 'Float' -or $width -ne 4){Throw-SourceError -Line $value.Line -Column $value.Column -Message "FLOAT field '$($field.Path)' requires a 32-bit IEEE-754 literal."}
+            }else{
+                if($value.Type -cne 'Integer' -or $width -ne 4){Throw-SourceError -Line $value.Line -Column $value.Column -Message "Integer/enum field '$($field.Path)' requires one 32-bit integer value."}
+            }
+        }elseif([string]$scalar.Kind -eq 'pointer' -or [string]$scalar.Kind -eq 'alias'){
+            if($value.Type -cnotin @('NativePointer<U8>','NativePointer<I32>') -or $width -ne 8){
+                Throw-SourceError -Line $value.Line -Column $value.Column -Message "Pointer field '$($field.Path)' requires a typed 64-bit NativePointer value."
+            }
+        }else{Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Field '$($field.Path)' has unsupported scalar kind '$($scalar.Kind)'."}
+        if($value.Kind -eq 'NullPointer' -and $value.Type -cne 'NativePointer<U8>'){
+            Throw-SourceError -Line $value.Line -Column $value.Column -Message 'Pointer field null must use null<NativePointer<U8>>.'
+        }
+        foreach($selection in $field.UnionSelections){
+            $unionKey=([string]$symbol.SymbolId+'|'+[string]$selection.union_path)
+            if($script:ActiveContext.NativeStructActiveUnionArms.ContainsKey($unionKey)){
+                if($script:ActiveContext.NativeStructActiveUnionArms[$unionKey] -cne [string]$selection.arm){
+                    Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Conflicting active union arms '$($script:ActiveContext.NativeStructActiveUnionArms[$unionKey])' and '$($selection.arm)' for $($selection.union_path)."
+                }
+            }else{$script:ActiveContext.NativeStructActiveUnionArms.Add($unionKey,[string]$selection.arm)}
+        }
+        $stmt=New-Statement -Kind 'NativeStructFieldStore' -Name $name -Type ([string]$symbol.Type) -Expression $value -Line $nameToken.Line -Column $nameToken.Column -SymbolId ([int]$symbol.SymbolId)
+        $stmt|Add-Member -NotePropertyName TargetStruct -NotePropertyValue ([string]$symbol.NativeStructLayoutDescriptor.Name)
+        $stmt|Add-Member -NotePropertyName FieldPath -NotePropertyValue ([string]$field.Path)
+        $stmt|Add-Member -NotePropertyName FieldType -NotePropertyValue ([string]$field.Type)
+        $stmt|Add-Member -NotePropertyName FieldOffsetBytes -NotePropertyValue ([int]$field.OffsetBytes)
+        $stmt|Add-Member -NotePropertyName FieldSizeBytes -NotePropertyValue ([int]$field.SizeBytes)
+        $stmt|Add-Member -NotePropertyName FieldAlignmentBytes -NotePropertyValue ([int]$field.AlignmentBytes)
+        $stmt|Add-Member -NotePropertyName UnionSelections -NotePropertyValue @($field.UnionSelections)
+        return $stmt
+    }
+    if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
     if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$symbol.Type)) {
-        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeStructRef borrowed parameters are immutable in B.4.'
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeStructRef borrowed parameters are immutable.'
+    }
+    if (Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)) {
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeStruct<T> object identity cannot be rebound or reassigned.'
     }
     if ($symbol.Type.StartsWith('NativeBuffer<',[System.StringComparison]::Ordinal)) {
         Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'NativeBuffer local descriptors are immutable and cannot be reassigned.'
@@ -1144,7 +1245,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); $script:ScopeStack = [System.Collections.Generic.List[int]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; TempHighWaterSlots = 0; ScratchDemandBytes = 0; ScratchAlignedDemandBytes = 0; ScratchPlan = $null; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); NativeBufferRequests=[System.Collections.Generic.List[object]]::new(); NativeBufferFrameLayout=$null; NativeBufferLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeBufferGuardEvents=[System.Collections.Generic.List[object]]::new(); NativeStructRequests=[System.Collections.Generic.List[object]]::new(); NativeStructFrameLayout=$null; NativeStructLocalObjects=[System.Collections.Generic.List[object]]::new(); NativeStructInitEvents=[System.Collections.Generic.List[object]]::new(); NativeStructStoreEvents=[System.Collections.Generic.List[object]]::new(); NativeStructActiveUnionArms=[System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::Ordinal); RootScopeId=-1; NativeBufferGuardLeadingFailureLabel=''; NativeBufferGuardTrailingFailureLabel=''; NativeBufferGuardLeadingFailureOffset=-1; NativeBufferGuardTrailingFailureOffset=-1; CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $context.RootScopeId = Get-CurrentLexicalScopeId
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
