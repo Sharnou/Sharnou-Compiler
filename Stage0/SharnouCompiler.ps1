@@ -406,7 +406,40 @@ function Declare-Variable {
             column=[int]$Column
         })
     }
-    $comTypeMatch=[regex]::Match([string]$Type,'^(ComRef|ComOut|RegisteredIID)<([A-Za-z_][A-Za-z0-9_]*)>    $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
+    $comTypeMatch = [regex]::Match([string]$Type, '^(ComRef|ComOut|RegisteredIID)<([A-Za-z_][A-Za-z0-9_]*)>$')
+    if ($comTypeMatch.Success) {
+        $comKind = [string]$comTypeMatch.Groups[1].Value
+        $comInterface = [string]$comTypeMatch.Groups[2].Value
+        if (-not $script:ComInterfaceMap.ContainsKey($comInterface)) {
+            Throw-SourceError -Line $Line -Column $Column -Message ("COM type '{0}' is not in the frozen registry." -f $Type)
+        }
+        $initialState = switch -CaseSensitive ($comKind) {
+            'ComRef' { 'borrowed' }
+            'ComOut' { 'borrowed_output_cell' }
+            'RegisteredIID' { 'borrowed_registered_iid' }
+        }
+        $script:ComTypeUsageRecords.Add([pscustomobject][ordered]@{
+            symbol_id = $symbolId
+            symbol = $Name
+            source_type = $Type
+            wrapper_kind = $comKind
+            interface = $comInterface
+            function_id = $ownerFunctionId
+            scope_id = $ownerScopeId
+            binding_kind = 'parameter'
+            initial_state = $initialState
+            pointer_width_bytes = 8
+            pointer_only_abi = $true
+            cell_size_bytes = $(if ($comKind -ceq 'ComOut') { 8 } else { 0 })
+            cell_alignment_bytes = $(if ($comKind -ceq 'ComOut') { 8 } else { 0 })
+            required_initial_value = $(if ($comKind -ceq 'ComOut') { 'null' } else { '' })
+            releasable = $false
+            line = $Line
+            column = $Column
+        })
+    }
+    $scope.Add($Name, $symbol)
+    $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
     return $symbol
 }
 function Parse-Primary {
