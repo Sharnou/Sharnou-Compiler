@@ -339,7 +339,7 @@ jobs:
              $b56r.generated_pe_image -ne $true -or $b56r.native_runtime_executed -ne $true -or
              $b56r.native_struct_object_count -ne 14 -or $b56r.typed_field_store_count -ne 68 -or
              $b56r.typed_dword_store_count -ne 65 -or $b56r.typed_qword_store_count -ne 3 -or
-             $b56r.negative_case_count -ne 10 -or $b56r.native_struct_ref_address_count -ne 14 -or $b56r.runtime_dump_bytes -ne 316 -or
+             $b56r.negative_case_count -ne 12 -or $b56r.native_struct_ref_address_count -ne 14 -or $b56r.runtime_dump_bytes -ne 316 -or
              $b56r.native_struct_zero_init_dword_count -ne 79 -or
              $b56r.native_d3d11_invoked -ne $false -or $b56r.com_dispatch_executed -ne $false -or
              $b56r.gpu_readback_executed -ne $false){throw 'Downloaded B.5/B.6 report failed exact assertions.'}
