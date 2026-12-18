@@ -144,11 +144,12 @@ function Initialize-SharnouC4ComProbe {
     param([Parameter(Mandatory=$true)][string]$TracePath)
     if (-not $script:Tri02cComVtableLoweringEnabled) { throw 'C4 requires -EnableTri02cComVtableLowering.' }
     if ($script:OutputKind -cne 'Executable') { throw 'C4 is executable-only.' }
-    $full=[IO.Path]::GetFullPath($TracePath)
-    if ([string]::IsNullOrWhiteSpace($full) -or $full.Length -gt 240) { throw 'C4 trace path is empty or exceeds the ANSI path bound.' }
-    if ($full.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }) { throw 'C4 trace path must contain ASCII characters only.' }
+    $traceName=[string]$TracePath
+    if ([string]::IsNullOrWhiteSpace($traceName) -or $traceName.Length -gt 180) { throw 'C4 trace filename is empty or exceeds the ANSI path bound.' }
+    if ([IO.Path]::GetFileName($traceName) -cne $traceName -or $traceName -in @('.', '..')) { throw 'C4 trace path must be a single relative filename for reproducible clean-runner replay.' }
+    if ($traceName.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }) { throw 'C4 trace filename must contain ASCII characters only.' }
 
-    $script:C4TracePath=$full
+    $script:C4TracePath=$traceName
     $script:C4RegionBytes=[byte[]]::new($script:C4RegionSize)
     $script:C4Cursor=0
     $script:C4Slices=[Collections.Generic.List[object]]::new()
@@ -194,7 +195,7 @@ function Initialize-SharnouC4ComProbe {
     $script:C4InvalidIid=Add-C4Slice -Name 'invalid_iid' -Size 16 -Alignment 16
     $script:C4FileHandle=Add-C4Slice -Name 'trace_file_handle' -Size 8 -Alignment 8
     $script:C4BytesWritten=Add-C4Slice -Name 'trace_bytes_written' -Size 4 -Alignment 4
-    $pathBytes=[Text.Encoding]::ASCII.GetBytes($full)
+    $pathBytes=[Text.Encoding]::ASCII.GetBytes($traceName)
     $script:C4TracePathSlice=Add-C4Slice -Name 'trace_path' -Size ($pathBytes.Length+1) -Alignment 1
     Set-C4Bytes -Offset $script:C4TracePathSlice.local_offset -Bytes ([byte[]]($pathBytes+[byte]0))
     [Array]::Copy([Text.Encoding]::ASCII.GetBytes('SHC4TRC1'),0,$script:C4RegionBytes,$script:C4Trace.local_offset,8)
