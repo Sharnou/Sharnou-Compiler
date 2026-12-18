@@ -219,7 +219,7 @@ fn ctx_clear_state(ComRef<ID3D11DeviceContext> context) {
                 if($p.location -cne 'Stack' -or [int]$p.stack_offset -ne $expectedOffset){throw "C.2 stack placement mismatch at $($call.contract_id) ordinal $ord."}
             }
         }
-        $outStages=@($call.staging|Where-Object{$_.shape -ceq 'typed_com_out_cell'})
+        $outStages=@($call.staging|Where-Object{$null -ne $_.PSObject.Properties['shape'] -and [string]$_.shape -ceq 'typed_com_out_cell'})
         $outCopies=@($call.out_cell_copybacks)
         if($outStages.Count -ne $outCopies.Count){throw "C.2 output-cell local staging/copyback cardinality mismatch for $($call.contract_id)."}
         foreach($out in $outCopies){
