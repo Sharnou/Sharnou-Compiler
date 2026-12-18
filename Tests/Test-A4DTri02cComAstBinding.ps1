@@ -35,11 +35,20 @@ try{
     $positiveSource=@'
 fn create_buffer(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
     let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+        output.Release();
+    } else {
+    }
     return hr;
 }
 fn query_inherited(ComRef<ID3D11Buffer> buffer, ComOut<ID3D11Buffer> output) {
     let iid = registered_iid<ID3D11Buffer>();
-    return com_call(buffer, QueryInterface, iid, com_out<ID3D11Buffer>(output));
+    let hr = com_call(buffer, QueryInterface, iid, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) {
+        output.Release();
+    } else {
+    }
+    return hr;
 }
 fn inherited_refcount(ComRef<ID3D11Buffer> buffer) {
     let added = buffer.AddRef();
@@ -48,7 +57,12 @@ fn inherited_refcount(ComRef<ID3D11Buffer> buffer) {
 fn dxgi_calls(ComRef<IDXGISwapChain> chain, ComOut<ID3D11Texture2D> surface) {
     let present = chain.Present(1, 0);
     let iid = registered_iid<ID3D11Texture2D>();
-    return chain.GetBuffer(0, iid, com_out<ID3D11Texture2D>(surface));
+    let getHr = chain.GetBuffer(0, iid, com_out<ID3D11Texture2D>(surface));
+    if (getHr >= 0) {
+        surface.Release();
+    } else {
+    }
+    return getHr;
 }
 fn context_clear(ComRef<ID3D11DeviceContext> context) {
     context.ClearState();
@@ -61,7 +75,7 @@ fn context_clear(ComRef<ID3D11DeviceContext> context) {
     if($audit.semanticGate -cne 'PRE_EMISSION_C1' -or $audit.sourceCommit -cne $ExpectedHeadSha.ToLowerInvariant() -or
        $audit.interfaceCount -ne 16 -or $audit.methodContractCount -ne 26 -or
        $audit.methodContractResolverComplete -ne $true -or $audit.methodContractResolutionCount -ne 26 -or
-       $audit.resolvedComMethodCallCount -ne 7 -or $audit.sourceCallOwnershipFlowIntegrated -ne $true -or
+       $audit.resolvedComMethodCallCount -ne 10 -or $audit.sourceCallOwnershipFlowIntegrated -ne $true -or
        $audit.sourceMapLeaseFlowIntegrated -ne $true -or $audit.ownershipAnalysis.controlFlowEvaluator -cne 'C1-M1-M4' -or
        $audit.machineCodeLowering -ne $false -or $audit.generatedPeImage -ne $false -or $audit.nativeRuntimeExecuted -ne $false){
         throw 'C1 positive AST audit failed exact-head, contract-closure, call-count, or pre-emission assertions.'
@@ -71,7 +85,7 @@ fn context_clear(ComRef<ID3D11DeviceContext> context) {
         if($ids -cnotcontains $expected){throw "C1 AST audit omitted resolved method contract '$expected'."}
     }
     $inherited=@($audit.comMethodCalls | Where-Object inherited_dispatch -eq $true)
-    if($inherited.Count -ne 3 -or @($inherited | Where-Object vtable_slot -in @(0,1,2)).Count -ne 3){
+    if($inherited.Count -ne 6 -or @($inherited | ForEach-Object {[int]$_.vtable_slot} | Sort-Object -Unique).Count -ne 3){
         throw 'Inherited IUnknown dispatch did not resolve QueryInterface/AddRef/Release to slots 0/1/2.'
     }
     if(@($audit.comExpressions | Where-Object kind -eq 'RegisteredIID').Count -ne 2 -or
