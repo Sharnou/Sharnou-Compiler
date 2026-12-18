@@ -43,6 +43,18 @@ def fail_closed(label: str, pe_bytes: bytes, sidecar: dict,
                 manifest_bytes: bytes, schema_bytes: bytes, abi_bytes: bytes,
                 expected_commit: str, source_hash: str) -> None:
     try:
+        # Rebind only the outer image/.text integrity claims for PE-byte mutations.
+        # The semantic byte ranges and sidecar callsite claims remain unchanged,
+        # so every mutation must still be rejected by raw structural/instruction
+        # verification rather than by a stale top-level image digest.
+        try:
+            mutated_pe = PEImage(pe_bytes)
+            sidecar["output_image_sha256"] = sha256(pe_bytes)
+            text_section = mutated_pe.sections[".text"]
+            raw_text = mutated_pe.section_bytes(".text", int(sidecar["text_size_bytes"]))
+            sidecar["text_sha256"] = sha256(raw_text)
+        except VerificationError:
+            pass
         verify_artifacts(
             pe_bytes,
             json.dumps(sidecar, separators=(",", ":"), ensure_ascii=False).encode("utf-8"),

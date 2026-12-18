@@ -309,6 +309,8 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
         require(prologue[1:4] == b"\x48\x81\xEC", ".text: expected SUB RSP, imm32 prologue")
         stack_alloc = struct.unpack_from("<I", prologue, 4)[0]
         require(stack_alloc == alloc_size, ".xdata: ALLOC_LARGE does not match emitted SUB RSP")
+        require(alloc_size % 16 == 0,
+                ".xdata: function stack allocation does not preserve 16-byte call-site alignment")
         require(prologue[8:12] == b"\x48\x8D\xAC\x24",
                 ".text: expected LEA RBP,[RSP+disp32] frame setup")
         frame_disp = struct.unpack_from("<I", prologue, 12)[0]
@@ -479,6 +481,23 @@ def _verify_com_callsite(pe: PEImage, text_bytes: bytes, call: dict[str, Any],
                     f"{contract_id}: placement {expected['ordinal']} field {key} disagrees with ABI")
         require(int(stage["ordinal"]) == expected["ordinal"],
                 f"{contract_id}: staging ordinal mismatch")
+        if expected["ordinal"] == 0:
+            require("shape" not in stage, f"{contract_id}: receiver staging unexpectedly has a parameter shape")
+        else:
+            parameter = method["parameters"][expected["ordinal"] - 1]
+            require(stage.get("shape") == parameter["shape"],
+                    f"{contract_id}: staged argument shape differs from frozen manifest")
+            require(stage.get("canonical_type") == parameter["type"] and
+                    actual.get("canonical_type") == parameter["type"],
+                    f"{contract_id}: staged argument canonical type differs from frozen manifest")
+            require(int(actual["width_bits"]) == int(parameter.get("widthBits", 64)) and
+                    bool(actual["signed"]) == bool(parameter.get("signed", False)),
+                    f"{contract_id}: staged argument width/signedness differs from manifest")
+        expected_extension = "None"
+        if expected["abi_class"] == "Integer" and int(expected["width_bits"]) < 64:
+            expected_extension = "SignExtend" if expected["signed"] else "ZeroExtend"
+        require(actual.get("extension") == expected_extension,
+                f"{contract_id}: extension metadata differs from independent type classification")
         temp_disp = int(stage["temporary_frame_displacement"])
         # ComOut is an address argument: the staged value is LEA of its local cell,
         # whereas other argument values are loaded from their staged temp slot.
@@ -564,7 +583,8 @@ def _verify_com_callsite(pe: PEImage, text_bytes: bytes, call: dict[str, Any],
             f"{contract_id}: return ABI metadata differs from manifest")
     if width == 32:
         normalize = b"\x48\x63\xC0" if signed else b"\x89\xC0"
-        require(ret_end >= 3 and text_bytes[ret_end - 3:ret_end] == normalize,
+        normalize_size = len(normalize)
+        require(ret_end >= normalize_size and text_bytes[ret_end - normalize_size:ret_end] == normalize,
                 f"{contract_id}: signed/unsigned 32-bit return normalization is incorrect")
     else:
         require(ret_end == release_at + 7,
