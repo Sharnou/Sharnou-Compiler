@@ -13,7 +13,7 @@ function Add-C4Slice {
     $offset=[int]([Math]::Ceiling([double]$script:C4Cursor/[double]$Alignment)*$Alignment)
     if (($offset+$Size) -gt $script:C4RegionSize) { throw "C4 data region exhausted at $Name" }
     $slice=[pscustomobject][ordered]@{
-        name=$Name;local_offset=$offset;idata_offset=($script:C4RegionIdataOffset+$offset)
+        name=$Name;local_offset=$offset;idata_offset=($script:C4RegionIdataOffset+$offset);offset=($script:C4RegionIdataOffset+$offset)
         size=$Size;alignment=$Alignment
     }
     $script:C4SlicesByName.Add($Name,$slice)
@@ -289,6 +289,7 @@ function Initialize-SharnouC4ComProbe {
     }
 
     $script:C4RegionItem=[pscustomobject]@{Offset=$script:C4RegionIdataOffset;Bytes=$script:C4RegionBytes}
+    $script:C4TraceCursorItem=[pscustomobject]@{Offset=($script:C4Trace.idata_offset+16)}
     $script:C4Enabled=$true
 }
 
@@ -320,7 +321,7 @@ function Emit-C4MaterializeRuntimeState {
         Emit-C4LeaData -Register 'R10' -Target $obj.vtable
         Emit-Bytes -Bytes ([byte[]]@(0x4D,0x89,0x13)) # [R11]=vtable
         Emit-Bytes -Bytes ([byte[]]@(0x49,0xC7,0x43,0x08,0x01,0x00,0x00,0x00)) # refcount=1
-        Emit-C4LeaData -Register 'R10' -Target ([pscustomobject]@{idata_offset=($script:C4Trace.idata_offset+$script:C4TraceHeaderSize-($script:C4TraceHeaderSize-16))}) # trace count field
+        Emit-C4LeaData -Register 'R10' -Target $script:C4TraceCursorItem # trace count field
         Emit-Bytes -Bytes ([byte[]]@(0x4D,0x89,0x53,0x10)) # object+16 = &trace.count
         Emit-Bytes -Bytes ([byte[]]@(0x41,0xC7,0x43,0x18,0x00,0x00,0x00,0x00)) # HRESULT mode
     }
@@ -568,12 +569,18 @@ function Add-C4OutputCellAddress {
 }
 
 function Add-C4GuidComparison {
-    param([object]$Builder,[object]$IidItem,[string]$FailureLabel)
-    if ($null -eq $IidItem) { Add-C4Bytes $Builder ([byte[]]@(0xB8,0x02,0,0,0x80)); return }
+    param([object]$Builder,[object]$IidItem,[string]$FailureLabel,[string]$GuidRegister='RDX')
+    if ($null -eq $IidItem) { Add-C4Branch $Builder ([byte[]]@(0xE9)) $FailureLabel; return }
     Add-C4Lea $Builder 'R10' $IidItem 'Data'
-    Add-C4Bytes $Builder ([byte[]]@(0x48,0x8B,0x02,0x49,0x3B,0x02))
-    Add-C4Branch $Builder ([byte[]]@(0x0F,0x85)) $FailureLabel
-    Add-C4Bytes $Builder ([byte[]]@(0x48,0x8B,0x42,0x08,0x49,0x3B,0x42,0x08))
+    if ($GuidRegister -ceq 'R8') {
+        Add-C4Bytes $Builder ([byte[]]@(0x49,0x8B,0x00,0x49,0x3B,0x02))
+        Add-C4Branch $Builder ([byte[]]@(0x0F,0x85)) $FailureLabel
+        Add-C4Bytes $Builder ([byte[]]@(0x49,0x8B,0x40,0x08,0x49,0x3B,0x42,0x08))
+    } elseif ($GuidRegister -ceq 'RDX') {
+        Add-C4Bytes $Builder ([byte[]]@(0x48,0x8B,0x02,0x49,0x3B,0x02))
+        Add-C4Branch $Builder ([byte[]]@(0x0F,0x85)) $FailureLabel
+        Add-C4Bytes $Builder ([byte[]]@(0x48,0x8B,0x42,0x08,0x49,0x3B,0x42,0x08))
+    } else { throw 'C4 unsupported IID argument register.' }
     Add-C4Branch $Builder ([byte[]]@(0x0F,0x85)) $FailureLabel
 }
 
@@ -601,7 +608,7 @@ function Add-C4TargetBehavior {
         }
         { $_ -in @('Create','GetBuffer') } {
             if ($Target.behavior -ceq 'GetBuffer') {
-                Add-C4GuidComparison $Builder $Target.iid_item 'create_nointerface'
+                Add-C4GuidComparison $Builder $Target.iid_item 'create_nointerface' 'R8'
             }
             Add-C4HresultSelection $Builder 'create_hr'
             Add-C4Bytes $Builder ([byte[]]@(0x41,0x89,0xC3,0x85,0xC0))
