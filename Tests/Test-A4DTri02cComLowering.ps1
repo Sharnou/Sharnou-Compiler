@@ -246,8 +246,9 @@ fn ctx_clear_state(ComRef<ID3D11DeviceContext> context) {
         @{id='ID3D11DeviceContext.IASetVertexBuffers';frame=0x30;stack=2},
         @{id='ID3D11DeviceContext.ClearState';frame=0x20;stack=0}
     )){
-        $row=@($sidecar.calls|Where-Object contract_id -ceq $required.id)
-        if($row.Count -ne 1 -or [int]$row[0].outgoing_frame_size -ne $required.frame -or [int]$row[0].stack_argument_count -ne $required.stack){throw "C.2 required frame/spill case failed: $($required.id)."}
+        $rows=@($sidecar.calls|Where-Object contract_id -ceq $required.id)
+        $badRows=@($rows|Where-Object{[int]$_.outgoing_frame_size -ne [int]$required.frame -or [int]$_.stack_argument_count -ne [int]$required.stack})
+        if($rows.Count -lt 1 -or $badRows.Count -gt 0){throw "C.2 required frame/spill case failed: $($required.id) (calls=$($rows.Count), bad=$($badRows.Count))."}
     }
     $clear=@($sidecar.calls|Where-Object contract_id -ceq 'ID3D11DeviceContext.ClearState')[0]
     if($clear.exact_call_bytes_hex -cne '41ff9270030000' -or [int]$clear.slot_displacement_bytes -ne 0x370){throw 'C.2 ClearState slot-110 disp32 encoding is not exact.'}
