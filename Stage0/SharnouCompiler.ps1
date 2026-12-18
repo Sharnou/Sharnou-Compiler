@@ -2965,6 +2965,7 @@ function Emit-IntegerExpression {
         'Variable' {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
+            if ([string]$Node.Type -match '^(ComRef|RegisteredIID)<[A-Za-z_][A-Za-z0-9_]*>$') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             if ((Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type)) -or ([string]$Node.Type -eq 'Pointer') -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type))) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             if(Test-SharnouNativeStructSourceType -TypeName ([string]$Node.Type)){
                 $object=Get-NativeStructLocalObjectBySymbol -SymbolId ([int]$Node.SymbolId)
@@ -3027,6 +3028,12 @@ function Emit-IntegerExpression {
                 }
                 default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
             }
+            return
+        }
+        'RegisteredIIDExpression' {
+            if(-not $script:Tri02cComVtableLoweringEnabled){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Registered IID materialization requires explicit C.2 lowering mode.'}
+            $item=Register-Tri02cComGuidBlob -InterfaceName ([string]$Node.TargetInterface)
+            Emit-DataAddress -DataItem $item
             return
         }
         'ComMethodCall' {
@@ -3460,6 +3467,11 @@ function Emit-Statement {
             if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
             elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            elseif ([string]$Statement.Type -match '^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$') {
+                if(-not $script:Tri02cComVtableLoweringEnabled){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'RegisteredIID local storage is available only in explicit C.2 lowering mode.'}
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+            }
             elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
                 if($Statement.Expression.Kind -cne 'NativeStructCreate'){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'NativeStruct local binding must use its compiler-owned constructor.'}
                 # Payload is compiler-owned frame storage and was zeroed on function entry.
