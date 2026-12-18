@@ -370,18 +370,21 @@ def verify_raw_image(pe: Any, c2_sidecar: dict[str, Any], c4: dict[str, Any],
 def _trace_records(trace: bytes, c4: dict[str, Any]) -> tuple[dict[str, int], list[dict[str, int]]]:
     require(len(trace) == int(c4["data_region_size"]),
             "C5: trace dump length differs from the emitted runtime data region")
-    require(trace[:8] == TRACE_MAGIC and trace[:8].hex() == c4.get("trace_magic"),
+    trace_offset = int(c4["trace_local_offset"])
+    require(trace_offset >= 0 and trace_offset + TRACE_HEADER_SIZE <= len(trace),
+            "C5: trace header escapes runtime data region")
+    require(trace[trace_offset:trace_offset + 8] == TRACE_MAGIC and
+            trace[trace_offset:trace_offset + 8].hex() == c4.get("trace_magic"),
             "C5: trace magic mismatch")
-    version, header_size, count, record_size, maximum = struct.unpack_from("<IIQII", trace, 8)
+    version, header_size, count, record_size, maximum = struct.unpack_from("<IIQII", trace, trace_offset + 8)
     require(version == TRACE_VERSION and header_size == TRACE_HEADER_SIZE,
             "C5: trace version/header size mismatch")
     require(record_size == TRACE_RECORD_SIZE and maximum == TRACE_MAX_RECORDS,
             "C5: trace record ABI/max-record count mismatch")
     require(0 < count <= maximum, "C5: trace call count is zero or exceeds bounded capacity")
-    error_code = struct.unpack_from("<I", trace, 32)[0]
+    error_code = struct.unpack_from("<I", trace, trace_offset + 32)[0]
     require(error_code == 0, f"C5: runtime trace reported failure code {error_code}")
-    trace_offset = int(c4["trace_local_offset"])
-    require(trace_offset >= 0 and trace_offset + header_size + count * record_size <= len(trace),
+    require(trace_offset + header_size + count * record_size <= len(trace),
             "C5: trace record array escapes runtime data region")
     records: list[dict[str, int]] = []
     for i in range(count):
