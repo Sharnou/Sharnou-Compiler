@@ -98,12 +98,24 @@ $traceName = 'c4-runtime-trace.bin'
 if (-not $ReplayArtifacts) {
     # Extract byte-exact source fixture using the same delimiter-boundary rule
     # used by the C.3 independent verifier.
-    $raw = [IO.File]::ReadAllText($c2Test,[Text.Encoding]::UTF8)
-    $pattern = [string][char]36 + 'positiveSource=@''\r?\n(.*?)\r?\n''@'
-    $match = [regex]::Match($raw,$pattern,[Text.RegularExpressions.RegexOptions]::Singleline)
-    if (-not $match.Success) { throw 'Unable to extract frozen C.2 positive source.' }
+    $fixtureLines = [IO.File]::ReadAllLines($c2Test,[Text.Encoding]::UTF8)
+    $fixtureStart = -1
+    $fixtureEnd = -1
+    for ($i = 0; $i -lt $fixtureLines.Length; $i++) {
+        $trimmed = $fixtureLines[$i].Trim()
+        if ($fixtureStart -lt 0 -and $trimmed.StartsWith('$positiveSource=@',[StringComparison]::Ordinal)) {
+            $fixtureStart = $i + 1
+            continue
+        }
+        if ($fixtureStart -ge 0 -and $trimmed -ceq "'@") {
+            $fixtureEnd = $i
+            break
+        }
+    }
+    if ($fixtureStart -lt 1 -or $fixtureEnd -le $fixtureStart) { throw 'Unable to extract frozen C.2 positive source.' }
+    $fixtureText = [string]::Join([Environment]::NewLine,$fixtureLines[$fixtureStart..($fixtureEnd - 1)])
     $source = Join-Path $buildRoot 'positive-all-contracts.sharnou'
-    [IO.File]::WriteAllText($source,$match.Groups[1].Value,[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($source,$fixtureText,[Text.UTF8Encoding]::new($false))
     . $c4Module
     $null = Generate-SharnouC4ComProbePe -RepositoryRoot $root -SourcePath $source -OutputPath $exe -TracePath $traceName -ExpectedHeadSha $ExpectedHeadSha
     Assert-File $exe 'C.4 generated PE'
