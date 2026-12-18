@@ -462,6 +462,10 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
+        if($name -in @('com_out','registered_iid','com_call') -or ($script:Tri02cComAstOnlyEnabled -and (Test-CurrentText '.'))) {
+            $comNode=Try-Parse-SharnouC1ComPrimary -Name $name -Token $token
+            if($null -ne $comNode){return $comNode}
+        }
         if($name -ceq 'NativeStruct'){
             $null=Expect-Text -Text '<' -Description "'<' after NativeStruct"
             $structToken=Get-CurrentToken
@@ -916,6 +920,8 @@ function Read-FunctionParameterTypeFromTokenArray {
     if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'NativeBuffer') {
         Throw-SourceError -Line $token.Line -Column $token.Column -Message 'NativeBuffer<T> is a compiler-local descriptor and cannot be a Win64 function parameter or by-value argument.'
     }
+    $additionalType=Read-SharnouC1AdditionalParameterType -Tokens $Tokens -Index $Index
+    if($null -ne $additionalType){return [string]$additionalType}
     return 'Integer'
 }
 function Read-CurrentFunctionParameterType {
@@ -1081,6 +1087,20 @@ function Parse-Statement {
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
+    if($script:Tri02cComAstOnlyEnabled){
+        $isComCall=($token.Text -ceq 'com_call')
+        if(-not $isComCall -and ($script:TokenIndex+3) -lt $script:Tokens.Length){
+            $t1=$script:Tokens[$script:TokenIndex+1];$t2=$script:Tokens[$script:TokenIndex+2];$t3=$script:Tokens[$script:TokenIndex+3]
+            $isComCall=($token.Kind -ceq 'Identifier' -and $t1.Text -ceq '.' -and $t2.Kind -ceq 'Identifier' -and $t3.Text -ceq '(')
+        }
+        if($isComCall){
+            $callExpression=Parse-Expression
+            if($callExpression.Kind -cne 'ComMethodCall'){Throw-SourceError -Line $callExpression.Line -Column $callExpression.Column -Message 'COM statement did not produce a manifest-backed ComMethodCall AST node.'}
+            $null=Expect-Text -Text ';' -Description "';' after COM method-call statement"
+            return (New-Statement -Kind 'ComCallStatement' -Expression $callExpression -Line $token.Line -Column $token.Column)
+        }
+    }
+
     if ($token.Text -ceq 'if') {
         Move-NextToken | Out-Null
         $null = Expect-Text -Text '(' -Description "'(' after if"
@@ -1150,6 +1170,7 @@ function Parse-Statement {
                 Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor; observed AST kind='{0}', type='{1}'." -f $observedKind,[string]$expression.Type)
             }
         }
+        if ($expression.Type -ceq 'Void') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Void COM methods are valid only as standalone COM call statements, not local initializers.' }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
         if(Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)){
             $descriptor=$symbol.NativeStructLayoutDescriptor
@@ -3940,6 +3961,9 @@ $script:ComMethodMap = [Collections.Generic.Dictionary[string,object]]::new([Str
 foreach ($comInterface in @($script:Win64ComManifest.interfaces)) { $script:ComInterfaceMap.Add([string]$comInterface.name,$comInterface) }
 foreach ($comMethod in @($script:Win64ComManifest.methods)) { $script:ComMethodMap.Add([string]$comMethod.contractId,$comMethod) }
 $script:ComTypeUsageRecords = [System.Collections.Generic.List[object]]::new()
+$script:ComMethodCallRecords = [System.Collections.Generic.List[object]]::new()
+$script:ComExpressionRecords = [System.Collections.Generic.List[object]]::new()
+. (Join-Path $PSScriptRoot 'SharnouC1ComMethodSyntax.ps1')
 $script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
 $script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
 foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Values) {
@@ -4099,6 +4123,9 @@ if ($script:Tri02cComAstOnlyEnabled) {
     if ($sourceCommitForAudit -notmatch '^[a-fA-F0-9]{40}$') { throw 'TRI-0.2C AST audit requires the exact 40-character source commit.' }
     $auditPath = $outputFullPath + '.tri02c-com-ast.json'
     $orderedComSymbols = @($script:ComTypeUsageRecords.ToArray() | Sort-Object symbol_id)
+    $resolvedMethodContractCount = Assert-SharnouComMethodContractRegistry
+    $orderedComMethodCalls = @($script:ComMethodCallRecords.ToArray())
+    $orderedComExpressions = @($script:ComExpressionRecords.ToArray())
     $audit = [pscustomobject][ordered]@{
         schema = 'sharnou.compiler.tri-0-2c-com-ast.v1'
         contractVersion = 1
@@ -4122,6 +4149,11 @@ if ($script:Tri02cComAstOnlyEnabled) {
         comOutRequiredInitialValue = 'null'
         borrowedComRefReleasable = $false
         ownershipLedgerAvailable = $true
+        methodContractResolverComplete = $true
+        methodContractResolutionCount = $resolvedMethodContractCount
+        resolvedComMethodCallCount = $orderedComMethodCalls.Count
+        comMethodCalls = $orderedComMethodCalls
+        comExpressions = $orderedComExpressions
         sourceCallOwnershipFlowIntegrated = $false
         sourceMapLeaseFlowIntegrated = $false
         nativeStructRegistrySchema = [string]$script:NativeStructLayoutRegistry.Schema
