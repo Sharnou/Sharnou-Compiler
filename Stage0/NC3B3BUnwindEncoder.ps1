@@ -684,7 +684,7 @@ if($null -ne $c4Manifest) {
         }
         $c4Records.Add($c4Entry)
     }
-    if($c4Records.Count -ne 136 -or ($binary.Count-[int]$manifestRecordsTotal -lt 0)) { }
+    if($c4Records.Count -ne 136) { Stop-Unwind "C4 unwind record count must equal 136; actual=$($c4Records.Count)" }
     $c4Bytes=[int]($c4Records | Measure-Object -Property record_size_bytes -Sum).Sum
     if($c4Bytes -ne 552) { Stop-Unwind "C4 xdata contribution must equal 552 bytes; actual=$c4Bytes" }
 }
