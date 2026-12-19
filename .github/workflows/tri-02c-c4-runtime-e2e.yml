@@ -172,7 +172,7 @@ jobs:
             }
           }
           $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
-          Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'Run-C4NativeRuntimeProbe.ps1'),'-ExecutablePath',$exe,'-OutputDirectory',$OutputDirectory,'-ExpectedCommit',$ExpectedCommit)
+          Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'Run-C4NativeRuntimeProbe.ps1'),'-Root',$Root,'-ExecutablePath',$exe,'-OutputDirectory',$OutputDirectory,'-ExpectedCommit',$ExpectedCommit)
           $python=(Get-Command python.exe -ErrorAction Stop).Source
           Invoke-Checked $python @('-I','-S',(Join-Path $Root 'Tools/Verify-Tri02cComRuntimeProbe.py'),'--pe',$exe,'--snapshot',(Join-Path $OutputDirectory 'live-data.bin'),'--runtime-report',(Join-Path $OutputDirectory 'runtime-harness-report.json'),'--stdout-dump',(Join-Path $OutputDirectory 'runtime.stdout.bin'),'--source',$src,'--frame-manifest',(Join-Path $Root 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'),'--policy',(Join-Path $Root 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'),'--com-manifest',(Join-Path $Root 'Manifests/Win64D3D11ComContracts.v1.json'),'--c4-probe-manifest',$manifest,'--expected-commit',$ExpectedCommit,'--report',(Join-Path $OutputDirectory 'runtime-verification-report.json'))
           $peHash=Hash $exe
@@ -183,7 +183,7 @@ jobs:
 
           $native=@'
           [CmdletBinding()]
-          param([string]$ExecutablePath,[string]$OutputDirectory,[string]$ExpectedCommit)
+          param([string]$Root,[string]$ExecutablePath,[string]$OutputDirectory,[string]$ExpectedCommit)
           Set-StrictMode -Version Latest
           $ErrorActionPreference='Stop'
           $ExecutablePath=[IO.Path]::GetFullPath($ExecutablePath)
@@ -256,8 +256,8 @@ jobs:
             $dataRva=[UInt64]$sections['.data'].Rva
             $frame=$moduleBase+$dataRva
             $fixture=[ordered]@{fixture_0=$moduleBase+[UInt64]$sections['.rdata'].Rva+16;fixture_1=$moduleBase+[UInt64]$sections['.rdata'].Rva+32;fixture_2=$moduleBase+[UInt64]$sections['.rdata'].Rva+48}
-            $frameManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\Manifests\Tri02cComRuntimeProbeFrame.v4_1.json') -Raw -Encoding UTF8|ConvertFrom-Json
-            $comManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\Manifests\Win64D3D11ComContracts.v1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            $frameManifest=Get-Content -LiteralPath (Join-Path $Root 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            $comManifest=Get-Content -LiteralPath (Join-Path $Root 'Manifests/Win64D3D11ComContracts.v1.json') -Raw -Encoding UTF8|ConvertFrom-Json
             $views=@{}
             foreach($v in $frameManifest.codeUnit.interfaces){$views[[string]$v.interface]=$frame+[UInt64]$v.headerOffsetBytes}
             $iidTable=$frame+26624
