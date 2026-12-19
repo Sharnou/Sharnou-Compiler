@@ -1679,6 +1679,11 @@ function Emit-BuiltinArguments {
 function Emit-BuiltinCall {
     param([object] $Node)
     if ($null -ne $Node.PSObject.Properties['AstNodeKind'] -and [string]$Node.AstNodeKind -ceq 'NativeMemoryBorrowCall') { Emit-Win64NativeMemoryBorrowCall -Node $Node; return }
+    if ([string]$Node.Builtin -ceq 'C4Intrinsic') {
+        if (-not $script:C4RuntimeProbeEnabled -or $null -eq $script:C4Registry) { throw 'C4 intrinsic emission requires the explicit C4 runtime-probe compiler profile.' }
+        Emit-SharnouC4IntrinsicCall -Node $Node -Registry $script:C4Registry
+        return
+    }
     if ($Node.Builtin -eq 'NativeImport') { Emit-Win64NativeImportCall -Node $Node; return }
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
@@ -3546,6 +3551,11 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'ComCallStatement' { Emit-Tri02cComVtableCall -Node $Statement.Expression; return }
+        'C4IntrinsicStatement' {
+            if (-not $script:C4RuntimeProbeEnabled -or $null -eq $script:C4Registry) { throw 'C4 intrinsic statement reached code generation without the C4 compiler registry.' }
+            Emit-SharnouC4IntrinsicCall -Node $Statement.Expression -Registry $script:C4Registry
+            return
+        }
         'NativeStructFieldStore' { Emit-NativeStructFieldStore -Statement $Statement; return }
         'NativeStructDump' { Emit-NativeStructDump -Statement $Statement; return }
         'Let' {
@@ -3657,6 +3667,7 @@ function Add-ExpressionNonvolatileClobbers {
     if ($null -eq $Node) { return }
     if ($Node.Kind -eq 'Call') {
         switch ([string]$Node.Builtin) {
+            'C4Intrinsic' { if ([string]$Node.C4IntrinsicId -ceq 'C4I001') { $null = $Registers.Add('RDI') } }
             'StringEqual' { $null = $Registers.Add('RSI'); $null = $Registers.Add('RDI') }
             'MemoryFill' { $null = $Registers.Add('RDI') }
             'AbiTestRbxClobber' { $null = $Registers.Add('RBX') }
@@ -4563,6 +4574,16 @@ if ($EnableNativeBufferGuardTestIntrinsics) {
         [pscustomobject]@{ Name='sh_test_native_buffer_corrupt_trailing'; Builtin='NativeBufferGuardCorruptTrailing'; ParameterTypes=@('NativeBuffer'); ReturnType='Integer' }
     )
 }
+if ($script:C4RuntimeProbeEnabled) {
+    $builtinDefinitions += @(
+        [pscustomobject]@{ Name='c4_probe_init_frame'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I001'; ParameterTypes=@(); ReturnType='Void' },
+        [pscustomobject]@{ Name='c4_probe_view'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I002'; ParameterTypes=@(); ReturnType='ComRef<T>' },
+        [pscustomobject]@{ Name='c4_probe_set_hresult_mode'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I003'; ParameterTypes=@(); ReturnType='Void' },
+        [pscustomobject]@{ Name='c4_probe_fixture_ptr'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I004'; ParameterTypes=@('Integer'); ReturnType='NativeBufferDataRef<U8>' },
+        [pscustomobject]@{ Name='c4_probe_trace_header'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I005'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_TRACE_HEADER_V1>' },
+        [pscustomobject]@{ Name='c4_probe_diag_counters'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I006'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_DIAG_COUNTERS_V1>' }
+    )
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 foreach($nativeEntry in $script:NativeImports.Values){
     $nativeSignature=$nativeEntry.Signature
@@ -4854,6 +4875,9 @@ $script:LeafCodeRanges = [System.Collections.Generic.List[object]]::new()
 $script:DataItems = [System.Collections.Generic.List[object]]::new()
 $script:DataMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:DataLength = 8 # reserved absolute entry-point anchor, patched by the base-relocation directory
+if ($script:C4RuntimeProbeEnabled) {
+    Register-SharnouC4RdataFixtureBundle -Registry $script:C4Registry | Out-Null
+}
 $script:UniqueLabel = 0
 
 if ($script:OutputKind -eq 'Executable') {
