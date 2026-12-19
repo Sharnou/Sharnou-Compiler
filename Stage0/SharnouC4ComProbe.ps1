@@ -185,14 +185,14 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Success'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xD2,0xF8,0xC3))             # edx=0; clc; ret
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Corrupt'
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00)) # corrupt diagnostic LOCK INC
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x4D,0x89,0xDA,0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00)) # R10=frame; exact LOCK INC corrupt diagnostic
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x4C,0x39,0xD9))         # corrupt: do not store over canonical atomic count
     Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Corrupt_NoSnapshot' Jcc 0x84
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Corrupt_NoSnapshot'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Saturated'
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x40,0x69,0x00,0x00)) # saturation diagnostic LOCK INC
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x4D,0x89,0xDA,0xF0,0x41,0xFF,0x82,0x40,0x69,0x00,0x00)) # R10=frame; exact LOCK INC saturation diagnostic
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xB8,0xFE,0xFF,0xFF,0xFF,0x4C,0x39,0xD9))
     Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Saturated_NoSnapshot' Jcc 0x84
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
@@ -224,7 +224,7 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmLabel $a 'C4Helper_Release_Anchor_NoSnapshot'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xD2,0xF8,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_Release_Corrupt'
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00))
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x4D,0x89,0xDA,0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00))
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x4C,0x39,0xD9))
     Add-SharnouC4AsmRel32 $a 'C4Helper_Release_Corrupt_NoSnapshot' Jcc 0x84
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
