@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$ImagePath,
     [Parameter(Mandatory=$true)][string]$LedgerPath,
-    [string]$ExpectedHeadSha = ''
+    [string]$ExpectedHeadSha = '',
+    [string]$C4ProbeManifestPath = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -129,6 +130,91 @@ foreach($flag in @('ranges_sorted_nonoverlapping','all_error_edges_function_loca
 }
 $peText=Get-TextFromPe -Image $image
 $text=[byte[]]$peText.Bytes
+$c4Manifest=$null
+if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
+    if(-not (Test-Path -LiteralPath $C4ProbeManifestPath -PathType Leaf)) { Stop-Verify "C4 linked manifest not found: $C4ProbeManifestPath" }
+    $c4Manifest=Get-Content -LiteralPath $C4ProbeManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
+    Assert-True ([string]$c4Manifest.schema -ceq 'sharnou.native.tri02c-c4-linked-probe-manifest.v1') 'unsupported C4 linked-manifest schema'
+    Assert-True ([string]$c4Manifest.qualificationDisposition -ceq 'DEFER_NOT_ACCEPTED') 'C4 manifest disposition is not DEFER_NOT_ACCEPTED'
+    Assert-True ([int]$c4Manifest.bodyInventory.runtimeFunctions -eq 136 -and @($c4Manifest.bodies).Count -eq 136) 'C4 body inventory is not exactly 136'
+    Assert-True ([int]$c4Manifest.codeLengthBytes -eq 7848) 'C4 linked code-unit size is not 7,848 bytes'
+    Assert-True ([int]$c4Manifest.codeBaseOffset -gt 0 -and ([int]$c4Manifest.codeBaseOffset % 16) -eq 0) 'C4 code base is not a positive 16-byte-aligned .text offset'
+    Assert-True ([int]$c4Manifest.codeBaseOffset + [int]$c4Manifest.codeLengthBytes -le $text.Length) 'C4 code-unit range escapes raw .text'
+    $c4CodeBytes=Get-ByteSlice -Bytes $text -Start ([int]$c4Manifest.codeBaseOffset) -Length ([int]$c4Manifest.codeLengthBytes)
+    Assert-True ((Get-Sha256Bytes -Bytes $c4CodeBytes) -ceq [string]$c4Manifest.codeUnitSha256) 'C4 linked code-unit hash does not match raw .text'
+    Assert-True ((Get-Sha256Bytes -Bytes $text) -ceq [string]$c4Manifest.finalTextSha256) 'C4 final .text hash does not match the linked manifest'
+    $gap=$c4Manifest.alignmentGap
+    $gapStart=[int]$gap.startOffset; $gapSize=[int]$gap.sizeBytes
+    Assert-True ($gapSize -ge 0 -and $gapSize -le 15) 'C4 alignment gap is outside the 0..15-byte range'
+    if($gapSize -eq 0) { Assert-True ($gapStart -eq -1 -and [int]$gap.pdataEntryCount -eq 0) 'zero-length C4 alignment gap metadata is inconsistent' }
+    else {
+        Assert-True ($gapStart -ge 0 -and ($gapStart+$gapSize) -eq [int]$c4Manifest.codeBaseOffset) 'C4 alignment gap does not end at code-unit base'
+        $gapBytes=Get-ByteSlice -Bytes $text -Start $gapStart -Length $gapSize
+        foreach($b in $gapBytes) { Assert-True ($b -eq 0x90) 'C4 alignment gap contains a non-NOP byte' }
+        Assert-True ([int]$gap.pdataEntryCount -eq 0 -and $gap.runtimeFunctionEntry -eq $false) 'C4 alignment gap must not own a pdata entry'
+    }
+    $bodyRows=@($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })
+    $seenSymbols=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $prevEnd=[int]$c4Manifest.codeBaseOffset
+    foreach($body in $bodyRows) {
+        $symbol=[string]$body.symbol; $start=[int]$body.startOffset; $end=[int]$body.endOffset; $size=[int]$body.sizeBytes
+        Assert-True (-not [string]::IsNullOrWhiteSpace($symbol) -and $seenSymbols.Add($symbol)) "C4 body symbol is empty or duplicated: $symbol"
+        Assert-True ($start -ge [int]$c4Manifest.codeBaseOffset -and $end -gt $start -and $end-$start -eq $size -and $end -le ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes)) "C4 body range is invalid: $symbol"
+        Assert-True ($start -ge $prevEnd) "C4 body ranges overlap or are not monotonically ordered: $symbol"
+        $rawBody=Get-ByteSlice -Bytes $text -Start $start -Length $size
+        Assert-True ((Get-Sha256Bytes -Bytes $rawBody) -ceq ([string]$body.sha256).ToLowerInvariant()) "C4 body hash differs from raw .text: $symbol"
+        Assert-True ($body.alignmentGapRuntimeFunction -eq $false) "C4 body incorrectly claims ownership of an alignment gap: $symbol"
+        $prevEnd=$end
+    }
+    $dispatch=@($bodyRows | Where-Object { $_.kind -ceq 'dispatcher' -and $_.symbol -ceq '__c4_dispatcher' })
+    $init=@($bodyRows | Where-Object { $_.kind -ceq 'frameless_initializer' -and $_.symbol -ceq 'SharnouC4_InitProbeInterface' })
+    $contract=@($bodyRows | Where-Object { $_.kind -ceq 'contract_thunk' })
+    $fallback=@($bodyRows | Where-Object { $_.kind -ceq 'fallback_thunk' })
+    Assert-True ($dispatch.Count -eq 1 -and $init.Count -eq 1 -and $contract.Count -eq 26 -and $fallback.Count -eq 108) 'C4 body-kind inventory does not match 1+1+26+108'
+    Assert-True ([int]$dispatch[0].startOffset -eq [int]$c4Manifest.codeBaseOffset) 'C4 dispatcher is not the first code-unit body'
+    $dispatcherBytes=Get-ByteSlice -Bytes $text -Start ([int]$dispatch[0].startOffset) -Length ([int]$dispatch[0].sizeBytes)
+    Assert-Bytes -Actual (Get-ByteSlice -Bytes $dispatcherBytes -Start 0 -Length 11) -Expected ([byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)) -Message 'C4 dispatcher prologue differs from frozen 0x80 frame'
+    $epilogue=[byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
+    $epiAt=[int]$c4Manifest.dispatcher.startOffset+[int]([byte[]]::new(0)).Length
+    $epiAt=[int]$c4Manifest.dispatcher.startOffset + ([int]$c4Manifest.dispatcher.endOffset-[int]$c4Manifest.dispatcher.startOffset) - $epilogue.Length
+    $epiRaw=Get-ByteSlice -Bytes $text -Start $epiAt -Length $epilogue.Length
+    Assert-Bytes -Actual $epiRaw -Expected $epilogue -Message 'C4 dispatcher end does not contain the frozen epilogue'
+    Assert-True ([string]$c4Manifest.dispatcher.unwind_info_hex -ceq '01 0B 03 05 0B F2 04 03 01 50 00 00') 'C4 dispatcher unwind bytes differ from frozen encoding'
+    $helperLabels=@($c4Manifest.dispatcher.helperLabels)
+    $handlerLabels=@($c4Manifest.dispatcher.handlerLabels)
+    Assert-True ($helperLabels.Count -ge 6 -and $handlerLabels.Count -eq 26) 'C4 helper/handler label inventory is incomplete'
+    foreach($label in @($helperLabels)+@($handlerLabels)) {
+        Assert-True ([int]$label.textOffset -ge [int]$dispatch[0].startOffset -and [int]$label.textOffset -lt [int]$dispatch[0].endOffset) "C4 label '$($label.name)' escapes __c4_dispatcher"
+        Assert-True ([int]$label.codeUnitOffset -ge 0 -and [int]$label.codeUnitOffset -lt [int]$dispatch[0].sizeBytes) "C4 label '$($label.name)' has an invalid code-unit offset"
+    }
+    $expectedHandlerNames=@(1..26 | ForEach-Object { 'C4_Handler_'+$_.ToString('D2') })
+    Assert-True ((@($handlerLabels | ForEach-Object { [string]$_.name } | Sort-Object) -join '|') -ceq (@($expectedHandlerNames | Sort-Object) -join '|')) 'C4 handler label names are not the exact 26-ordinal inventory'
+    foreach($thunk in $contract) {
+        $ord=[int]([string]$thunk.symbol).Substring('__c4_contract_thunk_'.Length)
+        Assert-True ([int]$thunk.sizeBytes -eq 11) "C4 contract thunk has incorrect size: $($thunk.symbol)"
+        $raw=Get-ByteSlice -Bytes $text -Start ([int]$thunk.startOffset) -Length 11
+        Assert-True ($raw[0] -eq 0x41 -and $raw[1] -eq 0xBA -and [BitConverter]::ToUInt32($raw,2) -eq [UInt32]$ord -and $raw[6] -eq 0xE9) "C4 contract thunk opcode/ordinal mismatch: $($thunk.symbol)"
+        $target=[long]$thunk.startOffset+11L+[long][BitConverter]::ToInt32($raw,7)
+        Assert-True ($target -eq [int]$dispatch[0].startOffset) "C4 contract thunk escapes dispatcher: $($thunk.symbol)"
+    }
+    foreach($thunk in $fallback) {
+        $raw=Get-ByteSlice -Bytes $text -Start ([int]$thunk.startOffset) -Length ([int]$thunk.sizeBytes)
+        Assert-Bytes -Actual $raw -Expected ([byte[]]@(0xB8,0x01,0x40,0x00,0x80,0xC3)) -Message "C4 fallback thunk is not exact E_NOTIMPL stub: $($thunk.symbol)"
+    }
+    Assert-True ($text[[int]$init[0].endOffset-1] -eq 0xC3) 'C4 initializer is not RET-terminated'
+    Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start ($text.Length-3) -Length 3) -Expected ([byte[]]@(0x31,0xC0,0xC3)) -Message 'C4 worker tail is not the preserved final 31 C0 C3 sequence'
+    Assert-True ([int]$c4Manifest.unwind.total_xdata_bytes -eq 552 -and [int]$c4Manifest.unwind.pdataRuntimeFunctionCount -eq 136 -and [int]$c4Manifest.unwind.alignmentGapPdataEntries -eq 0) 'C4 unwind summary differs from 136/552 frozen contract'
+    foreach($edge in @($c4Manifest.c4CallEdges)) {
+        $source=[int]$edge.sourceOffset; $target=[int]$edge.targetOffset
+        Assert-True ($source -ge 0 -and ($source+5) -le [int]$c4Manifest.codeBaseOffset -and $text[$source] -eq 0xE8) 'C4 source-to-runtime call is not an E8 rel32 before the code unit'
+        $ownerId=[string]$edge.sourceFunctionId
+        Assert-True (-not [string]::IsNullOrWhiteSpace($ownerId)) 'C4 runtime call has an empty source function identity'
+        $disp=[BitConverter]::ToInt32($text,$source+1)
+        Assert-True ([long]$source+5L+[long]$disp -eq $target) 'C4 runtime call rel32 does not resolve to its declared C4 body'
+        $targetRows=@($bodyRows | Where-Object { $_.symbol -ceq [string]$edge.targetSymbol })
+        Assert-True ($targetRows.Count -eq 1 -and $target -eq [int]$targetRows[0].startOffset) 'C4 runtime call target is outside the 136-body inventory'
+    }
+}
 Assert-True ([int]$ledger.text_size_bytes -eq $text.Length) '.text size does not match ledger'
 Assert-True ([string]$ledger.text_sha256 -ceq (Get-Sha256Bytes -Bytes $text)) '.text SHA-256 does not match the linked image'
 $functions=@($ledger.functions)
