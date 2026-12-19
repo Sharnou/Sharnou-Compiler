@@ -246,6 +246,8 @@ def check_layout(frame_manifest: dict[str, Any],
     pipeline = frame_bytes[26880:26880 + PIPELINE_SLOTS * 8]
     require(pipeline == bytes(PIPELINE_SLOTS * 8),
             "ClearState did not empty all seven pipeline-held pointer slots")
+    require(u32(frame_bytes, context_header + 16) == 0,
+            "ClearState did not return the context header pipeline_held_count to zero")
 
     interfaces = list(frame_manifest["codeUnit"]["interfaces"])
     require(len(interfaces) == 16, "frame manifest must define exactly 16 interface views")
