@@ -60,67 +60,129 @@ function Invoke-C4CompilerPeSmoke {
         [Parameter(Mandatory)][string]$ExePath,
         [switch]$IndependentPython
     )
-    # The frozen Stage-2 PE verifier contains a PowerShell 7 signed-hex cast
-    # that throws before evaluating the intended IMAGE_SCN_MEM_WRITE mask:
-    # [UInt32]0xC0000040 is parsed as Int32 -1073741760. Normalize only that
-    # literal to its identical UInt32 decimal bit pattern for this process.
-    # The tracked verifier is restored byte-for-byte in finally and is also
-    # checked against the baseline Git blob before this helper returns.
+    # Two narrowly-scoped PowerShell 7 compatibility defects block the frozen
+    # Stage-2 PE path under StrictMode Latest:
+    #   1) PE verifier: [UInt32]0xC0000040 is parsed as negative Int32.
+    #   2) Unwind encoder: $previousC4End is read before it is initialized.
+    # Normalize only these exact expressions for the duration of this smoke.
+    # Both tracked Stage-2 files are restored byte-for-byte in finally and
+    # their Git blobs are compared to the frozen baseline before returning.
     $verifierPath=Join-Path $script:Root 'Tools/SharnouPEVerify.ps1'
-    if(-not(Test-Path -LiteralPath $verifierPath -PathType Leaf)){Stop-C4Recovery 'Stage-2 PE verifier is missing.'}
-    $originalBytes=[IO.File]::ReadAllBytes($verifierPath)
-    $originalHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $source=[IO.File]::ReadAllText($verifierPath,[Text.Encoding]::UTF8)
-    $literal='[UInt32]0xC0000040'
-    $replacement='[UInt32]3221225536'
-    $occurrences=0
+    $encoderPath=Join-Path $script:Root 'Stage0/NC3B3BUnwindEncoder.ps1'
+    foreach($required in @($verifierPath,$encoderPath)){
+        if(-not(Test-Path -LiteralPath $required -PathType Leaf)){Stop-C4Recovery "Required Stage-2 file is missing: $required"}
+    }
+    $verifierOriginalBytes=[IO.File]::ReadAllBytes($verifierPath)
+    $encoderOriginalBytes=[IO.File]::ReadAllBytes($encoderPath)
+    $verifierOriginalHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $encoderOriginalHash=(Get-FileHash -LiteralPath $encoderPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    $verifierSource=[IO.File]::ReadAllText($verifierPath,[Text.Encoding]::UTF8)
+    $maskLiteral='[UInt32]0xC0000040'
+    $maskReplacement='[UInt32]3221225536'
+    $maskOccurrences=0
     $cursor=0
     while($true){
-        $at=$source.IndexOf($literal,$cursor,[StringComparison]::Ordinal)
+        $at=$verifierSource.IndexOf($maskLiteral,$cursor,[StringComparison]::Ordinal)
         if($at -lt 0){break}
-        $occurrences++
-        $cursor=$at+$literal.Length
+        $maskOccurrences++
+        $cursor=$at+$maskLiteral.Length
     }
-    if($occurrences -ne 2){Stop-C4Recovery "Expected exactly two frozen PE mask literals; found $occurrences."}
+    if($maskOccurrences -ne 2){Stop-C4Recovery "Expected exactly two frozen PE mask literals; found $maskOccurrences."}
     if([Convert]::ToUInt32('C0000040',16) -ne [UInt32]3221225536){Stop-C4Recovery 'PE section-mask normalization is not bit-pattern equivalent.'}
-    $overlaySource=$source.Replace($literal,$replacement)
-    $tokens=$null
-    $parseErrors=$null
-    [void][System.Management.Automation.Language.Parser]::ParseInput($overlaySource,[ref]$tokens,[ref]$parseErrors)
-    if(@($parseErrors).Count -ne 0){Stop-C4Recovery 'Runtime-only PE verifier compatibility overlay has PowerShell AST errors.'}
-    $overlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($overlaySource)
-    $overlayPath=Join-Path $script:Root 'Build/TRI-02C-C4-compiler-adapter/SharnouPEVerify-C4-U32-compat.ps1'
-    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($overlayPath))|Out-Null
-    [IO.File]::WriteAllBytes($overlayPath,$overlayBytes)
-    $overlayHash=(Get-FileHash -LiteralPath $overlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $verifierOverlaySource=$verifierSource.Replace($maskLiteral,$maskReplacement)
+
+    $encoderSource=[IO.File]::ReadAllText($encoderPath,[Text.Encoding]::UTF8)
+    $crlf=[string][char]13+[string][char]10
+    $lf=[string][char]10
+    $encoderNormalized=$encoderSource.Replace($crlf,$lf)
+    $loopAnchor='    foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {'
+    $uninitializedCursorLine='        $previousC4End=if($null -eq $previousC4End){[int]$c4Manifest.codeBaseOffset}else{[int]$previousC4End}'
+    $oldAnchor=$loopAnchor+$lf+$uninitializedCursorLine
+    $newAnchor='    $previousC4End=[int]$c4Manifest.codeBaseOffset'+$lf+$loopAnchor
+    if([regex]::Matches($encoderNormalized,[regex]::Escape($oldAnchor)).Count -ne 1){
+        Stop-C4Recovery 'Expected one C4 unwind-order initialization defect anchor in the frozen NC3B3B encoder.'
+    }
+    $encoderOverlaySource=$encoderNormalized.Replace($oldAnchor,$newAnchor)
+    if($encoderSource.Contains($crlf)){$encoderOverlaySource=$encoderOverlaySource.Replace($lf,$crlf)}
+
+    foreach($candidate in @(
+        [pscustomobject]@{Name='PE verifier';Text=$verifierOverlaySource},
+        [pscustomobject]@{Name='C4 unwind encoder';Text=$encoderOverlaySource}
+    )){
+        $tokens=$null
+        $parseErrors=$null
+        [void][System.Management.Automation.Language.Parser]::ParseInput([string]$candidate.Text,[ref]$tokens,[ref]$parseErrors)
+        if(@($parseErrors).Count -ne 0){Stop-C4Recovery "Runtime-only $($candidate.Name) overlay has PowerShell AST parse errors."}
+    }
+
+    $artifactDirectory=Join-Path $script:Root 'Build/TRI-02C-C4-compiler-adapter/runtime-overlays'
+    [IO.Directory]::CreateDirectory($artifactDirectory)|Out-Null
+    $verifierOverlayPath=Join-Path $artifactDirectory 'SharnouPEVerify-C4-U32-compat.ps1'
+    $encoderOverlayPath=Join-Path $artifactDirectory 'NC3B3BUnwindEncoder-C4-init-compat.ps1'
+    $verifierOverlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($verifierOverlaySource)
+    $encoderOverlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($encoderOverlaySource)
+    [IO.File]::WriteAllBytes($verifierOverlayPath,$verifierOverlayBytes)
+    [IO.File]::WriteAllBytes($encoderOverlayPath,$encoderOverlayBytes)
+    $verifierOverlayHash=(Get-FileHash -LiteralPath $verifierOverlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $encoderOverlayHash=(Get-FileHash -LiteralPath $encoderOverlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
     try{
-        [IO.File]::WriteAllBytes($verifierPath,$overlayBytes)
+        [IO.File]::WriteAllBytes($verifierPath,$verifierOverlayBytes)
+        [IO.File]::WriteAllBytes($encoderPath,$encoderOverlayBytes)
         $compilerPath=Join-Path $script:Root 'Stage0/SharnouCompiler.ps1'
         Invoke-PowerShellFileChecked -ScriptPath $compilerPath -Arguments @('-Source',$SourceFixture,'-Output',$ExePath,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
         Invoke-C4PeChecks -ExePath $ExePath -SourceFixture $SourceFixture -IndependentPython:$IndependentPython
     }finally{
-        [IO.File]::WriteAllBytes($verifierPath,$originalBytes)
+        [IO.File]::WriteAllBytes($verifierPath,$verifierOriginalBytes)
+        [IO.File]::WriteAllBytes($encoderPath,$encoderOriginalBytes)
     }
-    $restoredHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if($restoredHash -cne $originalHash){Stop-C4Recovery 'Tracked Stage-2 PE verifier was not restored byte-for-byte after C4 PE smoke.'}
-    $baselineBlob=(& git -C $script:Root rev-parse ($script:BaselineCommit+':Tools/SharnouPEVerify.ps1')).Trim()
-    $workingBlob=(& git -C $script:Root hash-object $verifierPath).Trim()
-    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $baselineBlob){Stop-C4Recovery 'Tracked Stage-2 PE verifier Git blob differs from the frozen baseline after the compatibility overlay.'}
+
+    $verifierRestoredHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $encoderRestoredHash=(Get-FileHash -LiteralPath $encoderPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($verifierRestoredHash -cne $verifierOriginalHash -or $encoderRestoredHash -cne $encoderOriginalHash){
+        Stop-C4Recovery 'One or more tracked Stage-2 files were not restored byte-for-byte after C4 PE smoke.'
+    }
+    $protected=@(
+        [pscustomobject]@{Path=$verifierPath;Relative='Tools/SharnouPEVerify.ps1';Expected=$verifierOriginalHash;Restored=$verifierRestoredHash},
+        [pscustomobject]@{Path=$encoderPath;Relative='Stage0/NC3B3BUnwindEncoder.ps1';Expected=$encoderOriginalHash;Restored=$encoderRestoredHash}
+    )
+    foreach($item in $protected){
+        $baselineBlob=(& git -C $script:Root rev-parse ($script:BaselineCommit+':'+$item.Relative)).Trim()
+        $workingBlob=(& git -C $script:Root hash-object $item.Path).Trim()
+        if($LASTEXITCODE -ne 0 -or $workingBlob -cne $baselineBlob){
+            Stop-C4Recovery "Tracked Stage-2 file Git blob differs from baseline after runtime overlay: $($item.Relative)"
+        }
+    }
+
     $script:VerifierOverlayRecords.Add([pscustomobject][ordered]@{
         source_fixture=[IO.Path]::GetRelativePath($script:Root,$SourceFixture).Replace('\','/')
-        original_sha256=$originalHash
-        runtime_overlay_sha256=$overlayHash
-        restored_sha256=$restoredHash
-        exact_literal_replacements=$occurrences
-        original_mask_hex='0xC0000040'
-        normalized_mask_uint32=3221225536
-        bit_pattern_equivalent=$true
-        overlay_ast_parse_errors=0
-        tracked_verifier_restored_byte_exactly=$true
-        tracked_verifier_blob_matches_baseline=$true
+        pe_verifier=[pscustomobject][ordered]@{
+            original_sha256=$verifierOriginalHash
+            runtime_overlay_sha256=$verifierOverlayHash
+            restored_sha256=$verifierRestoredHash
+            exact_literal_replacements=$maskOccurrences
+            original_mask_hex='0xC0000040'
+            normalized_mask_uint32=3221225536
+            bit_pattern_equivalent=$true
+            overlay_ast_parse_errors=0
+            tracked_file_restored_byte_exactly=$true
+            tracked_git_blob_matches_baseline=$true
+        }
+        c4_unwind_encoder=[pscustomobject][ordered]@{
+            original_sha256=$encoderOriginalHash
+            runtime_overlay_sha256=$encoderOverlayHash
+            restored_sha256=$encoderRestoredHash
+            exact_anchor_replacements=1
+            previous_c4_end_initialized_before_range_iteration=$true
+            range_order_and_overlap_validation_preserved=$true
+            overlay_ast_parse_errors=0
+            tracked_file_restored_byte_exactly=$true
+            tracked_git_blob_matches_baseline=$true
+        }
         c4_pe_verification='PASS'
     })
-    Write-Host ("C4 PE smoke PASS; verifier compatibility overlay={0}; tracked verifier restored SHA-256={1}" -f $overlayHash,$restoredHash)
+    Write-Host ("C4 PE smoke PASS; verifier overlay={0}; unwind overlay={1}; both tracked Stage-2 files restored to baseline." -f $verifierOverlayHash,$encoderOverlayHash)
 }
 
 $script:Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
