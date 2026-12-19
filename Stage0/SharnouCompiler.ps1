@@ -483,6 +483,17 @@ function Parse-Primary {
             $comNode=Try-Parse-SharnouC1ComPrimary -Name $name -Token $token
             if($null -ne $comNode){return $comNode}
         }
+        $c4TypeArgument = ''
+        if ($script:C4RuntimeProbeEnabled -and $name -in @('c4_probe_view','c4_probe_set_hresult_mode')) {
+            $null = Expect-Text -Text '<' -Description "'<' before the C4 COM interface type argument"
+            $c4InterfaceToken = Get-CurrentToken
+            if ($c4InterfaceToken.Kind -ne 'Identifier' -or -not $script:ComInterfaceMap.ContainsKey([string]$c4InterfaceToken.Text)) {
+                Throw-SourceError -Line $c4InterfaceToken.Line -Column $c4InterfaceToken.Column -Message 'C4 generic type argument must name one of the sixteen registered COM interfaces.'
+            }
+            $c4TypeArgument = [string]$c4InterfaceToken.Text
+            Move-NextToken | Out-Null
+            $null = Expect-Text -Text '>' -Description "'>' after the C4 COM interface type argument"
+        }
         if($name -ceq 'NativeStruct'){
             $null=Expect-Text -Text '<' -Description "'<' after NativeStruct"
             $structToken=Get-CurrentToken
@@ -541,7 +552,13 @@ function Parse-Primary {
             if ($isNativeMemoryBorrow) {
                 $expectedParameters = @($target.SourceParameters | ForEach-Object { [string]$_.type })
                 if ($script:OutputKind -ne 'Executable') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'C5 borrow calls are admitted only in executable caller source; DLL export integration is excluded.' }
-            } elseif ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
+            } elseif ($isBuiltin) {
+                $expectedParameters = @($target.ParameterTypes)
+                if ($script:C4RuntimeProbeEnabled -and [string]$target.Builtin -ceq 'C4Intrinsic' -and [string]$target.C4IntrinsicId -ceq 'C4I003') {
+                    if ([string]::IsNullOrWhiteSpace($c4TypeArgument)) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'c4_probe_set_hresult_mode requires an explicit <ComInterface> type argument.' }
+                    $expectedParameters = @("ComRef<$c4TypeArgument>",'Integer')
+                }
+            }
             else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
             $isGuardTestIntrinsic = (-not $isNativeMemoryBorrow) -and $isBuiltin -and ([string]$target.Builtin -in @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing'))
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
@@ -622,8 +639,29 @@ function Parse-Primary {
                     Assert-PointerExpressionUse -Expression $argument -UseScopeId (Get-CurrentLexicalScopeId) -UseFunctionId ([string]$script:ActiveContext.FunctionId)
                 }
             }
-            if ($returnType -eq 'Void') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression." }
+            if ($script:C4RuntimeProbeEnabled -and $isBuiltin -and [string]$target.Builtin -ceq 'C4Intrinsic') {
+                switch ([string]$target.C4IntrinsicId) {
+                    'C4I002' { $returnType = "ComRef<$c4TypeArgument>" }
+                    'C4I003' { $returnType = 'Void' }
+                    'C4I005' { $returnType = 'NativeStructRef<C4_TRACE_HEADER_V1>' }
+                    'C4I006' { $returnType = 'NativeStructRef<C4_DIAG_COUNTERS_V1>' }
+                }
+            }
+            if ($returnType -eq 'Void' -and -not ($script:C4RuntimeProbeEnabled -and $builtinName -ceq 'C4Intrinsic' -and $script:AllowVoidC4IntrinsicExpression)) {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void function '$name' cannot be used as a value expression."
+            }
             $callNode = New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column
+            if ($script:C4RuntimeProbeEnabled -and $isBuiltin -and [string]$target.Builtin -ceq 'C4Intrinsic') {
+                $callNode | Add-Member -NotePropertyName C4IntrinsicId -NotePropertyValue ([string]$target.C4IntrinsicId)
+                if ($target.C4IntrinsicId -in @('C4I002','C4I003')) {
+                    $callNode | Add-Member -NotePropertyName C4TypeArgument -NotePropertyValue $c4TypeArgument
+                }
+                if ($target.C4IntrinsicId -in @('C4I005','C4I006')) {
+                    $structName = if ($target.C4IntrinsicId -ceq 'C4I005') { 'C4_TRACE_HEADER_V1' } else { 'C4_DIAG_COUNTERS_V1' }
+                    $descriptor = Resolve-SharnouC4StructRefLayout -BaseRegistry $script:NativeStructLayoutRegistry -C4Overlay $script:C4Registry.StructOverlay -Name $structName
+                    $callNode | Add-Member -NotePropertyName NativeStructLayoutDescriptor -NotePropertyValue $descriptor
+                }
+            }
             if ($isNativeMemoryBorrow) {
                 $callNode | Add-Member -NotePropertyName AstNodeKind -NotePropertyValue 'NativeMemoryBorrowCall'
                 $callNode | Add-Member -NotePropertyName NativeMemoryBorrowModule -NotePropertyValue ([string]$target.Module)
@@ -919,10 +957,16 @@ function Read-FunctionParameterTypeFromTokenArray {
             Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'Expected > after NativeStructRef structure identity.'
         }
         $cursor++
-        if ($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($structName)) {
-            Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' is not one of the compiler-owned sixteen Win64 structure layouts."
+        $inBase = ($null -ne $script:NativeStructLayoutRegistry -and $script:NativeStructLayoutRegistry.Layouts.ContainsKey($structName))
+        $inC4 = ($script:C4RuntimeProbeEnabled -and $null -ne $script:C4Registry -and $script:C4Registry.StructOverlay.Layouts.ContainsKey($structName))
+        if (-not $inBase -and -not $inC4) {
+            Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' is not one of the compiler-owned Win64 layouts or enabled C4 pointer-only overlays."
         }
-        $descriptor = Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $structName
+        $descriptor = if ($inBase) {
+            Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $structName
+        } else {
+            Resolve-SharnouC4StructRefLayout -BaseRegistry $script:NativeStructLayoutRegistry -C4Overlay $script:C4Registry.StructOverlay -Name $structName
+        }
         if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) {
             Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' does not satisfy the pointer-only ABI contract."
         }
@@ -1105,6 +1149,22 @@ function Parse-Statement {
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
+    if ($script:C4RuntimeProbeEnabled -and $token.Text -in @(
+        'c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode',
+        'c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters'
+    )) {
+        $script:AllowVoidC4IntrinsicExpression = $true
+        try { $c4Expression = Parse-Expression }
+        finally { $script:AllowVoidC4IntrinsicExpression = $false }
+        if ($c4Expression.Kind -cne 'Call' -or [string]$c4Expression.Builtin -cne 'C4Intrinsic') {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message 'C4 intrinsic must appear as a standalone compiler-owned statement call.'
+        }
+        if ([string]$c4Expression.C4IntrinsicId -in @('C4I002','C4I004')) {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Pointer-returning C4 intrinsic cannot be discarded; use it as an argument to a typed C4 consumer.'
+        }
+        $null = Expect-Text -Text ';' -Description "';' after C4 intrinsic statement"
+        return (New-Statement -Kind 'C4IntrinsicStatement' -Expression $c4Expression -Line $token.Line -Column $token.Column)
+    }
     if($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled){
         $isComCall=($token.Text -ceq 'com_call')
         if(-not $isComCall -and ($script:TokenIndex+3) -lt $script:Tokens.Length){
