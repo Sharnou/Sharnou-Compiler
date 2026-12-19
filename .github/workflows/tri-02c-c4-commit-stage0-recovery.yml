@@ -82,15 +82,23 @@ jobs:
               throw "Protected files were modified: $($dirtyProtected -join '; ')"
           }
 
-          $changed = @(git diff --name-only)
+          # The recovery helper uses git checkout <baseline> -- <paths>, which
+          # updates both the working tree and index. Reset only the two expected
+          # index entries to HEAD; the recovered working-tree bytes remain intact.
+          git reset -q HEAD -- $compilerPath $syntaxPath
+          if ($LASTEXITCODE -ne 0) {
+              throw "Failed to reset recovered Stage 0 index entries (git reset exit $LASTEXITCODE)."
+          }
+
+          $changed = @(git diff HEAD --name-only)
           $expectedChanged = @($compilerPath, $syntaxPath)
           $changedSorted = @($changed | Sort-Object)
           $expectedSorted = @($expectedChanged | Sort-Object)
           if (($changedSorted -join "`n") -cne ($expectedSorted -join "`n")) {
               throw "Unexpected recovery diff. Expected only the two Stage 0 adapter files; got: $($changed -join ', ')"
           }
-          if ((git diff --cached --name-only).Count -ne 0) {
-              throw 'Recovery unexpectedly staged files before the dedicated commit job.'
+          if (@(git diff --cached --name-only).Count -ne 0) {
+              throw 'Recovery unexpectedly staged files after the scoped index reset.'
           }
 
           $outDir = Join-Path $env:RUNNER_TEMP 'c4-stage0-verified'
