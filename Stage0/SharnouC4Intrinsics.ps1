@@ -1077,6 +1077,7 @@ function New-SharnouC4LinkedProbeManifest {
             startOffset = [int]($CodeBaseOffset + $dispatcherStart)
             endOffset = [int]($CodeBaseOffset + $dispatcherStart + $dispatcherSize)
             sizeBytes = $dispatcherSize
+            mainEpilogueOffset = [int]$codeUnit.dispatcher.mainEpilogueOffset
             prologueHex = '55 48 89 E5 48 81 EC 80 00 00 00'
             epilogueHex = '48 81 C4 80 00 00 00 5D C3'
             unwind_info_hex = '01 0B 03 05 0B F2 04 03 01 50 00 00'

@@ -45,6 +45,7 @@ if ($linkedManifest.QualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
     $linkedManifest.Manifest.bodies.Count -ne 136 -or
     $linkedManifest.Manifest.dispatcher.helperLabels.Count -lt 6 -or
     $linkedManifest.Manifest.dispatcher.handlerLabels.Count -ne 26 -or
+    $linkedManifest.Manifest.dispatcher.mainEpilogueOffset -ne [int]$codeUnit.dispatcher.mainEpilogueOffset -or
     $linkedManifest.Manifest.unwind.total_xdata_bytes -ne 552 -or
     $linkedManifest.Manifest.unwind.alignmentGapPdataEntries -ne 0) {
     throw 'C4 linked-probe manifest did not preserve the frozen 136-body/552-byte unwind contract.'
