@@ -1,0 +1,3881 @@
+{
+  "schema": "sharnou.native.tri02c-com-runtime-probe-frame.v4_1",
+  "schemaVersion": "4.1.0",
+  "artifactKind": "frame-layout-and-producer-contract",
+  "qualificationDisposition": "DEFER_NOT_ACCEPTED",
+  "specificationState": "LAYOUT_CANONICALIZED_FIXTURE_PAYLOADS_AND_PRODUCER_OUTPUT_STILL_REQUIRE_VERIFICATION",
+  "sourceBinding": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "baseCommit": "7c57951b827b780a86eb07691c33cd97acd4eb36",
+    "baseBranch": "a4-d/tri-0-2c-bounded-com-vtable-20261218",
+    "comContractsPath": "Manifests/Win64D3D11ComContracts.v1.json",
+    "comContractsGitBlobSha1": "11e481f9036f6056bb5b4b4422a5ebad0746fb5b",
+    "comContractsSchema": "sharnou.native.win64-d3d11-com-contracts.v1",
+    "comContractsContractVersion": 1
+  },
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSizeBytes": 8,
+    "endianness": "little",
+    "callingConvention": "MICROSOFT_X64_UNIFIED"
+  },
+  "frame": {
+    "totalSizeBytes": 27040,
+    "totalSizeHex": "0x69A0",
+    "alignmentBytes": 16,
+    "frameBaseDerivation": {
+      "input": "trace_header_ptr",
+      "expression": "trace_header_ptr - 0xFC0",
+      "traceHeaderOffsetBytes": 4032,
+      "traceHeaderOffsetHex": "0x0FC0"
+    },
+    "regions": [
+      {
+        "name": "object_headers",
+        "offsetBytes": 0,
+        "sizeBytes": 1792,
+        "alignmentBytes": 16,
+        "count": 16,
+        "strideBytes": 112,
+        "elementType": "C4_OBJECT_HEADER_V4_1"
+      },
+      {
+        "name": "vtable_storage",
+        "offsetBytes": 1792,
+        "sizeBytes": 2240,
+        "alignmentBytes": 8,
+        "count": 280,
+        "strideBytes": 8,
+        "elementType": "AMD64_CODE_POINTER"
+      },
+      {
+        "name": "trace_header",
+        "offsetBytes": 4032,
+        "sizeBytes": 16,
+        "alignmentBytes": 8,
+        "elementType": "C4_TRACE_HEADER_V1"
+      },
+      {
+        "name": "trace_ring",
+        "offsetBytes": 4048,
+        "sizeBytes": 22528,
+        "alignmentBytes": 16,
+        "count": 128,
+        "strideBytes": 176,
+        "elementType": "C4_TRACE_RECORD_V1"
+      },
+      {
+        "name": "mapped_subresource_cell",
+        "offsetBytes": 26576,
+        "sizeBytes": 16,
+        "alignmentBytes": 8,
+        "elementType": "D3D11_MAPPED_SUBRESOURCE"
+      },
+      {
+        "name": "io_scratch",
+        "offsetBytes": 26592,
+        "sizeBytes": 32,
+        "alignmentBytes": 16,
+        "elementType": "BYTE[32]"
+      },
+      {
+        "name": "guid_table",
+        "offsetBytes": 26624,
+        "sizeBytes": 256,
+        "alignmentBytes": 16,
+        "count": 16,
+        "strideBytes": 16,
+        "elementType": "GUID"
+      },
+      {
+        "name": "pipeline_table",
+        "offsetBytes": 26880,
+        "sizeBytes": 56,
+        "alignmentBytes": 8,
+        "count": 7,
+        "strideBytes": 8,
+        "elementType": "COM_POINTER"
+      },
+      {
+        "name": "dropped_record_counter",
+        "offsetBytes": 26936,
+        "sizeBytes": 4,
+        "alignmentBytes": 4,
+        "elementType": "atomic_uint32"
+      },
+      {
+        "name": "corrupt_refcount_errors",
+        "offsetBytes": 26940,
+        "sizeBytes": 4,
+        "alignmentBytes": 4,
+        "elementType": "atomic_uint32"
+      },
+      {
+        "name": "refcount_saturation_errors",
+        "offsetBytes": 26944,
+        "sizeBytes": 4,
+        "alignmentBytes": 4,
+        "elementType": "atomic_uint32"
+      },
+      {
+        "name": "zero_padding",
+        "offsetBytes": 26948,
+        "sizeBytes": 92,
+        "alignmentBytes": 4,
+        "elementType": "ZERO_BYTES"
+      }
+    ],
+    "zeroTailInvariant": {
+      "startOffsetBytes": 26980,
+      "endOffsetBytesExclusive": 27040,
+      "sizeBytes": 60,
+      "requiredValue": 0
+    },
+    "initialization": {
+      "allRegionsZeroBeforeInitialization": true,
+      "countersStartAtZero": true,
+      "zeroPaddingMustRemainZero": true
+    }
+  },
+  "objectHeader": {
+    "sizeBytes": 112,
+    "fields": [
+      {
+        "name": "vtable_ptr",
+        "offsetBytes": 0,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "interface_view_id",
+        "offsetBytes": 8,
+        "sizeBytes": 4,
+        "type": "uint32"
+      },
+      {
+        "name": "ref_count_snapshot",
+        "offsetBytes": 12,
+        "sizeBytes": 4,
+        "type": "uint32",
+        "authority": "view_1_only"
+      },
+      {
+        "name": "pipeline_held_count",
+        "offsetBytes": 16,
+        "sizeBytes": 4,
+        "type": "uint32",
+        "authority": "ID3D11DeviceContext_view_only"
+      },
+      {
+        "name": "hresult_mode",
+        "offsetBytes": 20,
+        "sizeBytes": 4,
+        "type": "int32"
+      },
+      {
+        "name": "trace_header_ptr",
+        "offsetBytes": 24,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "trace_ring_base",
+        "offsetBytes": 32,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "iid_table_ptr",
+        "offsetBytes": 40,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "child_obj_pool_ptr",
+        "offsetBytes": 48,
+        "sizeBytes": 8,
+        "type": "ptr",
+        "meaning": "canonical_controlling_object_header"
+      },
+      {
+        "name": "map_backing_ptr",
+        "offsetBytes": 56,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "map_lease_state",
+        "offsetBytes": 64,
+        "sizeBytes": 4,
+        "type": "uint32",
+        "values": {
+          "idle": 0,
+          "active": 1,
+          "transitioning": 2
+        }
+      },
+      {
+        "name": "map_lease_subresource",
+        "offsetBytes": 68,
+        "sizeBytes": 4,
+        "type": "uint32"
+      },
+      {
+        "name": "map_lease_resource",
+        "offsetBytes": 72,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "pipeline_state_ptr",
+        "offsetBytes": 80,
+        "sizeBytes": 8,
+        "type": "ptr"
+      },
+      {
+        "name": "reserved_zero",
+        "offsetBytes": 88,
+        "sizeBytes": 24,
+        "type": "zero_bytes"
+      }
+    ],
+    "controllingRefcount": {
+      "addressExpression": "child_obj_pool_ptr + 0x0C",
+      "minimum": 1,
+      "maximum": 4294967294,
+      "hostOwnedAnchor": 1,
+      "nonAuthoritativeViewSnapshots": true
+    }
+  },
+  "trace": {
+    "header": {
+      "sizeBytes": 16,
+      "magicAscii": "SHC4TRAC",
+      "magicHexLE": "53 48 43 34 54 52 41 43",
+      "capacity": 128,
+      "cursorOffsetBytes": 12,
+      "cursorType": "atomic_uint32"
+    },
+    "record": {
+      "sizeBytes": 176,
+      "magicAscii": "SHC4REC1",
+      "magicHexLE": "53 48 43 34 52 45 43 31",
+      "magicPublication": "write_last_after_SFENCE",
+      "fields": [
+        {
+          "name": "record_magic",
+          "offsetBytes": 0,
+          "sizeBytes": 8
+        },
+        {
+          "name": "sequence_index",
+          "offsetBytes": 8,
+          "sizeBytes": 4
+        },
+        {
+          "name": "interface_view_id",
+          "offsetBytes": 12,
+          "sizeBytes": 4
+        },
+        {
+          "name": "vtable_slot",
+          "offsetBytes": 16,
+          "sizeBytes": 4
+        },
+        {
+          "name": "return_i32",
+          "offsetBytes": 20,
+          "sizeBytes": 4
+        },
+        {
+          "name": "this_ptr",
+          "offsetBytes": 24,
+          "sizeBytes": 8
+        },
+        {
+          "name": "arg1_rdx",
+          "offsetBytes": 32,
+          "sizeBytes": 8
+        },
+        {
+          "name": "arg2_r8",
+          "offsetBytes": 40,
+          "sizeBytes": 8
+        },
+        {
+          "name": "arg3_r9",
+          "offsetBytes": 48,
+          "sizeBytes": 8
+        },
+        {
+          "name": "arg4_stack28",
+          "offsetBytes": 56,
+          "sizeBytes": 8
+        },
+        {
+          "name": "arg5_stack30",
+          "offsetBytes": 64,
+          "sizeBytes": 8
+        },
+        {
+          "name": "com_out_cell_ptr",
+          "offsetBytes": 72,
+          "sizeBytes": 8
+        },
+        {
+          "name": "com_out_written_ptr",
+          "offsetBytes": 80,
+          "sizeBytes": 8
+        },
+        {
+          "name": "guid_snapshot",
+          "offsetBytes": 88,
+          "sizeBytes": 16
+        },
+        {
+          "name": "guid_match_flag",
+          "offsetBytes": 104,
+          "sizeBytes": 4
+        },
+        {
+          "name": "ref_count_before",
+          "offsetBytes": 108,
+          "sizeBytes": 4
+        },
+        {
+          "name": "ref_count_after",
+          "offsetBytes": 112,
+          "sizeBytes": 4
+        },
+        {
+          "name": "pipeline_held_count",
+          "offsetBytes": 116,
+          "sizeBytes": 4
+        },
+        {
+          "name": "map_resource_ptr",
+          "offsetBytes": 120,
+          "sizeBytes": 8
+        },
+        {
+          "name": "map_subresource",
+          "offsetBytes": 128,
+          "sizeBytes": 4
+        },
+        {
+          "name": "map_lease_status",
+          "offsetBytes": 132,
+          "sizeBytes": 4
+        },
+        {
+          "name": "mapped_pdata",
+          "offsetBytes": 136,
+          "sizeBytes": 8
+        },
+        {
+          "name": "mapped_row_pitch",
+          "offsetBytes": 144,
+          "sizeBytes": 4
+        },
+        {
+          "name": "mapped_depth_pitch",
+          "offsetBytes": 148,
+          "sizeBytes": 4
+        },
+        {
+          "name": "reserved_zero",
+          "offsetBytes": 152,
+          "sizeBytes": 24
+        }
+      ]
+    },
+    "exhaustion": {
+      "cursorLimit": 128,
+      "cursorNeverExceedsCapacity": true,
+      "droppedCounterOffsetBytes": 26936,
+      "droppedCounterIncrement": "LOCK XADD",
+      "hresultMethodOrdinals": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        16
+      ],
+      "hresultExhaustion": "return_E_OUTOFMEMORY_without_method_state_mutation",
+      "refcountMethodOrdinals": [
+        2,
+        3
+      ],
+      "refcountExhaustion": "execute_bounded_reference_transition_and_return_count",
+      "voidMethodOrdinals": [
+        12,
+        13,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ],
+      "voidExhaustion": "execute_full_state_transition_and_return_EAX_zero"
+    }
+  },
+  "diagnostics": {
+    "dropped_record_counter": {
+      "frameOffsetBytes": 26936,
+      "frameOffsetHex": "0x6938",
+      "operation": "LOCK XADD"
+    },
+    "corrupt_refcount_errors": {
+      "frameOffsetBytes": 26940,
+      "frameOffsetHex": "0x693C",
+      "operation": "LOCK INC"
+    },
+    "refcount_saturation_errors": {
+      "frameOffsetBytes": 26944,
+      "frameOffsetHex": "0x6940",
+      "operation": "LOCK INC"
+    },
+    "exactEncodings": {
+      "corrupt": "F0 41 FF 82 3C 69 00 00",
+      "saturation": "F0 41 FF 82 40 69 00 00"
+    },
+    "zeroRegion": {
+      "offsetBytes": 26948,
+      "sizeBytes": 92,
+      "strictlyZero": true
+    }
+  },
+  "rdataFixtureBundle": {
+    "section": ".rdata",
+    "totalSizeBytes": 48,
+    "alignmentBytes": 16,
+    "payloadBindingState": "UNRESOLVED_FIXTURE_BYTES_NOT_PRESENT_AT_PINNED_BASE",
+    "descriptors": [
+      {
+        "id": "C4I004_DXBC_16",
+        "symbol": "__c4i004_dxbc_fixture",
+        "offsetBytes": 0,
+        "sizeBytes": 16,
+        "alignmentBytes": 16,
+        "format": "opaque_DXBC_fixture",
+        "required": true,
+        "payloadSha256": null,
+        "payloadBytesAvailable": false
+      },
+      {
+        "id": "C4I004_CONSTANTS_8",
+        "symbol": "__c4i004_constants_fixture",
+        "offsetBytes": 16,
+        "sizeBytes": 8,
+        "alignmentBytes": 8,
+        "format": "opaque_8_byte_constants",
+        "semanticHint": [
+          32,
+          0
+        ],
+        "required": true,
+        "payloadSha256": null,
+        "payloadBytesAvailable": false
+      },
+      {
+        "id": "C4I004_RGBA32_16",
+        "symbol": "__c4i004_rgba_fixture",
+        "offsetBytes": 32,
+        "sizeBytes": 16,
+        "alignmentBytes": 16,
+        "format": "float32x4_RGBA",
+        "semanticHint": null,
+        "required": true,
+        "payloadSha256": null,
+        "payloadBytesAvailable": false
+      }
+    ],
+    "padding": {
+      "offsetBytes": 24,
+      "sizeBytes": 8,
+      "requiredValue": 0
+    },
+    "emissionGate": "DO_NOT_EMIT_PRODUCTION_UNIT_UNTIL_ALL_THREE_PAYLOADS_HAVE_EXACT_BYTES_AND_SHA256_BINDINGS"
+  },
+  "pipeline": {
+    "offsetBytes": 26880,
+    "sizeBytes": 56,
+    "slots": [
+      {
+        "index": 0,
+        "name": "InputLayout",
+        "offsetBytes": 0,
+        "methodOrdinal": 18
+      },
+      {
+        "index": 1,
+        "name": "VertexShader",
+        "offsetBytes": 8,
+        "methodOrdinal": 14
+      },
+      {
+        "index": 2,
+        "name": "PixelShader",
+        "offsetBytes": 16,
+        "methodOrdinal": 13
+      },
+      {
+        "index": 3,
+        "name": "VertexBuffer0",
+        "offsetBytes": 24,
+        "methodOrdinal": 19
+      },
+      {
+        "index": 4,
+        "name": "IndexBuffer",
+        "offsetBytes": 32,
+        "methodOrdinal": 20
+      },
+      {
+        "index": 5,
+        "name": "RenderTargetView0",
+        "offsetBytes": 40,
+        "methodOrdinal": 22
+      },
+      {
+        "index": 6,
+        "name": "ConstantBuffer0",
+        "offsetBytes": 48,
+        "methodOrdinal": 12
+      }
+    ],
+    "replacementProtocol": [
+      "bounded_acquire_incoming",
+      "atomic_xchg_slot",
+      "atomic_occupancy_delta_if_nullness_changes",
+      "bounded_release_replaced"
+    ],
+    "clearStateProtocol": [
+      "atomic_xchg_each_slot_with_null",
+      "decrement_occupancy_only_for_nonnull_removed_value",
+      "bounded_release_removed_value",
+      "never_unconditionally_zero_aggregate"
+    ],
+    "aggregateCounterOffsetInObjectHeader": 16,
+    "aggregateCounterIsSynchronizationPredicate": false
+  },
+  "mapLease": {
+    "objectHeaderOffsets": {
+      "state": 64,
+      "subresource": 68,
+      "resource": 72,
+      "mapBacking": 56
+    },
+    "mapArguments": {
+      "resource": "RDX",
+      "subresource": "R8D",
+      "mapType": "R9D",
+      "mapFlags": "[RBP+0x30]",
+      "mappedOutput": "[RBP+0x38]"
+    },
+    "validation": {
+      "resourceNonNull": true,
+      "subresourceMustEqual": 0,
+      "mapTypeInclusiveRange": [
+        1,
+        5
+      ],
+      "mapFlagsMustEqual": 0,
+      "mappedOutputNonNull": true
+    },
+    "stateMachine": {
+      "idle": 0,
+      "transitioning": 2,
+      "active": 1,
+      "mapSuccess": "0->2->1",
+      "unmapSuccess": "1->2->0"
+    },
+    "output": {
+      "sizeBytes": 16,
+      "fields": [
+        {
+          "name": "pData",
+          "offsetBytes": 0,
+          "sizeBytes": 8
+        },
+        {
+          "name": "RowPitch",
+          "offsetBytes": 8,
+          "sizeBytes": 4
+        },
+        {
+          "name": "DepthPitch",
+          "offsetBytes": 12,
+          "sizeBytes": 4
+        }
+      ],
+      "rowPitch": 16,
+      "depthPitch": 16
+    },
+    "simulatedFailure": {
+      "field": "hresult_mode",
+      "offsetBytes": 20,
+      "condition": "signed_negative",
+      "returnValue": "verbatim",
+      "zeroOutputBytes": 16
+    }
+  },
+  "referenceCounting": {
+    "helperSymbol": "C4Helper_BoundedAddRef",
+    "sharedByMethodOrdinals": [
+      1,
+      2
+    ],
+    "atomicOperation": "LOCK CMPXCHG",
+    "counterAddress": "[child_obj_pool_ptr+0x0C]",
+    "validRange": [
+      1,
+      4294967294
+    ],
+    "addRef": {
+      "success": "increment_exactly_once_then_CF_zero",
+      "zeroCount": "no_repair_increment_corrupt_counter_CF_one_return_zero",
+      "saturation": "no_increment_increment_saturation_counter_CF_one_return_0xFFFFFFFE"
+    },
+    "queryInterface": {
+      "failureOnCorrupt": "E_UNEXPECTED_0x8000FFFF",
+      "failureOnSaturation": "E_OUTOFMEMORY_0x8007000E",
+      "unsupportedIid": "E_NOINTERFACE_0x80004002",
+      "successfulOutput": "view_header_pointer_then_bounded_reference_acquire"
+    },
+    "release": {
+      "hostAnchorFloor": 1,
+      "zeroCount": "corruption_diagnostic_no_underflow",
+      "countOne": "return_one_without_decrement",
+      "countAboveOne": "bounded_LOCK_CMPXCHG_decrement"
+    },
+    "helperResultConvention": {
+      "EAX": "observed_or_updated_count",
+      "EDX": "0_success_1_corrupt_2_saturated",
+      "CF": "0_acquired_1_failed"
+    }
+  },
+  "initializer": {
+    "symbol": "SharnouC4_InitProbeInterface",
+    "argumentCount": 9,
+    "arguments": [
+      {
+        "index": 0,
+        "location": "RCX",
+        "name": "obj_header_ptr"
+      },
+      {
+        "index": 1,
+        "location": "RDX",
+        "name": "vtable_ptr"
+      },
+      {
+        "index": 2,
+        "location": "R8D",
+        "name": "interface_view_id"
+      },
+      {
+        "index": 3,
+        "location": "R9",
+        "name": "trace_ring_base"
+      },
+      {
+        "index": 4,
+        "location": "[RSP+0x28]",
+        "name": "trace_header_ptr"
+      },
+      {
+        "index": 5,
+        "location": "[RSP+0x30]",
+        "name": "iid_table_ptr"
+      },
+      {
+        "index": 6,
+        "location": "[RSP+0x38]",
+        "name": "child_obj_pool_ptr"
+      },
+      {
+        "index": 7,
+        "location": "[RSP+0x40]",
+        "name": "map_backing_ptr"
+      },
+      {
+        "index": 8,
+        "location": "[RSP+0x48]",
+        "name": "pipeline_state_ptr"
+      }
+    ],
+    "stackFrame": "none",
+    "unwindInfoHex": "01 00 00 00",
+    "canonicalRefcountInitialization": "view_1_only_to_one"
+  },
+  "unwind": {
+    "dispatcher": {
+      "sizeOfProlog": 8,
+      "countOfCodes": 3,
+      "frameRegister": "RBP",
+      "frameRegisterNumber": 5,
+      "frameOffsetBytes": 0,
+      "prologueHex": "55 48 89 E5 48 83 EC 60",
+      "epilogueHex": "48 83 C4 60 5D C3",
+      "unwindInfoHex": "01 08 03 05 08 B2 04 03 01 50 00 00",
+      "allocationBytes": 96
+    },
+    "leafBodies": {
+      "requiredProperties": [
+        "no_call",
+        "no_stack_adjustment",
+        "no_nonvolatile_clobber"
+      ],
+      "unwindRecordRequired": false
+    }
+  },
+  "codeUnit": {
+    "expectedBodyCount": 136,
+    "bodyInventory": {
+      "dispatcher": {
+        "count": 1,
+        "includesInlineMethodHandlers": 26
+      },
+      "initializer": {
+        "count": 1
+      },
+      "contractThunks": {
+        "count": 26
+      },
+      "defensiveFallbackThunks": {
+        "count": 108
+      }
+    },
+    "supportedContractCells": 71,
+    "fallbackVtableCells": 209,
+    "uniqueFallbackThunkSlots": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      45,
+      46,
+      48,
+      49,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      111,
+      112,
+      113,
+      114
+    ],
+    "methods": [
+      {
+        "ordinal": 1,
+        "contractId": "IUnknown.QueryInterface",
+        "interface": "IUnknown",
+        "method": "QueryInterface",
+        "vtableSlot": 0,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "riid",
+            "type": "RegisteredIID<T>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppvObject",
+            "type": "ComOut<T>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_01",
+        "dispatcherLabel": "C4_Method_01"
+      },
+      {
+        "ordinal": 2,
+        "contractId": "IUnknown.AddRef",
+        "interface": "IUnknown",
+        "method": "AddRef",
+        "vtableSlot": 1,
+        "returnType": "ULONG",
+        "parameters": [],
+        "ownershipEffects": [
+          "acquires_this_ref"
+        ],
+        "thunkSymbol": "__c4_method_02",
+        "dispatcherLabel": "C4_Method_02"
+      },
+      {
+        "ordinal": 3,
+        "contractId": "IUnknown.Release",
+        "interface": "IUnknown",
+        "method": "Release",
+        "vtableSlot": 2,
+        "returnType": "ULONG",
+        "parameters": [],
+        "ownershipEffects": [
+          "releases_this_ref"
+        ],
+        "thunkSymbol": "__c4_method_03",
+        "dispatcherLabel": "C4_Method_03"
+      },
+      {
+        "ordinal": 4,
+        "contractId": "IDXGISwapChain.Present",
+        "interface": "IDXGISwapChain",
+        "method": "Present",
+        "vtableSlot": 8,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "SyncInterval",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "Flags",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_04",
+        "dispatcherLabel": "C4_Method_04"
+      },
+      {
+        "ordinal": 5,
+        "contractId": "IDXGISwapChain.GetBuffer.Texture2D",
+        "interface": "IDXGISwapChain",
+        "method": "GetBuffer",
+        "vtableSlot": 9,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "Buffer",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "riid",
+            "type": "RegisteredIID<ID3D11Texture2D>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppSurface",
+            "type": "ComOut<ID3D11Texture2D>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_05",
+        "dispatcherLabel": "C4_Method_05"
+      },
+      {
+        "ordinal": 6,
+        "contractId": "ID3D11Device.CreateBuffer",
+        "interface": "ID3D11Device",
+        "method": "CreateBuffer",
+        "vtableSlot": 3,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pDesc",
+            "type": "NativeStructRef<D3D11_BUFFER_DESC>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pInitialData",
+            "type": "NativeStructRef<D3D11_SUBRESOURCE_DATA>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppBuffer",
+            "type": "ComOut<ID3D11Buffer>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_06",
+        "dispatcherLabel": "C4_Method_06"
+      },
+      {
+        "ordinal": 7,
+        "contractId": "ID3D11Device.CreateTexture2D",
+        "interface": "ID3D11Device",
+        "method": "CreateTexture2D",
+        "vtableSlot": 5,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pDesc",
+            "type": "NativeStructRef<D3D11_TEXTURE2D_DESC>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pInitialData",
+            "type": "NativeStructRef<D3D11_SUBRESOURCE_DATA>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppTexture2D",
+            "type": "ComOut<ID3D11Texture2D>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_07",
+        "dispatcherLabel": "C4_Method_07"
+      },
+      {
+        "ordinal": 8,
+        "contractId": "ID3D11Device.CreateRenderTargetView",
+        "interface": "ID3D11Device",
+        "method": "CreateRenderTargetView",
+        "vtableSlot": 9,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pResource",
+            "type": "ComRef<ID3D11Resource>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pDesc",
+            "type": "NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppRTView",
+            "type": "ComOut<ID3D11RenderTargetView>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_08",
+        "dispatcherLabel": "C4_Method_08"
+      },
+      {
+        "ordinal": 9,
+        "contractId": "ID3D11Device.CreateInputLayout",
+        "interface": "ID3D11Device",
+        "method": "CreateInputLayout",
+        "vtableSlot": 11,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pInputElementDescs",
+            "type": "NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "NumElements",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pShaderBytecode",
+            "type": "NativeBufferDataRef<U8>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "BytecodeLength",
+            "type": "U64",
+            "abiIndex": 4,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 32,
+              "calleeEntryStackOffsetBytes": 40
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppInputLayout",
+            "type": "ComOut<ID3D11InputLayout>",
+            "abiIndex": 5,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 40,
+              "calleeEntryStackOffsetBytes": 48
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_09",
+        "dispatcherLabel": "C4_Method_09"
+      },
+      {
+        "ordinal": 10,
+        "contractId": "ID3D11Device.CreateVertexShader",
+        "interface": "ID3D11Device",
+        "method": "CreateVertexShader",
+        "vtableSlot": 12,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pShaderBytecode",
+            "type": "NativeBufferDataRef<U8>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "BytecodeLength",
+            "type": "U64",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pClassLinkage",
+            "type": "NullOnly<ID3D11ClassLinkage>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppVertexShader",
+            "type": "ComOut<ID3D11VertexShader>",
+            "abiIndex": 4,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 32,
+              "calleeEntryStackOffsetBytes": 40
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_10",
+        "dispatcherLabel": "C4_Method_10"
+      },
+      {
+        "ordinal": 11,
+        "contractId": "ID3D11Device.CreatePixelShader",
+        "interface": "ID3D11Device",
+        "method": "CreatePixelShader",
+        "vtableSlot": 15,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pShaderBytecode",
+            "type": "NativeBufferDataRef<U8>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "BytecodeLength",
+            "type": "U64",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pClassLinkage",
+            "type": "NullOnly<ID3D11ClassLinkage>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppPixelShader",
+            "type": "ComOut<ID3D11PixelShader>",
+            "abiIndex": 4,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 32,
+              "calleeEntryStackOffsetBytes": 40
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "acquires_typed_out_ref_on_success"
+        ],
+        "thunkSymbol": "__c4_method_11",
+        "dispatcherLabel": "C4_Method_11"
+      },
+      {
+        "ordinal": 12,
+        "contractId": "ID3D11DeviceContext.VSSetConstantBuffers",
+        "interface": "ID3D11DeviceContext",
+        "method": "VSSetConstantBuffers",
+        "vtableSlot": 7,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "StartSlot",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "NumBuffers",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppConstantBuffers",
+            "type": "ComRefArray<ID3D11Buffer>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:ppConstantBuffers"
+        ],
+        "thunkSymbol": "__c4_method_12",
+        "dispatcherLabel": "C4_Method_12"
+      },
+      {
+        "ordinal": 13,
+        "contractId": "ID3D11DeviceContext.PSSetShader",
+        "interface": "ID3D11DeviceContext",
+        "method": "PSSetShader",
+        "vtableSlot": 9,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pPixelShader",
+            "type": "ComRef<ID3D11PixelShader>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppClassInstances",
+            "type": "NullOnlyArray<ID3D11ClassInstance>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "NumClassInstances",
+            "type": "UINT",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:pPixelShader"
+        ],
+        "thunkSymbol": "__c4_method_13",
+        "dispatcherLabel": "C4_Method_13"
+      },
+      {
+        "ordinal": 14,
+        "contractId": "ID3D11DeviceContext.VSSetShader",
+        "interface": "ID3D11DeviceContext",
+        "method": "VSSetShader",
+        "vtableSlot": 11,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pVertexShader",
+            "type": "ComRef<ID3D11VertexShader>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppClassInstances",
+            "type": "NullOnlyArray<ID3D11ClassInstance>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "NumClassInstances",
+            "type": "UINT",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:pVertexShader"
+        ],
+        "thunkSymbol": "__c4_method_14",
+        "dispatcherLabel": "C4_Method_14"
+      },
+      {
+        "ordinal": 15,
+        "contractId": "ID3D11DeviceContext.DrawIndexed",
+        "interface": "ID3D11DeviceContext",
+        "method": "DrawIndexed",
+        "vtableSlot": 12,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "IndexCount",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "StartIndexLocation",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "BaseVertexLocation",
+            "type": "INT",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_15",
+        "dispatcherLabel": "C4_Method_15"
+      },
+      {
+        "ordinal": 16,
+        "contractId": "ID3D11DeviceContext.Map",
+        "interface": "ID3D11DeviceContext",
+        "method": "Map",
+        "vtableSlot": 14,
+        "returnType": "HRESULT",
+        "parameters": [
+          {
+            "name": "pResource",
+            "type": "ComRef<ID3D11Resource>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "Subresource",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "MapType",
+            "type": "D3D11_MAP",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "MapFlags",
+            "type": "UINT",
+            "abiIndex": 4,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 32,
+              "calleeEntryStackOffsetBytes": 40
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pMappedResource",
+            "type": "NativeStructRef<D3D11_MAPPED_SUBRESOURCE>",
+            "abiIndex": 5,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 40,
+              "calleeEntryStackOffsetBytes": 48
+            },
+            "direction": "out"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "creates_mapping_lease_on_success"
+        ],
+        "thunkSymbol": "__c4_method_16",
+        "dispatcherLabel": "C4_Method_16"
+      },
+      {
+        "ordinal": 17,
+        "contractId": "ID3D11DeviceContext.Unmap",
+        "interface": "ID3D11DeviceContext",
+        "method": "Unmap",
+        "vtableSlot": 15,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pResource",
+            "type": "ComRef<ID3D11Resource>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "Subresource",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "consumes_mapping_lease"
+        ],
+        "thunkSymbol": "__c4_method_17",
+        "dispatcherLabel": "C4_Method_17"
+      },
+      {
+        "ordinal": 18,
+        "contractId": "ID3D11DeviceContext.IASetInputLayout",
+        "interface": "ID3D11DeviceContext",
+        "method": "IASetInputLayout",
+        "vtableSlot": 17,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pInputLayout",
+            "type": "ComRef<ID3D11InputLayout>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:pInputLayout"
+        ],
+        "thunkSymbol": "__c4_method_18",
+        "dispatcherLabel": "C4_Method_18"
+      },
+      {
+        "ordinal": 19,
+        "contractId": "ID3D11DeviceContext.IASetVertexBuffers",
+        "interface": "ID3D11DeviceContext",
+        "method": "IASetVertexBuffers",
+        "vtableSlot": 18,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "StartSlot",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "NumBuffers",
+            "type": "UINT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppVertexBuffers",
+            "type": "ComRefArray<ID3D11Buffer>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pStrides",
+            "type": "NativeU32ArrayRef",
+            "abiIndex": 4,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 32,
+              "calleeEntryStackOffsetBytes": 40
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pOffsets",
+            "type": "NativeU32ArrayRef",
+            "abiIndex": 5,
+            "abiLocation": {
+              "kind": "stack",
+              "callerStackOffsetBytes": 40,
+              "calleeEntryStackOffsetBytes": 48
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:ppVertexBuffers"
+        ],
+        "thunkSymbol": "__c4_method_19",
+        "dispatcherLabel": "C4_Method_19"
+      },
+      {
+        "ordinal": 20,
+        "contractId": "ID3D11DeviceContext.IASetIndexBuffer",
+        "interface": "ID3D11DeviceContext",
+        "method": "IASetIndexBuffer",
+        "vtableSlot": 19,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pIndexBuffer",
+            "type": "ComRef<ID3D11Buffer>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "Format",
+            "type": "DXGI_FORMAT",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "Offset",
+            "type": "UINT",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:pIndexBuffer"
+        ],
+        "thunkSymbol": "__c4_method_20",
+        "dispatcherLabel": "C4_Method_20"
+      },
+      {
+        "ordinal": 21,
+        "contractId": "ID3D11DeviceContext.IASetPrimitiveTopology",
+        "interface": "ID3D11DeviceContext",
+        "method": "IASetPrimitiveTopology",
+        "vtableSlot": 24,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "Topology",
+            "type": "D3D11_PRIMITIVE_TOPOLOGY",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_21",
+        "dispatcherLabel": "C4_Method_21"
+      },
+      {
+        "ordinal": 22,
+        "contractId": "ID3D11DeviceContext.OMSetRenderTargets",
+        "interface": "ID3D11DeviceContext",
+        "method": "OMSetRenderTargets",
+        "vtableSlot": 33,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "NumViews",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ppRenderTargetViews",
+            "type": "ComRefArray<ID3D11RenderTargetView>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pDepthStencilView",
+            "type": "NullOnly<ID3D11DepthStencilView>",
+            "abiIndex": 3,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R9"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this",
+          "retains_pipeline_ref:ppRenderTargetViews"
+        ],
+        "thunkSymbol": "__c4_method_22",
+        "dispatcherLabel": "C4_Method_22"
+      },
+      {
+        "ordinal": 23,
+        "contractId": "ID3D11DeviceContext.RSSetViewports",
+        "interface": "ID3D11DeviceContext",
+        "method": "RSSetViewports",
+        "vtableSlot": 44,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "NumViewports",
+            "type": "UINT",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pViewports",
+            "type": "NativeStructArrayRef<D3D11_VIEWPORT>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_23",
+        "dispatcherLabel": "C4_Method_23"
+      },
+      {
+        "ordinal": 24,
+        "contractId": "ID3D11DeviceContext.CopyResource",
+        "interface": "ID3D11DeviceContext",
+        "method": "CopyResource",
+        "vtableSlot": 47,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pDstResource",
+            "type": "ComRef<ID3D11Resource>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "pSrcResource",
+            "type": "ComRef<ID3D11Resource>",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_24",
+        "dispatcherLabel": "C4_Method_24"
+      },
+      {
+        "ordinal": 25,
+        "contractId": "ID3D11DeviceContext.ClearRenderTargetView",
+        "interface": "ID3D11DeviceContext",
+        "method": "ClearRenderTargetView",
+        "vtableSlot": 50,
+        "returnType": "void",
+        "parameters": [
+          {
+            "name": "pRenderTargetView",
+            "type": "ComRef<ID3D11RenderTargetView>",
+            "abiIndex": 1,
+            "abiLocation": {
+              "kind": "register",
+              "register": "RDX"
+            },
+            "direction": "in"
+          },
+          {
+            "name": "ColorRGBA",
+            "type": "NativeFloat4Ref",
+            "abiIndex": 2,
+            "abiLocation": {
+              "kind": "register",
+              "register": "R8"
+            },
+            "direction": "in"
+          }
+        ],
+        "ownershipEffects": [
+          "borrows_this"
+        ],
+        "thunkSymbol": "__c4_method_25",
+        "dispatcherLabel": "C4_Method_25"
+      },
+      {
+        "ordinal": 26,
+        "contractId": "ID3D11DeviceContext.ClearState",
+        "interface": "ID3D11DeviceContext",
+        "method": "ClearState",
+        "vtableSlot": 110,
+        "returnType": "void",
+        "parameters": [],
+        "ownershipEffects": [
+          "borrows_this",
+          "releases_pipeline_refs"
+        ],
+        "thunkSymbol": "__c4_method_26",
+        "dispatcherLabel": "C4_Method_26"
+      }
+    ],
+    "interfaces": [
+      {
+        "viewId": 1,
+        "interface": "IUnknown",
+        "iid": "00000000-0000-0000-c000-000000000046",
+        "parent": null,
+        "headerOffsetBytes": 0,
+        "vtableOffsetBytes": 1792,
+        "vtableCellCount": 3,
+        "vtableByteLength": 24,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          }
+        ]
+      },
+      {
+        "viewId": 2,
+        "interface": "IDXGIObject",
+        "iid": "aec22fb8-76f3-4639-9be0-28eb43a67a2e",
+        "parent": "IUnknown",
+        "headerOffsetBytes": 112,
+        "vtableOffsetBytes": 1816,
+        "vtableCellCount": 7,
+        "vtableByteLength": 56,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          }
+        ]
+      },
+      {
+        "viewId": 3,
+        "interface": "IDXGIDeviceSubObject",
+        "iid": "3d3e0379-f9de-4d58-bb6c-18d62992f1a6",
+        "parent": "IDXGIObject",
+        "headerOffsetBytes": 224,
+        "vtableOffsetBytes": 1872,
+        "vtableCellCount": 8,
+        "vtableByteLength": 64,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          }
+        ]
+      },
+      {
+        "viewId": 4,
+        "interface": "IDXGISwapChain",
+        "iid": "310d36a0-d2e7-4c0a-aa04-6a9d23b8886a",
+        "parent": "IDXGIDeviceSubObject",
+        "headerOffsetBytes": 336,
+        "vtableOffsetBytes": 1936,
+        "vtableCellCount": 18,
+        "vtableByteLength": 144,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "contract",
+            "ordinal": 4,
+            "symbol": "__c4_method_04"
+          },
+          {
+            "slot": 9,
+            "kind": "contract",
+            "ordinal": 5,
+            "symbol": "__c4_method_05"
+          },
+          {
+            "slot": 10,
+            "kind": "fallback",
+            "fallbackSlot": 10,
+            "symbol": "__c4_fallback_slot_010"
+          },
+          {
+            "slot": 11,
+            "kind": "fallback",
+            "fallbackSlot": 11,
+            "symbol": "__c4_fallback_slot_011"
+          },
+          {
+            "slot": 12,
+            "kind": "fallback",
+            "fallbackSlot": 12,
+            "symbol": "__c4_fallback_slot_012"
+          },
+          {
+            "slot": 13,
+            "kind": "fallback",
+            "fallbackSlot": 13,
+            "symbol": "__c4_fallback_slot_013"
+          },
+          {
+            "slot": 14,
+            "kind": "fallback",
+            "fallbackSlot": 14,
+            "symbol": "__c4_fallback_slot_014"
+          },
+          {
+            "slot": 15,
+            "kind": "fallback",
+            "fallbackSlot": 15,
+            "symbol": "__c4_fallback_slot_015"
+          },
+          {
+            "slot": 16,
+            "kind": "fallback",
+            "fallbackSlot": 16,
+            "symbol": "__c4_fallback_slot_016"
+          },
+          {
+            "slot": 17,
+            "kind": "fallback",
+            "fallbackSlot": 17,
+            "symbol": "__c4_fallback_slot_017"
+          }
+        ]
+      },
+      {
+        "viewId": 5,
+        "interface": "ID3D11Device",
+        "iid": "db6f6ddb-ac77-4e88-8253-819df9bbf140",
+        "parent": "IUnknown",
+        "headerOffsetBytes": 448,
+        "vtableOffsetBytes": 2080,
+        "vtableCellCount": 43,
+        "vtableByteLength": 344,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "contract",
+            "ordinal": 6,
+            "symbol": "__c4_method_06"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "contract",
+            "ordinal": 7,
+            "symbol": "__c4_method_07"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          },
+          {
+            "slot": 9,
+            "kind": "contract",
+            "ordinal": 8,
+            "symbol": "__c4_method_08"
+          },
+          {
+            "slot": 10,
+            "kind": "fallback",
+            "fallbackSlot": 10,
+            "symbol": "__c4_fallback_slot_010"
+          },
+          {
+            "slot": 11,
+            "kind": "contract",
+            "ordinal": 9,
+            "symbol": "__c4_method_09"
+          },
+          {
+            "slot": 12,
+            "kind": "contract",
+            "ordinal": 10,
+            "symbol": "__c4_method_10"
+          },
+          {
+            "slot": 13,
+            "kind": "fallback",
+            "fallbackSlot": 13,
+            "symbol": "__c4_fallback_slot_013"
+          },
+          {
+            "slot": 14,
+            "kind": "fallback",
+            "fallbackSlot": 14,
+            "symbol": "__c4_fallback_slot_014"
+          },
+          {
+            "slot": 15,
+            "kind": "contract",
+            "ordinal": 11,
+            "symbol": "__c4_method_11"
+          },
+          {
+            "slot": 16,
+            "kind": "fallback",
+            "fallbackSlot": 16,
+            "symbol": "__c4_fallback_slot_016"
+          },
+          {
+            "slot": 17,
+            "kind": "fallback",
+            "fallbackSlot": 17,
+            "symbol": "__c4_fallback_slot_017"
+          },
+          {
+            "slot": 18,
+            "kind": "fallback",
+            "fallbackSlot": 18,
+            "symbol": "__c4_fallback_slot_018"
+          },
+          {
+            "slot": 19,
+            "kind": "fallback",
+            "fallbackSlot": 19,
+            "symbol": "__c4_fallback_slot_019"
+          },
+          {
+            "slot": 20,
+            "kind": "fallback",
+            "fallbackSlot": 20,
+            "symbol": "__c4_fallback_slot_020"
+          },
+          {
+            "slot": 21,
+            "kind": "fallback",
+            "fallbackSlot": 21,
+            "symbol": "__c4_fallback_slot_021"
+          },
+          {
+            "slot": 22,
+            "kind": "fallback",
+            "fallbackSlot": 22,
+            "symbol": "__c4_fallback_slot_022"
+          },
+          {
+            "slot": 23,
+            "kind": "fallback",
+            "fallbackSlot": 23,
+            "symbol": "__c4_fallback_slot_023"
+          },
+          {
+            "slot": 24,
+            "kind": "fallback",
+            "fallbackSlot": 24,
+            "symbol": "__c4_fallback_slot_024"
+          },
+          {
+            "slot": 25,
+            "kind": "fallback",
+            "fallbackSlot": 25,
+            "symbol": "__c4_fallback_slot_025"
+          },
+          {
+            "slot": 26,
+            "kind": "fallback",
+            "fallbackSlot": 26,
+            "symbol": "__c4_fallback_slot_026"
+          },
+          {
+            "slot": 27,
+            "kind": "fallback",
+            "fallbackSlot": 27,
+            "symbol": "__c4_fallback_slot_027"
+          },
+          {
+            "slot": 28,
+            "kind": "fallback",
+            "fallbackSlot": 28,
+            "symbol": "__c4_fallback_slot_028"
+          },
+          {
+            "slot": 29,
+            "kind": "fallback",
+            "fallbackSlot": 29,
+            "symbol": "__c4_fallback_slot_029"
+          },
+          {
+            "slot": 30,
+            "kind": "fallback",
+            "fallbackSlot": 30,
+            "symbol": "__c4_fallback_slot_030"
+          },
+          {
+            "slot": 31,
+            "kind": "fallback",
+            "fallbackSlot": 31,
+            "symbol": "__c4_fallback_slot_031"
+          },
+          {
+            "slot": 32,
+            "kind": "fallback",
+            "fallbackSlot": 32,
+            "symbol": "__c4_fallback_slot_032"
+          },
+          {
+            "slot": 33,
+            "kind": "fallback",
+            "fallbackSlot": 33,
+            "symbol": "__c4_fallback_slot_033"
+          },
+          {
+            "slot": 34,
+            "kind": "fallback",
+            "fallbackSlot": 34,
+            "symbol": "__c4_fallback_slot_034"
+          },
+          {
+            "slot": 35,
+            "kind": "fallback",
+            "fallbackSlot": 35,
+            "symbol": "__c4_fallback_slot_035"
+          },
+          {
+            "slot": 36,
+            "kind": "fallback",
+            "fallbackSlot": 36,
+            "symbol": "__c4_fallback_slot_036"
+          },
+          {
+            "slot": 37,
+            "kind": "fallback",
+            "fallbackSlot": 37,
+            "symbol": "__c4_fallback_slot_037"
+          },
+          {
+            "slot": 38,
+            "kind": "fallback",
+            "fallbackSlot": 38,
+            "symbol": "__c4_fallback_slot_038"
+          },
+          {
+            "slot": 39,
+            "kind": "fallback",
+            "fallbackSlot": 39,
+            "symbol": "__c4_fallback_slot_039"
+          },
+          {
+            "slot": 40,
+            "kind": "fallback",
+            "fallbackSlot": 40,
+            "symbol": "__c4_fallback_slot_040"
+          },
+          {
+            "slot": 41,
+            "kind": "fallback",
+            "fallbackSlot": 41,
+            "symbol": "__c4_fallback_slot_041"
+          },
+          {
+            "slot": 42,
+            "kind": "fallback",
+            "fallbackSlot": 42,
+            "symbol": "__c4_fallback_slot_042"
+          }
+        ]
+      },
+      {
+        "viewId": 6,
+        "interface": "ID3D11DeviceChild",
+        "iid": "1841e5c8-16b0-489b-bcc8-44cfb0d5deae",
+        "parent": "IUnknown",
+        "headerOffsetBytes": 560,
+        "vtableOffsetBytes": 2424,
+        "vtableCellCount": 7,
+        "vtableByteLength": 56,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          }
+        ]
+      },
+      {
+        "viewId": 7,
+        "interface": "ID3D11View",
+        "iid": "839d1216-bb2e-412b-b7f4-a9dbebe08ed1",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 672,
+        "vtableOffsetBytes": 2480,
+        "vtableCellCount": 8,
+        "vtableByteLength": 64,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          }
+        ]
+      },
+      {
+        "viewId": 8,
+        "interface": "ID3D11Resource",
+        "iid": "dc8e63f3-d12b-4952-b47b-5e45026a862d",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 784,
+        "vtableOffsetBytes": 2544,
+        "vtableCellCount": 10,
+        "vtableByteLength": 80,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          },
+          {
+            "slot": 9,
+            "kind": "fallback",
+            "fallbackSlot": 9,
+            "symbol": "__c4_fallback_slot_009"
+          }
+        ]
+      },
+      {
+        "viewId": 9,
+        "interface": "ID3D11Buffer",
+        "iid": "48570b85-d1ee-4fcd-a250-eb350722b037",
+        "parent": "ID3D11Resource",
+        "headerOffsetBytes": 896,
+        "vtableOffsetBytes": 2624,
+        "vtableCellCount": 11,
+        "vtableByteLength": 88,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          },
+          {
+            "slot": 9,
+            "kind": "fallback",
+            "fallbackSlot": 9,
+            "symbol": "__c4_fallback_slot_009"
+          },
+          {
+            "slot": 10,
+            "kind": "fallback",
+            "fallbackSlot": 10,
+            "symbol": "__c4_fallback_slot_010"
+          }
+        ]
+      },
+      {
+        "viewId": 10,
+        "interface": "ID3D11Texture2D",
+        "iid": "6f15aaf2-d208-4e89-9ab4-489535d34f9c",
+        "parent": "ID3D11Resource",
+        "headerOffsetBytes": 1008,
+        "vtableOffsetBytes": 2712,
+        "vtableCellCount": 11,
+        "vtableByteLength": 88,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          },
+          {
+            "slot": 9,
+            "kind": "fallback",
+            "fallbackSlot": 9,
+            "symbol": "__c4_fallback_slot_009"
+          },
+          {
+            "slot": 10,
+            "kind": "fallback",
+            "fallbackSlot": 10,
+            "symbol": "__c4_fallback_slot_010"
+          }
+        ]
+      },
+      {
+        "viewId": 11,
+        "interface": "ID3D11RenderTargetView",
+        "iid": "dfdba067-0b8d-4865-875b-d7b4516cc164",
+        "parent": "ID3D11View",
+        "headerOffsetBytes": 1120,
+        "vtableOffsetBytes": 2800,
+        "vtableCellCount": 9,
+        "vtableByteLength": 72,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          }
+        ]
+      },
+      {
+        "viewId": 12,
+        "interface": "ID3D11DepthStencilView",
+        "iid": "9fdac92a-1876-48c3-afad-25b94f84a9b6",
+        "parent": "ID3D11View",
+        "headerOffsetBytes": 1232,
+        "vtableOffsetBytes": 2872,
+        "vtableCellCount": 9,
+        "vtableByteLength": 72,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "fallback",
+            "fallbackSlot": 7,
+            "symbol": "__c4_fallback_slot_007"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          }
+        ]
+      },
+      {
+        "viewId": 13,
+        "interface": "ID3D11InputLayout",
+        "iid": "e4819ddc-4cf0-4025-bd26-5de82a3e07b7",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 1344,
+        "vtableOffsetBytes": 2944,
+        "vtableCellCount": 7,
+        "vtableByteLength": 56,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          }
+        ]
+      },
+      {
+        "viewId": 14,
+        "interface": "ID3D11VertexShader",
+        "iid": "3b301d64-d678-4289-8897-22f8928b72f3",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 1456,
+        "vtableOffsetBytes": 3000,
+        "vtableCellCount": 7,
+        "vtableByteLength": 56,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          }
+        ]
+      },
+      {
+        "viewId": 15,
+        "interface": "ID3D11PixelShader",
+        "iid": "ea82e40d-51dc-4f33-93d4-db7c9125ae8c",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 1568,
+        "vtableOffsetBytes": 3056,
+        "vtableCellCount": 7,
+        "vtableByteLength": 56,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          }
+        ]
+      },
+      {
+        "viewId": 16,
+        "interface": "ID3D11DeviceContext",
+        "iid": "c0bfa96c-e089-44fb-8eaf-26f8796190da",
+        "parent": "ID3D11DeviceChild",
+        "headerOffsetBytes": 1680,
+        "vtableOffsetBytes": 3112,
+        "vtableCellCount": 115,
+        "vtableByteLength": 920,
+        "cells": [
+          {
+            "slot": 0,
+            "kind": "contract",
+            "ordinal": 1,
+            "symbol": "__c4_method_01"
+          },
+          {
+            "slot": 1,
+            "kind": "contract",
+            "ordinal": 2,
+            "symbol": "__c4_method_02"
+          },
+          {
+            "slot": 2,
+            "kind": "contract",
+            "ordinal": 3,
+            "symbol": "__c4_method_03"
+          },
+          {
+            "slot": 3,
+            "kind": "fallback",
+            "fallbackSlot": 3,
+            "symbol": "__c4_fallback_slot_003"
+          },
+          {
+            "slot": 4,
+            "kind": "fallback",
+            "fallbackSlot": 4,
+            "symbol": "__c4_fallback_slot_004"
+          },
+          {
+            "slot": 5,
+            "kind": "fallback",
+            "fallbackSlot": 5,
+            "symbol": "__c4_fallback_slot_005"
+          },
+          {
+            "slot": 6,
+            "kind": "fallback",
+            "fallbackSlot": 6,
+            "symbol": "__c4_fallback_slot_006"
+          },
+          {
+            "slot": 7,
+            "kind": "contract",
+            "ordinal": 12,
+            "symbol": "__c4_method_12"
+          },
+          {
+            "slot": 8,
+            "kind": "fallback",
+            "fallbackSlot": 8,
+            "symbol": "__c4_fallback_slot_008"
+          },
+          {
+            "slot": 9,
+            "kind": "contract",
+            "ordinal": 13,
+            "symbol": "__c4_method_13"
+          },
+          {
+            "slot": 10,
+            "kind": "fallback",
+            "fallbackSlot": 10,
+            "symbol": "__c4_fallback_slot_010"
+          },
+          {
+            "slot": 11,
+            "kind": "contract",
+            "ordinal": 14,
+            "symbol": "__c4_method_14"
+          },
+          {
+            "slot": 12,
+            "kind": "contract",
+            "ordinal": 15,
+            "symbol": "__c4_method_15"
+          },
+          {
+            "slot": 13,
+            "kind": "fallback",
+            "fallbackSlot": 13,
+            "symbol": "__c4_fallback_slot_013"
+          },
+          {
+            "slot": 14,
+            "kind": "contract",
+            "ordinal": 16,
+            "symbol": "__c4_method_16"
+          },
+          {
+            "slot": 15,
+            "kind": "contract",
+            "ordinal": 17,
+            "symbol": "__c4_method_17"
+          },
+          {
+            "slot": 16,
+            "kind": "fallback",
+            "fallbackSlot": 16,
+            "symbol": "__c4_fallback_slot_016"
+          },
+          {
+            "slot": 17,
+            "kind": "contract",
+            "ordinal": 18,
+            "symbol": "__c4_method_18"
+          },
+          {
+            "slot": 18,
+            "kind": "contract",
+            "ordinal": 19,
+            "symbol": "__c4_method_19"
+          },
+          {
+            "slot": 19,
+            "kind": "contract",
+            "ordinal": 20,
+            "symbol": "__c4_method_20"
+          },
+          {
+            "slot": 20,
+            "kind": "fallback",
+            "fallbackSlot": 20,
+            "symbol": "__c4_fallback_slot_020"
+          },
+          {
+            "slot": 21,
+            "kind": "fallback",
+            "fallbackSlot": 21,
+            "symbol": "__c4_fallback_slot_021"
+          },
+          {
+            "slot": 22,
+            "kind": "fallback",
+            "fallbackSlot": 22,
+            "symbol": "__c4_fallback_slot_022"
+          },
+          {
+            "slot": 23,
+            "kind": "fallback",
+            "fallbackSlot": 23,
+            "symbol": "__c4_fallback_slot_023"
+          },
+          {
+            "slot": 24,
+            "kind": "contract",
+            "ordinal": 21,
+            "symbol": "__c4_method_21"
+          },
+          {
+            "slot": 25,
+            "kind": "fallback",
+            "fallbackSlot": 25,
+            "symbol": "__c4_fallback_slot_025"
+          },
+          {
+            "slot": 26,
+            "kind": "fallback",
+            "fallbackSlot": 26,
+            "symbol": "__c4_fallback_slot_026"
+          },
+          {
+            "slot": 27,
+            "kind": "fallback",
+            "fallbackSlot": 27,
+            "symbol": "__c4_fallback_slot_027"
+          },
+          {
+            "slot": 28,
+            "kind": "fallback",
+            "fallbackSlot": 28,
+            "symbol": "__c4_fallback_slot_028"
+          },
+          {
+            "slot": 29,
+            "kind": "fallback",
+            "fallbackSlot": 29,
+            "symbol": "__c4_fallback_slot_029"
+          },
+          {
+            "slot": 30,
+            "kind": "fallback",
+            "fallbackSlot": 30,
+            "symbol": "__c4_fallback_slot_030"
+          },
+          {
+            "slot": 31,
+            "kind": "fallback",
+            "fallbackSlot": 31,
+            "symbol": "__c4_fallback_slot_031"
+          },
+          {
+            "slot": 32,
+            "kind": "fallback",
+            "fallbackSlot": 32,
+            "symbol": "__c4_fallback_slot_032"
+          },
+          {
+            "slot": 33,
+            "kind": "contract",
+            "ordinal": 22,
+            "symbol": "__c4_method_22"
+          },
+          {
+            "slot": 34,
+            "kind": "fallback",
+            "fallbackSlot": 34,
+            "symbol": "__c4_fallback_slot_034"
+          },
+          {
+            "slot": 35,
+            "kind": "fallback",
+            "fallbackSlot": 35,
+            "symbol": "__c4_fallback_slot_035"
+          },
+          {
+            "slot": 36,
+            "kind": "fallback",
+            "fallbackSlot": 36,
+            "symbol": "__c4_fallback_slot_036"
+          },
+          {
+            "slot": 37,
+            "kind": "fallback",
+            "fallbackSlot": 37,
+            "symbol": "__c4_fallback_slot_037"
+          },
+          {
+            "slot": 38,
+            "kind": "fallback",
+            "fallbackSlot": 38,
+            "symbol": "__c4_fallback_slot_038"
+          },
+          {
+            "slot": 39,
+            "kind": "fallback",
+            "fallbackSlot": 39,
+            "symbol": "__c4_fallback_slot_039"
+          },
+          {
+            "slot": 40,
+            "kind": "fallback",
+            "fallbackSlot": 40,
+            "symbol": "__c4_fallback_slot_040"
+          },
+          {
+            "slot": 41,
+            "kind": "fallback",
+            "fallbackSlot": 41,
+            "symbol": "__c4_fallback_slot_041"
+          },
+          {
+            "slot": 42,
+            "kind": "fallback",
+            "fallbackSlot": 42,
+            "symbol": "__c4_fallback_slot_042"
+          },
+          {
+            "slot": 43,
+            "kind": "fallback",
+            "fallbackSlot": 43,
+            "symbol": "__c4_fallback_slot_043"
+          },
+          {
+            "slot": 44,
+            "kind": "contract",
+            "ordinal": 23,
+            "symbol": "__c4_method_23"
+          },
+          {
+            "slot": 45,
+            "kind": "fallback",
+            "fallbackSlot": 45,
+            "symbol": "__c4_fallback_slot_045"
+          },
+          {
+            "slot": 46,
+            "kind": "fallback",
+            "fallbackSlot": 46,
+            "symbol": "__c4_fallback_slot_046"
+          },
+          {
+            "slot": 47,
+            "kind": "contract",
+            "ordinal": 24,
+            "symbol": "__c4_method_24"
+          },
+          {
+            "slot": 48,
+            "kind": "fallback",
+            "fallbackSlot": 48,
+            "symbol": "__c4_fallback_slot_048"
+          },
+          {
+            "slot": 49,
+            "kind": "fallback",
+            "fallbackSlot": 49,
+            "symbol": "__c4_fallback_slot_049"
+          },
+          {
+            "slot": 50,
+            "kind": "contract",
+            "ordinal": 25,
+            "symbol": "__c4_method_25"
+          },
+          {
+            "slot": 51,
+            "kind": "fallback",
+            "fallbackSlot": 51,
+            "symbol": "__c4_fallback_slot_051"
+          },
+          {
+            "slot": 52,
+            "kind": "fallback",
+            "fallbackSlot": 52,
+            "symbol": "__c4_fallback_slot_052"
+          },
+          {
+            "slot": 53,
+            "kind": "fallback",
+            "fallbackSlot": 53,
+            "symbol": "__c4_fallback_slot_053"
+          },
+          {
+            "slot": 54,
+            "kind": "fallback",
+            "fallbackSlot": 54,
+            "symbol": "__c4_fallback_slot_054"
+          },
+          {
+            "slot": 55,
+            "kind": "fallback",
+            "fallbackSlot": 55,
+            "symbol": "__c4_fallback_slot_055"
+          },
+          {
+            "slot": 56,
+            "kind": "fallback",
+            "fallbackSlot": 56,
+            "symbol": "__c4_fallback_slot_056"
+          },
+          {
+            "slot": 57,
+            "kind": "fallback",
+            "fallbackSlot": 57,
+            "symbol": "__c4_fallback_slot_057"
+          },
+          {
+            "slot": 58,
+            "kind": "fallback",
+            "fallbackSlot": 58,
+            "symbol": "__c4_fallback_slot_058"
+          },
+          {
+            "slot": 59,
+            "kind": "fallback",
+            "fallbackSlot": 59,
+            "symbol": "__c4_fallback_slot_059"
+          },
+          {
+            "slot": 60,
+            "kind": "fallback",
+            "fallbackSlot": 60,
+            "symbol": "__c4_fallback_slot_060"
+          },
+          {
+            "slot": 61,
+            "kind": "fallback",
+            "fallbackSlot": 61,
+            "symbol": "__c4_fallback_slot_061"
+          },
+          {
+            "slot": 62,
+            "kind": "fallback",
+            "fallbackSlot": 62,
+            "symbol": "__c4_fallback_slot_062"
+          },
+          {
+            "slot": 63,
+            "kind": "fallback",
+            "fallbackSlot": 63,
+            "symbol": "__c4_fallback_slot_063"
+          },
+          {
+            "slot": 64,
+            "kind": "fallback",
+            "fallbackSlot": 64,
+            "symbol": "__c4_fallback_slot_064"
+          },
+          {
+            "slot": 65,
+            "kind": "fallback",
+            "fallbackSlot": 65,
+            "symbol": "__c4_fallback_slot_065"
+          },
+          {
+            "slot": 66,
+            "kind": "fallback",
+            "fallbackSlot": 66,
+            "symbol": "__c4_fallback_slot_066"
+          },
+          {
+            "slot": 67,
+            "kind": "fallback",
+            "fallbackSlot": 67,
+            "symbol": "__c4_fallback_slot_067"
+          },
+          {
+            "slot": 68,
+            "kind": "fallback",
+            "fallbackSlot": 68,
+            "symbol": "__c4_fallback_slot_068"
+          },
+          {
+            "slot": 69,
+            "kind": "fallback",
+            "fallbackSlot": 69,
+            "symbol": "__c4_fallback_slot_069"
+          },
+          {
+            "slot": 70,
+            "kind": "fallback",
+            "fallbackSlot": 70,
+            "symbol": "__c4_fallback_slot_070"
+          },
+          {
+            "slot": 71,
+            "kind": "fallback",
+            "fallbackSlot": 71,
+            "symbol": "__c4_fallback_slot_071"
+          },
+          {
+            "slot": 72,
+            "kind": "fallback",
+            "fallbackSlot": 72,
+            "symbol": "__c4_fallback_slot_072"
+          },
+          {
+            "slot": 73,
+            "kind": "fallback",
+            "fallbackSlot": 73,
+            "symbol": "__c4_fallback_slot_073"
+          },
+          {
+            "slot": 74,
+            "kind": "fallback",
+            "fallbackSlot": 74,
+            "symbol": "__c4_fallback_slot_074"
+          },
+          {
+            "slot": 75,
+            "kind": "fallback",
+            "fallbackSlot": 75,
+            "symbol": "__c4_fallback_slot_075"
+          },
+          {
+            "slot": 76,
+            "kind": "fallback",
+            "fallbackSlot": 76,
+            "symbol": "__c4_fallback_slot_076"
+          },
+          {
+            "slot": 77,
+            "kind": "fallback",
+            "fallbackSlot": 77,
+            "symbol": "__c4_fallback_slot_077"
+          },
+          {
+            "slot": 78,
+            "kind": "fallback",
+            "fallbackSlot": 78,
+            "symbol": "__c4_fallback_slot_078"
+          },
+          {
+            "slot": 79,
+            "kind": "fallback",
+            "fallbackSlot": 79,
+            "symbol": "__c4_fallback_slot_079"
+          },
+          {
+            "slot": 80,
+            "kind": "fallback",
+            "fallbackSlot": 80,
+            "symbol": "__c4_fallback_slot_080"
+          },
+          {
+            "slot": 81,
+            "kind": "fallback",
+            "fallbackSlot": 81,
+            "symbol": "__c4_fallback_slot_081"
+          },
+          {
+            "slot": 82,
+            "kind": "fallback",
+            "fallbackSlot": 82,
+            "symbol": "__c4_fallback_slot_082"
+          },
+          {
+            "slot": 83,
+            "kind": "fallback",
+            "fallbackSlot": 83,
+            "symbol": "__c4_fallback_slot_083"
+          },
+          {
+            "slot": 84,
+            "kind": "fallback",
+            "fallbackSlot": 84,
+            "symbol": "__c4_fallback_slot_084"
+          },
+          {
+            "slot": 85,
+            "kind": "fallback",
+            "fallbackSlot": 85,
+            "symbol": "__c4_fallback_slot_085"
+          },
+          {
+            "slot": 86,
+            "kind": "fallback",
+            "fallbackSlot": 86,
+            "symbol": "__c4_fallback_slot_086"
+          },
+          {
+            "slot": 87,
+            "kind": "fallback",
+            "fallbackSlot": 87,
+            "symbol": "__c4_fallback_slot_087"
+          },
+          {
+            "slot": 88,
+            "kind": "fallback",
+            "fallbackSlot": 88,
+            "symbol": "__c4_fallback_slot_088"
+          },
+          {
+            "slot": 89,
+            "kind": "fallback",
+            "fallbackSlot": 89,
+            "symbol": "__c4_fallback_slot_089"
+          },
+          {
+            "slot": 90,
+            "kind": "fallback",
+            "fallbackSlot": 90,
+            "symbol": "__c4_fallback_slot_090"
+          },
+          {
+            "slot": 91,
+            "kind": "fallback",
+            "fallbackSlot": 91,
+            "symbol": "__c4_fallback_slot_091"
+          },
+          {
+            "slot": 92,
+            "kind": "fallback",
+            "fallbackSlot": 92,
+            "symbol": "__c4_fallback_slot_092"
+          },
+          {
+            "slot": 93,
+            "kind": "fallback",
+            "fallbackSlot": 93,
+            "symbol": "__c4_fallback_slot_093"
+          },
+          {
+            "slot": 94,
+            "kind": "fallback",
+            "fallbackSlot": 94,
+            "symbol": "__c4_fallback_slot_094"
+          },
+          {
+            "slot": 95,
+            "kind": "fallback",
+            "fallbackSlot": 95,
+            "symbol": "__c4_fallback_slot_095"
+          },
+          {
+            "slot": 96,
+            "kind": "fallback",
+            "fallbackSlot": 96,
+            "symbol": "__c4_fallback_slot_096"
+          },
+          {
+            "slot": 97,
+            "kind": "fallback",
+            "fallbackSlot": 97,
+            "symbol": "__c4_fallback_slot_097"
+          },
+          {
+            "slot": 98,
+            "kind": "fallback",
+            "fallbackSlot": 98,
+            "symbol": "__c4_fallback_slot_098"
+          },
+          {
+            "slot": 99,
+            "kind": "fallback",
+            "fallbackSlot": 99,
+            "symbol": "__c4_fallback_slot_099"
+          },
+          {
+            "slot": 100,
+            "kind": "fallback",
+            "fallbackSlot": 100,
+            "symbol": "__c4_fallback_slot_100"
+          },
+          {
+            "slot": 101,
+            "kind": "fallback",
+            "fallbackSlot": 101,
+            "symbol": "__c4_fallback_slot_101"
+          },
+          {
+            "slot": 102,
+            "kind": "fallback",
+            "fallbackSlot": 102,
+            "symbol": "__c4_fallback_slot_102"
+          },
+          {
+            "slot": 103,
+            "kind": "fallback",
+            "fallbackSlot": 103,
+            "symbol": "__c4_fallback_slot_103"
+          },
+          {
+            "slot": 104,
+            "kind": "fallback",
+            "fallbackSlot": 104,
+            "symbol": "__c4_fallback_slot_104"
+          },
+          {
+            "slot": 105,
+            "kind": "fallback",
+            "fallbackSlot": 105,
+            "symbol": "__c4_fallback_slot_105"
+          },
+          {
+            "slot": 106,
+            "kind": "fallback",
+            "fallbackSlot": 106,
+            "symbol": "__c4_fallback_slot_106"
+          },
+          {
+            "slot": 107,
+            "kind": "fallback",
+            "fallbackSlot": 107,
+            "symbol": "__c4_fallback_slot_107"
+          },
+          {
+            "slot": 108,
+            "kind": "fallback",
+            "fallbackSlot": 108,
+            "symbol": "__c4_fallback_slot_108"
+          },
+          {
+            "slot": 109,
+            "kind": "fallback",
+            "fallbackSlot": 109,
+            "symbol": "__c4_fallback_slot_109"
+          },
+          {
+            "slot": 110,
+            "kind": "contract",
+            "ordinal": 26,
+            "symbol": "__c4_method_26"
+          },
+          {
+            "slot": 111,
+            "kind": "fallback",
+            "fallbackSlot": 111,
+            "symbol": "__c4_fallback_slot_111"
+          },
+          {
+            "slot": 112,
+            "kind": "fallback",
+            "fallbackSlot": 112,
+            "symbol": "__c4_fallback_slot_112"
+          },
+          {
+            "slot": 113,
+            "kind": "fallback",
+            "fallbackSlot": 113,
+            "symbol": "__c4_fallback_slot_113"
+          },
+          {
+            "slot": 114,
+            "kind": "fallback",
+            "fallbackSlot": 114,
+            "symbol": "__c4_fallback_slot_114"
+          }
+        ]
+      }
+    ],
+    "insertionBoundary": "before___sharnou_worker",
+    "workerTailInvariant": "__sharnou_worker_must_remain_the_final_3_byte_leaf",
+    "rel32Policy": {
+      "signedWidthBits": 32,
+      "allInternalLabelsMustResolve": true,
+      "overflowIsFatal": true,
+      "externalFixupsForbiddenInStandaloneUnit": true
+    },
+    "localSlots": [
+      {
+        "name": "method_ordinal",
+        "rbpDisplacement": -88,
+        "sizeBytes": 4
+      },
+      {
+        "name": "frame_base",
+        "rbpDisplacement": -80,
+        "sizeBytes": 8
+      },
+      {
+        "name": "trace_record_ptr",
+        "rbpDisplacement": -56,
+        "sizeBytes": 8
+      },
+      {
+        "name": "sequence_index",
+        "rbpDisplacement": -44,
+        "sizeBytes": 4
+      }
+    ]
+  },
+  "verifierRequirements": {
+    "validateExactSourceCommit": "7c57951b827b780a86eb07691c33cd97acd4eb36",
+    "validateComContractsGitBlobSha1": "11e481f9036f6056bb5b4b4422a5ebad0746fb5b",
+    "validateFrameSizeAndEveryRegion": true,
+    "validateNoRegionOverlap": true,
+    "validateZeroTailInvariant": true,
+    "validateFixtureBundlePayloadHashes": true,
+    "validateAll280VtableCells": true,
+    "validate71SupportedCellsAnd209FallbackCells": true,
+    "validate136BodyInventory": true,
+    "validateEveryRel32TargetInsideCodeUnit": true,
+    "validateDispatcherUnwindProfile": true,
+    "validateInitializerLeafProfile": true,
+    "validateNoWorkerTailMovement": true,
+    "rejectUnresolvedFixturePayloads": true
+  }
+}
