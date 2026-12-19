@@ -70,9 +70,11 @@ class Section:
 
 
 class PEImage:
-    def __init__(self, data: bytes):
+    def __init__(self, data: bytes, require_c4_profile: bool = False):
         self.data = data
         self.size = len(data)
+        self.require_c4_profile = require_c4_profile
+        self.dir64_reloc_targets: list[int] = []
         require(self.size >= 0x40, "PE: truncated DOS header")
         require(data[:2] == b"MZ", "PE: DOS signature is not MZ")
         peoff = self.u32(0x3C, "e_lfanew")
@@ -140,8 +142,15 @@ class PEImage:
             for left, right in zip(ordered, ordered[1:]):
                 require(left[1] <= right[0],
                         f"PE: overlapping {label} sections {left[2]} and {right[2]}")
-        for required_name in (".text", ".rdata", ".idata", ".pdata", ".xdata", ".reloc"):
+        required_names = [".text", ".rdata", ".idata", ".pdata", ".xdata", ".reloc"]
+        if self.require_c4_profile:
+            required_names.append(".data")
+        for required_name in required_names:
             require(required_name in self.sections, f"PE: required section {required_name} missing")
+        if self.require_c4_profile:
+            expected_order = [".text", ".rdata", ".data", ".idata", ".reloc", ".pdata", ".xdata"]
+            require([x.name for x in self.section_order] == expected_order,
+                    "C4 PE: section order must be .text/.rdata/.data/.idata/.reloc/.pdata/.xdata")
         require(self.size_of_headers <= self.size, "PE: SizeOfHeaders exceeds file")
         require(self.entry_point != 0, "PE: entry point is zero")
         self._validate_directories()
@@ -223,11 +232,194 @@ class PEImage:
                 require(kind in (0, 10), "PE: unsupported base-relocation type")
                 if kind == 10:
                     self.rva_to_offset(page + displacement, 8, "DIR64 relocation target")
+                    self.dir64_reloc_targets.append(page + displacement)
             pos += block_size
         require(pos == size, "PE: base-relocation directory has trailing bytes")
 
 
-def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
+def _check_c4_manifest(pe: PEImage, manifest: dict[str, Any]) -> dict[str, Any]:
+    require(manifest.get("schema") == "sharnou.native.tri02c-c4-linked-probe-manifest.v1",
+            "C4 manifest: unsupported schema")
+    require(manifest.get("qualificationDisposition") == "DEFER_NOT_ACCEPTED",
+            "C4 manifest: qualification disposition must remain DEFER_NOT_ACCEPTED")
+    integrity = manifest.get("integrity")
+    require(isinstance(integrity, dict) and integrity.get("algorithm") == "SHA-256",
+            "C4 manifest: missing SHA-256 integrity envelope")
+    payload = {key: value for key, value in manifest.items() if key != "integrity"}
+    canonical = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    require(sha256(canonical) == integrity.get("payloadSha256"),
+            "C4 manifest: canonical payload digest mismatch")
+
+    text_sec = pe.sections[".text"]
+    rdata_sec = pe.sections[".rdata"]
+    data_sec = pe.sections[".data"]
+    require(data_sec.virtual_size >= 27044 and data_sec.raw_size >= 27044,
+            "C4 .data: virtual/raw size must cover the 27,044-byte writable layout")
+    require((data_sec.characteristics & 0xC0000040) == 0xC0000040 and
+            (data_sec.characteristics & 0x20000000) == 0,
+            "C4 .data: characteristics must be initialized read/write and non-executable")
+    require(rdata_sec.virtual_size >= 64 and rdata_sec.raw_size >= 64,
+            "C4 .rdata: insufficient bytes for the fixture bundle at +16")
+    fixture = pe.section_bytes(".rdata", 64)[16:64]
+    require(sha256(fixture) == "9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf",
+            "C4 .rdata+16: frozen 48-byte fixture bundle SHA-256 mismatch")
+
+    text_bytes = pe.section_bytes(".text")
+    require(int(manifest.get("finalTextLengthBytes", -1)) == len(text_bytes) and
+            sha256(text_bytes) == manifest.get("finalTextSha256"),
+            "C4 manifest: final .text length/SHA-256 does not bind raw PE bytes")
+    code_base = int(manifest.get("codeBaseOffset", -1))
+    code_length = int(manifest.get("codeLengthBytes", -1))
+    require(code_base > 0 and code_base % 16 == 0 and code_length == 7848 and
+            code_base + code_length <= len(text_bytes),
+            "C4 manifest: linked code-unit range is not positive/aligned/exactly 7,848 bytes")
+    require(sha256(text_bytes[code_base:code_base + code_length]) == manifest.get("codeUnitSha256"),
+            "C4 manifest: linked code-unit SHA-256 mismatch")
+
+    gap = manifest.get("alignmentGap")
+    require(isinstance(gap, dict), "C4 manifest: alignment-gap record is missing")
+    gap_start = int(gap.get("startOffset", -2))
+    gap_size = int(gap.get("sizeBytes", -1))
+    require(0 <= gap_size <= 15 and int(gap.get("pdataEntryCount", -1)) == 0 and
+            gap.get("runtimeFunctionEntry") is False,
+            "C4 manifest: alignment gap must be 0..15 bytes and must not create .pdata")
+    if gap_size == 0:
+        require(gap_start == -1 and int(gap.get("endOffset", -1)) == code_base,
+                "C4 manifest: zero-length alignment gap has noncanonical bounds")
+    else:
+        require(gap_start >= 0 and gap_start + gap_size == code_base and
+                int(gap.get("endOffset", -1)) == code_base and gap.get("fillByteHex") == "90",
+                "C4 manifest: alignment gap does not end at codeBaseOffset")
+        require(text_bytes[gap_start:code_base] == b"\x90" * gap_size,
+                "C4 .text: alignment gap contains a non-NOP byte")
+
+    bodies = manifest.get("bodies")
+    require(isinstance(bodies, list) and len(bodies) == 136,
+            "C4 manifest: exact 136-body inventory is required")
+    inventory = manifest.get("bodyInventory", {})
+    require(inventory.get("runtimeFunctions") == 136 and inventory.get("dispatcher") == 1 and
+            inventory.get("framelessInitializer") == 1 and inventory.get("contractTailJumpThunks") == 26 and
+            inventory.get("fallbackThunks") == 108 and inventory.get("framelessLeaves") == 135,
+            "C4 manifest: body-kind totals differ from 1 + 1 + 26 + 108")
+    sorted_bodies = sorted(bodies, key=lambda row: int(row["startOffset"]))
+    body_by_symbol: dict[str, dict[str, Any]] = {}
+    body_by_begin_rva: dict[int, dict[str, Any]] = {}
+    kind_counts = {"dispatcher": 0, "frameless_initializer": 0, "contract_thunk": 0, "fallback_thunk": 0}
+    previous_end = code_base
+    for body in sorted_bodies:
+        symbol = str(body.get("symbol", ""))
+        kind = str(body.get("kind", ""))
+        start = int(body.get("startOffset", -1))
+        end = int(body.get("endOffset", -1))
+        size = int(body.get("sizeBytes", -1))
+        require(symbol and symbol not in body_by_symbol, f"C4 manifest: empty/duplicate body symbol {symbol!r}")
+        require(kind in kind_counts, f"C4 manifest: unsupported body kind {kind!r} for {symbol}")
+        require(start == previous_end and end > start and end - start == size and
+                start >= code_base and end <= code_base + code_length,
+                f"C4 manifest: C4 runtime bodies are not contiguous, ordered, or in range at {symbol}")
+        raw = text_bytes[start:end]
+        require(sha256(raw) == body.get("sha256"), f"C4 raw .text body SHA-256 mismatch: {symbol}")
+        expected_unwind = "010b03050bf2040301500000" if kind == "dispatcher" else "01000000"
+        require("".join(str(body.get("unwindInfoHex", "")).split()).lower() == expected_unwind,
+                f"C4 manifest: unexpected UNWIND_INFO for {symbol}")
+        require(int(body.get("unwindOperationCount", -1)) == (3 if kind == "dispatcher" else 0),
+                f"C4 manifest: unexpected unwind operation count for {symbol}")
+        body_by_symbol[symbol] = body
+        begin_rva = text_sec.virtual_address + start
+        require(begin_rva not in body_by_begin_rva, f"C4 manifest: duplicate BeginAddress for {symbol}")
+        body_by_begin_rva[begin_rva] = body
+        kind_counts[kind] += 1
+        if kind == "dispatcher":
+            require(symbol == "__c4_dispatcher" and start == code_base and size >= 20,
+                    "C4 dispatcher: invalid symbol/start/size")
+            require(raw[:11] == bytes((0x55, 0x48, 0x89, 0xE5, 0x48, 0x81, 0xEC, 0x80, 0, 0, 0)),
+                    "C4 dispatcher: raw 0x80-frame prologue mismatch")
+            dispatcher_info = manifest.get("dispatcher", {})
+            epi = int(dispatcher_info.get("mainEpilogueOffset", -1))
+            require(epi >= 11 and epi + 9 <= len(raw) and
+                    raw[epi:epi + 9] == bytes((0x48, 0x81, 0xC4, 0x80, 0, 0, 0, 0x5D, 0xC3)),
+                    "C4 dispatcher: raw main epilogue mismatch")
+            require(dispatcher_info.get("symbol") == symbol and
+                    int(dispatcher_info.get("startOffset", -1)) == start and
+                    int(dispatcher_info.get("endOffset", -1)) == end and
+                    dispatcher_info.get("unwind_info_hex") == "01 0B 03 05 0B F2 04 03 01 50 00 00",
+                    "C4 dispatcher: summary record differs from body/raw contract")
+        elif kind == "frameless_initializer":
+            require(symbol == "SharnouC4_InitProbeInterface" and raw[-1:] == b"\xC3",
+                    "C4 initializer: exact symbol or RET terminator mismatch")
+        elif kind == "contract_thunk":
+            require(size == 11 and raw[:2] == b"\x41\xBA" and raw[6:7] == b"\xE9",
+                    f"C4 contract thunk: expected 11-byte MOV R10D,ordinal / JMP rel32: {symbol}")
+            ordinal_text = symbol.removeprefix("__c4_contract_thunk_")
+            require(len(ordinal_text) == 2 and ordinal_text.isdigit() and 1 <= int(ordinal_text) <= 26 and
+                    struct.unpack_from("<I", raw, 2)[0] == int(ordinal_text),
+                    f"C4 contract thunk: raw ordinal differs from symbol: {symbol}")
+            target = start + 11 + struct.unpack_from("<i", raw, 7)[0]
+            require(target == code_base, f"C4 contract thunk: tail-jump target is not dispatcher: {symbol}")
+        elif kind == "fallback_thunk":
+            require(size == 6 and raw == bytes((0xB8, 0x01, 0x40, 0x00, 0x80, 0xC3)),
+                    f"C4 fallback thunk: exact E_NOTIMPL/RET bytes mismatch: {symbol}")
+        previous_end = end
+
+    require(kind_counts == {"dispatcher": 1, "frameless_initializer": 1,
+                            "contract_thunk": 26, "fallback_thunk": 108},
+            "C4 manifest: raw body-kind count mismatch")
+    require(previous_end == code_base + code_length,
+            "C4 manifest: body inventory does not cover the complete linked code unit")
+    require(text_bytes[-3:] == bytes((0x31, 0xC0, 0xC3)),
+            "C4 .text: final worker tail must remain 31 C0 C3")
+
+    dispatcher = manifest.get("dispatcher", {})
+    helper_labels = dispatcher.get("helperLabels", [])
+    handler_labels = dispatcher.get("handlerLabels", [])
+    for label in list(helper_labels) + list(handler_labels):
+        label_offset = int(label.get("textOffset", -1))
+        require(int(dispatcher["startOffset"]) <= label_offset < int(dispatcher["endOffset"]),
+                f"C4 label is not strictly inside __c4_dispatcher: {label.get('name')}")
+    expected_handlers = {f"C4_Handler_{n:02d}" for n in range(1, 27)}
+    require({str(row.get("name")) for row in handler_labels} == expected_handlers and
+            len({str(row.get("name")) for row in helper_labels}) >= 6,
+            "C4 dispatcher helper/handler label inventory is incomplete")
+
+    call_edges = manifest.get("c4CallEdges", [])
+    seen_sources: set[int] = set()
+    for edge in call_edges:
+        source = int(edge.get("sourceOffset", -1))
+        target = int(edge.get("targetOffset", -1))
+        symbol = str(edge.get("targetSymbol", ""))
+        require(source not in seen_sources and source >= 0 and source + 5 <= code_base and
+                text_bytes[source:source + 1] == b"\xE8",
+                "C4 source CALL rel32 has an invalid/duplicate source")
+        seen_sources.add(source)
+        require(str(edge.get("sourceFunctionId", "")) and symbol in body_by_symbol and
+                target == int(body_by_symbol[symbol]["startOffset"]),
+                "C4 source CALL rel32 owner/target escapes the manifest inventory")
+        decoded = source + 5 + struct.unpack_from("<i", text_bytes, source + 1)[0]
+        require(decoded == target, "C4 source CALL rel32 does not decode to its manifest target")
+
+    text_begin = text_sec.virtual_address
+    for body in sorted_bodies:
+        body_begin = text_begin + int(body["startOffset"])
+        body_end = text_begin + int(body["endOffset"])
+        for relocation in pe.dir64_reloc_targets:
+            require(not (relocation < body_end and relocation + 8 > body_begin),
+                    f"C4 .text body contains a DIR64 relocation: {body['symbol']}")
+
+    return {
+        "body_count": len(sorted_bodies),
+        "dispatcher_count": kind_counts["dispatcher"],
+        "frameless_body_count": 135,
+        "contract_tail_jump_thunk_count": kind_counts["contract_thunk"],
+        "fallback_thunk_count": kind_counts["fallback_thunk"],
+        "call_edge_count": len(call_edges),
+        "code_base_offset": code_base,
+        "code_length_bytes": code_length,
+        "xdata_bytes": 552,
+    }
+
+
+def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
+                  ) -> tuple[dict[str, int], list[dict[str, int]]]:
     text = pe.sections[".text"]
     pdata = pe.sections[".pdata"]
     xdata = pe.sections[".xdata"]
@@ -236,13 +428,31 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
     require(pdata.virtual_size % 12 == 0, ".pdata: size is not a multiple of RUNTIME_FUNCTION")
     require(len(pdata_bytes) == pdata.virtual_size, ".pdata: raw/virtual size mismatch")
     require(len(xdata_bytes) == xdata.virtual_size, ".xdata: raw/virtual size mismatch")
+    c4_bodies: dict[int, dict[str, Any]] = {}
+    c4_gap: tuple[int, int] | None = None
+    if c4_manifest is not None:
+        c4_bodies = {
+            text.virtual_address + int(body["startOffset"]): body
+            for body in c4_manifest["bodies"]
+        }
+        gap = c4_manifest["alignmentGap"]
+        if int(gap["sizeBytes"]):
+            c4_gap = (text.virtual_address + int(gap["startOffset"]),
+                      text.virtual_address + int(gap["endOffset"]))
     records: list[dict[str, int]] = []
     previous_end = text.virtual_address
     unwind_rvas: list[int] = []
+    seen_c4: set[str] = set()
+    xdata_cursor = 0
+    c4_seen_gap = False
     for offset in range(0, pdata.virtual_size, 12):
         begin, end, unwind_rva = struct.unpack_from("<III", pdata_bytes, offset)
         require(begin < end, ".pdata: empty/reversed function range")
-        require(begin == previous_end, ".pdata: function ranges overlap or leave a gap")
+        if begin != previous_end:
+            allowed_gap = (c4_gap is not None and not c4_seen_gap and
+                           previous_end == c4_gap[0] and begin == c4_gap[1])
+            require(allowed_gap, ".pdata: function ranges overlap or leave an unrecorded gap")
+            c4_seen_gap = True
         require(text.virtual_address <= begin < end <= text.virtual_address + text.virtual_size,
                 ".pdata: function range escapes .text")
         require(unwind_rva % 4 == 0, ".pdata: unwind-info RVA is not 4-byte aligned")
@@ -254,6 +464,49 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
         flags = version_flags >> 3
         frame_register = frame & 0x0F
         frame_offset = (frame >> 4) * 16
+        if begin in c4_bodies:
+            body = c4_bodies[begin]
+            symbol = str(body["symbol"])
+            require(symbol not in seen_c4, f"C4 .pdata: duplicate RUNTIME_FUNCTION for {symbol}")
+            seen_c4.add(symbol)
+            require(end == text.virtual_address + int(body["endOffset"]),
+                    f"C4 .pdata: EndAddress does not match manifest body {symbol}")
+            dispatcher = body["kind"] == "dispatcher"
+            expected = (bytes((0x01, 0x0B, 0x03, 0x05, 0x0B, 0xF2, 0x04, 0x03, 0x01, 0x50, 0x00, 0x00))
+                        if dispatcher else bytes((0x01, 0x00, 0x00, 0x00)))
+            record_size = len(expected)
+            raw_record_offset = pe.rva_to_offset(unwind_rva, record_size, "C4 UNWIND_INFO record")
+            raw_record = pe.data[raw_record_offset:raw_record_offset + record_size]
+            require(raw_record == expected, f"C4 .xdata: raw UNWIND_INFO bytes mismatch for {symbol}")
+            require((version, flags) == (1, 0), f"C4 .xdata: unsupported version/flags for {symbol}")
+            if dispatcher:
+                require((prolog_size, count_codes, frame) == (0x0B, 3, 0x05),
+                        "C4 dispatcher .xdata: SizeOfProlog/CountOfCodes/Frame byte mismatch")
+                slots = [raw_record[4 + i * 2:6 + i * 2] for i in range(3)]
+                decoded = [(slot[0], slot[1] & 0x0F, slot[1] >> 4) for slot in slots]
+                require(decoded == [(11, 2, 15), (4, 3, 0), (1, 0, 5)],
+                        "C4 dispatcher .xdata: expected ALLOC_SMALL(0x80), SET_FPREG, PUSH_NONVOL RBP")
+                function_offset = begin - text.virtual_address
+                prologue = pe.section_bytes(".text")[function_offset:function_offset + 11]
+                require(prologue == bytes((0x55, 0x48, 0x89, 0xE5, 0x48, 0x81, 0xEC, 0x80, 0, 0, 0)),
+                        "C4 dispatcher .text prologue does not match raw UNWIND_INFO")
+            else:
+                require((prolog_size, count_codes, frame) == (0, 0, 0),
+                        f"C4 frameless .xdata header is not 01 00 00 00 for {symbol}")
+            unwind_rvas.append(unwind_rva)
+            records.append({
+                "begin_rva": begin, "end_rva": end, "unwind_rva": unwind_rva,
+                "prologue_size": prolog_size, "unwind_codes": count_codes,
+                "stack_allocation_bytes": 128 if dispatcher else 0,
+                "frame_register": frame_register, "frame_offset_bytes": frame_offset,
+                "unwind_size_bytes": record_size, "is_c4": 1,
+            })
+            previous_end = end
+            require(unwind_rva == xdata.virtual_address + xdata_cursor,
+                    "C4 .xdata: records are not a contiguous table in .pdata order")
+            xdata_cursor += record_size
+            continue
+
         require(version == 1 and flags == 0, ".xdata: unsupported UNWIND_INFO version/flags")
         require(count_codes == 4, ".xdata: unexpected unwind-code count")
         require(frame_register == 5 and frame_offset == 0xF0,
@@ -270,11 +523,11 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
             opbyte = slots[i][1]
             op = opbyte & 0x0F
             opinfo = opbyte >> 4
-            if op == 3:  # UWOP_SET_FPREG
+            if op == 3:
                 require(opinfo == 0, ".xdata: SET_FPREG has nonzero OpInfo")
                 parsed_ops.append((code_offset, op, opinfo))
                 i += 1
-            elif op == 1:  # UWOP_ALLOC_LARGE
+            elif op == 1:
                 if opinfo == 0:
                     require(i + 1 < len(slots), ".xdata: ALLOC_LARGE operand is truncated")
                     alloc_size = struct.unpack("<H", slots[i + 1])[0] * 8
@@ -286,7 +539,7 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
                 else:
                     raise VerificationError(".xdata: invalid ALLOC_LARGE OpInfo")
                 parsed_ops.append((code_offset, op, opinfo))
-            elif op == 0:  # UWOP_PUSH_NONVOL
+            elif op == 0:
                 require(opinfo == 5, ".xdata: expected PUSH_NONVOL RBP")
                 parsed_ops.append((code_offset, op, opinfo))
                 i += 1
@@ -301,8 +554,6 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
                 ".xdata: unwind code offset escapes declared prologue")
         require(prolog_size >= 16 and prolog_size <= end - begin,
                 ".xdata: invalid prologue size")
-        # Match unwind operations to the raw AMD64 prologue, not merely to
-        # sidecar offsets or compiler annotations.
         function_offset = begin - text.virtual_address
         prologue = pe.section_bytes(".text")[function_offset:function_offset + prolog_size]
         require(prologue[:1] == b"\x55", ".text: expected PUSH RBP prologue")
@@ -320,25 +571,37 @@ def _check_unwind(pe: PEImage) -> tuple[dict[str, int], list[dict[str, int]]]:
             "begin_rva": begin, "end_rva": end, "unwind_rva": unwind_rva,
             "prologue_size": prolog_size, "unwind_codes": count_codes,
             "stack_allocation_bytes": alloc_size, "frame_register": frame_register,
-            "frame_offset_bytes": frame_offset,
+            "frame_offset_bytes": frame_offset, "unwind_size_bytes": info_size, "is_c4": 0,
         })
+        if c4_manifest is not None:
+            require(unwind_rva == xdata.virtual_address + xdata_cursor,
+                    ".xdata: ordinary records are not contiguous in .pdata order")
+            xdata_cursor += info_size
         previous_end = end
-    # The final three bytes are a frameless leaf stub (xor eax,eax; ret),
-    # which needs no RUNTIME_FUNCTION record. All framed functions are
-    # continuously represented by .pdata before this exact leaf tail.
+
+    if c4_manifest is not None:
+        require(len(seen_c4) == 136, ".pdata: not all 136 manifest-bound C4 bodies have RUNTIME_FUNCTION records")
+        require(unwind_rvas == sorted(unwind_rvas), ".pdata/.xdata: unwind records are not in increasing .xdata order")
+        require(xdata_cursor == xdata.virtual_size == 552 + (len(records) - 136) * 12,
+                ".xdata: ordinary records plus the exact 552-byte C4 extension do not consume the section")
+    else:
+        require(unwind_rvas == [xdata.virtual_address + i * 12 for i in range(len(records))],
+                ".pdata: unwind records are not a contiguous 12-byte .xdata table")
+        require(len(records) * 12 == xdata.virtual_size,
+                ".xdata: unused or overlapping unwind records remain")
+
     text_bytes = pe.section_bytes(".text")
     covered = previous_end - text.virtual_address
     require(0 <= covered <= text.virtual_size, ".pdata: function-table end escapes .text")
-    require(text_bytes[covered:text.virtual_size] == bytes((0x31,0xC0,0xC3)),
-            ".text: untracked tail is not the expected frameless leaf stub")
+    require(text_bytes[covered:text.virtual_size] == bytes((0x31, 0xC0, 0xC3)),
+            ".text: untracked tail is not the expected frameless worker stub")
     require(len(set(unwind_rvas)) == len(unwind_rvas), ".pdata: duplicate UNWIND_INFO pointer")
-    expected_unwind_rvas = [xdata.virtual_address + i * 12 for i in range(len(records))]
-    require(unwind_rvas == expected_unwind_rvas,
-            ".pdata: unwind records are not a contiguous, non-overlapping .xdata table")
-    require(len(records) * 12 == xdata.virtual_size,
-            ".xdata: unused or overlapping unwind records remain")
-    return {"runtime_function_count": len(records), "unwind_record_count": len(records)}, records
-
+    return {
+        "runtime_function_count": len(records),
+        "unwind_record_count": len(records),
+        "c4_runtime_function_count": 136 if c4_manifest is not None else 0,
+        "c4_xdata_bytes": 552 if c4_manifest is not None else 0,
+    }, records
 
 def _abi_expected(method: dict[str, Any]) -> list[dict[str, Any]]:
     result = [{
@@ -646,9 +909,11 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
     try:
         sidecar = json.loads(sidecar_bytes.decode("utf-8"))
         manifest = json.loads(manifest_bytes.decode("utf-8"))
+        c4_manifest = json.loads(c4_probe_manifest_bytes.decode("utf-8")) if c4_probe_manifest_bytes is not None else None
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise VerificationError("C3: malformed JSON input") from exc
+        raise VerificationError("C3/C4: malformed JSON input") from exc
     require(isinstance(sidecar, dict) and isinstance(manifest, dict), "C3: JSON roots must be objects")
+    require(c4_manifest is None or isinstance(c4_manifest, dict), "C4: manifest root must be an object")
     require(sidecar.get("schema") == "sharnou.compiler.tri-0-2c-com-vtable-callsites.v1",
             "C3: unsupported callsite sidecar schema")
     require(sidecar.get("qualification") == "C2_BOUNDED_WIN64_COM_VTABLE_LOWERING",
@@ -677,7 +942,8 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
                 "C3: ABI module source SHA-256 mismatch")
     require(sha256(pe_bytes) == sidecar.get("output_image_sha256"),
             "C3: raw PE SHA-256 differs from sidecar")
-    pe = PEImage(pe_bytes)
+    pe = PEImage(pe_bytes, require_c4_profile=c4_manifest is not None)
+    c4_stats = _check_c4_manifest(pe, c4_manifest) if c4_manifest is not None else None
     require(int(sidecar.get("text_rva", -1)) == pe.sections[".text"].virtual_address,
             "C3: sidecar .text RVA differs from PE")
     text_size = int(sidecar["text_size_bytes"])
@@ -713,7 +979,7 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
     for left, right in zip(ordered, ordered[1:]):
         require(left[1] <= right[0],
                 f"C3: overlapping emitted callsite ranges {left[2]} and {right[2]}")
-    pdata_stats, unwind_records = _check_unwind(pe)
+    pdata_stats, unwind_records = _check_unwind(pe, c4_manifest)
     # Every callsite's function interval must exactly match one raw .pdata entry.
     pdata_ranges = {(x["begin_rva"] - pe.sections[".text"].virtual_address,
                      x["end_rva"] - pe.sections[".text"].virtual_address)
@@ -745,6 +1011,12 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
         "com_out_zero_init_address_and_copyback_verified": True,
         "registered_iid_rdata_bytes_verified": True,
         "pdata_xdata_and_prologue_unwind_verified": True,
+        "c4_probe_manifest_verified": c4_manifest is not None,
+        "c4_body_count": c4_stats["body_count"] if c4_stats is not None else 0,
+        "c4_frameless_body_count": c4_stats["frameless_body_count"] if c4_stats is not None else 0,
+        "c4_call_edge_count": c4_stats["call_edge_count"] if c4_stats is not None else 0,
+        "c4_xdata_bytes": pdata_stats["c4_xdata_bytes"],
+        "c4_dir64_relocations_in_code_bodies": 0,
         "native_runtime_executed": False,
     }
 
@@ -759,6 +1031,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="SHA-256 of the original positive .sharnou fixture source")
     parser.add_argument("--schema", help="Frozen COM manifest JSON schema")
     parser.add_argument("--abi-module", help="Win64 ABI module whose source hash is recorded in the sidecar")
+    parser.add_argument("--c4-probe-manifest", help="Independently checked C4 linked-probe manifest JSON")
     parser.add_argument("--report", help="Write the JSON verifier report to this path")
     args = parser.parse_args(argv)
     try:
@@ -767,9 +1040,10 @@ def main(argv: list[str] | None = None) -> int:
         manifest_bytes = Path(args.manifest).read_bytes()
         schema_bytes = Path(args.schema).read_bytes() if args.schema else None
         abi_module_bytes = Path(args.abi_module).read_bytes() if args.abi_module else None
+        c4_probe_manifest_bytes = Path(args.c4_probe_manifest).read_bytes() if args.c4_probe_manifest else None
         report = verify_artifacts(pe_bytes, sidecar_bytes, manifest_bytes,
                                   args.expected_commit, args.expected_source_sha256,
-                                  schema_bytes, abi_module_bytes)
+                                  schema_bytes, abi_module_bytes, c4_probe_manifest_bytes)
         rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
         if args.report:
             Path(args.report).parent.mkdir(parents=True, exist_ok=True)
