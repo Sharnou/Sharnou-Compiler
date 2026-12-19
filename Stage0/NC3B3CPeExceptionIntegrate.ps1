@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory=$true)][string]$UnwindManifestPath,
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
     [string]$ExpectedHeadSha='',
+    [string]$C4ProbeManifestPath='',
     [switch]$AllowA4BProbeImports,
     [switch]$AllowC5BorrowImports,
     [switch]$RequireC5ProbeDll
@@ -13,6 +14,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($AllowA4BProbeImports -and $AllowC5BorrowImports){throw 'A4-B and C5 import profiles are mutually exclusive.'}
+if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath) -and ($AllowA4BProbeImports -or $AllowC5BorrowImports -or $RequireC5ProbeDll)){throw 'C4 runtime-probe profile is isolated from A4-B/C5 profiles.'}
 if($RequireC5ProbeDll -and ($AllowA4BProbeImports -or $AllowC5BorrowImports)){throw 'C5.4 no-import DLL verification is mutually exclusive with executable import profiles.'}
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
@@ -84,6 +86,14 @@ $ledgerBytes=[IO.File]::ReadAllBytes($ledgerPathFull)
 $binary=[IO.File]::ReadAllBytes($binaryPathFull)
 $ledger=Get-Content -LiteralPath $ledgerPathFull -Raw | ConvertFrom-Json
 $manifest=Get-Content -LiteralPath $manifestPathFull -Raw | ConvertFrom-Json
+$c4Manifest=$null
+$c4ManifestBytes=$null
+if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
+    if(-not (Test-Path -LiteralPath $C4ProbeManifestPath -PathType Leaf)) { Stop-NC3B3C "C4 linked manifest missing: $C4ProbeManifestPath" }
+    $c4ManifestPathFull=[IO.Path]::GetFullPath($C4ProbeManifestPath)
+    $c4ManifestBytes=[IO.File]::ReadAllBytes($c4ManifestPathFull)
+    $c4Manifest=[Text.Encoding]::UTF8.GetString($c4ManifestBytes) | ConvertFrom-Json
+}
 
 if($image.Length -lt 0x400 -or $image[0] -ne 0x4D -or $image[1] -ne 0x5A) { Stop-NC3B3C 'invalid or truncated MZ image' }
 $pe=[int](Read-NC3B3CU32 -Bytes $image -Offset 0x3C)
@@ -98,20 +108,43 @@ if((Read-NC3B3CU16 -Bytes $image -Offset $optional) -ne 0x020B) { Stop-NC3B3C 'i
 $imageKind=[string]$ledger.image_kind
 if(($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $imageKind -cne 'Executable'){Stop-NC3B3C 'Compiler probe import profiles are restricted to executable images.'}
 if($RequireC5ProbeDll -and $imageKind -cne 'DynamicLibrary'){Stop-NC3B3C 'C5.4 probe DLL verification is restricted to DynamicLibrary images.'}
-$legacyCount=if($imageKind -ceq 'DynamicLibrary'){5}elseif($imageKind -ceq 'Executable'){4}else{Stop-NC3B3C "unsupported ledger image_kind '$imageKind'"}
+$c4Enabled=($null -ne $c4Manifest)
+if($c4Enabled -and $imageKind -cne 'Executable') { Stop-NC3B3C 'C4 runtime probe is executable-only.' }
+$legacyCount=if($c4Enabled){5}elseif($imageKind -ceq 'DynamicLibrary'){5}elseif($imageKind -ceq 'Executable'){4}else{Stop-NC3B3C "unsupported ledger image_kind '$imageKind'"}
 if($sectionCount -ne $legacyCount) { Stop-NC3B3C "expected pristine $legacyCount-section legacy PE; found $sectionCount (already integrated or malformed)" }
 $sectionTable=$optional+$optionalSize
 $sizeHeaders=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+60))
 if(($sectionTable+(($sectionCount+2)*40)) -gt $sizeHeaders) { Stop-NC3B3C 'reserved SizeOfHeaders area cannot hold two appended section headers' }
 $sections=[Collections.Generic.List[object]]::new()
 for($i=0;$i -lt $sectionCount;$i++) { $sections.Add((Get-NC3B3CSectionHeader -Bytes $image -SectionTable $sectionTable -Index $i)) }
-$expectedLegacy=if($imageKind -ceq 'DynamicLibrary'){@('.text','.rdata','.idata','.reloc','.edata')}else{@('.text','.rdata','.idata','.reloc')}
+$expectedLegacy=if($c4Enabled){@('.text','.rdata','.data','.idata','.reloc')}elseif($imageKind -ceq 'DynamicLibrary'){@('.text','.rdata','.idata','.reloc','.edata')}else{@('.text','.rdata','.idata','.reloc')}
 for($i=0;$i -lt $expectedLegacy.Count;$i++) {
     if($sections[$i].Name -cne $expectedLegacy[$i]) { Stop-NC3B3C "legacy section order mismatch at index ${i}: $($sections[$i].Name)" }
 }
 $text=@($sections | Where-Object Name -ceq '.text')
 if($text.Count -ne 1) { Stop-NC3B3C 'exactly one .text section is required' }
 $text=$text[0]
+if($c4Enabled) {
+    $rdata=@($sections | Where-Object Name -ceq '.rdata')
+    $wdata=@($sections | Where-Object Name -ceq '.data')
+    if($rdata.Count -ne 1 -or $wdata.Count -ne 1) { Stop-NC3B3C 'C4 image must contain exactly one .rdata and one .data section' }
+    $rdata=$rdata[0]; $wdata=$wdata[0]
+    if($wdata.VirtualSize -lt 27044 -or ($wdata.Characteristics -band 0xC0000040) -ne 0xC0000040) { Stop-NC3B3C 'C4 .data must expose at least 27,044 bytes with read/write initialized-data characteristics' }
+    if($rdata.VirtualSize -lt 64 -or ($rdata.RawPointer+64) -gt $image.Length) { Stop-NC3B3C 'C4 .rdata does not contain the fixture bundle at offset +16' }
+    $fixture=[byte[]]::new(48)
+    [Buffer]::BlockCopy($image,[int]$rdata.RawPointer+16,$fixture,0,48)
+    if((Get-NC3B3CSha256 -Bytes $fixture) -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') { Stop-NC3B3C 'C4 .rdata+16 fixture bundle digest mismatch' }
+    if([string]$c4Manifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or [string]$c4Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') { Stop-NC3B3C 'unsupported C4 linked-manifest schema or qualification state' }
+    $c4Payload=[ordered]@{}
+    foreach($property in $c4Manifest.PSObject.Properties) { if($property.Name -cne 'integrity') { $c4Payload[$property.Name]=$property.Value } }
+    $c4Canonical=ConvertTo-Json -InputObject $c4Payload -Depth 100 -Compress
+    if([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-NC3B3CSha256 -Bytes ([Text.Encoding]::UTF8.GetBytes($c4Canonical)))) { Stop-NC3B3C 'C4 linked manifest payload digest mismatch' }
+    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) { Stop-NC3B3C 'C4 linked manifest does not satisfy the frozen 136-body/552-byte inventory' }
+    if([int]$c4Manifest.codeBaseOffset -le 0 -or ([int]$c4Manifest.codeBaseOffset % 16) -ne 0 -or ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -gt $text.VirtualSize) { Stop-NC3B3C 'C4 code unit is not a valid positively aligned .text range' }
+    $c4Raw=[byte[]]::new([int]$c4Manifest.codeLengthBytes)
+    [Buffer]::BlockCopy($image,[int]$text.RawPointer+[int]$c4Manifest.codeBaseOffset,$c4Raw,0,$c4Raw.Length)
+    if((Get-NC3B3CSha256 -Bytes $c4Raw) -cne [string]$c4Manifest.codeUnitSha256) { Stop-NC3B3C 'C4 linked code-unit digest differs from raw PE .text' }
+}
 $sectionAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+32))
 $fileAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+36))
 if($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Stop-NC3B3C 'unexpected section/file alignment' }
@@ -134,6 +167,7 @@ if($text.VirtualSize -ne [UInt64]$ledger.text_size_bytes) { Stop-NC3B3C 'PE .tex
 $textRaw=[byte[]]::new([int]$ledger.text_size_bytes)
 [Buffer]::BlockCopy($image,[int]$text.RawPointer,$textRaw,0,$textRaw.Length)
 if((Get-NC3B3CSha256 -Bytes $textRaw) -cne [string]$ledger.text_sha256) { Stop-NC3B3C 'linked PE .text bytes do not match ownership ledger' }
+if($c4Enabled -and (Get-NC3B3CSha256 -Bytes $textRaw) -cne [string]$c4Manifest.finalTextSha256) { Stop-NC3B3C 'C4 final .text digest differs from linked manifest' }
 
 $functionLedger=@($ledger.functions)
 $functionById=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -226,7 +260,48 @@ foreach($record in $records) {
     $first=$false
     $expectedSidecarOffset=[int]($recordOffset+$recordSize)
 }
-if($expectedSidecarOffset -ne $binary.Length) { Stop-NC3B3C 'UNWIND_INFO binary contains unreferenced trailing bytes' }
+$ordinarySidecarBytes=[int]$expectedSidecarOffset
+if($c4Enabled) {
+    if([string]$manifest.c4_linked_manifest_sha256 -cne (Get-NC3B3CSha256 -Bytes $c4ManifestBytes)) { Stop-NC3B3C 'C4 linked manifest file digest differs from unwind encoder binding' }
+    if([int]$manifest.c4_runtime_function_count -ne 136 -or [int]$manifest.c4_xdata_bytes -ne 552 -or @($manifest.c4_records).Count -ne 136) { Stop-NC3B3C 'unwind sidecar lacks the exact separate C4 136-record/552-byte extension' }
+    if(($ordinarySidecarBytes % 4) -ne 0 -or ($ordinarySidecarBytes+552) -ne $binary.Length) { Stop-NC3B3C 'ordinary sidecar plus C4 xdata does not exactly consume the .xdata payload' }
+    $c4Bodies=@($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })
+    $c4Encoded=@($manifest.c4_records | Sort-Object { [int]$_.code_start_offset })
+    if($c4Bodies.Count -ne 136 -or $c4Encoded.Count -ne 136) { Stop-NC3B3C 'C4 body and unwind-record inventories are not both 136' }
+    $c4RuntimeRecords=[Collections.Generic.List[object]]::new()
+    $expectedC4SidecarOffset=$ordinarySidecarBytes
+    $previousC4TextEnd=[int]$c4Manifest.codeBaseOffset
+    for($i=0;$i -lt 136;$i++) {
+        $body=$c4Bodies[$i]; $record=$c4Encoded[$i]
+        $symbol=[string]$body.symbol; $start=[int]$body.startOffset; $end=[int]$body.endOffset
+        if($start -lt $previousC4TextEnd -or $end -le $start -or $end -gt ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes)) { Stop-NC3B3C "invalid, overlapping, or unordered C4 body range: $symbol" }
+        $previousC4TextEnd=$end
+        $recordSize=if([string]$body.kind -ceq 'dispatcher'){12}else{4}
+        $expectedHex=if([string]$body.kind -ceq 'dispatcher'){'010b03050bf2040301500000'}else{'01000000'}
+        if([string]$record.symbol -cne $symbol -or [string]$record.kind -cne [string]$body.kind -or [int]$record.code_start_offset -ne $start -or [int]$record.code_end_offset -ne $end -or [int]$record.record_size_bytes -ne $recordSize -or [int]$record.sidecar_offset -ne $expectedC4SidecarOffset) { Stop-NC3B3C "C4 xdata record is not bound to its linked body: $symbol" }
+        if(([string]$record.unwind_info_hex -replace '\s','').ToLowerInvariant() -cne $expectedHex) { Stop-NC3B3C "C4 UNWIND_INFO hex mismatch for $symbol" }
+        $rawRecord=[byte[]]::new($recordSize)
+        [Buffer]::BlockCopy($binary,[int]$record.sidecar_offset,$rawRecord,0,$recordSize)
+        if((Get-NC3B3CSha256 -Bytes $rawRecord) -cne [string]$record.unwind_info_sha256 -or (([BitConverter]::ToString($rawRecord)).Replace('-','').ToLowerInvariant()) -cne $expectedHex) { Stop-NC3B3C "C4 raw UNWIND_INFO bytes mismatch for $symbol" }
+        if([string]$body.kind -ceq 'dispatcher') {
+            $prologue=[byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)
+            $epilogue=[byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
+            $actualPrologue=[byte[]]::new(11); [Buffer]::BlockCopy($textRaw,$start,$actualPrologue,0,11)
+            $epilogueAt=$start+[int]$c4Manifest.dispatcher.mainEpilogueOffset
+            $actualEpilogue=[byte[]]::new(9); [Buffer]::BlockCopy($textRaw,$epilogueAt,$actualEpilogue,0,9)
+            if((Get-NC3B3CSha256 -Bytes $actualPrologue) -cne (Get-NC3B3CSha256 -Bytes $prologue) -or (Get-NC3B3CSha256 -Bytes $actualEpilogue) -cne (Get-NC3B3CSha256 -Bytes $epilogue)) { Stop-NC3B3C 'C4 dispatcher emitted prologue/epilogue bytes do not match raw unwind contract' }
+            if([int]$record.prologue_size -ne 11 -or [int]$record.count_of_codes -ne 3 -or [int]$record.frame_register -ne 5) { Stop-NC3B3C 'C4 dispatcher unwind fields differ from SizeOfProlog=11/CountOfCodes=3/FrameRegister=RBP' }
+        } else {
+            if([int]$record.prologue_size -ne 0 -or [int]$record.count_of_codes -ne 0 -or [int]$record.frame_register -ne 0) { Stop-NC3B3C "C4 frameless unwind fields must be zero for $symbol" }
+        }
+        $c4RuntimeRecords.Add([pscustomobject]@{ function_id=$null; symbol=$symbol; kind='c4_'+[string]$body.kind; is_c4=$true; begin_rva=[UInt32]([UInt64]$text.Rva+[UInt64]$start); end_rva=[UInt32]([UInt64]$text.Rva+[UInt64]$end); unwind_sidecar_offset=[int]$record.sidecar_offset; unwind_size_bytes=$recordSize; unwind_info_sha256=[string]$record.unwind_info_sha256; handler_flags=0;handler_symbol=$null;handler_rva=$null;handler_rva_offset=$null;handler_data_offset=$null;handler_data_size_bytes=$null;handler_data_sha256=$null;handler_scope_count=$null })
+        $expectedC4SidecarOffset += $recordSize
+    }
+    if(($expectedC4SidecarOffset-$ordinarySidecarBytes) -ne 552 -or $expectedC4SidecarOffset -ne $binary.Length) { Stop-NC3B3C 'C4 UNWIND_INFO records do not contribute exactly 552 bytes at the end of .xdata' }
+    $ordinaryRuntimeRecords=@($runtimeRecords.ToArray())
+    $runtimeRecords=[Collections.Generic.List[object]]::new()
+    foreach($record in @($ordinaryRuntimeRecords)+@($c4RuntimeRecords.ToArray()) | Sort-Object begin_rva) { $runtimeRecords.Add($record) }
+} elseif($expectedSidecarOffset -ne $binary.Length) { Stop-NC3B3C 'UNWIND_INFO binary contains unreferenced trailing bytes' }
 
 $pdataVirtualSize=[UInt64]($runtimeRecords.Count*12)
 $xdataVirtualSize=[UInt64]$binary.Length
@@ -253,6 +328,7 @@ if($totalRawSize -gt [Int32]::MaxValue -or $sizeOfImage -gt [UInt32]::MaxValue -
 
 $pdataBytes=[byte[]]::new([int]$pdataVirtualSize)
 $functionMap=[Collections.Generic.List[object]]::new()
+$c4FunctionMap=[Collections.Generic.List[object]]::new()
 for($i=0;$i -lt $runtimeRecords.Count;$i++) {
     $record=$runtimeRecords[$i]
     $unwindRva=[UInt64]($xdataRva+[UInt64]$record.unwind_sidecar_offset)
@@ -261,6 +337,10 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$record.begin_rva),0,$pdataBytes,$offset,4)
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$record.end_rva),0,$pdataBytes,$offset+4,4)
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$unwindRva),0,$pdataBytes,$offset+8,4)
+    if($record.is_c4) {
+        $c4FunctionMap.Add([pscustomobject][ordered]@{ symbol=$record.symbol; kind=$record.kind; runtime_function_index=$i; begin_rva=[UInt32]$record.begin_rva; end_rva=[UInt32]$record.end_rva; unwind_rva=[UInt32]$unwindRva; unwind_sidecar_offset=$record.unwind_sidecar_offset; unwind_size_bytes=$record.unwind_size_bytes; unwind_sha256=$record.unwind_info_sha256 })
+        continue
+    }
     $functionMapEntry=[pscustomobject][ordered]@{
         function_id=$record.function_id; symbol=$record.symbol; kind='nonleaf'; runtime_function_index=$i
         begin_rva=[UInt32]$record.begin_rva; end_rva=[UInt32]$record.end_rva
@@ -339,6 +419,10 @@ $linkMap=[pscustomobject][ordered]@{
     runtime_function_table_sha256=$pdataDigest
     unwind_payload_sha256=$xdataDigest
     functions=$functionMap.ToArray()
+    c4_runtime_function_count=if($c4Enabled){136}else{0}
+    c4_xdata_bytes=if($c4Enabled){552}else{0}
+    c4_linked_manifest_sha256=if($c4Enabled){Get-NC3B3CSha256 -Bytes $c4ManifestBytes}else{$null}
+    c4_functions=$c4FunctionMap.ToArray()
 }
 if([int]$manifest.schema_version -eq 2){
     $linkMap | Add-Member -NotePropertyName handler_data_profile -NotePropertyValue 'PENDING_NC3B4B2'
@@ -363,6 +447,7 @@ try {
     elseif($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
     elseif($AllowA4BProbeImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowA4BProbeImports }
     elseif($AllowC5BorrowImports) { & $verifierPath -Path $tempImage -ImageKind Executable -AllowC5BorrowImports }
+    elseif($c4Enabled) { & $verifierPath -Path $tempImage -ImageKind Executable -C4ProbeManifestPath $c4ManifestPathFull }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
     [IO.File]::WriteAllText($tempMap,$linkMapJson,[Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $tempImage -Destination $imagePathFull -Force
@@ -371,5 +456,5 @@ try {
     foreach($temp in @($tempImage,$tempMap)) { if(Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue } }
     throw
 }
-Write-Host ("NC.3B.3C PE exception integration: PASS; kind={0}; runtime_functions={1}; pdata={2} bytes; xdata={3} bytes; PE_SHA256={4}" -f $imageKind,$runtimeRecords.Count,$pdataVirtualSize,$xdataVirtualSize,$peDigest)
+Write-Host ("NC.3B.3C PE exception integration: PASS; kind={0}; runtime_functions={1}; c4_runtime_functions={2}; pdata={3} bytes; xdata={4} bytes; PE_SHA256={5}" -f $imageKind,$runtimeRecords.Count,$c4FunctionMap.Count,$pdataVirtualSize,$xdataVirtualSize,$peDigest)
 Write-Host "NC.3B.3C link map: $linkMapPathFull"
