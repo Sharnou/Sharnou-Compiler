@@ -49,6 +49,7 @@ jobs:
           path: Build/TRI-02C-C4-producer/exact-head/
           if-no-files-found: error
           retention-days: 30
+          include-hidden-files: true
   clean-runner-replay:
     name: Independent clean-runner deterministic replay
     needs: exact-head
@@ -92,3 +93,4 @@ jobs:
           path: Build/TRI-02C-C4-producer/clean-replay/
           if-no-files-found: error
           retention-days: 30
+          include-hidden-files: true

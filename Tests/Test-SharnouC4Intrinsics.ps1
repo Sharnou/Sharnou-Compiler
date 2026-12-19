@@ -98,6 +98,15 @@ if (-not $gapMutationRejected) { throw 'C4 linked-probe manifest accepted a corr
 [IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
 $manifestPath = Join-Path $OutputDirectory '.tri02c-c4-probe-manifest.json'
 [IO.File]::WriteAllText($manifestPath,$linkedManifest.Json,[Text.UTF8Encoding]::new($false))
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+    throw 'C4 linked-probe manifest was not written to the requested evidence path.'
+}
+$roundTripManifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]$roundTripManifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or
+    [string]$roundTripManifest.integrity.payloadSha256 -cne [string]$linkedManifest.Manifest.integrity.payloadSha256 -or
+    [int]$roundTripManifest.bodyInventory.runtimeFunctions -ne 136) {
+    throw 'Serialized C4 linked-probe manifest did not round-trip with the exact schema, digest, and body inventory.'
+}
 
 if ($registry.Intrinsics.Count -ne 6 -or $registry.StructOverlay.LayoutCount -ne 2) {
     throw 'C4 intrinsic registry count mismatch.'
