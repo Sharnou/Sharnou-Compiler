@@ -130,7 +130,7 @@ if($c4Enabled) {
     if($rdata.Count -ne 1 -or $wdata.Count -ne 1) { Stop-NC3B3C 'C4 image must contain exactly one .rdata and one .data section' }
     $rdata=$rdata[0]; $wdata=$wdata[0]
     if($wdata.VirtualSize -lt 27044 -or ($wdata.Characteristics -band 0xC0000040) -ne 0xC0000040) { Stop-NC3B3C 'C4 .data must expose at least 27,044 bytes with read/write initialized-data characteristics' }
-    if($rdata.VirtualSize -lt 64 -or ($rdata.RawPointer+64) -gt $image.Length) { Stop-NC3B3C 'C4 .rdata does not contain the fixture bundle at offset +16' }
+    if($rdata.VirtualSize -lt 64 -or $rdata.RawSize -lt 64 -or ($rdata.RawPointer+64) -gt $image.Length) { Stop-NC3B3C 'C4 .rdata does not contain the fixture bundle at offset +16' }
     $fixture=[byte[]]::new(48)
     [Buffer]::BlockCopy($image,[int]$rdata.RawPointer+16,$fixture,0,48)
     if((Get-NC3B3CSha256 -Bytes $fixture) -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') { Stop-NC3B3C 'C4 .rdata+16 fixture bundle digest mismatch' }
@@ -243,7 +243,7 @@ foreach($record in $records) {
         }
     }
     $runtimeRecords.Add([pscustomobject]@{
-        function_id=$id; symbol=[string]$record.symbol
+        function_id=$id; symbol=[string]$record.symbol; is_c4=$false
         begin_rva=[UInt32]([UInt64]$text.Rva+$start)
         end_rva=[UInt32]([UInt64]$text.Rva+$end)
         unwind_sidecar_offset=[int]$recordOffset
