@@ -242,8 +242,11 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x4D,0x85,0xC0))
     Add-SharnouC4AsmRel32 $a 'C4Helper_Replace_Publish' Jcc 0x84             # null incoming
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x4C,0x89,0xC1))                     # mov rcx,r8
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xEC,0x28))                # nested-call shadow space + Win64 alignment
     Add-SharnouC4AsmRel32 $a 'C4Helper_BoundedAddRef' Call
-    Add-SharnouC4AsmRel32 $a 'C4Helper_Replace_AcquireFailed' Jcc 0x82       # jc: do not publish
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x41,0x0F,0x92,0xC1))                # setc r9b before stack restore
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xC4,0x28,0x45,0x84,0xC9)) # restore RSP; test r9b
+    Add-SharnouC4AsmRel32 $a 'C4Helper_Replace_AcquireFailed' Jcc 0x85       # jnz: do not publish
     Add-SharnouC4AsmLabel $a 'C4Helper_Replace_Publish'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x4C,0x8B,0x59,0x50,0x8B,0x55,0xD8,0x4C,0x89,0xC0))
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x49,0x87,0x04,0xD3))                # xchg [r11+rdx*8],rax
@@ -261,7 +264,9 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x85,0xC0))
     Add-SharnouC4AsmRel32 $a 'C4Helper_Replace_Done' Jcc 0x84
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x89,0xC1))                     # RCX=old pointer
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xEC,0x28))
     Add-SharnouC4AsmRel32 $a 'C4Helper_BoundedRelease' Call
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xC4,0x28))
     Add-SharnouC4AsmLabel $a 'C4Helper_Replace_Done'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_Replace_AcquireFailed'
@@ -281,7 +286,9 @@ function New-SharnouC4DispatcherHelperBlock {
         Add-SharnouC4AsmRel32 $a $nextLabel Jcc 0x84
         Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x8B,0x4D,0xC0,0xF0,0xFF,0x49,0x10)) # context; LOCK DEC occupancy
         Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x89,0xC1))               # RCX=removed pointer
+        Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xEC,0x28))          # nested-call shadow space + alignment
         Add-SharnouC4AsmRel32 $a 'C4Helper_BoundedRelease' Call
+        Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x83,0xC4,0x28))
         Add-SharnouC4AsmBytes $a ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x4C,0x8B,0x59,0x50)) # restore context/table
         Add-SharnouC4AsmLabel $a $nextLabel
     }
