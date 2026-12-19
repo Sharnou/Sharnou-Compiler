@@ -234,8 +234,11 @@ function New-SharnouC4ValidatedAddRefBlock {
     Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x55,0xB0))
     Add-SharnouC4DCall $a 'C4Helper_BoundedAddRef'
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x83,0xC4,0x28,0xC3))
-    $done=Complete-SharnouC4AsmState $a
-    return [pscustomobject]@{Bytes=$done.Bytes;Labels=$done.Labels;LocalFixups=@($done.LocalFixups);Sha256=(Get-SharnouC4Sha256 -Bytes $done.Bytes)}
+    # Keep cross-block calls unresolved here. The parent dispatcher assembler
+    # owns ValidateView, Part-1 refcount helpers, and every helper label, so
+    # all rel32 edges are resolved once in the final single-function image.
+    $bytes=[byte[]]$a.Code.ToArray()
+    return [pscustomobject]@{Bytes=$bytes;Labels=$a.Labels;LocalFixups=@($a.Fixups.ToArray());Sha256=(Get-SharnouC4Sha256 -Bytes $bytes)}
 }
 
 function Add-SharnouC4DispatcherHandlers {
@@ -770,6 +773,14 @@ function New-SharnouC4DispatcherImage {
     foreach($entry in $validatedAddRefBlock.Labels.GetEnumerator()){
         if($a.Labels.ContainsKey([string]$entry.Key)){throw "Duplicate C4 validated-AddRef label: $($entry.Key)"}
         $a.Labels.Add([string]$entry.Key,[int]($validatedAddRefOffset+[int]$entry.Value))
+    }
+    foreach($fixup in $validatedAddRefBlock.LocalRel32Fixups){
+        [void]$a.Fixups.Add([pscustomobject]@{
+            dispOffset=[int]($validatedAddRefOffset+[int]$fixup.dispOffset)
+            target=[string]$fixup.target
+            kind=[string]$fixup.kind
+            condition=$fixup.condition
+        })
     }
 
     Add-SharnouC4DispatcherHandlers -Assembler $a -Slots $Slots
