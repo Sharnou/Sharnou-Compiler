@@ -7,6 +7,7 @@ param(
     [string] $ExpectedHeadSha = '',
     [string] $HandlerMapPath = '',
     [string] $ScopeMapPath = '',
+    [string] $C4ProbeManifestPath = '',
     [switch] $LibraryOnly
 )
 
@@ -566,6 +567,42 @@ if(-not [string]::IsNullOrWhiteSpace($ScopeMapPath)){
     $scopeMapData=Read-SharEhScopeMap -Path $ScopeMapPath -HandlerEntries $handlerEntries -OwnedFunctions $ownedCodeFunctions -TextRva ([UInt32]$peText.text_rva) -TextSize ([UInt64]$text.Length)
 }
 
+$c4Manifest=$null
+$c4ManifestBytes=$null
+$c4Records=[Collections.Generic.List[object]]::new()
+if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
+    if(-not (Test-Path -LiteralPath $C4ProbeManifestPath -PathType Leaf)) { Stop-Unwind "C4 linked manifest not found: $C4ProbeManifestPath" }
+    $c4ManifestPathFull=[IO.Path]::GetFullPath($C4ProbeManifestPath)
+    $c4ManifestBytes=[IO.File]::ReadAllBytes($c4ManifestPathFull)
+    $c4Manifest=[Text.Encoding]::UTF8.GetString($c4ManifestBytes) | ConvertFrom-Json
+    if([string]$c4Manifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or [string]$c4Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') { Stop-Unwind 'C4 linked manifest schema/disposition mismatch' }
+    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7848) { Stop-Unwind 'C4 manifest does not contain the exact 136-body/7,848-byte code unit' }
+    if([int]$c4Manifest.unwind.total_xdata_bytes -ne 552 -or [int]$c4Manifest.unwind.pdataRuntimeFunctionCount -ne 136) { Stop-Unwind 'C4 manifest xdata/pdata totals differ from the frozen 552/136 contract' }
+    if([int]$c4Manifest.codeBaseOffset -lt 0 -or ([int]$c4Manifest.codeBaseOffset % 16) -ne 0 -or ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -gt $text.Length) { Stop-Unwind 'C4 linked code unit escapes .text or is not 16-byte aligned' }
+    $c4Code=Get-UnwindBytes -Bytes $text -Start ([int]$c4Manifest.codeBaseOffset) -Length ([int]$c4Manifest.codeLengthBytes)
+    if((Get-UnwindSha256 -Bytes $c4Code) -cne [string]$c4Manifest.codeUnitSha256) { Stop-Unwind 'C4 linked code-unit hash differs from raw .text' }
+    if((Get-UnwindSha256 -Bytes $text) -cne [string]$c4Manifest.finalTextSha256) { Stop-Unwind 'C4 final .text hash differs from linked manifest' }
+    $dispatcher=@($c4Manifest.bodies | Where-Object { $_.kind -ceq 'dispatcher' -and $_.symbol -ceq '__c4_dispatcher' })
+    if($dispatcher.Count -ne 1) { Stop-Unwind 'C4 unwind inventory must contain exactly one dispatcher' }
+    $expectedDispatcher=[byte[]]@(0x01,0x0B,0x03,0x05,0x0B,0xF2,0x04,0x03,0x01,0x50,0x00,0x00)
+    $expectedLeaf=[byte[]]@(0x01,0x00,0x00,0x00)
+    foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {
+        $symbol=[string]$body.symbol; $start=[int]$body.startOffset; $end=[int]$body.endOffset
+        if($start -lt [int]$c4Manifest.codeBaseOffset -or $end -le $start -or $end -gt ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes)) { Stop-Unwind "invalid C4 runtime function range: $symbol" }
+        $rawBody=Get-UnwindBytes -Bytes $text -Start $start -Length ($end-$start)
+        if((Get-UnwindSha256 -Bytes $rawBody) -cne [string]$body.sha256) { Stop-Unwind "C4 body SHA-256 mismatch: $symbol" }
+        if([string]$body.kind -ceq 'dispatcher') {
+            if($start -ne [int]$c4Manifest.codeBaseOffset) { Stop-Unwind 'C4 dispatcher does not begin at code-unit base' }
+            Assert-UnwindBytes -Actual (Get-UnwindBytes -Bytes $text -Start $start -Length 11) -Expected ([byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)) -Description 'C4 dispatcher 0x80-frame prologue'
+            $unwindBytes=$expectedDispatcher
+        } else {
+            if([string]$body.unwindInfoHex -cne '01 00 00 00' -or [int]$body.unwindOperationCount -ne 0) { Stop-Unwind "C4 frameless runtime body has unexpected unwind operations: $symbol" }
+            $unwindBytes=$expectedLeaf
+        }
+        if([string]$body.unwindInfoHex -replace '\s','' -cne ([BitConverter]::ToString($unwindBytes)).Replace('-','')) { Stop-Unwind "C4 UNWIND_INFO bytes differ from frozen record for $symbol" }
+    }
+    if(@($c4Manifest.bodies | Where-Object { $_.kind -ceq 'frameless_initializer' }).Count -ne 1 -or @($c4Manifest.bodies | Where-Object { $_.kind -ceq 'contract_thunk' }).Count -ne 26 -or @($c4Manifest.bodies | Where-Object { $_.kind -ceq 'fallback_thunk' }).Count -ne 108) { Stop-Unwind 'C4 body-kind inventory mismatch' }
+}
 $binary = [Collections.Generic.List[byte]]::new()
 $manifestRecords = [Collections.Generic.List[object]]::new()
 foreach ($fn in ($functions | Sort-Object code_start_offset)) {
@@ -622,6 +659,35 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
     }
     $manifestRecords.Add($recordEntry)
 }
+if($null -ne $c4Manifest) {
+    $dispatcherRecordBytes=[byte[]]@(0x01,0x0B,0x03,0x05,0x0B,0xF2,0x04,0x03,0x01,0x50,0x00,0x00)
+    $leafRecordBytes=[byte[]]@(0x01,0x00,0x00,0x00)
+    foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {
+        $recordBytes=if([string]$body.kind -ceq 'dispatcher'){$dispatcherRecordBytes}else{$leafRecordBytes}
+        if(($binary.Count % 4) -ne 0) { Stop-Unwind 'ordinary unwind sidecar ended at a non-DWORD boundary before C4 append' }
+        $offset=$binary.Count
+        $binary.AddRange([byte[]]$recordBytes)
+        $c4Entry=[pscustomobject][ordered]@{
+            symbol=[string]$body.symbol
+            kind=[string]$body.kind
+            code_start_offset=[int]$body.startOffset
+            code_end_offset=[int]$body.endOffset
+            prologue_size=if([string]$body.kind -ceq 'dispatcher'){11}else{0}
+            count_of_codes=if([string]$body.kind -ceq 'dispatcher'){3}else{0}
+            frame_register=if([string]$body.kind -ceq 'dispatcher'){5}else{0}
+            frame_offset=0
+            sidecar_offset=$offset
+            record_size_bytes=$recordBytes.Length
+            unwind_info_hex=([BitConverter]::ToString($recordBytes)).Replace('-','').ToLowerInvariant()
+            unwind_info_sha256=Get-UnwindSha256 -Bytes $recordBytes
+            independent_runtime_function=$true
+        }
+        $c4Records.Add($c4Entry)
+    }
+    if($c4Records.Count -ne 136 -or ($binary.Count-[int]$manifestRecordsTotal -lt 0)) { }
+    $c4Bytes=[int]($c4Records | Measure-Object -Property record_size_bytes -Sum).Sum
+    if($c4Bytes -ne 552) { Stop-Unwind "C4 xdata contribution must equal 552 bytes; actual=$c4Bytes" }
+}
 $ledgerBytes = [IO.File]::ReadAllBytes([IO.Path]::GetFullPath($LedgerPath))
 $manifest = [pscustomobject][ordered]@{
     schema_version = 1
@@ -636,6 +702,10 @@ $manifest = [pscustomobject][ordered]@{
     records_dword_aligned = $true
     record_count = [int]$manifestRecords.Count
     records = @($manifestRecords.ToArray())
+    c4_runtime_function_count = [int]$c4Records.Count
+    c4_xdata_bytes = if($null -eq $c4Manifest){0}else{[int]($c4Records | Measure-Object -Property record_size_bytes -Sum).Sum}
+    c4_records = @($c4Records.ToArray())
+    c4_linked_manifest_sha256 = if($null -eq $c4ManifestBytes){$null}else{Get-UnwindSha256 -Bytes $c4ManifestBytes}
     leaf_ranges_omitted = @($ledger.leaf_ranges | ForEach-Object { [pscustomobject]@{ symbol = [string]$_.symbol; reason = 'verified leaf function has no stack allocation or nonvolatile save and needs no UNWIND_INFO' } })
     pe_exception_directory_emitted = $false
     pe_pdata_emitted = $false
