@@ -3571,7 +3571,7 @@ function Emit-Statement {
                 Emit-IntegerExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
-            elseif ([string]$Statement.Type -match '^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>-not $script:Tri02cComVtableLoweringEnabled){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'RegisteredIID local storage is available only in explicit C.2 lowering mode.'}
+            elseif ($Statement.Type.StartsWith('RegisteredIID<',[StringComparison]::Ordinal) -and ([string]$Statement.Type).EndsWith('>',[StringComparison]::Ordinal)) {
                 Emit-IntegerExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
