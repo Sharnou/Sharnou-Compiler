@@ -2,7 +2,7 @@
   "schema": "sharnou.native.tri02c-com-runtime-probe-policy.v1",
   "schemaVersion": "1.0.0",
   "artifactKind": "runtime-policy-and-producer-input-contract",
-  "specificationState": "RECONCILED_CANDIDATE_NOT_QUALIFIED",
+  "specificationState": "RECONCILED_POLICY_CANDIDATE; PRODUCER_AND_CONSUMER_INTEGRATION_NOT_IMPLEMENTED_OR_QUALIFIED",
   "qualificationDisposition": "DEFER_NOT_ACCEPTED",
   "sourceBinding": {
     "repository": "Sharnou/Sharnou-Compiler",
@@ -148,7 +148,16 @@
         ".reloc"
       ],
       "expectedSectionCountForExecutable": 5,
-      "note": "The existing .rdata is read-only and capped at 4096 bytes; it cannot hold the mutable 27040-byte runtime frame."
+      "note": "The existing .rdata is read-only and capped at 4096 bytes; it cannot hold the mutable 27040-byte runtime frame.",
+      "finalExecutableSectionCountAfterExceptionIntegration": 7,
+      "preExceptionExecutableSectionCount": 5,
+      "requiredSectionOrder": [
+        ".text",
+        ".rdata",
+        ".data",
+        ".idata",
+        ".reloc"
+      ]
     }
   },
   "framePointerBindings": {
@@ -779,7 +788,31 @@
       "sha256",
       "internalRel32Fixups",
       "resolvedTargets"
-    ]
+    ],
+    "linkerIntegration": {
+      "existingDataFixupsRemainRdataOnly": true,
+      "newFrameAddressFixup": {
+        "kind": "WritableData",
+        "targetSection": ".data",
+        "targetSymbol": "__c4_probe_frame"
+      },
+      "initializerStateFixup": {
+        "kind": "WritableData",
+        "targetSection": ".data",
+        "targetSymbol": "__c4_probe_init_state"
+      },
+      "fixtureAddressFixups": {
+        "kind": "ReadOnlyData",
+        "targetSection": ".rdata",
+        "targetSymbolPrefix": "__c4i004_"
+      },
+      "codePointerFixups": {
+        "kind": "CodeAddress",
+        "targetSection": ".text",
+        "internalOnly": true
+      },
+      "rel32MustBeResolvedInCodeUnitBeforeCompilerAppend": true
+    }
   },
   "unresolvedIntegrationRequirements": [
     {
@@ -830,5 +863,55 @@
       "subject": "Map busy HRESULT",
       "correction": "The current policy uses DXGI_ERROR_WAS_STILL_DRAWING (0x887A000A), explicitly superseding the earlier DXGI_ERROR_INVALID_CALL (0x887A0001) behavior."
     }
-  ]
+  ],
+  "rdataBundle": {
+    "section": ".rdata",
+    "sectionAlignmentBytes": 16,
+    "bundleOffsetBytes": 16,
+    "bundleSizeBytes": 48,
+    "reserveBeforeOrdinaryStringLiterals": true,
+    "existingEntryAnchorBytes": 8,
+    "alignmentPadding": {
+      "offsetBytes": 8,
+      "sizeBytes": 8,
+      "hex": "00 00 00 00 00 00 00 00"
+    },
+    "descriptors": [
+      {
+        "id": "C4I004_DXBC_16",
+        "offsetBytes": 16,
+        "sizeBytes": 16,
+        "symbol": "__c4i004_dxbc_fixture",
+        "hex": "53 48 43 34 44 58 42 43 01 00 00 00 10 00 00 00",
+        "sha256": "e0b2e88c82e96dcf041efc3f9b304dd9d2fc67cb9542fa7ad4b31486c39e98f8",
+        "format": "opaque_probe_sentinel_not_DXBC"
+      },
+      {
+        "id": "C4I004_CONSTANTS_8",
+        "offsetBytes": 32,
+        "sizeBytes": 8,
+        "symbol": "__c4i004_constants_fixture",
+        "hex": "20 00 00 00 00 00 00 00",
+        "sha256": "9d4ac218fb54041e3a70a8e14db1ea1af9f570f4842b4702ef9323f1ad8f0ec4"
+      },
+      {
+        "id": "C4I004_PADDING_8",
+        "offsetBytes": 40,
+        "sizeBytes": 8,
+        "hex": "00 00 00 00 00 00 00 00",
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+      },
+      {
+        "id": "C4I004_RGBA32_16",
+        "offsetBytes": 48,
+        "sizeBytes": 16,
+        "symbol": "__c4i004_rgba_fixture",
+        "hex": "00 00 80 3F 00 00 00 3F 00 00 00 3E 00 00 80 3F",
+        "sha256": "bc38decb241d9a725426abf4b88011e0c60228817c7ee414bfab7be88f275e3a"
+      }
+    ],
+    "concatenatedBundleSha256": "9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf",
+    "totalDataLengthAfterBundle": 64,
+    "ordinaryStringLiteralsMustFollowBundle": true
+  }
 }
