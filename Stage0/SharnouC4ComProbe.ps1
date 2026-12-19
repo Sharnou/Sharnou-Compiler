@@ -348,7 +348,7 @@ function New-SharnouC4ComProbePart1 {
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $PolicyPath,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $FrameManifestPath,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $ComContractsPath,
-        [int] $CodeBaseOffset = 0
+        [Parameter(Mandatory)][ValidateRange(1,2147483647)][int] $CodeBaseOffset
     )
 
     foreach ($path in @($PolicyPath,$FrameManifestPath,$ComContractsPath)) {
@@ -563,6 +563,8 @@ function New-SharnouC4ComProbePart1 {
         frameSchema = [string]$frame.schema
         comContractsSchema = [string]$contracts.schema
         codeBaseOffset = [int]$CodeBaseOffset
+        codeBytesArePart1Fragment = $true
+        bodyAndRel32OffsetsAreAbsoluteInFinalText = $true
         codeBytes = $codeBytes
         codeLengthBytes = [int]$codeBytes.Length
         bodies = @($bodies.ToArray())
@@ -604,7 +606,55 @@ function Complete-SharnouC4ProbeLink {
     [Array]::Copy($CodeBytes, 0, $linked, 0, $CodeBytes.Length)
     $seenDispOffsets = [System.Collections.Generic.HashSet[int]]::new()
 
+    if ($Bodies.Count -ne 136) { throw "C4 final linker requires the complete 136-body inventory; received $($Bodies.Count)." }
     if ($Fixups.Count -ne 26) { throw "C4 final linker expected 26 contract-thunk fixups; received $($Fixups.Count)." }
+
+    $dispatcherBodies = @($Bodies | Where-Object { $_.symbol -ceq '__c4_dispatcher' -and $_.kind -ceq 'dispatcher' })
+    $initializerBodies = @($Bodies | Where-Object { $_.symbol -ceq 'SharnouC4_InitProbeInterface' -and $_.kind -ceq 'frameless_initializer' })
+    $contractBodies = @($Bodies | Where-Object { $_.kind -ceq 'contract_thunk' })
+    $fallbackBodies = @($Bodies | Where-Object { $_.kind -ceq 'fallback_thunk' })
+    if ($dispatcherBodies.Count -ne 1 -or $initializerBodies.Count -ne 1 -or
+        $contractBodies.Count -ne 26 -or $fallbackBodies.Count -ne 108) {
+        throw ("C4 final linker body classes mismatch: dispatcher={0}, initializer={1}, contract={2}, fallback={3}" -f
+            $dispatcherBodies.Count,$initializerBodies.Count,$contractBodies.Count,$fallbackBodies.Count)
+    }
+    if (-not ($Symbols.Keys -ccontains '__c4_dispatcher')) { throw 'C4 dispatcher code label is unresolved.' }
+    $dispatcherOffset = [int]$Symbols['__c4_dispatcher']
+    if ([int]$dispatcherBodies[0].startOffset -ne $dispatcherOffset) {
+        throw 'C4 dispatcher symbol does not identify the dispatcher runtime-function body start.'
+    }
+
+    $orderedBodies = @($Bodies | Sort-Object -Property startOffset)
+    if ($orderedBodies[0].symbol -cne '__c4_dispatcher' -or $orderedBodies[1].symbol -cne 'SharnouC4_InitProbeInterface') {
+        throw 'C4 runtime bodies are not in the frozen dispatcher/initializer/thunk order.'
+    }
+    for ($i = 0; $i -lt 26; $i++) {
+        $expectedSymbol = '__c4_contract_thunk_' + ($i + 1).ToString('D2')
+        if ($orderedBodies[$i + 2].symbol -cne $expectedSymbol) {
+            throw "C4 contract thunk body order mismatch at ordinal $($i + 1)."
+        }
+    }
+    $previousEnd = -1
+    foreach ($body in $orderedBodies) {
+        $bodyStart = [int]$body.startOffset
+        $bodyLength = [int]$body.sizeBytes
+        $bodyEnd = [long]$bodyStart + [long]$bodyLength
+        if ($bodyStart -lt 0 -or $bodyLength -le 0 -or $bodyEnd -gt $linked.Length -or $bodyStart -lt $previousEnd) {
+            throw "C4 runtime body range is invalid or overlapping: $($body.symbol)"
+        }
+        $previousEnd = [int]$bodyEnd
+    }
+
+    foreach ($body in $fallbackBodies) {
+        if ([int]$body.sizeBytes -ne 6) { throw "C4 fallback thunk has an unexpected size: $($body.symbol)" }
+        $fallbackBytes = Get-SharnouC4ByteSlice -Bytes $linked -Start ([int]$body.startOffset) -Length 6
+        if ([BitConverter]::ToString($fallbackBytes) -cne 'B8-01-40-00-80-C3') {
+            throw "C4 fallback thunk does not return the frozen E_NOTIMPL HRESULT: $($body.symbol)"
+        }
+    }
+    $initializerBytes = Get-SharnouC4ByteSlice -Bytes $linked -Start ([int]$initializerBodies[0].startOffset) -Length ([int]$initializerBodies[0].sizeBytes)
+    if ($initializerBytes[$initializerBytes.Length - 1] -ne 0xC3) { throw 'C4 frameless initializer has no RET terminator.' }
+
     $seenOwners = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 
     foreach ($fixup in $Fixups) {
