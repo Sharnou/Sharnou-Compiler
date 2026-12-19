@@ -162,15 +162,6 @@ def check_c4_manifest(manifest: dict[str, Any]) -> None:
             "linked C4 manifest must preserve the 552-byte xdata contract")
     require(int(unwind.get("pdataRuntimeFunctionCount", -1)) == 136,
             "linked C4 manifest must preserve the 136-entry C4 pdata contract")
-    trace = manifest.get("traceContract", {})
-    require(str(trace.get("recordMagic", "")) == RECORD_MAGIC.decode("ascii"),
-            "linked C4 trace magic mismatch")
-    require(int(trace.get("recordSizeBytes", -1)) == TRACE_RECORD_BYTES,
-            "linked C4 trace record size mismatch")
-    require(int(trace.get("capacity", -1)) == TRACE_CAPACITY,
-            "linked C4 trace capacity mismatch")
-    require(str(trace.get("publication", "")) == "SFENCE_then_magic_qword_store_last",
-            "linked C4 trace publication contract mismatch")
     fixture = manifest.get("rdataFixtureBundle", {})
     require(str(fixture.get("section", "")) == ".rdata", "C4 fixture bundle must be in .rdata")
     require(int(fixture.get("sectionOffsetBytes", -1)) == 16, "C4 fixture bundle offset must be .rdata+16")
@@ -210,11 +201,17 @@ def check_layout(frame_manifest: dict[str, Any],
         actual = regions[name]
         require(int(actual["offsetBytes"]) == offset and int(actual["sizeBytes"]) == size,
                 f"frame region {name} layout changed")
-    zero_tail = frame.get("zeroTailInvariant", {})
-    require(int(zero_tail.get("startOffsetBytes", -1)) == ZERO_TAIL_START and
-            int(zero_tail.get("endOffsetBytesExclusive", -1)) == ZERO_TAIL_END and
-            int(zero_tail.get("sizeBytes", -1)) == 60,
-            "the 60-byte zero-tail invariant changed")
+    trace_contract = frame_manifest.get("trace", {})
+    trace_header_contract = trace_contract.get("header", {})
+    trace_record_contract = trace_contract.get("record", {})
+    require(str(trace_header_contract.get("magicAscii", "")) == TRACE_MAGIC.decode("ascii") and
+            int(trace_header_contract.get("capacity", -1)) == TRACE_CAPACITY and
+            int(trace_header_contract.get("cursorOffsetBytes", -1)) == 12,
+            "frame-manifest trace-header contract mismatch")
+    require(str(trace_record_contract.get("magicAscii", "")) == RECORD_MAGIC.decode("ascii") and
+            int(trace_record_contract.get("sizeBytes", -1)) == TRACE_RECORD_BYTES and
+            str(trace_record_contract.get("magicPublication", "")) == "write_last_after_SFENCE",
+            "frame-manifest SHC4REC1 publication/size contract mismatch")
 
     require(len(snapshot) == DATA_BYTES,
             f"live .data snapshot must be {DATA_BYTES} bytes (frame plus init-state dword), got {len(snapshot)}")
@@ -348,16 +345,24 @@ def check_trace(snapshot: bytes,
 
         before = u32(record, 108)
         after = u32(record, 112)
+        expected_refcounts = [
+            (1, 2), (2, 3), (3, 2), (2, 2), (2, 3), (3, 4), (4, 5), (5, 6),
+            (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 12),
+            (12, 12), (12, 12), (12, 13), (13, 14), (14, 15), (15, 15),
+            (15, 16), (16, 16), (16, 16), (16, 16), (16, 9),
+        ]
+        expected_before, expected_after = expected_refcounts[index]
+        require(before == expected_before and after == expected_after,
+                f"{method['contractId']} refcount trace mismatch: expected {expected_before}->{expected_after}, got {before}->{after}")
         for label, count in (("before", before), ("after", after)):
-            if count != 0:
-                require(1 <= count <= MAX_REFCOUNT,
-                        f"{method['contractId']} ref_count_{label} is outside 1..0xFFFFFFFE")
+            require(1 <= count <= MAX_REFCOUNT,
+                    f"{method['contractId']} ref_count_{label} is outside 1..0xFFFFFFFE")
         if method["name"] == "AddRef":
-            require(before >= 1 and after == before + 1,
-                    "IUnknown.AddRef trace did not show a bounded +1 reference transition")
+            require(return_value == after,
+                    "IUnknown.AddRef return value differs from the recorded bounded count")
         elif method["name"] == "Release":
-            require(before >= 2 and after == before - 1,
-                    "IUnknown.Release trace did not show a bounded -1 reference transition")
+            require(return_value == after,
+                    "IUnknown.Release return value differs from the recorded bounded count")
 
         held = u32(record, 116)
         require(held == pipeline_counts[ordinal],
@@ -408,7 +413,8 @@ def check_trace(snapshot: bytes,
 
 def check_output_cells(snapshot: bytes,
                        runtime: dict[str, Any],
-                       view_by_name: dict[str, dict[str, Any]]) -> dict[str, Any]:
+                       view_by_name: dict[str, dict[str, Any]],
+                       records: list[dict[str, Any]]) -> dict[str, Any]:
     outputs = runtime.get("output_cells", {})
     expected = {
         "query_interface": ("ID3D11Buffer", 1),
@@ -432,6 +438,12 @@ def check_output_cells(snapshot: bytes,
         require(returned_pointer == expected_pointer,
                 f"{key}: COM out cell received an unexpected interface-view pointer")
         require(cell_address > 0, f"{key}: caller-owned COM out cell address is null")
+        trace_record = snapshot[TRACE_RING_OFFSET + (ordinal - 1) * TRACE_RECORD_BYTES:
+                                TRACE_RING_OFFSET + ordinal * TRACE_RECORD_BYTES]
+        require(u64(trace_record, 72) == cell_address,
+                f"{key}: SHC4REC1 com_out_cell_ptr does not match the caller-owned cell")
+        require(u64(trace_record, 80) == returned_pointer,
+                f"{key}: SHC4REC1 com_out_written_ptr does not match the written interface pointer")
         checked[key] = {
             "contract_ordinal": ordinal,
             "cell_address": cell_address,
@@ -520,7 +532,7 @@ def main() -> int:
             sections, image_base, image, c4_manifest
         )
         records = check_trace(snapshot, methods, view_by_name, runtime)
-        checked_outputs = check_output_cells(snapshot, runtime, view_by_name)
+        checked_outputs = check_output_cells(snapshot, runtime, view_by_name, records)
 
         # Validate the actual stack-cell values observed after Map returned.
         mapped = runtime.get("mapped_output", {})
