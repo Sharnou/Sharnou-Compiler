@@ -4946,6 +4946,16 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3))
     $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__dllmain'; kind='dll_entry_leaf'; code_start_offset=$leafStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 }
+if ($script:C4RuntimeProbeEnabled) {
+    # C4 runtime functions are link-unit-owned, not compiler source functions.
+    $script:C4AlignmentGapStart = [int]$script:Code.Count
+    $script:C4AlignmentGapLength = (16 - ($script:C4AlignmentGapStart % 16)) % 16
+    for ($padIndex = 0; $padIndex -lt $script:C4AlignmentGapLength; $padIndex++) {
+        $script:Code.Add([byte]0x90)
+    }
+    $script:C4CodeBaseOffset = [int]$script:Code.Count
+    $script:Code.AddRange([byte[]]$script:C4CodeUnit.codeBytes)
+}
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
 $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
