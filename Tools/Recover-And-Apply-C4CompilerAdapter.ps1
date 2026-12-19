@@ -43,6 +43,21 @@ function Invoke-C4PeChecks {
     Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/NC3B3AOwnershipVerify.ps1') -Arguments @('-ImagePath',$ExePath,'-LedgerPath',$ledger,'-ExpectedHeadSha',$script:Head,'-C4ProbeManifestPath',$manifest)
     Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/SharnouPEVerify.ps1') -Arguments @('-Path',$ExePath,'-ImageKind','Executable','-C4ProbeManifestPath',$manifest)
     if($IndependentPython){
+        # Keep the RDI-preserving I001 initializer in its own translation
+        # unit so it cannot alter the complete-contract COM-call frame shape.
+        $fullFixtureText=[IO.File]::ReadAllText($SourceFixture,[Text.Encoding]::UTF8)
+        $initPattern='\bc4_probe_init_frame\s*\('
+        if([regex]::Matches($fullFixtureText,$initPattern).Count -ne 0){
+            Stop-C4Recovery 'Complete-contract fixture must not invoke c4_probe_init_frame(); keep it isolated in the standalone InitFrameSmoke fixture.'
+        }
+        $initFixturePath=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
+        if(-not(Test-Path -LiteralPath $initFixturePath -PathType Leaf)){
+            Stop-C4Recovery 'Standalone C4 InitFrameSmoke fixture is missing.'
+        }
+        $initFixtureText=[IO.File]::ReadAllText($initFixturePath,[Text.Encoding]::UTF8)
+        if([regex]::Matches($initFixtureText,$initPattern).Count -ne 1){
+            Stop-C4Recovery 'Standalone InitFrameSmoke fixture must contain exactly one c4_probe_init_frame() invocation.'
+        }
         $sidecar=$ExePath+'.tri02c-com-callsites.json'
         if(-not(Test-Path -LiteralPath $sidecar -PathType Leaf)){Stop-C4Recovery "26-contract C.2 callsite sidecar missing: $sidecar"}
         $sourceHash=(Get-FileHash -LiteralPath $SourceFixture -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -51,7 +66,17 @@ function Invoke-C4PeChecks {
         & $python -I -S (Join-Path $script:Root 'Tools/Verify-Tri02cComVtablePe.py') --pe $ExePath --sidecar $sidecar --manifest (Join-Path $script:Root 'Manifests/Win64D3D11ComContracts.v1.json') --expected-commit $script:Head --expected-source-sha256 $sourceHash --c4-probe-manifest $manifest --report $report
         if($LASTEXITCODE -ne 0){Stop-C4Recovery "Independent Python PE verification failed for $ExePath."}
         $result=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
-        if($result.c4_probe_manifest_verified -ne $true -or [int]$result.c4_body_count -ne 136 -or [int]$result.c4_frameless_body_count -ne 135 -or [int]$result.c4_xdata_bytes -ne 552 -or [int]$result.callsite_count -ne 26){Stop-C4Recovery 'Independent Python PE report did not verify all 136 bodies, 552 xdata bytes and 26 C.2 contracts.'}
+        # callsite_count counts emitted call sequences; unique_contract_count
+        # identifies the 26 distinct frozen method contracts. Keep both bounds
+        # independent and retain the exact C4 body/unwind inventory assertions.
+        if($result.c4_probe_manifest_verified -ne $true -or
+           [int]$result.c4_body_count -ne 136 -or
+           [int]$result.c4_frameless_body_count -ne 135 -or
+           [int]$result.c4_xdata_bytes -ne 552 -or
+           [int]$result.unique_contract_count -ne 26 -or
+           [int]$result.callsite_count -lt 26){
+            Stop-C4Recovery 'Independent Python PE report did not verify 136 C4 bodies, 135 frameless bodies, 552 C4 xdata bytes, 26 unique COM contracts and at least 26 emitted callsites.'
+        }
     }
 }
 function Invoke-C4CompilerPeSmoke {
@@ -539,5 +564,24 @@ $summary=[ordered]@{
  qualificationDisposition='DEFER_NOT_ACCEPTED'
 }
 [IO.File]::WriteAllText((Join-Path $gate 'recovery-and-adapter-report.json'),($summary|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+# Preserve the exact materialized Stage-0 source outputs as CI evidence so
+# the second commit can be independently created from the validated runner output.
+$recoveredSourceDirectory=Join-Path $gate 'recovered-stage0'
+[IO.Directory]::CreateDirectory($recoveredSourceDirectory)|Out-Null
+$recoveredCompilerPath=Join-Path $recoveredSourceDirectory 'SharnouCompiler.ps1'
+$recoveredSyntaxPath=Join-Path $recoveredSourceDirectory 'SharnouC1ComMethodSyntax.ps1'
+[IO.File]::WriteAllBytes($recoveredCompilerPath,[IO.File]::ReadAllBytes($compilerPath))
+[IO.File]::WriteAllBytes($recoveredSyntaxPath,[IO.File]::ReadAllBytes($syntaxPath))
+$recoveredSourceManifest=[ordered]@{
+ schema='sharnou.native.tri02c-c4-recovered-stage0-source.v1'
+ exactHeadSha=$script:Head
+ baselineCommit=$base
+ compilerSha256=(Get-FileHash -LiteralPath $recoveredCompilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ syntaxSha256=(Get-FileHash -LiteralPath $recoveredSyntaxPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ protectedVerifierFilesModified=$false
+}
+[IO.File]::WriteAllText((Join-Path $recoveredSourceDirectory 'recovered-stage0-source-manifest.json'),($recoveredSourceManifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
 Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 87 checks; PE verification completed." -f $edits.Count)
 Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
