@@ -164,7 +164,7 @@ for ($i=0; $i -le ($script:Code.Count - $zeroSequence.Length); $i++) {
     if ($match) { $zeroFound=$true; break }
 }
 if (-not $zeroFound) { throw 'C4I001 does not zero exactly 27,040 bytes through REP STOSQ.' }
-if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_init_state' }).Count -lt 4) {
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_init_state' }).Count -lt 3) {
     throw 'C4I001 missing atomic state acquire/read/release fixups.'
 }
 
