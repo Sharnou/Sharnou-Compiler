@@ -716,3 +716,397 @@ function Emit-SharnouC4RequireReady {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failure
 }
 
+
+function New-SharnouC4LinkedProbeManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object]$Registry,
+        [Parameter(Mandatory)][ValidateRange(0,2147483647)][int]$CodeBaseOffset,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][byte[]]$FinalTextBytes,
+        [ValidateRange(-1,2147483647)][int]$AlignmentGapStart = -1,
+        [ValidateRange(0,15)][int]$AlignmentGapLength = 0,
+        [string]$SourceCommit = ''
+    )
+
+    # Bind producer-owned body metadata to the actual final .text byte array.
+    # The returned JSON is immutable as a string and carries a payload digest;
+    # the digest is tamper-evident, not a digital signature or authenticity proof.
+    if ([string]$Registry.Schema -cne 'sharnou.compiler.c4-intrinsic-registry.v1') {
+        throw 'C4 linked-manifest bridge requires the validated C4 intrinsic registry.'
+    }
+    if ([string]$Registry.Disposition -cne 'DEFER_NOT_ACCEPTED' -or
+        $Registry.RuntimeExecuted -ne $false) {
+        throw 'C4 linked-manifest bridge rejected a registry with an invalid qualification state.'
+    }
+    if ($CodeBaseOffset -le 0 -or ($CodeBaseOffset % 16) -ne 0) {
+        throw 'C4 code-unit base must be a positive 16-byte-aligned .text section offset.'
+    }
+    if ($SourceCommit -and $SourceCommit -notmatch '^[0-9a-fA-F]{40}$') {
+        throw 'C4 source commit must be empty or a full 40-hex Git commit SHA.'
+    }
+
+    if ($AlignmentGapLength -eq 0) {
+        if ($AlignmentGapStart -ne -1) {
+            throw 'A zero-length C4 alignment gap must use AlignmentGapStart=-1.'
+        }
+    }
+    else {
+        if ($AlignmentGapStart -lt 0 -or
+            ([long]$AlignmentGapStart + [long]$AlignmentGapLength) -ne $CodeBaseOffset) {
+            throw 'C4 alignment gap must be a 1..15-byte range ending exactly at CodeBaseOffset.'
+        }
+        if (([long]$AlignmentGapStart + [long]$AlignmentGapLength) -gt $FinalTextBytes.Length) {
+            throw 'C4 alignment gap escapes the final .text buffer.'
+        }
+        for ($i = $AlignmentGapStart; $i -lt ($AlignmentGapStart + $AlignmentGapLength); $i++) {
+            if ($FinalTextBytes[$i] -ne 0x90) {
+                throw "C4 alignment gap contains a non-NOP byte at .text offset $i."
+            }
+        }
+    }
+
+    $codeUnit = $Registry.CodeUnit
+    if ($null -eq $codeUnit -or
+        [string]$codeUnit.schema -cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1') {
+        throw 'C4 registry is not bound to the expected linked runtime-probe code unit.'
+    }
+
+    $codeBytes = [byte[]]$codeUnit.codeBytes
+    if ($codeBytes.Length -ne 7848 -or [int]$codeUnit.codeLengthBytes -ne 7848) {
+        throw "C4 linked code-unit length must remain exactly 7,848 bytes; got $($codeBytes.Length)."
+    }
+    $codeUnitSha256 = Get-SharnouC4Sha256 -Bytes $codeBytes
+    $expectedCodeUnitSha256 = 'b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f'
+    if ($codeUnitSha256 -cne $expectedCodeUnitSha256) {
+        throw "C4 linked code-unit digest differs from the frozen producer contract: $codeUnitSha256."
+    }
+    if ([long]$CodeBaseOffset + [long]$codeBytes.Length -gt $FinalTextBytes.Length) {
+        throw 'C4 linked code unit escapes the final .text buffer.'
+    }
+
+    # Compare the whole code unit, including producer-owned inter-body bytes.
+    for ($i = 0; $i -lt $codeBytes.Length; $i++) {
+        if ($FinalTextBytes[$CodeBaseOffset + $i] -ne $codeBytes[$i]) {
+            throw "Final .text differs from the linked C4 code unit at code-unit offset $i."
+        }
+    }
+
+    $bodies = @($codeUnit.bodies)
+    if ([int]$codeUnit.bodyCount -ne 136 -or $bodies.Count -ne 136) {
+        throw "C4 linked manifest requires exactly 136 runtime bodies; found $($bodies.Count)."
+    }
+
+    $dispatcherBodies = @($bodies | Where-Object { $_.kind -ceq 'dispatcher' -and $_.symbol -ceq '__c4_dispatcher' })
+    $initializerBodies = @($bodies | Where-Object { $_.kind -ceq 'frameless_initializer' -and $_.symbol -ceq 'SharnouC4_InitProbeInterface' })
+    $contractBodies = @($bodies | Where-Object { $_.kind -ceq 'contract_thunk' })
+    $fallbackBodies = @($bodies | Where-Object { $_.kind -ceq 'fallback_thunk' })
+    if ($dispatcherBodies.Count -ne 1 -or $initializerBodies.Count -ne 1 -or
+        $contractBodies.Count -ne 26 -or $fallbackBodies.Count -ne 108) {
+        throw ('C4 body inventory mismatch: dispatcher={0}, initializer={1}, contract={2}, fallback={3}.' -f
+            $dispatcherBodies.Count,$initializerBodies.Count,$contractBodies.Count,$fallbackBodies.Count)
+    }
+
+    $codeUnitSymbols = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $previousEnd = -1
+    $bodyRows = [Collections.Generic.List[object]]::new()
+    $bodyBySymbol = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($body in @($bodies | Sort-Object -Property startOffset)) {
+        $symbol = [string]$body.symbol
+        $relativeStart = [int]$body.startOffset
+        $relativeEnd = [int]$body.endOffset
+        $size = [int]$body.sizeBytes
+        if ([string]::IsNullOrWhiteSpace($symbol) -or -not $codeUnitSymbols.Add($symbol)) {
+            throw "C4 runtime body symbol is empty or duplicated: '$symbol'."
+        }
+        if ($relativeStart -lt 0 -or $size -le 0 -or
+            $relativeEnd -ne ($relativeStart + $size) -or
+            $relativeEnd -gt $codeBytes.Length -or $relativeStart -lt $previousEnd) {
+            throw "C4 runtime body range is invalid, overlapping, or outside the code unit: $symbol."
+        }
+        if ([string]$body.sha256State -cne 'FINAL_LINKED_BYTES') {
+            throw "C4 runtime body has not reached FINAL_LINKED_BYTES state: $symbol."
+        }
+
+        $unitSlice = [byte[]]::new($size)
+        [Array]::Copy($codeBytes,$relativeStart,$unitSlice,0,$size)
+        $unitDigest = Get-SharnouC4Sha256 -Bytes $unitSlice
+        if ($unitDigest -cne ([string]$body.sha256).ToLowerInvariant()) {
+            throw "C4 code-unit body digest mismatch: $symbol."
+        }
+
+        $textStart = [int]([long]$CodeBaseOffset + [long]$relativeStart)
+        $textEnd = [int]([long]$CodeBaseOffset + [long]$relativeEnd)
+        $textSlice = [byte[]]::new($size)
+        [Array]::Copy($FinalTextBytes,$textStart,$textSlice,0,$size)
+        $textDigest = Get-SharnouC4Sha256 -Bytes $textSlice
+        if ($textDigest -cne $unitDigest) {
+            throw "C4 final .text body bytes do not match the linked producer body: $symbol."
+        }
+
+        $bodyRow = [pscustomobject][ordered]@{
+            symbol = $symbol
+            kind = [string]$body.kind
+            codeUnitStartOffset = $relativeStart
+            codeUnitEndOffset = $relativeEnd
+            startOffset = $textStart
+            endOffset = $textEnd
+            sizeBytes = $size
+            sha256 = $textDigest
+            unwindInfoHex = if ($body.kind -ceq 'dispatcher') { '01 0B 03 05 0B F2 04 03 01 50 00 00' } else { '01 00 00 00' }
+            unwindOperationCount = if ($body.kind -ceq 'dispatcher') { 3 } else { 0 }
+            alignmentGapRuntimeFunction = $false
+        }
+        [void]$bodyRows.Add($bodyRow)
+        $bodyBySymbol.Add($symbol,$body)
+        $previousEnd = $relativeEnd
+    }
+
+    $dispatcherBody = $dispatcherBodies[0]
+    $dispatcherStart = [int]$dispatcherBody.startOffset
+    $dispatcherSize = [int]$dispatcherBody.sizeBytes
+    if ($dispatcherStart -ne 0 -or $dispatcherSize -lt 20) {
+        throw 'C4 dispatcher must begin at code-unit offset zero and contain its frozen prologue/epilogue.'
+    }
+    $expectedPrologue = [byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)
+    $expectedEpilogue = [byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
+    for ($i = 0; $i -lt $expectedPrologue.Length; $i++) {
+        if ($codeBytes[$dispatcherStart + $i] -ne $expectedPrologue[$i]) {
+            throw 'C4 dispatcher raw prologue differs from the frozen 0x80-frame encoding.'
+        }
+    }
+    $mainEpilogueOffset = [int]$codeUnit.dispatcher.mainEpilogueOffset
+    if ($mainEpilogueOffset -lt 11 -or
+        ([long]$mainEpilogueOffset + [long]$expectedEpilogue.Length) -gt $dispatcherSize) {
+        throw 'C4 dispatcher main epilogue offset is outside the dispatcher body.'
+    }
+    for ($i = 0; $i -lt $expectedEpilogue.Length; $i++) {
+        if ($codeBytes[$mainEpilogueOffset + $i] -ne $expectedEpilogue[$i]) {
+            throw 'C4 dispatcher raw epilogue differs from the frozen 0x80-frame encoding.'
+        }
+    }
+    if ([string]$codeUnit.dispatcher.unwindInfoHex -cne '01 0B 03 05 0B F2 04 03 01 50 00 00') {
+        throw 'C4 dispatcher UNWIND_INFO metadata differs from the frozen 12-byte record.'
+    }
+
+    $labels = $codeUnit.dispatcher.labels
+    if ($null -eq $labels -or $labels.Count -lt 1) {
+        throw 'C4 dispatcher did not export its internal label map.'
+    }
+    $requiredHelperLabels = @(
+        'C4Helper_ValidateView',
+        'C4Helper_ValidatedAddRef',
+        'C4Helper_BoundedAddRef',
+        'C4Helper_BoundedRelease',
+        'C4Helper_ReplacePipelineSlot',
+        'C4Helper_ClearPipeline'
+    )
+    foreach ($name in $requiredHelperLabels) {
+        if (-not $labels.ContainsKey($name)) {
+            throw "C4 dispatcher is missing required helper label '$name'."
+        }
+    }
+
+    $helperLabelRows = [Collections.Generic.List[object]]::new()
+    $handlerLabelRows = [Collections.Generic.List[object]]::new()
+    foreach ($name in @($labels.Keys | Sort-Object -CaseSensitive)) {
+        if ($name.StartsWith('C4Helper_',[StringComparison]::Ordinal) -or
+            $name.StartsWith('C4_Handler_',[StringComparison]::Ordinal)) {
+            $offset = [int]$labels[$name]
+            if ($offset -lt 0 -or $offset -ge $dispatcherSize) {
+                throw "C4 dispatcher label '$name' does not lie strictly inside __c4_dispatcher."
+            }
+            $row = [pscustomobject][ordered]@{
+                name = [string]$name
+                codeUnitOffset = $offset
+                textOffset = [int]($CodeBaseOffset + $offset)
+            }
+            if ($name.StartsWith('C4Helper_',[StringComparison]::Ordinal)) {
+                [void]$helperLabelRows.Add($row)
+            }
+            else {
+                [void]$handlerLabelRows.Add($row)
+            }
+        }
+    }
+    if ($helperLabelRows.Count -lt $requiredHelperLabels.Count) {
+        throw 'C4 dispatcher helper-label export is incomplete.'
+    }
+
+    $declaredHandlers = @($codeUnit.dispatcher.handlerLabels)
+    $expectedHandlers = @(1..26 | ForEach-Object { 'C4_Handler_' + $_.ToString('D2') })
+    if ($declaredHandlers.Count -ne 26 -or
+        @($declaredHandlers | Sort-Object -Unique).Count -ne 26 -or
+        $handlerLabelRows.Count -ne 26) {
+        throw 'C4 dispatcher must expose exactly 26 unique in-range handler labels.'
+    }
+    for ($i = 0; $i -lt 26; $i++) {
+        if ([string]$declaredHandlers[$i] -cne $expectedHandlers[$i] -or
+            -not $labels.ContainsKey($expectedHandlers[$i])) {
+            throw "C4 dispatcher handler label inventory/order mismatch at ordinal $($i + 1)."
+        }
+    }
+
+    # Contract-thunk bodies are JMP-rel32 tail calls, not RET-terminated stubs.
+    for ($ordinal = 1; $ordinal -le 26; $ordinal++) {
+        $symbol = '__c4_contract_thunk_' + $ordinal.ToString('D2')
+        if (-not $bodyBySymbol.ContainsKey($symbol)) {
+            throw "C4 contract-thunk inventory is missing $symbol."
+        }
+        $body = $bodyBySymbol[$symbol]
+        if ([int]$body.sizeBytes -ne 11) { throw "C4 contract thunk has an invalid size: $symbol." }
+        $raw = [byte[]]::new(11)
+        [Array]::Copy($codeBytes,[int]$body.startOffset,$raw,0,11)
+        if ($raw[0] -ne 0x41 -or $raw[1] -ne 0xBA -or $raw[6] -ne 0xE9 -or
+            [BitConverter]::ToUInt32($raw,2) -ne [UInt32]$ordinal) {
+            throw "C4 contract thunk opcode/ordinal template mismatch: $symbol."
+        }
+        $displacement = [BitConverter]::ToInt32($raw,7)
+        $decodedTarget = [long]$body.startOffset + 11L + [long]$displacement
+        if ($decodedTarget -ne $dispatcherStart) {
+            throw "C4 contract thunk does not tail-jump to __c4_dispatcher: $symbol."
+        }
+    }
+    foreach ($body in $fallbackBodies) {
+        if ([int]$body.sizeBytes -ne 6) { throw "C4 fallback thunk has an invalid size: $($body.symbol)." }
+        $raw = [byte[]]::new(6)
+        [Array]::Copy($codeBytes,[int]$body.startOffset,$raw,0,6)
+        if ([BitConverter]::ToString($raw) -cne 'B8-01-40-00-80-C3') {
+            throw "C4 fallback thunk is not the exact frameless E_NOTIMPL stub: $($body.symbol)."
+        }
+    }
+    $initializer = $initializerBodies[0]
+    if ($codeBytes[[int]$initializer.endOffset - 1] -ne 0xC3) {
+        throw 'C4 frameless initializer is not RET-terminated.'
+    }
+
+    $rel32Targets = @($codeUnit.rel32.targets)
+    if ([int]$codeUnit.rel32.count -ne 26 -or
+        $codeUnit.rel32.allResolved -ne $true -or $rel32Targets.Count -ne 26) {
+        throw 'C4 code unit must expose exactly 26 fully resolved dispatcher tail-jump edges.'
+    }
+    $seenRel32Sources = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($edge in $rel32Targets) {
+        $source = [string]$edge.source
+        if (-not $bodyBySymbol.ContainsKey($source) -or
+            [string]$bodyBySymbol[$source].kind -cne 'contract_thunk' -or
+            [string]$edge.target -cne '__c4_dispatcher' -or
+            [int]$edge.targetOffset -ne $dispatcherStart -or
+            -not $seenRel32Sources.Add($source)) {
+            throw 'C4 linked code-unit rel32 graph contains an edge outside the 136-body inventory.'
+        }
+    }
+    if ($seenRel32Sources.Count -ne 26) {
+        throw 'C4 linked code-unit rel32 graph does not cover all 26 contract thunks.'
+    }
+
+    $fixture = $Registry.RdataFixtureBundle
+    if ([int]$fixture.LengthBytes -ne 48 -or
+        [string]$fixture.Sha256 -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') {
+        throw 'C4 linked manifest rejected the frozen 48-byte .rdata fixture bundle.'
+    }
+    $writable = $Registry.WritableDataLayout
+    if ([int]$writable.FrameSizeBytes -ne 27040 -or
+        [int]$writable.VirtualSizeBytes -ne 27044) {
+        throw 'C4 linked manifest rejected the frozen 27,044-byte writable .data layout.'
+    }
+
+    $manifestPayload = [ordered]@{
+        schema = 'sharnou.native.tri02c-c4-linked-probe-manifest.v1'
+        producerState = 'GENERATED_LINKED_CODE_NOT_PE_OR_RUNTIME_QUALIFIED'
+        qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+        sourceCommit = $SourceCommit.ToLowerInvariant()
+        codeSection = '.text'
+        codeBaseOffset = $CodeBaseOffset
+        codeLengthBytes = [int]$codeBytes.Length
+        codeUnitSha256 = $codeUnitSha256
+        finalTextLengthBytes = [int]$FinalTextBytes.Length
+        finalTextSha256 = Get-SharnouC4Sha256 -Bytes $FinalTextBytes
+        alignmentGap = [ordered]@{
+            startOffset = $AlignmentGapStart
+            endOffset = if ($AlignmentGapLength -gt 0) { [int]($AlignmentGapStart + $AlignmentGapLength) } else { $CodeBaseOffset }
+            sizeBytes = $AlignmentGapLength
+            fillByteHex = if ($AlignmentGapLength -gt 0) { '90' } else { $null }
+            runtimeFunctionEntry = $false
+            pdataEntryCount = 0
+        }
+        bodyInventory = [ordered]@{
+            runtimeFunctions = 136
+            dispatcher = 1
+            framelessInitializer = 1
+            contractTailJumpThunks = 26
+            fallbackThunks = 108
+            framelessLeaves = 135
+        }
+        bodies = @($bodyRows.ToArray())
+        dispatcher = [ordered]@{
+            symbol = '__c4_dispatcher'
+            startOffset = [int]($CodeBaseOffset + $dispatcherStart)
+            endOffset = [int]($CodeBaseOffset + $dispatcherStart + $dispatcherSize)
+            sizeBytes = $dispatcherSize
+            prologueHex = '55 48 89 E5 48 81 EC 80 00 00 00'
+            epilogueHex = '48 81 C4 80 00 00 00 5D C3'
+            unwind_info_hex = '01 0B 03 05 0B F2 04 03 01 50 00 00'
+            helperLabels = @($helperLabelRows.ToArray())
+            handlerLabels = @($handlerLabelRows.ToArray())
+        }
+        unwind = [ordered]@{
+            dispatcherRecordBytes = 12
+            dispatcherUnwindOperationCount = 3
+            framelessLeafCount = 135
+            framelessLeafRecordBytes = 4
+            framelessLeafUnwindOperationCount = 0
+            total_xdata_bytes = 552
+            pdataRuntimeFunctionCount = 136
+            alignmentGapPdataEntries = 0
+        }
+        runtimeThunkRel32 = @($rel32Targets | Sort-Object source | ForEach-Object {
+            [pscustomobject][ordered]@{
+                source = [string]$_.source
+                target = [string]$_.target
+                codeUnitTargetOffset = [int]$_.targetOffset
+                displacement = [int]$_.displacement
+            }
+        })
+        rdataFixtureBundle = [ordered]@{
+            section = '.rdata'
+            sectionOffsetBytes = 16
+            sizeBytes = 48
+            sha256 = [string]$fixture.Sha256
+        }
+        writableData = [ordered]@{
+            section = '.data'
+            frameSizeBytes = 27040
+            initializationStateOffsetBytes = 27040
+            virtualSizeBytes = 27044
+            characteristics = '0xC0000040'
+        }
+        traceContract = [ordered]@{
+            recordMagic = 'SHC4REC1'
+            recordSizeBytes = 176
+            capacity = 128
+            publication = 'SFENCE_then_magic_qword_store_last'
+        }
+    }
+
+    $canonicalPayloadJson = ConvertTo-Json -InputObject $manifestPayload -Depth 100 -Compress
+    $payloadSha256 = Get-SharnouC4Sha256 -Bytes ([Text.Encoding]::UTF8.GetBytes($canonicalPayloadJson))
+    $manifestDocument = [ordered]@{}
+    foreach ($key in $manifestPayload.Keys) { $manifestDocument[$key] = $manifestPayload[$key] }
+    $manifestDocument['integrity'] = [ordered]@{
+        algorithm = 'SHA-256'
+        payloadSha256 = $payloadSha256
+        scope = 'canonical top-level payload excluding integrity'
+        authenticity = 'UNSIGNED_TAMPER_EVIDENT_ONLY'
+    }
+    $manifestJson = (ConvertTo-Json -InputObject $manifestDocument -Depth 100) + [Environment]::NewLine
+
+    return [pscustomobject]@{
+        Manifest = [pscustomobject]$manifestDocument
+        Json = $manifestJson
+        CanonicalPayloadJson = $canonicalPayloadJson
+        PayloadSha256 = $payloadSha256
+        CodeUnitSha256 = $codeUnitSha256
+        QualificationDisposition = 'DEFER_NOT_ACCEPTED'
+    }
+}
+

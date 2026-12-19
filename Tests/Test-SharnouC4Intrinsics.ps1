@@ -19,7 +19,85 @@ $frame = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.
 $contracts = Get-Content (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Raw | ConvertFrom-Json
 $codeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -FrameManifestPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -ComContractsPath (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json')
 $codeUnitCheck = Test-SharnouC4RuntimeProbeCodeUnit -CodeUnit $codeUnit
+
 $registry = New-SharnouC4IntrinsicRegistry -Policy $policy -Frame $frame -Contracts $contracts -CodeUnit $codeUnit
+
+# Stage-1-to-Stage-2 bridge: bind all 136 producer body ranges to final .text.
+# The 3-byte alignment gap is synthetic here; consumers must verify the actual
+# compiler-selected offset and bytes again during the PE build.
+$codeBaseOffset = 16
+$prefix = [byte[]]::new($codeBaseOffset)
+for ($i = 0; $i -lt 13; $i++) { $prefix[$i] = 0xCC }
+for ($i = 13; $i -lt 16; $i++) { $prefix[$i] = 0x90 }
+$unitBytes = [byte[]]$codeUnit.codeBytes
+$workerTail = [byte[]]@(0x31,0xC0,0xC3)
+$finalText = [byte[]]::new($prefix.Length + $unitBytes.Length + $workerTail.Length)
+[Array]::Copy($prefix,0,$finalText,0,$prefix.Length)
+[Array]::Copy($unitBytes,0,$finalText,$codeBaseOffset,$unitBytes.Length)
+[Array]::Copy($workerTail,0,$finalText,$codeBaseOffset + $unitBytes.Length,$workerTail.Length)
+
+$linkedManifest = New-SharnouC4LinkedProbeManifest -Registry $registry -CodeBaseOffset $codeBaseOffset -FinalTextBytes $finalText -AlignmentGapStart 13 -AlignmentGapLength 3 -SourceCommit $actualHead
+
+if ($linkedManifest.QualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    $linkedManifest.Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    $linkedManifest.Manifest.bodyInventory.runtimeFunctions -ne 136 -or
+    $linkedManifest.Manifest.bodyInventory.framelessLeaves -ne 135 -or
+    $linkedManifest.Manifest.bodies.Count -ne 136 -or
+    $linkedManifest.Manifest.dispatcher.helperLabels.Count -lt 6 -or
+    $linkedManifest.Manifest.dispatcher.handlerLabels.Count -ne 26 -or
+    $linkedManifest.Manifest.unwind.total_xdata_bytes -ne 552 -or
+    $linkedManifest.Manifest.unwind.alignmentGapPdataEntries -ne 0) {
+    throw 'C4 linked-probe manifest did not preserve the frozen 136-body/552-byte unwind contract.'
+}
+if ($linkedManifest.Manifest.dispatcher.startOffset -ne $codeBaseOffset -or
+    $linkedManifest.Manifest.bodies[0].startOffset -ne $codeBaseOffset -or
+    $linkedManifest.Manifest.alignmentGap.startOffset -ne 13 -or
+    $linkedManifest.Manifest.alignmentGap.sizeBytes -ne 3 -or
+    $linkedManifest.Manifest.alignmentGap.runtimeFunctionEntry -ne $false) {
+    throw 'C4 linked-probe manifest failed section-relative rebasing or alignment-gap ownership.'
+}
+if ($linkedManifest.CodeUnitSha256 -cne 'b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f') {
+    throw 'C4 linked-probe manifest is not bound to the frozen linked code-unit digest.'
+}
+
+# Independently recompute the digest excluding the integrity block.
+$payloadForDigest = [ordered]@{}
+foreach ($property in $linkedManifest.Manifest.PSObject.Properties) {
+    if ($property.Name -cne 'integrity') { $payloadForDigest[$property.Name] = $property.Value }
+}
+$canonicalPayload = ConvertTo-Json -InputObject $payloadForDigest -Depth 100 -Compress
+$manifestHasher = [Security.Cryptography.SHA256]::Create()
+try {
+    $manifestDigest = [Convert]::ToHexString($manifestHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($canonicalPayload))).ToLowerInvariant()
+}
+finally { $manifestHasher.Dispose() }
+if ($manifestDigest -cne [string]$linkedManifest.Manifest.integrity.payloadSha256) {
+    throw 'C4 linked-probe manifest payload digest does not reproduce.'
+}
+
+# Adversarial mutation: a final-text body byte mismatch must fail closed.
+$badBodyText = [byte[]]$finalText.Clone()
+$badBodyText[$codeBaseOffset] = [byte]($badBodyText[$codeBaseOffset] -bxor 0x01)
+$bodyMutationRejected = $false
+try {
+    New-SharnouC4LinkedProbeManifest -Registry $registry -CodeBaseOffset $codeBaseOffset -FinalTextBytes $badBodyText -AlignmentGapStart 13 -AlignmentGapLength 3 -SourceCommit $actualHead | Out-Null
+}
+catch { $bodyMutationRejected = $true }
+if (-not $bodyMutationRejected) { throw 'C4 linked-probe manifest accepted a mutated dispatcher byte.' }
+
+# Adversarial mutation: a non-0x90 alignment byte must fail closed.
+$badGapText = [byte[]]$finalText.Clone()
+$badGapText[14] = 0xCC
+$gapMutationRejected = $false
+try {
+    New-SharnouC4LinkedProbeManifest -Registry $registry -CodeBaseOffset $codeBaseOffset -FinalTextBytes $badGapText -AlignmentGapStart 13 -AlignmentGapLength 3 -SourceCommit $actualHead | Out-Null
+}
+catch { $gapMutationRejected = $true }
+if (-not $gapMutationRejected) { throw 'C4 linked-probe manifest accepted a corrupted alignment NOP.' }
+
+[IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
+$manifestPath = Join-Path $OutputDirectory '.tri02c-c4-probe-manifest.json'
+[IO.File]::WriteAllText($manifestPath,$linkedManifest.Json,[Text.UTF8Encoding]::new($false))
 
 if ($registry.Intrinsics.Count -ne 6 -or $registry.StructOverlay.LayoutCount -ne 2) {
     throw 'C4 intrinsic registry count mismatch.'
@@ -248,6 +326,19 @@ $report = [pscustomobject][ordered]@{
     c4i005='PASS_TRACE_HEADER_POINTER'
     c4i006='PASS_DIAGNOSTIC_COUNTERS_POINTER'
     codeUnitProducerCheck=$codeUnitCheck.result
+    linkedProbeManifest=@{
+        schema=$linkedManifest.Manifest.schema
+        payloadSha256=$linkedManifest.PayloadSha256
+        codeUnitSha256=$linkedManifest.CodeUnitSha256
+        bodyCount=$linkedManifest.Manifest.bodyInventory.runtimeFunctions
+        helperLabelCount=$linkedManifest.Manifest.dispatcher.helperLabels.Count
+        handlerLabelCount=$linkedManifest.Manifest.dispatcher.handlerLabels.Count
+        totalXdataBytes=$linkedManifest.Manifest.unwind.total_xdata_bytes
+        alignmentGapPdataEntries=$linkedManifest.Manifest.unwind.alignmentGapPdataEntries
+        bodyMutationRejected=$bodyMutationRejected
+        gapMutationRejected=$gapMutationRejected
+        manifestPath=$manifestPath
+    }
     runtimeExecuted=$false
     finalPeGenerated=$false
 }
