@@ -1,0 +1,834 @@
+{
+  "schema": "sharnou.native.tri02c-com-runtime-probe-policy.v1",
+  "schemaVersion": "1.0.0",
+  "artifactKind": "runtime-policy-and-producer-input-contract",
+  "specificationState": "RECONCILED_CANDIDATE_NOT_QUALIFIED",
+  "qualificationDisposition": "DEFER_NOT_ACCEPTED",
+  "sourceBinding": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "baseCommit": "7c57951b827b780a86eb07691c33cd97acd4eb36",
+    "comContractsPath": "Manifests/Win64D3D11ComContracts.v1.json",
+    "comContractsGitBlobSha1": "11e481f9036f6056bb5b4b4422a5ebad0746fb5b",
+    "frameManifestPath": "Manifests/Tri02cComRuntimeProbeFrame.v4_1.json",
+    "frameManifestGitBlobSha1": "856202b088beb20607f3df0516a1598ebe944d93",
+    "runtimePolicyPath": "Manifests/Tri02cComRuntimeProbePolicy.v1.json"
+  },
+  "bindsFrameManifest": "Manifests/Tri02cComRuntimeProbeFrame.v4_1.json",
+  "bindsComContracts": "Manifests/Win64D3D11ComContracts.v1.json",
+  "enableSwitch": "-EnableTri02cC4RuntimeProbe",
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSizeBytes": 8,
+    "callingConvention": "MICROSOFT_X64_UNIFIED"
+  },
+  "intrinsics": [
+    {
+      "id": "C4I001",
+      "name": "c4_probe_init_frame",
+      "args": [],
+      "returnType": "void",
+      "frameOperation": "zero_exactly_27040_bytes_then_initialize_runtime_probe_state",
+      "calls": "SharnouC4_InitProbeInterface",
+      "callCount": 16,
+      "initializesGuidTable": true,
+      "initializesAll280VtableCellsFromFrameManifest": true,
+      "initializesAll16ObjectHeaders": true,
+      "initializerArgumentCount": 9,
+      "allowedOnlyWithEnableSwitch": true,
+      "lifecycle": {
+        "storageLifetime": "process",
+        "initialization": "one_time",
+        "concurrentInitialization": "atomic_state_0_to_1_to_2",
+        "repeatedCallAfterReady": "no_op",
+        "c4OperationsBeforeReady": "forbidden"
+      }
+    },
+    {
+      "id": "C4I002",
+      "name": "c4_probe_view",
+      "typeParams": [
+        "T"
+      ],
+      "args": [],
+      "returnType": "ComRef<T>",
+      "refcountDelta": 0,
+      "allowedInterfacesFromComManifest": true,
+      "addressExpression": "frame_base + ((view_id - 1) * 112)",
+      "borrowed": true,
+      "allowedOnlyWithEnableSwitch": true
+    },
+    {
+      "id": "C4I003",
+      "name": "c4_probe_set_hresult_mode",
+      "args": [
+        "ComRef<T>",
+        "int32"
+      ],
+      "returnType": "void",
+      "writesHeaderOffset": 20,
+      "negativeModeBehavior": "after_argument_validation_return_mode_verbatim_before_state_mutation",
+      "outputCellsOnFailure": "zero_when_output_cell_pointer_is_valid",
+      "allowedOnlyWithEnableSwitch": true
+    },
+    {
+      "id": "C4I004",
+      "name": "c4_probe_fixture_ptr",
+      "args": [
+        "uint32"
+      ],
+      "returnType": "NativeBufferDataRef<U8>",
+      "validIds": [
+        0,
+        1,
+        2
+      ],
+      "fixtureOffsetsFromRdataSectionBase": {
+        "0": 16,
+        "1": 32,
+        "2": 48
+      },
+      "fixtureLengthsBytes": {
+        "0": 16,
+        "1": 8,
+        "2": 16
+      },
+      "argumentMustBeCompileTimeConstant": true,
+      "invalidOrUnknownId": "compile_time_error",
+      "allowedOnlyWithEnableSwitch": true
+    },
+    {
+      "id": "C4I005",
+      "name": "c4_probe_trace_header",
+      "args": [],
+      "returnType": "NativeStructRef<C4_TRACE_HEADER_V1>",
+      "frameOffset": 4032,
+      "allowedOnlyWithEnableSwitch": true
+    },
+    {
+      "id": "C4I006",
+      "name": "c4_probe_diag_counters",
+      "args": [],
+      "returnType": "NativeStructRef<C4_DIAG_COUNTERS_V1>",
+      "frameOffset": 26936,
+      "allowedOnlyWithEnableSwitch": true
+    }
+  ],
+  "frameStorage": {
+    "symbol": "__c4_probe_frame",
+    "section": ".data",
+    "sizeBytes": 27040,
+    "alignmentBytes": 16,
+    "access": "read_write",
+    "lifetime": "process",
+    "singleton": true,
+    "zeroedByC4I001": true,
+    "mustNotBePlacedInRdata": true,
+    "initializationState": {
+      "symbol": "__c4_probe_init_state",
+      "section": ".data",
+      "sizeBytes": 4,
+      "alignmentBytes": 4,
+      "values": {
+        "uninitialized": 0,
+        "initializing": 1,
+        "ready": 2
+      },
+      "transition": "LOCK_CMPXCHG_0_TO_1_THEN_INITIALIZE_THEN_RELEASE_STORE_2",
+      "concurrentCallerWhileInitializing": "spin_until_ready",
+      "callerAfterReady": "return_without_reinitializing"
+    },
+    "sectionIntegration": {
+      "requiredAdditionalPeSection": ".data",
+      "characteristics": "IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE",
+      "existingSectionsPreserved": [
+        ".text",
+        ".rdata",
+        ".idata",
+        ".reloc"
+      ],
+      "expectedSectionCountForExecutable": 5,
+      "note": "The existing .rdata is read-only and capped at 4096 bytes; it cannot hold the mutable 27040-byte runtime frame."
+    }
+  },
+  "framePointerBindings": {
+    "frameBase": "__c4_probe_frame",
+    "traceHeader": "frame_base + 0x0FC0",
+    "traceRingBase": "frame_base + 0x0FD0",
+    "iidTable": "frame_base + 0x6800",
+    "childObjectPool": "frame_base",
+    "mapBacking": "frame_base + 0x67E0",
+    "pipelineTable": "frame_base + 0x6900",
+    "vtableStorage": "frame_base + 0x0700",
+    "vtablePopulationSource": "codeUnit.interfaces[].cells"
+  },
+  "nativeTypes": [
+    {
+      "name": "C4_TRACE_HEADER_V1",
+      "sizeBytes": 16,
+      "alignmentBytes": 8,
+      "fields": [
+        {
+          "name": "magic",
+          "offsetBytes": 0,
+          "sizeBytes": 8,
+          "type": "uint64"
+        },
+        {
+          "name": "capacity",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "type": "uint32"
+        },
+        {
+          "name": "cursor",
+          "offsetBytes": 12,
+          "sizeBytes": 4,
+          "type": "atomic_uint32"
+        }
+      ]
+    },
+    {
+      "name": "C4_DIAG_COUNTERS_V1",
+      "sizeBytes": 12,
+      "alignmentBytes": 4,
+      "fields": [
+        {
+          "name": "dropped_record_counter",
+          "offsetBytes": 0,
+          "sizeBytes": 4,
+          "type": "atomic_uint32"
+        },
+        {
+          "name": "corrupt_refcount_errors",
+          "offsetBytes": 4,
+          "sizeBytes": 4,
+          "type": "atomic_uint32"
+        },
+        {
+          "name": "refcount_saturation_errors",
+          "offsetBytes": 8,
+          "sizeBytes": 4,
+          "type": "atomic_uint32"
+        }
+      ]
+    }
+  ],
+  "tracePolicy": {
+    "sourceOfTruth": "frameManifest.trace",
+    "dispatcherRecordPointerRegister": "R10",
+    "recordPointerWhenRingFull": 0,
+    "ringFullHRESULT": "return_E_OUTOFMEMORY_without_method_state_mutation",
+    "ringFullULONG": "execute_bounded_reference_transition_and_return_count",
+    "ringFullVoid": "execute_full_state_transition_and_return_EAX_zero",
+    "recordPublication": "populate_record_then_SFENCE_then_write_SHC4REC1_magic_last",
+    "clearRenderTargetView": {
+      "argumentPointerCapturedIn": "trace_record.arg2_r8",
+      "fixtureVerification": "independently_resolve_pointer_to_exact_16_byte_rdata_fixture",
+      "traceRecordStoresColorLanes": false,
+      "reservedZeroBytesRemainZero": true
+    }
+  },
+  "referenceCounting": {
+    "helperSymbol": "C4Helper_BoundedAddRef",
+    "sharedByMethodOrdinals": [
+      1,
+      2
+    ],
+    "atomicOperation": "LOCK CMPXCHG",
+    "counterAddress": "[child_obj_pool_ptr + 0x0C]",
+    "validRange": [
+      1,
+      4294967294
+    ],
+    "addRef": {
+      "success": "increment_exactly_once_then_CF_zero_EDX_zero",
+      "zeroCount": "no_repair_increment_corrupt_counter_CF_one_EDX_one_return_zero",
+      "saturation": "no_increment_increment_saturation_counter_CF_one_EDX_two_return_0xFFFFFFFE"
+    },
+    "queryInterface": {
+      "failureOnCorrupt": "E_UNEXPECTED_0x8000FFFF",
+      "failureOnSaturation": "E_OUTOFMEMORY_0x8007000E",
+      "unsupportedIid": "E_NOINTERFACE_0x80004002",
+      "successfulOutput": "bounded_acquire_then_write_registered_view_header_pointer"
+    },
+    "release": {
+      "hostAnchorFloor": 1,
+      "zeroCount": "increment_corrupt_counter_return_zero",
+      "countOne": "return_one_without_decrement",
+      "countAboveOne": "bounded_LOCK_CMPXCHG_decrement"
+    },
+    "helperResultConvention": {
+      "EAX": "observed_or_updated_count",
+      "EDX": "0_success_1_corrupt_2_saturated",
+      "CF": "0_acquired_1_failed"
+    }
+  },
+  "pipelinePolicy": {
+    "tableOffsetBytes": 26880,
+    "slots": [
+      {
+        "index": 0,
+        "name": "InputLayout",
+        "methodOrdinal": 18
+      },
+      {
+        "index": 1,
+        "name": "VertexShader",
+        "methodOrdinal": 14
+      },
+      {
+        "index": 2,
+        "name": "PixelShader",
+        "methodOrdinal": 13
+      },
+      {
+        "index": 3,
+        "name": "VertexBuffer0",
+        "methodOrdinal": 19
+      },
+      {
+        "index": 4,
+        "name": "IndexBuffer",
+        "methodOrdinal": 20
+      },
+      {
+        "index": 5,
+        "name": "RenderTargetView0",
+        "methodOrdinal": 22
+      },
+      {
+        "index": 6,
+        "name": "ConstantBuffer0",
+        "methodOrdinal": 12
+      }
+    ],
+    "replace": [
+      "bounded_acquire_incoming_before_publication",
+      "LOCK_XCHG_slot",
+      "LOCK_INC_or_LOCK_DEC_pipeline_held_count_only_when_nullness_changes",
+      "bounded_release_replaced_pointer"
+    ],
+    "clearState": [
+      "LOCK_XCHG_each_of_7_slots_with_zero",
+      "LOCK_DEC_pipeline_held_count_only_when_old_pointer_nonnull",
+      "bounded_release_each_removed_pointer",
+      "never_unconditionally_zero_aggregate"
+    ],
+    "occupancyCounterOffsetInObjectHeader": 16,
+    "aggregateIsSynchronizationPredicate": false,
+    "unsupportedSlotOrCount": "no_op_EAX_zero",
+    "acquisitionFailure": "do_not_publish_incoming_pointer"
+  },
+  "mapPolicy": {
+    "mapOrdinal": 16,
+    "unmapOrdinal": 17,
+    "mapArguments": {
+      "resource": "RDX",
+      "subresource": "R8D",
+      "mapType": "R9D",
+      "mapFlags": "[RBP+0x30]",
+      "mappedOutput": "[RBP+0x38]"
+    },
+    "mapValidation": {
+      "resourceNonNull": true,
+      "subresourceMustEqual": 0,
+      "mapTypeInclusiveRange": [
+        1,
+        5
+      ],
+      "mapFlagsMustEqual": 0,
+      "mappedOutputNonNull": true
+    },
+    "mapOutput": {
+      "sizeBytes": 16,
+      "zeroBeforeSimulationAndLeaseAttempt": true,
+      "pData": "frame_base + 0x67E0",
+      "rowPitch": 16,
+      "depthPitch": 16,
+      "writeFrameCellOffset": 26576,
+      "writeCallerOutput": true
+    },
+    "mapStateMachine": {
+      "idle": 0,
+      "transitioning": 2,
+      "active": 1,
+      "success": "0_to_2_to_1",
+      "busyHRESULT": "DXGI_ERROR_WAS_STILL_DRAWING_0x887A000A",
+      "simulatedFailure": "return_[this+0x14]_verbatim_without_lease_mutation"
+    },
+    "unmapValidation": {
+      "resourceNonNull": true,
+      "subresourceMustEqual": 0,
+      "resourceMustEqualActiveLease": true,
+      "subresourceMustEqualActiveLease": true
+    },
+    "unmapStateMachine": {
+      "success": "1_to_2_to_0",
+      "mismatch": "restore_state_1_without_consuming_lease",
+      "invalidOrMismatchedLeaseStatus": "0xDEAD0001"
+    },
+    "supersedesPriorBusyResult": "DXGI_ERROR_INVALID_CALL_0x887A0001"
+  },
+  "initializer": {
+    "symbol": "SharnouC4_InitProbeInterface",
+    "argumentCount": 9,
+    "arguments": [
+      {
+        "index": 0,
+        "location": "RCX",
+        "name": "obj_header_ptr"
+      },
+      {
+        "index": 1,
+        "location": "RDX",
+        "name": "vtable_ptr"
+      },
+      {
+        "index": 2,
+        "location": "R8D",
+        "name": "interface_view_id"
+      },
+      {
+        "index": 3,
+        "location": "R9",
+        "name": "trace_ring_base"
+      },
+      {
+        "index": 4,
+        "location": "[RSP+0x28]",
+        "name": "trace_header_ptr"
+      },
+      {
+        "index": 5,
+        "location": "[RSP+0x30]",
+        "name": "iid_table_ptr"
+      },
+      {
+        "index": 6,
+        "location": "[RSP+0x38]",
+        "name": "child_obj_pool_ptr"
+      },
+      {
+        "index": 7,
+        "location": "[RSP+0x40]",
+        "name": "map_backing_ptr"
+      },
+      {
+        "index": 8,
+        "location": "[RSP+0x48]",
+        "name": "pipeline_state_ptr"
+      }
+    ],
+    "stackFrame": "none",
+    "unwindInfoHex": "01 00 00 00",
+    "canonicalRefcountInitialization": "view_1_only_to_one",
+    "headerAssignments": {
+      "child_obj_pool_ptr": "frame_base",
+      "map_backing_ptr": "frame_base + 0x67E0",
+      "pipeline_state_ptr": "frame_base + 0x6900",
+      "trace_header_ptr": "frame_base + 0x0FC0",
+      "trace_ring_base": "frame_base + 0x0FD0",
+      "iid_table_ptr": "frame_base + 0x6800"
+    },
+    "vtableCellsInitializedByC4I001": true
+  },
+  "methodPolicies": {
+    "1": {
+      "contract": "IUnknown.QueryInterface",
+      "kind": "hresult",
+      "outLoc": "R8",
+      "outCellZeroing": "immediately_after_ppvObject_nonnull_before_riid_validation",
+      "validates": [
+        "ppvObject_nonnull",
+        "riid_nonnull"
+      ],
+      "snapshotsGuid": "trace_record+0x58",
+      "iidSource": "[this+0x28]",
+      "iidCount": 16,
+      "matchedViewAddress": "child_obj_pool_ptr + matched_index*112",
+      "checksSimulatedHrAfterIidMatch": true,
+      "acquiresRef": true,
+      "corruptHRESULT": "E_UNEXPECTED_0x8000FFFF",
+      "saturationHRESULT": "E_OUTOFMEMORY_0x8007000E",
+      "unsupportedHRESULT": "E_NOINTERFACE_0x80004002"
+    },
+    "2": {
+      "contract": "IUnknown.AddRef",
+      "kind": "ulong",
+      "op": "bounded_inc",
+      "min": 1,
+      "max": 4294967294,
+      "return": "EAX",
+      "snapshotOffset": 12
+    },
+    "3": {
+      "contract": "IUnknown.Release",
+      "kind": "ulong",
+      "op": "bounded_dec",
+      "min": 1,
+      "max": 4294967294,
+      "hostAnchorFloor": 1,
+      "corruptionDiagnosticOffset": 26940
+    },
+    "4": {
+      "contract": "IDXGISwapChain.Present",
+      "kind": "hresult",
+      "maxSyncInterval": 4,
+      "allowedFlagsMask": 1,
+      "validates": [
+        "SyncInterval<=4",
+        "(Flags&~1)==0"
+      ],
+      "checksSimulatedHr": true,
+      "successHRESULT": "S_OK_0"
+    },
+    "5": {
+      "contract": "IDXGISwapChain.GetBuffer.Texture2D",
+      "kind": "hresult",
+      "outLoc": "R9",
+      "outCellZeroing": "immediately_after_ppSurface_nonnull_before_riid_validation",
+      "requiredBufferIndex": 0,
+      "targetViewId": 10,
+      "validates": [
+        "Buffer==0",
+        "riid_nonnull",
+        "ppSurface_nonnull",
+        "riid==IID_ID3D11Texture2D"
+      ],
+      "checksSimulatedHrAfterIIDMatch": true,
+      "acquiresRef": true,
+      "outputAddress": "child_obj_pool_ptr + 9*112"
+    },
+    "6": {
+      "contract": "ID3D11Device.CreateBuffer",
+      "kind": "hresult",
+      "outLoc": "R9",
+      "targetViewId": 9,
+      "validates": [
+        "pDesc_nonnull",
+        "ppBuffer_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "7": {
+      "contract": "ID3D11Device.CreateTexture2D",
+      "kind": "hresult",
+      "outLoc": "R9",
+      "targetViewId": 10,
+      "validates": [
+        "pDesc_nonnull",
+        "ppTexture2D_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "8": {
+      "contract": "ID3D11Device.CreateRenderTargetView",
+      "kind": "hresult",
+      "outLoc": "R9",
+      "targetViewId": 11,
+      "validates": [
+        "pResource_nonnull",
+        "ppRTView_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "9": {
+      "contract": "ID3D11Device.CreateInputLayout",
+      "kind": "hresult",
+      "outLoc": "[RBP+0x38]",
+      "stackArguments": {
+        "bytecodeLength": "[RBP+0x30]",
+        "ppInputLayout": "[RBP+0x38]"
+      },
+      "targetViewId": 13,
+      "maxElements": 16,
+      "validates": [
+        "pInputElementDescs_nonnull",
+        "NumElements_in_1_to_16",
+        "pShaderBytecode_nonnull",
+        "BytecodeLength>0",
+        "ppInputLayout_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "10": {
+      "contract": "ID3D11Device.CreateVertexShader",
+      "kind": "hresult",
+      "outLoc": "[RBP+0x30]",
+      "targetViewId": 14,
+      "validates": [
+        "pShaderBytecode_nonnull",
+        "BytecodeLength>0",
+        "pClassLinkage==NULL",
+        "ppVertexShader_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "11": {
+      "contract": "ID3D11Device.CreatePixelShader",
+      "kind": "hresult",
+      "outLoc": "[RBP+0x30]",
+      "targetViewId": 15,
+      "validates": [
+        "pShaderBytecode_nonnull",
+        "BytecodeLength>0",
+        "pClassLinkage==NULL",
+        "ppPixelShader_nonnull"
+      ],
+      "outputZeroedBeforeRemainingChecks": true,
+      "checksSimulatedHr": true,
+      "acquiresRef": true
+    },
+    "12": {
+      "contract": "ID3D11DeviceContext.VSSetConstantBuffers",
+      "kind": "void",
+      "pipelineSlot": 6,
+      "derefArray": "R9",
+      "requiredStart": 0,
+      "requiredCount": 1,
+      "arrayMustBeNonNullWhenCountOne": true,
+      "stackArgumentsRecordedOnly": true
+    },
+    "13": {
+      "contract": "ID3D11DeviceContext.PSSetShader",
+      "kind": "void",
+      "pipelineSlot": 2,
+      "directArg": "RDX",
+      "requiresNullInstances": true,
+      "noOpWhenUnsupportedShape": true
+    },
+    "14": {
+      "contract": "ID3D11DeviceContext.VSSetShader",
+      "kind": "void",
+      "pipelineSlot": 1,
+      "directArg": "RDX",
+      "requiresNullInstances": true,
+      "noOpWhenUnsupportedShape": true
+    },
+    "15": {
+      "contract": "ID3D11DeviceContext.DrawIndexed",
+      "kind": "void",
+      "traceOnly": true
+    },
+    "16": {
+      "contract": "ID3D11DeviceContext.Map",
+      "kind": "hresult",
+      "outLoc": "[RBP+0x38]",
+      "requiredSubresource": 0,
+      "mapTypeRange": [
+        1,
+        5
+      ],
+      "requiredFlags": 0,
+      "simulatedHRESULTBeforeLeaseMutation": true
+    },
+    "17": {
+      "contract": "ID3D11DeviceContext.Unmap",
+      "kind": "void",
+      "leaseTransition": "1->2->0",
+      "validatesOnly": [
+        "pResource_nonnull",
+        "Subresource==0",
+        "resource_matches_lease",
+        "subresource_matches_lease"
+      ]
+    },
+    "18": {
+      "contract": "ID3D11DeviceContext.IASetInputLayout",
+      "kind": "void",
+      "pipelineSlot": 0,
+      "directArg": "RDX"
+    },
+    "19": {
+      "contract": "ID3D11DeviceContext.IASetVertexBuffers",
+      "kind": "void",
+      "pipelineSlot": 3,
+      "derefArray": "R9",
+      "requiredStart": 0,
+      "requiredCount": 1,
+      "arrayMustBeNonNullWhenCountOne": true,
+      "stackArguments": {
+        "pStrides": "[RBP+0x30]",
+        "pOffsets": "[RBP+0x38]",
+        "policy": "captured_in_trace_without_dereference"
+      }
+    },
+    "20": {
+      "contract": "ID3D11DeviceContext.IASetIndexBuffer",
+      "kind": "void",
+      "pipelineSlot": 4,
+      "directArg": "RDX",
+      "capturedAdditionalArgs": [
+        "R8",
+        "R9"
+      ]
+    },
+    "21": {
+      "contract": "ID3D11DeviceContext.IASetPrimitiveTopology",
+      "kind": "void",
+      "topologyRange": [
+        1,
+        5
+      ]
+    },
+    "22": {
+      "contract": "ID3D11DeviceContext.OMSetRenderTargets",
+      "kind": "void",
+      "pipelineSlot": 5,
+      "derefArray": "R8",
+      "requiredCount": 1,
+      "requiresNullDsv": true,
+      "arrayMustBeNonNullWhenCountOne": true
+    },
+    "23": {
+      "contract": "ID3D11DeviceContext.RSSetViewports",
+      "kind": "void",
+      "requiredCount": 1,
+      "requiresNonNullArray": "R8"
+    },
+    "24": {
+      "contract": "ID3D11DeviceContext.CopyResource",
+      "kind": "void",
+      "requiresNonNullArgs": [
+        "RDX",
+        "R8"
+      ]
+    },
+    "25": {
+      "contract": "ID3D11DeviceContext.ClearRenderTargetView",
+      "kind": "void",
+      "requiresNonNullArgs": [
+        "RDX",
+        "R8"
+      ],
+      "rgbaArgumentCapturedAsPointerIn": "trace_record.arg2_r8"
+    },
+    "26": {
+      "contract": "ID3D11DeviceContext.ClearState",
+      "kind": "void",
+      "clearsPipelineSlots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "atomicDeltaPerSlot": true
+    }
+  },
+  "codeUnit": {
+    "expectedBodyCount": 136,
+    "bodyInventory": {
+      "dispatcher": {
+        "count": 1,
+        "inlineMethodHandlers": 26,
+        "includesSharedRefHelpers": true
+      },
+      "initializer": {
+        "count": 1
+      },
+      "contractThunks": {
+        "count": 26
+      },
+      "fallbackThunks": {
+        "count": 108
+      }
+    },
+    "fallbackHRESULT": "E_NOTIMPL_0x80004001",
+    "contractThunkConvention": "MOV_R10D_ORDINAL_THEN_TAIL_JMP_DISPATCHER",
+    "fallbackThunkConvention": "MOV_EAX_E_NOTIMPL_THEN_RET",
+    "dispatcher": {
+      "prologueHex": "55 48 89 E5 48 83 EC 60",
+      "epilogueHex": "48 83 C4 60 5D C3",
+      "unwindInfoHex": "01 08 03 05 08 B2 04 03 01 50 00 00",
+      "sizeOfProlog": 8,
+      "countOfCodes": 3,
+      "frameRegisterNumber": 5,
+      "frameOffsetBytes": 0,
+      "allocationBytes": 96
+    },
+    "initializerUnwindInfoHex": "01 00 00 00",
+    "insertionBoundary": "before___sharnou_worker",
+    "workerTailHex": "31 C0 C3",
+    "rel32": {
+      "widthBits": 32,
+      "signed": true,
+      "internalTargetsOnly": true,
+      "overflowFatal": true,
+      "allInternalLabelsResolvedBeforeReturn": true
+    },
+    "bodyManifestRequiredFields": [
+      "symbol",
+      "kind",
+      "startOffset",
+      "endOffset",
+      "sizeBytes",
+      "sha256",
+      "internalRel32Fixups",
+      "resolvedTargets"
+    ]
+  },
+  "unresolvedIntegrationRequirements": [
+    {
+      "id": "C4-POLICY-001",
+      "severity": "blocking",
+      "subject": "Writable frame storage",
+      "resolution": "Use a process-global 27040-byte, 16-byte-aligned .data object; add the writable .data PE section and update the PE writer/verifiers. Keep the 48-byte fixtures in read-only .rdata."
+    },
+    {
+      "id": "C4-POLICY-002",
+      "severity": "blocking",
+      "subject": "Native C4 struct identities",
+      "resolution": "Register C4_TRACE_HEADER_V1 (16 bytes/alignment 8) and C4_DIAG_COUNTERS_V1 (12 bytes/alignment 4) in the native type/layout registry and independent schema verifier."
+    },
+    {
+      "id": "C4-POLICY-003",
+      "severity": "blocking",
+      "subject": "Vtable initialization",
+      "resolution": "C4I001 must populate every one of the 280 vtable cells using the exact per-interface cells mapping in the v4.1 frame manifest after frame zeroing."
+    },
+    {
+      "id": "C4-POLICY-004",
+      "severity": "blocking",
+      "subject": "Initializer backing pointers",
+      "resolution": "Bind trace, IID, child-pool, map-backing, and pipeline pointers exactly as specified in framePointerBindings."
+    }
+  ],
+  "auditCorrections": [
+    {
+      "id": "C4-POLICY-FIX-001",
+      "subject": "CreateInputLayout output stack slot",
+      "previousPolicyValue": "[RBP+0x30]",
+      "correctedValue": "[RBP+0x38]",
+      "reason": "The 5th explicit parameter is the 6th total Win64 argument; after PUSH RBP, it is at RBP+0x38. BytecodeLength is at RBP+0x30."
+    },
+    {
+      "id": "C4-POLICY-FIX-002",
+      "subject": "GetBuffer output-cell clearing",
+      "correction": "Clear [R9] immediately after validating ppSurface is non-null, before RIID validation, simulated HRESULT, or reference acquisition."
+    },
+    {
+      "id": "C4-POLICY-FIX-003",
+      "subject": "Map versus Unmap argument validation",
+      "correction": "Map validates MapType, MapFlags, and pMappedResource. Unmap has only pResource and Subresource and must not read Map stack arguments."
+    },
+    {
+      "id": "C4-POLICY-FIX-004",
+      "subject": "Map busy HRESULT",
+      "correction": "The current policy uses DXGI_ERROR_WAS_STILL_DRAWING (0x887A000A), explicitly superseding the earlier DXGI_ERROR_INVALID_CALL (0x887A0001) behavior."
+    }
+  ]
+}
