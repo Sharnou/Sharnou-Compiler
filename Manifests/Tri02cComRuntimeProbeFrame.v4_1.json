@@ -3,7 +3,7 @@
   "schemaVersion": "4.1.0",
   "artifactKind": "frame-layout-and-producer-contract",
   "qualificationDisposition": "DEFER_NOT_ACCEPTED",
-  "specificationState": "LAYOUT_CANONICALIZED_FIXTURE_PAYLOADS_AND_PRODUCER_OUTPUT_STILL_REQUIRE_VERIFICATION",
+  "specificationState": "FRAME_AND_FIXTURE_PAYLOADS_CANONICALIZED; PRODUCER_IMPLEMENTATION_AND_RUNTIME_BEHAVIOR_UNVERIFIED",
   "sourceBinding": {
     "repository": "Sharnou/Sharnou-Compiler",
     "baseCommit": "7c57951b827b780a86eb07691c33cd97acd4eb36",
@@ -462,7 +462,7 @@
     "section": ".rdata",
     "totalSizeBytes": 48,
     "alignmentBytes": 16,
-    "payloadBindingState": "UNRESOLVED_FIXTURE_BYTES_NOT_PRESENT_AT_PINNED_BASE",
+    "payloadBindingState": "EXACT_BYTES_AND_SHA256_BOUND",
     "descriptors": [
       {
         "id": "C4I004_DXBC_16",
@@ -470,10 +470,31 @@
         "offsetBytes": 0,
         "sizeBytes": 16,
         "alignmentBytes": 16,
-        "format": "opaque_DXBC_fixture",
+        "format": "opaque_probe_sentinel",
         "required": true,
-        "payloadSha256": null,
-        "payloadBytesAvailable": false
+        "payloadSha256": "e0b2e88c82e96dcf041efc3f9b304dd9d2fc67cb9542fa7ad4b31486c39e98f8",
+        "payloadBytesAvailable": true,
+        "payloadHex": "53 48 43 34 44 58 42 43 01 00 00 00 10 00 00 00",
+        "payloadBytes": [
+          83,
+          72,
+          67,
+          52,
+          68,
+          88,
+          66,
+          67,
+          1,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0
+        ],
+        "semanticDefinition": "Opaque C4 runtime-probe sentinel, not a DXBC container; consumed only by the generated C4 COM probe double.",
+        "containerFormat": "not_a_DXBC_container"
       },
       {
         "id": "C4I004_CONSTANTS_8",
@@ -487,8 +508,20 @@
           0
         ],
         "required": true,
-        "payloadSha256": null,
-        "payloadBytesAvailable": false
+        "payloadSha256": "9d4ac218fb54041e3a70a8e14db1ea1af9f570f4842b4702ef9323f1ad8f0ec4",
+        "payloadBytesAvailable": true,
+        "payloadHex": "20 00 00 00 00 00 00 00",
+        "payloadBytes": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "semanticDefinition": "Two little-endian UInt32 values: 32 and 0."
       },
       {
         "id": "C4I004_RGBA32_16",
@@ -499,8 +532,28 @@
         "format": "float32x4_RGBA",
         "semanticHint": null,
         "required": true,
-        "payloadSha256": null,
-        "payloadBytesAvailable": false
+        "payloadSha256": "bc38decb241d9a725426abf4b88011e0c60228817c7ee414bfab7be88f275e3a",
+        "payloadBytesAvailable": true,
+        "payloadHex": "00 00 80 3F 00 00 00 3F 00 00 00 3E 00 00 80 3F",
+        "payloadBytes": [
+          0,
+          0,
+          128,
+          63,
+          0,
+          0,
+          0,
+          63,
+          0,
+          0,
+          0,
+          62,
+          0,
+          0,
+          128,
+          63
+        ],
+        "semanticDefinition": "Four little-endian IEEE-754 Float32 lanes: 1.0, 0.5, 0.125, 1.0."
       }
     ],
     "padding": {
@@ -508,7 +561,16 @@
       "sizeBytes": 8,
       "requiredValue": 0
     },
-    "emissionGate": "DO_NOT_EMIT_PRODUCTION_UNIT_UNTIL_ALL_THREE_PAYLOADS_HAVE_EXACT_BYTES_AND_SHA256_BINDINGS"
+    "emissionGate": "Fixture payloads are byte-bound. Producer generation is permitted; runtime qualification remains a separate gate.",
+    "sentinelContract": {
+      "shaderInputIsValidDxbc": false,
+      "shaderInputIsOpaqueTestSentinel": true,
+      "consumer": "generated_C4_COM_probe_double_only",
+      "dxbcParserRequired": false,
+      "bytecodeHeaderValidation": false,
+      "gpuExecution": false,
+      "direct3dDriverExecution": false
+    }
   },
   "pipeline": {
     "offsetBytes": 26880,
@@ -3877,5 +3939,10 @@
     "validateInitializerLeafProfile": true,
     "validateNoWorkerTailMovement": true,
     "rejectUnresolvedFixturePayloads": true
+  },
+  "fixtureApproval": {
+    "approvalSource": "user-provided in conversation",
+    "approvalDate": "2026-12-19",
+    "meaning": "16-byte shader input is an opaque probe sentinel, not a DXBC container."
   }
 }
