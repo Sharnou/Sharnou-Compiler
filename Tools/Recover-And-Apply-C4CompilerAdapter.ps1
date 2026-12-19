@@ -228,7 +228,90 @@ function Test-SharnouC4PointerResultExpression {
                 Emit-IntegerExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
-            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$'') {' }
+            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*> }
+)
+foreach($item in $edits){Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $item.OldText -NewText $item.NewText}
+$compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
+if(($compilerLines-$compilerBaseLines) -gt 80 -or ($syntaxLines-$syntaxBaseLines) -gt 80){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
+Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
+Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
+$changed=@(Invoke-GitChecked -Arguments @('diff','--name-only',$base))
+$allowed=@(
+    'Stage0/SharnouCompiler.ps1',
+    'Stage0/SharnouC1ComMethodSyntax.ps1',
+    'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
+    'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
+    'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
+    '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
+)
+$unexpected=@($changed | Where-Object { $_ -notin $allowed })
+if($unexpected.Count -ne 0){Stop-C4Recovery "Unexpected changed paths from 0206987: $($unexpected -join ', ')"}
+foreach($path in @(
+    'Stage0/SharnouC4ComProbe.ps1',
+    'Stage0/SharnouC4ComDispatcher.ps1',
+    'Stage0/SharnouC4Intrinsics.ps1',
+    'Tools/NC3B3AOwnershipVerify.ps1',
+    'Stage0/NC3B3BUnwindEncoder.ps1',
+    'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+    'Tools/SharnouPEVerify.ps1',
+    'Tools/Verify-Tri02cComVtablePe.py',
+    'Tests/Test-Tri02cC4Stage2Static.ps1',
+    'Tests/Test-A4DTri02cComLowering.ps1',
+    'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
+    'Tests/Test-SharnouC4Intrinsics.ps1',
+    '.github/workflows/tri-02c-c4-stage2-consumers.yml'
+)){
+    $baselineBlob=(& git -C $script:Root rev-parse ($base + ':' + $path)).Trim()
+    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve baseline blob for protected Stage 1/Stage 2 file '$path'."}
+    $workingBlob=(& git -C $script:Root hash-object $path).Trim()
+    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $baselineBlob){Stop-C4Recovery "Protected Stage 1/Stage 2 file changed during compiler adapter recovery: $path"}
+}
+$numstat=@(Invoke-GitChecked -Arguments @('diff','--numstat',$base,'--',$compilerRel,$syntaxRel));$adds=0;$dels=0
+foreach($row in $numstat){$parts=([string]$row)-split ([string][char]9);if($parts.Count -lt 3){Stop-C4Recovery "Malformed numstat: $row"};$adds+=[int]$parts[0];$dels+=[int]$parts[1]}
+if($adds -gt 180 -or $dels -gt 60){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
+$script:Pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+$gate=Join-Path $script:Root $OutputDirectory;[IO.Directory]::CreateDirectory($gate)|Out-Null
+$env:SHARNOU_EXACT_HEAD_SHA=$script:Head;$env:EXPECTED_SOURCE_SHA=$script:Head
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-A4DTri02cComLowering.ps1') -Arguments @('-RepositoryRoot',$script:Root,'-ExpectedHeadSha',$script:Head,'-ReportPath',(Join-Path $gate 'c1-c3-regression-report.json'))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',(Join-Path $gate 'stage1-producer'))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-SharnouC4Intrinsics.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',(Join-Path $gate 'stage1-intrinsics'))
+$staticDir=Join-Path $gate 'stage2-static'
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cC4Stage2Static.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',$staticDir)
+$static=Get-Content -LiteralPath (Join-Path $staticDir 'c4-stage2-static-report.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 87 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 87 checks and deferred disposition.'}
+$initSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou';$initExe=Join-Path $gate 'C4InitFrameSmoke.exe'
+Invoke-PowerShellFileChecked -ScriptPath $compilerPath -Arguments @('-Source',$initSrc,'-Output',$initExe,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
+Invoke-C4PeChecks -ExePath $initExe -SourceFixture $initSrc
+$fullSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou';$fullExe=Join-Path $gate 'C4CompleteContractSmoke.exe'
+Invoke-PowerShellFileChecked -ScriptPath $compilerPath -Arguments @('-Source',$fullSrc,'-Output',$fullExe,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
+Invoke-C4PeChecks -ExePath $fullExe -SourceFixture $fullSrc -IndependentPython
+$summary=[ordered]@{
+ schema='sharnou.native.tri02c-c4-compiler-adapter-recovery.v1'
+ workingTreeHeadSha=$script:Head
+ baselineCommit=$base
+ restoredFiles=@($compilerRel,$syntaxRel)
+ actualSyntaxModule=$syntaxRel
+ compilerBaselineLineCount=$compilerBaseLines
+ compilerFinalLineCount=$compilerLines
+ syntaxBaselineLineCount=$syntaxBaseLines
+ syntaxFinalLineCount=$syntaxLines
+ exactAnchorEditCount=$edits.Count
+ exactAnchorEdits=@($edits|ForEach-Object{$_.Name})
+ diffAdditions=$adds
+ diffDeletions=$dels
+ c1ToC3Regression='PASS'
+ stage1ProducerAndIntrinsicBridge='PASS'
+ stage2StaticChecks=87
+ minimalInitFramePeSmoke='PASS'
+ complete26ContractIndependentPeVerification='PASS'
+ windowsPeCompilationExecuted=$true
+ nativeRuntimeTraceExecuted=$false
+ qualificationDisposition='DEFER_NOT_ACCEPTED'
+}
+[IO.File]::WriteAllText((Join-Path $gate 'recovery-and-adapter-report.json'),($summary|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 87 checks; PE verification completed." -f $edits.Count)
+Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
+') {' { }
 )
 foreach($item in $edits){Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $item.OldText -NewText $item.NewText}
 $compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
