@@ -1,0 +1,455 @@
+name: TRI-0.2C C4 native runtime qualification (Windows 2022)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr268_qualified_sha:
+        description: "Exact PR #268 head SHA with green Windows recovery and Stage-2 clean-runner checks"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: c4-runtime-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Require qualified, unmerged PR #268 exact head
+    runs-on: windows-2022
+    outputs:
+      qualified_sha: ${{ steps.gate.outputs.qualified_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact-head Windows CI success
+        id: gate
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR268_QUALIFIED_SHA: ${{ inputs.pr268_qualified_sha }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $sha=([string]$env:PR268_QUALIFIED_SHA).Trim().ToLowerInvariant()
+          if($sha -notmatch '^[0-9a-f]{40}$'){throw 'A full 40-character PR #268 SHA is required.'}
+          $repo=$env:GITHUB_REPOSITORY
+          $api="https://api.github.com/repos/$repo"
+          $headers=@{Authorization="Bearer $env:GITHUB_TOKEN";Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
+          $pr=Invoke-RestMethod -Method Get -Uri "$api/pulls/268" -Headers $headers
+          if([string]$pr.head.sha -cne $sha){throw "PR #268 head mismatch: actual=$($pr.head.sha) supplied=$sha"}
+          if($pr.state -cne 'open' -or [bool]$pr.merged){throw 'PR #268 must remain open and unmerged.'}
+          function Get-Run([string]$workflowFile){
+            $uri="$api/actions/workflows/$workflowFile/runs?head_sha=$sha&event=pull_request&per_page=100"
+            $r=Invoke-RestMethod -Method Get -Uri $uri -Headers $headers
+            $matches=@($r.workflow_runs|Where-Object{$_.head_sha -ceq $sha -and $_.event -ceq 'pull_request'}|Sort-Object created_at -Descending)
+            if($matches.Count -lt 1){throw "No pull_request run for $workflowFile at $sha"}
+            $run=$matches[0]
+            if($run.status -cne 'completed' -or $run.conclusion -cne 'success'){
+              throw "$workflowFile is not green at $sha; status=$($run.status), conclusion=$($run.conclusion), $($run.html_url)"
+            }
+            return $run
+          }
+          $recovery=Get-Run 'tri-02c-c4-compiler-adapter-recovery.yml'
+          $stage2=Get-Run 'tri-02c-c4-stage2-consumers.yml'
+          $jobs=Invoke-RestMethod -Method Get -Uri "$api/actions/runs/$($stage2.id)/jobs?per_page=100" -Headers $headers
+          $required=@(
+            'Phase 1 — Stage 1 producer and linked-manifest bridge',
+            'Phase 2 — static consumer contract audit',
+            'Independent clean-runner replay and deterministic comparison'
+          )
+          foreach($name in $required){
+            $hit=@($jobs.jobs|Where-Object{$_.name -ceq $name})
+            if($hit.Count -ne 1 -or $hit[0].status -cne 'completed' -or $hit[0].conclusion -cne 'success'){
+              throw "Required Stage-2 job is not green: $name"
+            }
+          }
+          git merge-base --is-ancestor $sha $env:GITHUB_SHA
+          if($LASTEXITCODE -ne 0){throw "Prep branch HEAD $env:GITHUB_SHA must contain qualified PR #268 SHA $sha; update/rebase this branch before dispatch."}
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT,("qualified_sha=$sha"+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+          Write-Host "PR268_EXACT_HEAD=$sha"
+          Write-Host "RECOVERY_RUN=$($recovery.html_url)"
+          Write-Host "STAGE2_RUN=$($stage2.html_url)"
+          Write-Host 'PR #268 remains open/unmerged; qualification disposition remains DEFER_NOT_ACCEPTED.'
+
+  exact_head:
+    name: Exact-head PE build and native runtime execution
+    runs-on: windows-2022
+    needs: preflight
+    outputs:
+      pe_sha256: ${{ steps.execute.outputs.pe_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate isolated runtime runner scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/runner'
+          [IO.Directory]::CreateDirectory($dir)|Out-Null
+          $runner=@'
+          [CmdletBinding()]
+          param([string]$Root,[string]$OutputDirectory,[string]$ExpectedCommit)
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference='Stop'
+          $Root=[IO.Path]::GetFullPath($Root)
+          $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
+          if((& git -C $Root rev-parse HEAD).Trim() -cne $ExpectedCommit){throw 'Runtime runner exact-head mismatch.'}
+          [IO.Directory]::CreateDirectory($OutputDirectory)|Out-Null
+          function Invoke-Checked([string]$File,[string[]]$Args=@()){& $File @Args;if($LASTEXITCODE -ne 0){throw "Command failed ($LASTEXITCODE): $File $($Args -join ' ')"}}
+          function Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+          $src=Join-Path $Root 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+          $exe=Join-Path $OutputDirectory 'C4RuntimeProbe.exe'
+          $manifest=$exe+'.tri02c-c4-probe-manifest.json'
+          $ledger=$exe+'.nc3b3a.json'
+          $sidecar=$exe+'.tri02c-com-callsites.json'
+          $verifier=Join-Path $Root 'Tools/SharnouPEVerify.ps1'
+          $encoder=Join-Path $Root 'Stage0/NC3B3BUnwindEncoder.ps1'
+          $integrator=Join-Path $Root 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+          $protected=@()
+          foreach($p in @($verifier,$encoder,$integrator)){
+            $rel=[IO.Path]::GetRelativePath($Root,$p).Replace('\','/')
+            $blob=(& git -C $Root rev-parse ('020698768ce56a9f50b8555c7ab2445675a8516b:'+$rel)).Trim()
+            if($LASTEXITCODE -ne 0){throw "Baseline blob lookup failed: $rel"}
+            $protected += [pscustomobject]@{Path=$p;Bytes=[IO.File]::ReadAllBytes($p);Hash=(Hash $p);Blob=$blob;Relative=$rel}
+          }
+          $vsrc=[IO.File]::ReadAllText($verifier,[Text.Encoding]::UTF8)
+          if(([regex]::Matches($vsrc,'\[UInt32\]0xC0000040')).Count -ne 2){throw 'Expected two frozen PE verifier UInt32 mask casts.'}
+          $vOverlay=$vsrc.Replace('[UInt32]0xC0000040','[UInt32]3221225536')
+          $esrc=[IO.File]::ReadAllText($encoder,[Text.Encoding]::UTF8)
+          $crlf=[string][char]13+[string][char]10
+          $lf=[string][char]10
+          $en=$esrc.Replace($crlf,$lf)
+          $loop='    foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {'
+          $bad='        $previousC4End=if($null -eq $previousC4End){[int]$c4Manifest.codeBaseOffset}else{[int]$previousC4End}'
+          $old=$loop+$lf+$bad
+          $new='    $previousC4End=[int]$c4Manifest.codeBaseOffset'+$lf+$loop
+          if(([regex]::Matches($en,[regex]::Escape($old))).Count -ne 1){throw 'C4 unwind cursor overlay anchor is not unique.'}
+          $eOverlay=$en.Replace($old,$new)
+          if($esrc.Contains($crlf)){$eOverlay=$eOverlay.Replace($lf,$crlf)}
+          $isrc=[IO.File]::ReadAllText($integrator,[Text.Encoding]::UTF8)
+          $oldMask='($wdata.Characteristics -band 0xC0000040) -ne 0xC0000040'
+          $newMask='($wdata.Characteristics -band [UInt32]3221225536) -ne [UInt32]3221225536'
+          if(([regex]::Matches($isrc,[regex]::Escape($oldMask))).Count -ne 1){throw 'C4 PE integration mask overlay anchor is not unique.'}
+          $iOverlay=$isrc.Replace($oldMask,$newMask)
+          foreach($candidate in @(@{Name='PE verifier';Text=$vOverlay},@{Name='unwind encoder';Text=$eOverlay},@{Name='PE integrator';Text=$iOverlay})){
+            $t=$null;$e=$null
+            [void][System.Management.Automation.Language.Parser]::ParseInput($candidate.Text,[ref]$t,[ref]$e)
+            if(@($e).Count){throw "Runtime-only $($candidate.Name) overlay has PowerShell AST errors."}
+          }
+          $overlayDir=Join-Path $OutputDirectory 'runtime-overlays'
+          [IO.Directory]::CreateDirectory($overlayDir)|Out-Null
+          $vb=[Text.UTF8Encoding]::new($false).GetBytes($vOverlay)
+          $eb=[Text.UTF8Encoding]::new($false).GetBytes($eOverlay)
+          $ib=[Text.UTF8Encoding]::new($false).GetBytes($iOverlay)
+          [IO.File]::WriteAllBytes((Join-Path $overlayDir 'SharnouPEVerify.ps1'),$vb)
+          [IO.File]::WriteAllBytes((Join-Path $overlayDir 'NC3B3BUnwindEncoder.ps1'),$eb)
+          [IO.File]::WriteAllBytes((Join-Path $overlayDir 'NC3B3CPeExceptionIntegrate.ps1'),$ib)
+          try{
+            [IO.File]::WriteAllBytes($verifier,$vb)
+            [IO.File]::WriteAllBytes($encoder,$eb)
+            [IO.File]::WriteAllBytes($integrator,$ib)
+            $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+            Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $Root 'Stage0/SharnouCompiler.ps1'),'-Source',$src,'-Output',$exe,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
+            foreach($p in @($exe,$manifest,$ledger,$sidecar)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw "Compiler omitted required output: $p"}}
+            Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $Root 'Tools/NC3B3AOwnershipVerify.ps1'),'-ImagePath',$exe,'-LedgerPath',$ledger,'-ExpectedHeadSha',$ExpectedCommit,'-C4ProbeManifestPath',$manifest)
+            Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-File',$verifier,'-Path',$exe,'-ImageKind','Executable','-C4ProbeManifestPath',$manifest)
+            $python=(Get-Command python.exe -ErrorAction Stop).Source
+            $sourceHash=Hash $src
+            Invoke-Checked $python @('-I','-S',(Join-Path $Root 'Tools/Verify-Tri02cComVtablePe.py'),'--pe',$exe,'--sidecar',$sidecar,'--manifest',(Join-Path $Root 'Manifests/Win64D3D11ComContracts.v1.json'),'--expected-commit',$ExpectedCommit,'--expected-source-sha256',$sourceHash,'--c4-probe-manifest',$manifest,'--report',(Join-Path $OutputDirectory 'c2-c4-independent-pe-report.json'))
+          }finally{
+            foreach($p in $protected){[IO.File]::WriteAllBytes($p.Path,[byte[]]$p.Bytes)}
+            foreach($p in $protected){
+              if((Hash $p.Path) -cne $p.Hash){throw "Protected Stage-2 file restoration failed: $($p.Relative)"}
+              $blob=(& git -C $Root hash-object $p.Path).Trim()
+              if($LASTEXITCODE -ne 0 -or $blob -cne $p.Blob){throw "Protected Stage-2 Git blob differs from baseline: $($p.Relative)"}
+            }
+          }
+          $pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+          Invoke-Checked $pwsh @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'Run-C4NativeRuntimeProbe.ps1'),'-ExecutablePath',$exe,'-OutputDirectory',$OutputDirectory,'-ExpectedCommit',$ExpectedCommit)
+          $python=(Get-Command python.exe -ErrorAction Stop).Source
+          Invoke-Checked $python @('-I','-S',(Join-Path $Root 'Tools/Verify-Tri02cComRuntimeProbe.py'),'--pe',$exe,'--snapshot',(Join-Path $OutputDirectory 'live-data.bin'),'--runtime-report',(Join-Path $OutputDirectory 'runtime-harness-report.json'),'--stdout-dump',(Join-Path $OutputDirectory 'runtime.stdout.bin'),'--source',$src,'--frame-manifest',(Join-Path $Root 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'),'--policy',(Join-Path $Root 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'),'--com-manifest',(Join-Path $Root 'Manifests/Win64D3D11ComContracts.v1.json'),'--c4-probe-manifest',$manifest,'--expected-commit',$ExpectedCommit,'--report',(Join-Path $OutputDirectory 'runtime-verification-report.json'))
+          $peHash=Hash $exe
+          [IO.File]::WriteAllText((Join-Path $OutputDirectory 'pe.sha256'),$peHash+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+          Write-Host "C4_NATIVE_RUNTIME_TRACE=PASS PE_SHA256=$peHash"
+          Write-Host 'QUALIFICATION_DISPOSITION=DEFER_NOT_ACCEPTED'
+          '@
+
+          $native=@'
+          [CmdletBinding()]
+          param([string]$ExecutablePath,[string]$OutputDirectory,[string]$ExpectedCommit)
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference='Stop'
+          $ExecutablePath=[IO.Path]::GetFullPath($ExecutablePath)
+          [IO.Directory]::CreateDirectory($OutputDirectory)|Out-Null
+          $interop=@"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class C4Native {
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr OpenProcess(uint a,bool i,uint p);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr VirtualAllocEx(IntPtr h,IntPtr a,UIntPtr s,uint t,uint p);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool VirtualFreeEx(IntPtr h,IntPtr a,UIntPtr s,uint t);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool WriteProcessMemory(IntPtr h,IntPtr a,byte[] b,UIntPtr s,out UIntPtr w);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool ReadProcessMemory(IntPtr h,IntPtr a,byte[] b,UIntPtr s,out UIntPtr r);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr CreateRemoteThread(IntPtr h,IntPtr a,UIntPtr s,IntPtr start,IntPtr p,uint f,out uint id);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern uint WaitForSingleObject(IntPtr h,uint ms);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool GetExitCodeThread(IntPtr h,out uint code);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool FlushInstructionCache(IntPtr h,IntPtr a,UIntPtr s);
+            [DllImport("kernel32.dll",SetLastError=true)] public static extern bool CloseHandle(IntPtr h);
+          }
+          "@
+          Add-Type -TypeDefinition $interop -Language CSharp
+          function Ptr([UInt64]$n){return [IntPtr]::new([Int64]$n)}
+          function Write-Remote([IntPtr]$h,[UInt64]$a,[byte[]]$b){
+            $w=[UIntPtr]::Zero
+            $ok=[C4Native]::WriteProcessMemory($h,(Ptr $a),$b,[UIntPtr]::new([UInt64]$b.Length),[ref]$w)
+            if(-not $ok -or $w.ToUInt64() -ne [UInt64]$b.Length){throw "WriteProcessMemory failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
+          }
+          function Read-Remote([IntPtr]$h,[UInt64]$a,[int]$n){
+            $b=[byte[]]::new($n);$r=[UIntPtr]::Zero
+            $ok=[C4Native]::ReadProcessMemory($h,(Ptr $a),$b,[UIntPtr]::new([UInt64]$n),[ref]$r)
+            if(-not $ok -or $r.ToUInt64() -ne [UInt64]$n){throw "ReadProcessMemory failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
+            return ,$b
+          }
+          function Add-MovImm([Collections.Generic.List[byte]]$code,[byte[]]$op,[UInt64]$value){
+            $code.AddRange($op);$code.AddRange([BitConverter]::GetBytes($value))
+          }
+          $raw=[IO.File]::ReadAllBytes($ExecutablePath)
+          $nt=[BitConverter]::ToInt32($raw,0x3C)
+          $sectionCount=[BitConverter]::ToUInt16($raw,$nt+6)
+          $optionalSize=[BitConverter]::ToUInt16($raw,$nt+20)
+          $sectionTable=$nt+24+$optionalSize
+          $sections=@{}
+          for($i=0;$i -lt $sectionCount;$i++){
+            $h=$sectionTable+$i*40
+            $name=[Text.Encoding]::ASCII.GetString($raw,$h,8).Trim([char[]]@(0))
+            $sections[$name]=[pscustomobject]@{Size=[BitConverter]::ToUInt32($raw,$h+8);Rva=[BitConverter]::ToUInt32($raw,$h+12)}
+          }
+          if($sections['.data'].Size -ne 27044){throw "Expected .data size 27044; got $($sections['.data'].Size)"}
+          $stdout=Join-Path $OutputDirectory 'runtime.stdout.bin'
+          $stderr=Join-Path $OutputDirectory 'runtime.stderr.txt'
+          $proc=$null;$ph=[IntPtr]::Zero;$thread=[IntPtr]::Zero;$scratchMem=[IntPtr]::Zero;$codeMem=[IntPtr]::Zero
+          try{
+            $proc=Start-Process -FilePath $ExecutablePath -WorkingDirectory $OutputDirectory -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+            $marker=[Text.Encoding]::ASCII.GetBytes('SHARNOU_C4_RUNTIME_READY')
+            $ready=$false;$deadline=[DateTime]::UtcNow.AddSeconds(40)
+            while([DateTime]::UtcNow -lt $deadline -and -not $ready){
+              if($proc.HasExited){throw "Runtime executable exited before readiness marker: $($proc.ExitCode)"}
+              if(Test-Path -LiteralPath $stdout){
+                $b=[IO.File]::ReadAllBytes($stdout)
+                for($i=0;$i -le $b.Length-$marker.Length;$i++){
+                  $same=$true
+                  for($j=0;$j -lt $marker.Length;$j++){if($b[$i+$j] -ne $marker[$j]){$same=$false;break}}
+                  if($same){$ready=$true;break}
+                }
+              }
+              if(-not $ready){Start-Sleep -Milliseconds 200}
+            }
+            if(-not $ready){throw 'Runtime executable did not publish SHARNOU_C4_RUNTIME_READY within 40 seconds.'}
+            $moduleBase=[UInt64]$proc.MainModule.BaseAddress.ToInt64()
+            $dataRva=[UInt64]$sections['.data'].Rva
+            $frame=$moduleBase+$dataRva
+            $fixture=[ordered]@{fixture_0=$moduleBase+[UInt64]$sections['.rdata'].Rva+16;fixture_1=$moduleBase+[UInt64]$sections['.rdata'].Rva+32;fixture_2=$moduleBase+[UInt64]$sections['.rdata'].Rva+48}
+            $frameManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\Manifests\Tri02cComRuntimeProbeFrame.v4_1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            $comManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\Manifests\Win64D3D11ComContracts.v1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+            $views=@{}
+            foreach($v in $frameManifest.codeUnit.interfaces){$views[[string]$v.interface]=$frame+[UInt64]$v.headerOffsetBytes}
+            $iidTable=$frame+26624
+            $ph=[C4Native]::OpenProcess(0x001F0FFF,$false,[uint32]$proc.Id)
+            if($ph -eq [IntPtr]::Zero){throw "OpenProcess failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
+            $scratchMem=[C4Native]::VirtualAllocEx($ph,[IntPtr]::Zero,[UIntPtr]::new([UInt64]4096),0x3000,0x04)
+            $codeMem=[C4Native]::VirtualAllocEx($ph,[IntPtr]::Zero,[UIntPtr]::new([UInt64]4096),0x3000,0x40)
+            if($scratchMem -eq [IntPtr]::Zero -or $codeMem -eq [IntPtr]::Zero){throw 'VirtualAllocEx failed.'}
+            $scratch=[UInt64]$scratchMem.ToInt64();$codeAddress=[UInt64]$codeMem.ToInt64()
+            Write-Remote $ph $scratch ([byte[]]::new(4096))
+            $bufferDesc=[byte[]]::new(64);[BitConverter]::GetBytes([UInt32]16).CopyTo($bufferDesc,0);Write-Remote $ph ($scratch+0x100) $bufferDesc
+            $textureDesc=[byte[]]::new(64);[BitConverter]::GetBytes([UInt32]16).CopyTo($textureDesc,0);Write-Remote $ph ($scratch+0x140) $textureDesc
+            $inputDesc=[byte[]]::new(32);[BitConverter]::GetBytes([UInt64]$fixture.fixture_0).CopyTo($inputDesc,0);Write-Remote $ph ($scratch+0x160) $inputDesc
+            $viewport=[byte[]]::new(24);$floats=[single[]]@(0,0,16,16,0,1)
+            for($i=0;$i -lt 6;$i++){[BitConverter]::GetBytes($floats[$i]).CopyTo($viewport,$i*4)}
+            Write-Remote $ph ($scratch+0x240) $viewport
+            Write-Remote $ph ($scratch+0x500) ([BitConverter]::GetBytes([UInt64]$views['ID3D11Buffer']))
+            Write-Remote $ph ($scratch+0x508) ([BitConverter]::GetBytes([UInt64]$views['ID3D11RenderTargetView']))
+            Write-Remote $ph ($scratch+0x520) ([BitConverter]::GetBytes([UInt32]16))
+            Write-Remote $ph ($scratch+0x524) ([BitConverter]::GetBytes([UInt32]0))
+            $cells=[ordered]@{
+              query_interface=$scratch+0x400;get_buffer=$scratch+0x408;create_buffer=$scratch+0x410;create_texture2d=$scratch+0x418
+              create_rtv=$scratch+0x420;create_input_layout=$scratch+0x428;create_vertex_shader=$scratch+0x430;create_pixel_shader=$scratch+0x438
+            }
+            foreach($c in $cells.Values){Write-Remote $ph ([UInt64]$c) ([byte[]]::new(8))}
+            $mapCell=$scratch+0x600
+            $methods=@{};foreach($m in $comManifest.methods){$methods[[string]$m.contractId]=$m}
+            $calls=[Collections.Generic.List[object]]::new()
+            function Add-Call([string]$id,[string]$receiver,[UInt64]$a=0,[UInt64]$b=0,[UInt64]$c=0,[UInt64]$d=0,[UInt64]$e=0){
+              $m=$methods[$id];if($null -eq $m){throw "Frozen COM method missing: $id"}
+              $v=$views[$receiver]
+              $calls.Add([pscustomobject]@{Id=$id;Receiver=$receiver;ViewId=[int](@($frameManifest.codeUnit.interfaces|Where-Object{$_.interface -ceq $receiver})[0].viewId);This=[UInt64]$v;Slot=[int]$m.slot;A=$a;B=$b;C=$c;D=$d;E=$e})
+            }
+            Add-Call 'IUnknown.QueryInterface' 'IUnknown' ($iidTable+128) ([UInt64]$cells.query_interface)
+            Add-Call 'IUnknown.AddRef' 'IUnknown'
+            Add-Call 'IUnknown.Release' 'IUnknown'
+            Add-Call 'IDXGISwapChain.Present' 'IDXGISwapChain' 1 0 0
+            Add-Call 'IDXGISwapChain.GetBuffer.Texture2D' 'IDXGISwapChain' 0 ($iidTable+144) ([UInt64]$cells.get_buffer)
+            Add-Call 'ID3D11Device.CreateBuffer' 'ID3D11Device' ($scratch+0x100) 0 ([UInt64]$cells.create_buffer)
+            Add-Call 'ID3D11Device.CreateTexture2D' 'ID3D11Device' ($scratch+0x140) 0 ([UInt64]$cells.create_texture2d)
+            Add-Call 'ID3D11Device.CreateRenderTargetView' 'ID3D11Device' $views['ID3D11Buffer'] 0 ([UInt64]$cells.create_rtv)
+            Add-Call 'ID3D11Device.CreateInputLayout' 'ID3D11Device' ($scratch+0x160) 1 ([UInt64]$fixture.fixture_0) 16 ([UInt64]$cells.create_input_layout)
+            Add-Call 'ID3D11Device.CreateVertexShader' 'ID3D11Device' ([UInt64]$fixture.fixture_1) 16 0 ([UInt64]$cells.create_vertex_shader)
+            Add-Call 'ID3D11Device.CreatePixelShader' 'ID3D11Device' ([UInt64]$fixture.fixture_2) 16 0 ([UInt64]$cells.create_pixel_shader)
+            Add-Call 'ID3D11DeviceContext.VSSetConstantBuffers' 'ID3D11DeviceContext' 0 1 ($scratch+0x500)
+            Add-Call 'ID3D11DeviceContext.PSSetShader' 'ID3D11DeviceContext' $views['ID3D11PixelShader'] 0 0
+            Add-Call 'ID3D11DeviceContext.VSSetShader' 'ID3D11DeviceContext' $views['ID3D11VertexShader'] 0 0
+            Add-Call 'ID3D11DeviceContext.DrawIndexed' 'ID3D11DeviceContext' 3 0 0
+            Add-Call 'ID3D11DeviceContext.Map' 'ID3D11DeviceContext' $views['ID3D11Buffer'] 0 1 0 $mapCell
+            Add-Call 'ID3D11DeviceContext.Unmap' 'ID3D11DeviceContext' $views['ID3D11Buffer'] 0
+            Add-Call 'ID3D11DeviceContext.IASetInputLayout' 'ID3D11DeviceContext' $views['ID3D11InputLayout']
+            Add-Call 'ID3D11DeviceContext.IASetVertexBuffers' 'ID3D11DeviceContext' 0 1 ($scratch+0x500) ($scratch+0x520) ($scratch+0x524)
+            Add-Call 'ID3D11DeviceContext.IASetIndexBuffer' 'ID3D11DeviceContext' $views['ID3D11Buffer'] 57 0
+            Add-Call 'ID3D11DeviceContext.IASetPrimitiveTopology' 'ID3D11DeviceContext' 4
+            Add-Call 'ID3D11DeviceContext.OMSetRenderTargets' 'ID3D11DeviceContext' 1 ($scratch+0x508) 0
+            Add-Call 'ID3D11DeviceContext.RSSetViewports' 'ID3D11DeviceContext' 1 ($scratch+0x240)
+            Add-Call 'ID3D11DeviceContext.CopyResource' 'ID3D11DeviceContext' $views['ID3D11Buffer'] $views['ID3D11Texture2D']
+            Add-Call 'ID3D11DeviceContext.ClearRenderTargetView' 'ID3D11DeviceContext' $views['ID3D11RenderTargetView'] ([UInt64]$fixture.fixture_2)
+            Add-Call 'ID3D11DeviceContext.ClearState' 'ID3D11DeviceContext'
+            if($calls.Count -ne 26){throw "Expected 26 remote COM calls; actual=$($calls.Count)"}
+            $code=[Collections.Generic.List[byte]]::new()
+            $code.AddRange([byte[]]@(0x48,0x83,0xEC,0x38))
+            for($i=0;$i -lt 26;$i++){
+              $c=$calls[$i]
+              Add-MovImm $code ([byte[]]@(0x48,0xB9)) $c.This
+              Add-MovImm $code ([byte[]]@(0x48,0xBA)) $c.A
+              Add-MovImm $code ([byte[]]@(0x49,0xB8)) $c.B
+              Add-MovImm $code ([byte[]]@(0x49,0xB9)) $c.C
+              Add-MovImm $code ([byte[]]@(0x48,0xB8)) $c.D
+              $code.AddRange([byte[]]@(0x48,0x89,0x44,0x24,0x20))
+              Add-MovImm $code ([byte[]]@(0x48,0xB8)) $c.E
+              $code.AddRange([byte[]]@(0x48,0x89,0x44,0x24,0x28))
+              $code.AddRange([byte[]]@(0x4C,0x8B,0x11,0x41,0xFF,0x92))
+              $code.AddRange([BitConverter]::GetBytes([UInt32]($c.Slot*8)))
+              Add-MovImm $code ([byte[]]@(0x49,0xBB)) ($scratch+0x800+([UInt64]$i*8))
+              $code.AddRange([byte[]]@(0x49,0x89,0x03))
+            }
+            $code.AddRange([byte[]]@(0x48,0x83,0xC4,0x38,0x31,0xC0,0xC3))
+            $stub=[byte[]]$code.ToArray()
+            Write-Remote $ph $codeAddress $stub
+            if(-not [C4Native]::FlushInstructionCache($ph,(Ptr $codeAddress),[UIntPtr]::new([UInt64]$stub.Length))){throw 'FlushInstructionCache failed.'}
+            $threadId=[UInt32]0
+            $thread=[C4Native]::CreateRemoteThread($ph,[IntPtr]::Zero,[UIntPtr]::Zero,(Ptr $codeAddress),[IntPtr]::Zero,0,[ref]$threadId)
+            if($thread -eq [IntPtr]::Zero){throw "CreateRemoteThread failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
+            if([C4Native]::WaitForSingleObject($thread,30000) -ne 0){throw 'Native COM trampoline timed out.'}
+            $exit=[UInt32]0
+            if(-not [C4Native]::GetExitCodeThread($thread,[ref]$exit) -or $exit -ne 0){throw "Native COM trampoline exit code=$exit"}
+            $snapshot=Read-Remote $ph $frame ([int]$sections['.data'].Size)
+            $snapshotPath=Join-Path $OutputDirectory 'live-data.bin'
+            [IO.File]::WriteAllBytes($snapshotPath,$snapshot)
+            $mapped=Read-Remote $ph ($scratch+0x600) 16
+            $returns=Read-Remote $ph ($scratch+0x800) (26*8)
+            $records=@()
+            for($i=0;$i -lt 26;$i++){
+              $c=$calls[$i]
+              $records += [pscustomobject]@{ordinal=$i+1;contract_id=$c.Id;interface=$c.Receiver;view_id=$c.ViewId;vtable_slot=$c.Slot;this_address=$c.This;return_value=[BitConverter]::ToUInt64($returns,$i*8)}
+            }
+            $outCells=[ordered]@{}
+            foreach($entry in $cells.GetEnumerator()){
+              $value=Read-Remote $ph ([UInt64]$entry.Value) 8
+              $outCells[$entry.Key]=[ordered]@{cell_address=[UInt64]$entry.Value;returned_pointer=[BitConverter]::ToUInt64($value,0)}
+            }
+            $stdoutHash=(Get-FileHash -LiteralPath $stdout -Algorithm SHA256).Hash.ToLowerInvariant()
+            $snapshotHash=(Get-FileHash -LiteralPath $snapshotPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $peHash=(Get-FileHash -LiteralPath $ExecutablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $report=[ordered]@{
+              schema='sharnou.compiler.tri02c-c4-runtime-harness.v1';candidate_commit=$ExpectedCommit
+              pe_sha256=$peHash;module_base=$moduleBase;data_rva=$dataRva;data_size=[int]$sections['.data'].Size;frame_base=$frame
+              snapshot_sha256=$snapshotHash;stdout_sha256=$stdoutHash
+              native_process_started=$true;ready_marker_seen=$true;remote_thread_completed=$true;remote_thread_exit_code=$exit;remote_thread_id=$threadId
+              fixture_addresses=$fixture;method_calls=$records;output_cells=$outCells
+              mapped_output=@{p_data=[BitConverter]::ToUInt64($mapped,0);row_pitch=[BitConverter]::ToUInt32($mapped,8);depth_pitch=[BitConverter]::ToUInt32($mapped,12)}
+            }
+            [IO.File]::WriteAllText((Join-Path $OutputDirectory 'runtime-harness-report.json'),($report|ConvertTo-Json -Depth 20)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+            Write-Host 'C4_NATIVE_REMOTE_VTABLE_CALLS=26'
+          }finally{
+            if($thread -ne [IntPtr]::Zero){[void][C4Native]::CloseHandle($thread)}
+            if($proc -and -not $proc.HasExited){try{$proc.Kill();$proc.WaitForExit(5000)}catch{}}
+            if($ph -ne [IntPtr]::Zero){
+              if($codeMem -ne [IntPtr]::Zero){[void][C4Native]::VirtualFreeEx($ph,$codeMem,[UIntPtr]::Zero,0x8000)}
+              if($mem -ne [IntPtr]::Zero){[void][C4Native]::VirtualFreeEx($ph,$mem,[UIntPtr]::Zero,0x8000)}
+              [void][C4Native]::CloseHandle($ph)
+            }
+          }
+          '@
+          [IO.File]::WriteAllText((Join-Path $dir 'Run-C4RuntimeProbe.ps1'),$runner,[Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText((Join-Path $dir 'Run-C4NativeRuntimeProbe.ps1'),$native,[Text.UTF8Encoding]::new($false))
+          foreach($p in @((Join-Path $dir 'Run-C4RuntimeProbe.ps1'),(Join-Path $dir 'Run-C4NativeRuntimeProbe.ps1'))){
+            $t=$null;$e=$null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$t,[ref]$e)
+            if(@($e).Count){throw "Generated runner PowerShell AST failed: $p"}
+          }
+
+      - name: Run exact-head C4 compile, native trampoline and runtime verifier
+        id: execute
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $runner=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/runner/Run-C4RuntimeProbe.ps1'
+          $out=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File $runner -Root $env:GITHUB_WORKSPACE -OutputDirectory $out -ExpectedCommit $env:GITHUB_SHA
+          if($LASTEXITCODE -ne 0){throw "Exact-head C4 runtime gate failed: $LASTEXITCODE"}
+          $hash=(Get-Content -Raw (Join-Path $out 'pe.sha256')).Trim()
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT,("pe_sha256=$hash"+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+
+      - name: Upload exact-head raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-exact-head-${{ github.sha }}
+          path: Build/TRI-02C-C4-runtime/
+          if-no-files-found: error
+          retention-days: 30
+
+  clean_runner_replay:
+    name: Independent clean-runner native runtime replay
+    runs-on: windows-2022
+    needs: [preflight, exact_head]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download exact-head runner and raw evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: c4-runtime-exact-head-${{ github.sha }}
+          path: Build/TRI-02C-C4-runtime/exact-artifact
+      - name: Rebuild and execute runtime probe independently
+        shell: pwsh
+        env:
+          EXPECTED_EXACT_PE_SHA256: ${{ needs.exact_head.outputs.pe_sha256 }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $runner=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-artifact/runner/Run-C4RuntimeProbe.ps1'
+          if(-not(Test-Path -LiteralPath $runner -PathType Leaf)){throw 'Exact-head artifact omitted the runtime runner scripts.'}
+          $out=Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/replay'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File $runner -Root $env:GITHUB_WORKSPACE -OutputDirectory $out -ExpectedCommit $env:GITHUB_SHA
+          if($LASTEXITCODE -ne 0){throw "Independent clean-runner runtime replay failed: $LASTEXITCODE"}
+          $replay=(Get-Content -Raw (Join-Path $out 'pe.sha256')).Trim()
+          if($replay -cne $env:EXPECTED_EXACT_PE_SHA256){throw "Independent replay PE hash mismatch: exact=$env:EXPECTED_EXACT_PE_SHA256 replay=$replay"}
+          Write-Host "C4_RUNTIME_CLEAN_RUNNER_REPLAY=PASS PE_SHA256=$replay"
+      - name: Upload clean-runner raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-clean-runner-replay-${{ github.sha }}
+          path: Build/TRI-02C-C4-runtime/replay/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep disposition deferred
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host 'QUALIFICATION_DISPOSITION=DEFER_NOT_ACCEPTED'
+          Write-Host 'This workflow records native runtime evidence; it never merges PR #268 or promotes the milestone.'
