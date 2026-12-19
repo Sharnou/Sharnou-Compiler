@@ -1,1 +1,5 @@
+fn c4_profile_com_contract(ComRef<ID3D11Buffer> buffer) {
+    let added = buffer.AddRef();
+    return buffer.Release();
+}
 c4_probe_init_frame();
