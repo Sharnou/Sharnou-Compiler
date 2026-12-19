@@ -228,7 +228,7 @@ function Test-SharnouC4PointerResultExpression {
                 Emit-IntegerExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
-            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$'')' }
+            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$'') {' }
 )
 foreach($item in $edits){Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $item.OldText -NewText $item.NewText}
 $compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
