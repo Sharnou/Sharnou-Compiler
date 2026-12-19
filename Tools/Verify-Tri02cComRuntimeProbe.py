@@ -162,10 +162,6 @@ def check_c4_manifest(manifest: dict[str, Any]) -> None:
             "linked C4 manifest must preserve the 552-byte xdata contract")
     require(int(unwind.get("pdataRuntimeFunctionCount", -1)) == 136,
             "linked C4 manifest must preserve the 136-entry C4 pdata contract")
-    fixture = manifest.get("rdataFixtureBundle", {})
-    require(str(fixture.get("section", "")) == ".rdata", "C4 fixture bundle must be in .rdata")
-    require(int(fixture.get("sectionOffsetBytes", -1)) == 16, "C4 fixture bundle offset must be .rdata+16")
-    require(int(fixture.get("sizeBytes", -1)) == 48, "C4 fixture bundle must be 48 bytes")
 
 
 def check_layout(frame_manifest: dict[str, Any],
@@ -309,6 +305,14 @@ def check_trace(snapshot: bytes,
             f"native harness must report exactly 26 thunk invocations, got {len(runtime_calls)}")
     require(len(methods) == TRACE_COUNT, "frozen method count changed")
 
+    fixture_addresses = runtime.get("fixture_addresses", {})
+    require(set(fixture_addresses) == {"fixture_0", "fixture_1", "fixture_2"},
+            "runtime harness must report exactly fixture IDs 0, 1, and 2")
+    fixture_0 = int(fixture_addresses["fixture_0"])
+    fixture_1 = int(fixture_addresses["fixture_1"])
+    fixture_2 = int(fixture_addresses["fixture_2"])
+    require(fixture_0 > 0 and fixture_1 == fixture_0 + 16 and fixture_2 == fixture_0 + 32,
+            "runtime fixture-pointer table must preserve the +16/+32/+48 .rdata bundle offsets")
     pipeline_counts = {
         1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0,
         12: 1, 13: 2, 14: 3, 15: 3, 16: 3, 17: 3, 18: 4, 19: 5, 20: 6,
@@ -330,6 +334,15 @@ def check_trace(snapshot: bytes,
                 f"record {ordinal} receiver view mismatch: expected {expected_view_id}, got {view_id}")
         require(vtable_slot == int(method["slot"]),
                 f"record {ordinal} vtable slot mismatch for {method['contractId']}")
+
+        if ordinal == 9:
+            require(u64(record, 48) == fixture_0, "CreateInputLayout did not receive fixture ID 0")
+        elif ordinal == 10:
+            require(u64(record, 32) == fixture_1, "CreateVertexShader did not receive fixture ID 1")
+        elif ordinal == 11:
+            require(u64(record, 32) == fixture_2, "CreatePixelShader did not receive fixture ID 2")
+        elif ordinal == 25:
+            require(u64(record, 40) == fixture_2, "ClearRenderTargetView did not receive fixture ID 2")
         this_ptr = u64(record, 24)
         expected_this = frame_base + int(expected_view["headerOffsetBytes"])
         require(this_ptr == expected_this,
