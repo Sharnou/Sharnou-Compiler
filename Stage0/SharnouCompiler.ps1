@@ -5208,6 +5208,7 @@ foreach ($item in $script:DataItems) { if ($item.Bytes.Length -gt 0) { Set-Bytes
 # Dynamically sized RVA layout and independently aligned raw file layout: .text/.rdata/.idata/.reloc.
 $textRawSize = Align-Up -Value $codeBytes.Length -Alignment 0x200
 $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
+$c4DataRawSize = if ($script:C4RuntimeProbeEnabled) { Align-Up -Value $c4DataBytes.Length -Alignment 0x200 } else { 0 }
 # Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
@@ -5331,23 +5332,31 @@ $reloc = [byte[]]::new(0x200)
 Set-U32 -Buffer $reloc -Offset 0 -Value $dataRva; Set-U32 -Buffer $reloc -Offset 4 -Value 12; Set-U16 -Buffer $reloc -Offset 8 -Value 0xA000; Set-U16 -Buffer $reloc -Offset 10 -Value 0
 if ($idata.Length -gt $idataVirtualSpan) { throw 'Generated .idata section exceeds its reserved virtual span.' }
 $headersSize = 0x400
-$textRawPointer = $headersSize; $dataRawPointer = $textRawPointer + $textRawSize; $idataRawPointer = $dataRawPointer + $dataRawSize; $relocRawPointer = $idataRawPointer + $idata.Length
+$textRawPointer = $headersSize
+$dataRawPointer = $textRawPointer + $textRawSize
+$c4DataRawPointer = if ($script:C4RuntimeProbeEnabled) { $dataRawPointer + $dataRawSize } else { 0 }
+$idataRawPointer = if ($script:C4RuntimeProbeEnabled) { $c4DataRawPointer + $c4DataRawSize } else { $dataRawPointer + $dataRawSize }
+$relocRawPointer = $idataRawPointer + $idata.Length
 $relocRawSize = Align-Up -Value $reloc.Length -Alignment 0x200
 $edataRawSize = if ($script:OutputKind -eq 'DynamicLibrary') { Align-Up -Value $edataBytes.Length -Alignment 0x200 } else { 0 }
 $edataRawPointer = $relocRawPointer + $relocRawSize
 $totalSize = $edataRawPointer + $edataRawSize
 $image = [byte[]]::new($totalSize)
-Set-Bytes -Buffer $image -Offset $textRawPointer -Bytes $codeBytes; Set-Bytes -Buffer $image -Offset $dataRawPointer -Bytes $dataBytes; Set-Bytes -Buffer $image -Offset $idataRawPointer -Bytes $idata; Set-Bytes -Buffer $image -Offset $relocRawPointer -Bytes $reloc
+Set-Bytes -Buffer $image -Offset $textRawPointer -Bytes $codeBytes
+Set-Bytes -Buffer $image -Offset $dataRawPointer -Bytes $dataBytes
+if ($script:C4RuntimeProbeEnabled) { Set-Bytes -Buffer $image -Offset $c4DataRawPointer -Bytes $c4DataBytes }
+Set-Bytes -Buffer $image -Offset $idataRawPointer -Bytes $idata
+Set-Bytes -Buffer $image -Offset $relocRawPointer -Bytes $reloc
 if ($script:OutputKind -eq 'DynamicLibrary') { Set-Bytes -Buffer $image -Offset $edataRawPointer -Bytes $edataBytes }
 
 # DOS and PE headers.
 $image[0] = 0x4D; $image[1] = 0x5A; Set-U32 -Buffer $image -Offset 0x3C -Value 0x80; Set-Ascii -Buffer $image -Offset 0x80 -Value "PE`0`0"
-$sectionCount = if ($script:OutputKind -eq 'DynamicLibrary') { 5 } else { 4 }
+$sectionCount = if ($script:OutputKind -eq 'DynamicLibrary') { 5 } elseif ($script:C4RuntimeProbeEnabled) { 5 } else { 4 }
 $fileCharacteristics = if ($script:OutputKind -eq 'DynamicLibrary') { 0x2022 } else { 0x0022 }
 Set-U16 -Buffer $image -Offset 0x84 -Value 0x8664; Set-U16 -Buffer $image -Offset 0x86 -Value ([UInt16]$sectionCount); Set-U32 -Buffer $image -Offset 0x88 -Value 0; Set-U32 -Buffer $image -Offset 0x8C -Value 0; Set-U32 -Buffer $image -Offset 0x90 -Value 0; Set-U16 -Buffer $image -Offset 0x94 -Value 240; Set-U16 -Buffer $image -Offset 0x96 -Value ([UInt16]$fileCharacteristics)
 $opt = 0x98
 Set-U16 -Buffer $image -Offset ($opt + 0) -Value 0x020B; $image[$opt + 2] = 1; $image[$opt + 3] = 0
-$initializedDataRaw = $dataRawSize + $idata.Length + $relocRawSize + $edataRawSize
+$initializedDataRaw = $dataRawSize + $c4DataRawSize + $idata.Length + $relocRawSize + $edataRawSize
 $entryPointRva = $imageEntryRva
 Set-U32 -Buffer $image -Offset ($opt + 4) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($opt + 8) -Value $initializedDataRaw; Set-U32 -Buffer $image -Offset ($opt + 12) -Value 0
 Set-U32 -Buffer $image -Offset ($opt + 16) -Value $entryPointRva; Set-U32 -Buffer $image -Offset ($opt + 20) -Value $textRva; Set-U64 -Buffer $image -Offset ($opt + 24) -Value ([UInt64]([Int64]0x140000000))
@@ -5375,10 +5384,19 @@ $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
 Set-Ascii -Buffer $image -Offset $sectionData -Value '.rdata'; Set-U32 -Buffer $image -Offset ($sectionData + 8) -Value $dataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionData + 12) -Value $dataRva; Set-U32 -Buffer $image -Offset ($sectionData + 16) -Value $dataRawSize; Set-U32 -Buffer $image -Offset ($sectionData + 20) -Value $dataRawPointer; Set-U32 -Buffer $image -Offset ($sectionData + 36) -Value 0x40000040
-$sectionImport = 0x1D8
+$sectionImport = if ($script:C4RuntimeProbeEnabled) { 0x200 } else { 0x1D8 }
+if ($script:C4RuntimeProbeEnabled) {
+    $sectionWritableData = 0x1D8
+    Set-Ascii -Buffer $image -Offset $sectionWritableData -Value '.data'
+    Set-U32 -Buffer $image -Offset ($sectionWritableData + 8) -Value $c4DataBytes.Length
+    Set-U32 -Buffer $image -Offset ($sectionWritableData + 12) -Value $c4DataRva
+    Set-U32 -Buffer $image -Offset ($sectionWritableData + 16) -Value $c4DataRawSize
+    Set-U32 -Buffer $image -Offset ($sectionWritableData + 20) -Value $c4DataRawPointer
+    Set-U32 -Buffer $image -Offset ($sectionWritableData + 36) -Value 0xC0000040
+}
 $idataFlags = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]0x40000040 } else { [UInt32]3221225536 }
 Set-Ascii -Buffer $image -Offset $sectionImport -Value '.idata'; Set-U32 -Buffer $image -Offset ($sectionImport + 8) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 12) -Value $idataRva; Set-U32 -Buffer $image -Offset ($sectionImport + 16) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 20) -Value $idataRawPointer; Set-U32 -Buffer $image -Offset ($sectionImport + 36) -Value $idataFlags
-$sectionReloc = 0x200
+$sectionReloc = if ($script:C4RuntimeProbeEnabled) { 0x228 } else { 0x200 }
 Set-Ascii -Buffer $image -Offset $sectionReloc -Value '.reloc'; Set-U32 -Buffer $image -Offset ($sectionReloc + 8) -Value 12; Set-U32 -Buffer $image -Offset ($sectionReloc + 12) -Value $relocRva; Set-U32 -Buffer $image -Offset ($sectionReloc + 16) -Value $reloc.Length; Set-U32 -Buffer $image -Offset ($sectionReloc + 20) -Value $relocRawPointer; Set-U32 -Buffer $image -Offset ($sectionReloc + 36) -Value 0x42000040
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $sectionExport = 0x228
