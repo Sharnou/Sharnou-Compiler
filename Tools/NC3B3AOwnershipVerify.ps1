@@ -134,6 +134,11 @@ $c4Manifest=$null
 if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     if(-not (Test-Path -LiteralPath $C4ProbeManifestPath -PathType Leaf)) { Stop-Verify "C4 linked manifest not found: $C4ProbeManifestPath" }
     $c4Manifest=Get-Content -LiteralPath $C4ProbeManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
+    $c4PayloadForHash=[ordered]@{}
+    foreach($property in $c4Manifest.PSObject.Properties) { if($property.Name -cne 'integrity') { $c4PayloadForHash[$property.Name]=$property.Value } }
+    $c4CanonicalPayload=ConvertTo-Json -InputObject $c4PayloadForHash -Depth 100 -Compress
+    $c4PayloadDigest=Get-Sha256Bytes -Bytes ([Text.Encoding]::UTF8.GetBytes($c4CanonicalPayload))
+    Assert-True ([string]$c4Manifest.integrity.algorithm -ceq 'SHA-256' -and [string]$c4Manifest.integrity.payloadSha256 -ceq $c4PayloadDigest) 'C4 linked manifest payload integrity digest mismatch'
     Assert-True ([string]$c4Manifest.schema -ceq 'sharnou.native.tri02c-c4-linked-probe-manifest.v1') 'unsupported C4 linked-manifest schema'
     Assert-True ([string]$c4Manifest.qualificationDisposition -ceq 'DEFER_NOT_ACCEPTED') 'C4 manifest disposition is not DEFER_NOT_ACCEPTED'
     Assert-True ([int]$c4Manifest.bodyInventory.runtimeFunctions -eq 136 -and @($c4Manifest.bodies).Count -eq 136) 'C4 body inventory is not exactly 136'
@@ -175,10 +180,10 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     $dispatcherBytes=Get-ByteSlice -Bytes $text -Start ([int]$dispatch[0].startOffset) -Length ([int]$dispatch[0].sizeBytes)
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $dispatcherBytes -Start 0 -Length 11) -Expected ([byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)) -Message 'C4 dispatcher prologue differs from frozen 0x80 frame'
     $epilogue=[byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
-    $epiAt=[int]$c4Manifest.dispatcher.startOffset+[int]([byte[]]::new(0)).Length
-    $epiAt=[int]$c4Manifest.dispatcher.startOffset + ([int]$c4Manifest.dispatcher.endOffset-[int]$c4Manifest.dispatcher.startOffset) - $epilogue.Length
+    $epiAt=[int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.dispatcher.mainEpilogueOffset
+    Assert-True ($epiAt -ge [int]$dispatch[0].startOffset -and ($epiAt+$epilogue.Length) -le [int]$dispatch[0].endOffset) 'C4 dispatcher main epilogue offset escapes dispatcher range'
     $epiRaw=Get-ByteSlice -Bytes $text -Start $epiAt -Length $epilogue.Length
-    Assert-Bytes -Actual $epiRaw -Expected $epilogue -Message 'C4 dispatcher end does not contain the frozen epilogue'
+    Assert-Bytes -Actual $epiRaw -Expected $epilogue -Message 'C4 dispatcher main epilogue does not match the frozen byte sequence'
     Assert-True ([string]$c4Manifest.dispatcher.unwind_info_hex -ceq '01 0B 03 05 0B F2 04 03 01 50 00 00') 'C4 dispatcher unwind bytes differ from frozen encoding'
     $helperLabels=@($c4Manifest.dispatcher.helperLabels)
     $handlerLabels=@($c4Manifest.dispatcher.handlerLabels)
@@ -201,7 +206,8 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
         $raw=Get-ByteSlice -Bytes $text -Start ([int]$thunk.startOffset) -Length ([int]$thunk.sizeBytes)
         Assert-Bytes -Actual $raw -Expected ([byte[]]@(0xB8,0x01,0x40,0x00,0x80,0xC3)) -Message "C4 fallback thunk is not exact E_NOTIMPL stub: $($thunk.symbol)"
     }
-    Assert-True ($text[[int]$init[0].endOffset-1] -eq 0xC3) 'C4 initializer is not RET-terminated'
+    $initializerLastByteOffset=[int]$init[0].endOffset-1
+    Assert-True ($text[$initializerLastByteOffset] -eq 0xC3) 'C4 initializer is not RET-terminated'
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start ($text.Length-3) -Length 3) -Expected ([byte[]]@(0x31,0xC0,0xC3)) -Message 'C4 worker tail is not the preserved final 31 C0 C3 sequence'
     Assert-True ([int]$c4Manifest.unwind.total_xdata_bytes -eq 552 -and [int]$c4Manifest.unwind.pdataRuntimeFunctionCount -eq 136 -and [int]$c4Manifest.unwind.alignmentGapPdataEntries -eq 0) 'C4 unwind summary differs from 136/552 frozen contract'
     foreach($edge in @($c4Manifest.c4CallEdges)) {
@@ -331,6 +337,21 @@ foreach($fn in $functions) {
     if([string]$fn.kind -eq 'executable_entry') {
         Assert-True ([int]$fn.entry_initialization_start_offset -ge $proEnd) 'executable startup API initialization remains inside the formal prologue'
         Assert-True ([int]$fn.entry_initialization_end_offset -gt [int]$fn.entry_initialization_start_offset) 'executable startup initialization range is empty'
+    }
+}
+if($null -ne $c4Manifest) {
+    foreach($edge in @($c4Manifest.c4CallEdges)) {
+        $source=[int]$edge.sourceOffset
+        $target=[int]$edge.targetOffset
+        $ownerId=[string]$edge.sourceFunctionId
+        Assert-True ($byId.ContainsKey($ownerId)) "C4 runtime call source owner '$ownerId' is absent from the ordinary ownership ledger"
+        $owner=$byId[$ownerId]
+        Assert-True ($source -ge [int]$owner.code_start_offset -and ($source+5) -le [int]$owner.code_end_offset) "C4 runtime call source is outside its owning function $ownerId"
+        Assert-True ($text[$source] -eq 0xE8) "C4 runtime call source at .text+$source is not CALL rel32"
+        $actualTarget=[long]$source+5L+[long][BitConverter]::ToInt32($text,$source+1)
+        Assert-True ($actualTarget -eq $target) "C4 runtime call at .text+$source does not reach the declared C4 body"
+        $targetRows=@($c4Manifest.bodies | Where-Object { [string]$_.symbol -ceq [string]$edge.targetSymbol })
+        Assert-True ($targetRows.Count -eq 1 -and $target -eq [int]$targetRows[0].startOffset) "C4 runtime call target is outside the exact C4 body inventory: $($edge.targetSymbol)"
     }
 }
 $combined=@($combined.ToArray())+@($ledger.leaf_ranges | ForEach-Object { [pscustomobject]@{Start=[int]$_.code_start_offset;End=[int]$_.code_end_offset;Id=[string]$_.symbol} })
