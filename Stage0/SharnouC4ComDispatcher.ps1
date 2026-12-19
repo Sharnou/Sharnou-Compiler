@@ -4,7 +4,7 @@ C4 TRI-0.2C framed dispatcher producer, Part 2.
 All 26 method handlers and the Part-1 refcount/pipeline helpers execute
 inside one framed __c4_dispatcher body. RBP-relative helper scratch is valid
 only because every helper entry is emitted inside this same runtime-function
-range, following the exact 8-byte prologue.
+range, following the exact 11-byte prologue.
 #>
 
 $script:SharnouC4Part1Path = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'SharnouC4ComProbe.ps1'))

@@ -1,0 +1,78 @@
+name: TRI-0.2C C4 runtime-probe producer (Windows)
+on:
+  push:
+    branches:
+      - a4-d/c4-runtime-probe-v4-1-20261219
+    paths:
+      - 'Stage0/SharnouC4ComProbe.ps1'
+      - 'Stage0/SharnouC4ComDispatcher.ps1'
+      - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
+      - 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
+      - 'Manifests/Win64D3D11ComContracts.v1.json'
+      - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
+      - '.github/workflows/tri-02c-c4-runtime-probe-producer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tri-02c-c4-runtime-probe-producer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-head:
+    name: Exact-head PowerShell parse and 136-body link
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Execute exact-head Part-2 producer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/exact-head'
+          if ($LASTEXITCODE -ne 0) { throw 'C4 Part-2 producer failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-probe-exact-head
+          path: Build/TRI-02C-C4-producer/exact-head/
+          if-no-files-found: error
+          retention-days: 30
+  clean-runner-replay:
+    name: Independent clean-runner deterministic replay
+    needs: exact-head
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: c4-runtime-probe-exact-head
+          path: downloaded-exact-head
+      - name: Regenerate the code unit on a clean runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/clean-replay'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner C4 producer replay failed.' }
+          $first = Get-Content 'downloaded-exact-head/c4-producer-report.json' -Raw | ConvertFrom-Json
+          $second = Get-Content 'Build/TRI-02C-C4-producer/clean-replay/c4-producer-report.json' -Raw | ConvertFrom-Json
+          if ($first.candidateHeadSha -cne $second.candidateHeadSha -or $first.codeBytesSha256 -cne $second.codeBytesSha256 -or $first.codeLengthBytes -ne $second.codeLengthBytes -or $first.bodyCount -ne $second.bodyCount -or $first.externalRel32FixupCount -ne $second.externalRel32FixupCount) {
+            throw 'Clean-runner Part-2 replay differs from the exact-head output.'
+          }
+          "Exact-head / clean-runner code SHA-256: $($second.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
+          "136 bodies; 26 rel32 fixups: PASS" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-probe-clean-replay
+          path: Build/TRI-02C-C4-producer/clean-replay/
+          if-no-files-found: error
+          retention-days: 30
