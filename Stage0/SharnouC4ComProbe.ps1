@@ -597,15 +597,44 @@ function Complete-SharnouC4ProbeLink {
     [Array]::Copy($CodeBytes, 0, $linked, 0, $CodeBytes.Length)
     $seenDispOffsets = [System.Collections.Generic.HashSet[int]]::new()
 
+    if ($Fixups.Count -ne 26) { throw "C4 final linker expected 26 contract-thunk fixups; received $($Fixups.Count)." }
+    $seenOwners = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+
     foreach ($fixup in $Fixups) {
         $dispOffset = [int]$fixup.sourceDispOffset
         $targetSymbol = [string]$fixup.targetSymbol
-        if ($dispOffset -lt 0 -or ([long]$dispOffset + 4) -gt $linked.Length) { throw "C4 rel32 fixup source is outside final .text: $dispOffset" }
+        if ($fixup.kind -cne 'tail_jmp_rel32' -or $targetSymbol -cne '__c4_dispatcher') {
+            throw "Unsupported C4 external fixup contract: $($fixup.kind) -> $targetSymbol"
+        }
+        if ($dispOffset -lt 1 -or ([long]$dispOffset + 4) -gt $linked.Length) { throw "C4 rel32 fixup source is outside final .text: $dispOffset" }
         if (-not $seenDispOffsets.Add($dispOffset)) { throw "C4 rel32 fixup has duplicate displacement owner: $dispOffset" }
         if (-not ($Symbols.Keys -ccontains $targetSymbol)) { throw "C4 rel32 target is unresolved: $targetSymbol" }
 
+        $ownerSymbol = [string]$fixup.sourceBodySymbol
+        if (-not $seenOwners.Add($ownerSymbol)) { throw "Duplicate C4 contract-thunk fixup owner: $ownerSymbol" }
+        $owners = @($Bodies | Where-Object { $_.symbol -ceq $ownerSymbol })
+        if ($owners.Count -ne 1 -or $owners[0].kind -cne 'contract_thunk') {
+            throw "C4 rel32 fixup does not identify exactly one contract-thunk body: $ownerSymbol"
+        }
+        $owner = $owners[0]
+        $bodyStart = [int]$owner.startOffset
+        if ($dispOffset -ne ($bodyStart + 7) -or [int]$owner.sizeBytes -ne 11) {
+            throw "C4 contract-thunk displacement is not at its frozen +7 offset: $ownerSymbol"
+        }
+        if ($linked[$bodyStart] -ne 0x41 -or $linked[$bodyStart + 1] -ne 0xBA -or $linked[$bodyStart + 6] -ne 0xE9) {
+            throw "C4 contract-thunk opcode template is corrupt: $ownerSymbol"
+        }
+        $expectedOrdinalText = $ownerSymbol.Substring($ownerSymbol.Length - 2, 2)
+        $expectedOrdinal = [int]$expectedOrdinalText
+        $encodedOrdinal = [BitConverter]::ToUInt32($linked, $bodyStart + 2)
+        if ($encodedOrdinal -ne [UInt32]$expectedOrdinal -or $expectedOrdinal -lt 1 -or $expectedOrdinal -gt 26) {
+            throw "C4 contract-thunk ordinal immediate mismatch: $ownerSymbol"
+        }
+
         $targetOffset = [long]$Symbols[$targetSymbol]
-        if ($targetOffset -lt 0 -or $targetOffset -ge $linked.Length) { throw "C4 rel32 target lies outside final .text: $targetSymbol=$targetOffset" }
+        if ($targetOffset -lt 0 -or $targetOffset -ge $linked.Length -or $targetOffset -ge $bodyStart) {
+            throw "C4 dispatcher target must precede its thunks and remain inside .text: $targetSymbol=$targetOffset"
+        }
         $displacement = $targetOffset - ([long]$dispOffset + 4)
         if ($displacement -lt [int]::MinValue -or $displacement -gt [int]::MaxValue) {
             throw "C4 rel32 signed displacement overflow: $targetSymbol displacement=$displacement"
@@ -617,6 +646,7 @@ function Complete-SharnouC4ProbeLink {
         $fixup.resolvedTargetOffset = [int]$targetOffset
         $fixup.displacement = [int]$displacement
     }
+    if ($seenOwners.Count -ne 26) { throw 'C4 final linker did not resolve all 26 unique contract thunks.' }
 
     foreach ($body in $Bodies) {
         $slice = Get-SharnouC4ByteSlice -Bytes $linked -Start ([int]$body.startOffset) -Length ([int]$body.sizeBytes)
