@@ -305,6 +305,9 @@ function New-SharnouC4DispatcherHelperBlock {
     return [pscustomobject]@{
         Bytes = $completed.Bytes
         Labels = $completed.Labels
+        LabelsAreRelativeToHelperBlock = $true
+        LocalRel32Fixups = @($completed.LocalFixups)
+        LocalRel32FixupsAlreadyResolved = $true
         Sha256 = (Get-SharnouC4Sha256 -Bytes $completed.Bytes)
         EmbeddedInDispatcher = $true
         SeparateRuntimeFunctionBodies = 0
