@@ -725,7 +725,8 @@ function New-SharnouC4LinkedProbeManifest {
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][byte[]]$FinalTextBytes,
         [ValidateRange(-1,2147483647)][int]$AlignmentGapStart = -1,
         [ValidateRange(0,15)][int]$AlignmentGapLength = 0,
-        [string]$SourceCommit = ''
+        [string]$SourceCommit = '',
+        [object[]]$C4CallEdges = @()
     )
 
     # Bind producer-owned body metadata to the actual final .text byte array.
@@ -1010,6 +1011,39 @@ function New-SharnouC4LinkedProbeManifest {
         throw 'C4 linked manifest rejected the frozen 27,044-byte writable .data layout.'
     }
 
+    $callEdgeRows = [Collections.Generic.List[object]]::new()
+    $callEdgeSources = [Collections.Generic.HashSet[int]]::new()
+    foreach ($edge in @($C4CallEdges)) {
+        $sourceOffset = [int]$edge.source_offset
+        $targetOffset = [int]$edge.target_offset
+        $sourceFunctionId = [string]$edge.source_function_id
+        $targetSymbol = [string]$edge.target_symbol
+        if ([string]::IsNullOrWhiteSpace($sourceFunctionId) -or
+            -not $callEdgeSources.Add($sourceOffset)) {
+            throw 'C4 call-edge inventory contains an empty source owner or duplicate source offset.'
+        }
+        if ($sourceOffset -lt 0 -or ($sourceOffset + 5) -gt $CodeBaseOffset -or
+            $FinalTextBytes[$sourceOffset] -ne 0xE8) {
+            throw "C4 source call at .text+$sourceOffset is not a complete E8 rel32 preceding the C4 code unit."
+        }
+        $targetBody = @($bodyRows.ToArray() | Where-Object { [string]$_.symbol -ceq $targetSymbol })
+        if ($targetBody.Count -ne 1 -or $targetOffset -ne [int]$targetBody[0].startOffset) {
+            throw "C4 source call target '$targetSymbol' is not backed by exactly one rebased C4 body."
+        }
+        $disp = [BitConverter]::ToInt32($FinalTextBytes,$sourceOffset + 1)
+        $decoded = [long]$sourceOffset + 5L + [long]$disp
+        if ($decoded -ne $targetOffset) {
+            throw "C4 E8 rel32 at .text+$sourceOffset does not decode to '$targetSymbol'."
+        }
+        [void]$callEdgeRows.Add([pscustomobject][ordered]@{
+            sourceOffset=$sourceOffset
+            sourceFunctionId=$sourceFunctionId
+            targetSymbol=$targetSymbol
+            targetOffset=$targetOffset
+            edgeKind='c4_intrinsic_runtime_call'
+        })
+    }
+
     $manifestPayload = [ordered]@{
         schema = 'sharnou.native.tri02c-c4-linked-probe-manifest.v1'
         producerState = 'GENERATED_LINKED_CODE_NOT_PE_OR_RUNTIME_QUALIFIED'
@@ -1059,6 +1093,7 @@ function New-SharnouC4LinkedProbeManifest {
             pdataRuntimeFunctionCount = 136
             alignmentGapPdataEntries = 0
         }
+        c4CallEdges = @($callEdgeRows.ToArray())
         runtimeThunkRel32 = @($rel32Targets | Sort-Object source | ForEach-Object {
             [pscustomobject][ordered]@{
                 source = [string]$_.source
