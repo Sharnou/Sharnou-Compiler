@@ -82,6 +82,7 @@ $relativePaths = @(
     'Tools/Verify-Tri02cComVtablePe.py',
     'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
     'Tests/Test-SharnouC4Intrinsics.ps1',
+    'Docs/AI-SESSION-STATE.md',
     '.github/workflows/tri-02c-c4-stage2-consumers.yml',
     'Tests/Test-Tri02cC4Stage2Static.ps1'
 )
