@@ -1,0 +1,176 @@
+fn query_inherited(ComRef<ID3D11Buffer> buffer, ComOut<ID3D11Buffer> output) {
+    let iid = registered_iid<ID3D11Buffer>();
+    let hr = buffer.QueryInterface(iid, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn query_intrinsic(ComRef<ID3D11Buffer> buffer, ComOut<ID3D11Buffer> output) {
+    let iid = registered_iid<ID3D11Buffer>();
+    let hr = com_call(buffer, QueryInterface, iid, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn inherited_refcount(ComRef<ID3D11Buffer> buffer) {
+    let added = buffer.AddRef();
+    return buffer.Release();
+}
+fn swapchain_calls(ComRef<IDXGISwapChain> chain, ComOut<ID3D11Texture2D> surface) {
+    let present = chain.Present(1, 0);
+    let iid = registered_iid<ID3D11Texture2D>();
+    let getHr = chain.GetBuffer(0, iid, com_out<ID3D11Texture2D>(surface));
+    if (getHr >= 0) { surface.Release(); } else { }
+    return getHr;
+}
+fn create_buffer(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_texture(ComRef<ID3D11Device> device, NativeStructRef<D3D11_TEXTURE2D_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Texture2D> output) {
+    let hr = device.CreateTexture2D(descriptor, initialData, com_out<ID3D11Texture2D>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_rtv(ComRef<ID3D11Device> device, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC> descriptor, ComOut<ID3D11RenderTargetView> output) {
+    let hr = device.CreateRenderTargetView(resource, descriptor, com_out<ID3D11RenderTargetView>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_layout(ComRef<ID3D11Device> device, NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC> elements, ComOut<ID3D11InputLayout> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreateInputLayout(elements, 1, shaderBytes, 64, com_out<ID3D11InputLayout>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_vertex_shader(ComRef<ID3D11Device> device, NullOnly<ID3D11ClassLinkage> linkage, ComOut<ID3D11VertexShader> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreateVertexShader(shaderBytes, 64, linkage, com_out<ID3D11VertexShader>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_pixel_shader(ComRef<ID3D11Device> device, NullOnly<ID3D11ClassLinkage> linkage, ComOut<ID3D11PixelShader> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreatePixelShader(shaderBytes, 64, linkage, com_out<ID3D11PixelShader>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn map_unmap(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr >= 0) { context.Unmap(resource, 0); } else { }
+    return hr;
+}
+fn ctx_vs_constants(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers) {
+    context.VSSetConstantBuffers(0, 1, buffers);
+    context.ClearState();
+    return 0;
+}
+fn ctx_ps_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11PixelShader> pixelShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
+    context.PSSetShader(pixelShader, classInstances, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_vs_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11VertexShader> vertexShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
+    context.VSSetShader(vertexShader, classInstances, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_input_layout(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> layout) {
+    context.IASetInputLayout(layout);
+    context.ClearState();
+    return 0;
+}
+fn ctx_vertex_buffers(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers, NativeU32ArrayRef strides, NativeU32ArrayRef offsets) {
+    context.IASetVertexBuffers(0, 1, buffers, strides, offsets);
+    context.ClearState();
+    return 0;
+}
+fn ctx_index_buffer(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Buffer> indexBuffer) {
+    context.IASetIndexBuffer(indexBuffer, 0, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_topology(ComRef<ID3D11DeviceContext> context) {
+    context.IASetPrimitiveTopology(4);
+    return 0;
+}
+fn ctx_render_targets(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11RenderTargetView> renderTargets, NullOnly<ID3D11DepthStencilView> depthStencil) {
+    context.OMSetRenderTargets(1, renderTargets, depthStencil);
+    context.ClearState();
+    return 0;
+}
+fn ctx_viewports(ComRef<ID3D11DeviceContext> context, NativeStructArrayRef<D3D11_VIEWPORT> viewports) {
+    context.RSSetViewports(1, viewports);
+    return 0;
+}
+fn ctx_copy_resource(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> destination, ComRef<ID3D11Resource> source) {
+    context.CopyResource(destination, source);
+    return 0;
+}
+fn ctx_clear_render_target(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11RenderTargetView> renderTarget, NativeFloat4Ref color) {
+    context.ClearRenderTargetView(renderTarget, color);
+    return 0;
+}
+fn ctx_draw_indexed(ComRef<ID3D11DeviceContext> context) {
+    context.DrawIndexed(3, 0, 0);
+    return 0;
+}
+fn ctx_clear_state(ComRef<ID3D11DeviceContext> context) {
+    context.ClearState();
+    return 0;
+}
+
+
+// Runtime entry path: initialize the C4 frame before exposing any borrowed
+// interface view, then set every interface's HRESULT mode to S_OK for the
+// deterministic 26-call native probe sequence driven by the Windows harness.
+c4_probe_init_frame();
+
+let view_01 = c4_probe_view<IUnknown>();
+let view_02 = c4_probe_view<IDXGIObject>();
+let view_03 = c4_probe_view<IDXGIDeviceSubObject>();
+let view_04 = c4_probe_view<IDXGISwapChain>();
+let view_05 = c4_probe_view<ID3D11Device>();
+let view_06 = c4_probe_view<ID3D11DeviceChild>();
+let view_07 = c4_probe_view<ID3D11View>();
+let view_08 = c4_probe_view<ID3D11Resource>();
+let view_09 = c4_probe_view<ID3D11Buffer>();
+let view_10 = c4_probe_view<ID3D11Texture2D>();
+let view_11 = c4_probe_view<ID3D11RenderTargetView>();
+let view_12 = c4_probe_view<ID3D11DepthStencilView>();
+let view_13 = c4_probe_view<ID3D11InputLayout>();
+let view_14 = c4_probe_view<ID3D11VertexShader>();
+let view_15 = c4_probe_view<ID3D11PixelShader>();
+let view_16 = c4_probe_view<ID3D11DeviceContext>();
+
+c4_probe_set_hresult_mode<IUnknown>(view_01, 0);
+c4_probe_set_hresult_mode<IDXGIObject>(view_02, 0);
+c4_probe_set_hresult_mode<IDXGIDeviceSubObject>(view_03, 0);
+c4_probe_set_hresult_mode<IDXGISwapChain>(view_04, 0);
+c4_probe_set_hresult_mode<ID3D11Device>(view_05, 0);
+c4_probe_set_hresult_mode<ID3D11DeviceChild>(view_06, 0);
+c4_probe_set_hresult_mode<ID3D11View>(view_07, 0);
+c4_probe_set_hresult_mode<ID3D11Resource>(view_08, 0);
+c4_probe_set_hresult_mode<ID3D11Buffer>(view_09, 0);
+c4_probe_set_hresult_mode<ID3D11Texture2D>(view_10, 0);
+c4_probe_set_hresult_mode<ID3D11RenderTargetView>(view_11, 0);
+c4_probe_set_hresult_mode<ID3D11DepthStencilView>(view_12, 0);
+c4_probe_set_hresult_mode<ID3D11InputLayout>(view_13, 0);
+c4_probe_set_hresult_mode<ID3D11VertexShader>(view_14, 0);
+c4_probe_set_hresult_mode<ID3D11PixelShader>(view_15, 0);
+c4_probe_set_hresult_mode<ID3D11DeviceContext>(view_16, 0);
+
+// All fixture selectors are compile-time constants; the runtime harness uses
+// fixture 2 as ClearRenderTargetView's four-float color input.
+let fixture_0 = c4_probe_fixture_ptr(0);
+let fixture_1 = c4_probe_fixture_ptr(1);
+let fixture_2 = c4_probe_fixture_ptr(2);
+
+let trace_header = c4_probe_trace_header();
+let diag_counters = c4_probe_diag_counters();
+dump_struct(trace_header);
+dump_struct(diag_counters);
+Log("SHARNOU_C4_RUNTIME_READY");
+
+// The host-side Windows harness invokes the 26 compiler-emitted C4 vtable
+// thunks in this resident process and captures the live writable .data image.
+while (1) { }
