@@ -559,7 +559,8 @@
     "padding": {
       "offsetBytes": 24,
       "sizeBytes": 8,
-      "requiredValue": 0
+      "requiredValue": 0,
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
     },
     "emissionGate": "Fixture payloads are byte-bound. Producer generation is permitted; runtime qualification remains a separate gate.",
     "sentinelContract": {
@@ -569,7 +570,24 @@
       "dxbcParserRequired": false,
       "bytecodeHeaderValidation": false,
       "gpuExecution": false,
-      "direct3dDriverExecution": false
+      "direct3dDriverExecution": false,
+      "description": "The identifier contains the string DXBC only as a test label. The 16-byte payload is not a DXBC container and must never be passed to a real Direct3D runtime or a shader parser."
+    },
+    "canonicalBundleHex": "53 48 43 34 44 58 42 43 01 00 00 00 10 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 3F 00 00 00 3F 00 00 00 3E 00 00 80 3F",
+    "canonicalBundleSha256": "9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf",
+    "exactConcatenationOrder": [
+      "C4I004_DXBC_16",
+      "C4I004_CONSTANTS_8",
+      "padding",
+      "C4I004_RGBA32_16"
+    ],
+    "alignmentValidation": {
+      "baseAlignmentBytes": 16,
+      "dxbcSentinelOffsetAligned": true,
+      "constantsOffsetAlignedTo8": true,
+      "paddingSizeBytes": 8,
+      "rgbaOffsetAlignedTo16": true,
+      "noImplicitBytes": true
     }
   },
   "pipeline": {
