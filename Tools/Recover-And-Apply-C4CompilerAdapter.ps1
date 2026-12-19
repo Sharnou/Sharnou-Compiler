@@ -222,15 +222,23 @@ function Test-SharnouC4PointerResultExpression {
             Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
             return ''CompilerOwnedNativeBufferPayloadPointer''
         }' },
-    [pscustomobject]@{ Name='store-c4-pointer-result-local'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='            elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
-            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$'') {'; NewText='            elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
-            elseif ($script:C4RuntimeProbeEnabled -and (Test-SharnouC4PointerResultExpression -Expression $Statement.Expression) -and [string]$Statement.Type -ceq [string]$Statement.Expression.Type) {
-                Emit-IntegerExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot
-            }
-            elseif ([string]$Statement.Type -match ''^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*> }
+    [pscustomobject]@{
+        Name = 'store-c4-pointer-result-local'
+        RelativePath = 'Stage0/SharnouCompiler.ps1'
+        OldTextB64 = 'ICAgICAgICAgICAgZWxzZWlmIChUZXN0LVNoYXJub3VOYXRpdmVQb2ludGVyU291cmNlVHlwZSAtVHlwZU5hbWUgKFtzdHJpbmddJFN0YXRlbWVudC5UeXBlKSkgeyBFbWl0LUludGVnZXJFeHByZXNzaW9uIC1Ob2RlICRTdGF0ZW1lbnQuRXhwcmVzc2lvbjsgRW1pdC1TdG9yZVJheEZyYW1lIC1TbG90UG9zaXRpb24gJHNsb3QgfQogICAgICAgICAgICBlbHNlaWYgKFtzdHJpbmddJFN0YXRlbWVudC5UeXBlIC1tYXRjaCAnXlJlZ2lzdGVyZWRJSUQ8W0EtWmEtel9dW0EtWmEtejAtOV9dKj4kJykgew=='
+        NewTextB64 = 'ICAgICAgICAgICAgZWxzZWlmIChUZXN0LVNoYXJub3VOYXRpdmVQb2ludGVyU291cmNlVHlwZSAtVHlwZU5hbWUgKFtzdHJpbmddJFN0YXRlbWVudC5UeXBlKSkgeyBFbWl0LUludGVnZXJFeHByZXNzaW9uIC1Ob2RlICRTdGF0ZW1lbnQuRXhwcmVzc2lvbjsgRW1pdC1TdG9yZVJheEZyYW1lIC1TbG90UG9zaXRpb24gJHNsb3QgfQogICAgICAgICAgICBlbHNlaWYgKCRzY3JpcHQ6QzRSdW50aW1lUHJvYmVFbmFibGVkIC1hbmQgKFRlc3QtU2hhcm5vdUM0UG9pbnRlclJlc3VsdEV4cHJlc3Npb24gLUV4cHJlc3Npb24gJFN0YXRlbWVudC5FeHByZXNzaW9uKSAtYW5kIFtzdHJpbmddJFN0YXRlbWVudC5UeXBlIC1jZXEgW3N0cmluZ10kU3RhdGVtZW50LkV4cHJlc3Npb24uVHlwZSkgewogICAgICAgICAgICAgICAgRW1pdC1JbnRlZ2VyRXhwcmVzc2lvbiAtTm9kZSAkU3RhdGVtZW50LkV4cHJlc3Npb24KICAgICAgICAgICAgICAgIEVtaXQtU3RvcmVSYXhGcmFtZSAtU2xvdFBvc2l0aW9uICRzbG90CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxzZWlmIChbc3RyaW5nXSRTdGF0ZW1lbnQuVHlwZSAtbWF0Y2ggJ15SZWdpc3RlcmVkSUlEPFtBLVphLXpfXVtBLVphLXowLTlfXSo+JCcpIHs='
+    }
 )
-foreach($item in $edits){Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $item.OldText -NewText $item.NewText}
+foreach($item in $edits){
+    if($null -ne $item.PSObject.Properties['OldTextB64']){
+        $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($item.OldTextB64))
+        $newText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($item.NewTextB64))
+    }else{
+        $oldText=[string]$item.OldText
+        $newText=[string]$item.NewText
+    }
+    Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
+}
 $compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
 if(($compilerLines-$compilerBaseLines) -gt 80 -or ($syntaxLines-$syntaxBaseLines) -gt 80){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
 Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
