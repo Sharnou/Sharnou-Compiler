@@ -116,7 +116,6 @@ fn ctx_draw_indexed(ComRef<ID3D11DeviceContext> context) {
 }
 fn ctx_clear_state(ComRef<ID3D11DeviceContext> context) {
     context.ClearState();
+    c4_probe_init_frame();
     return 0;
 }
-
-c4_probe_init_frame();
