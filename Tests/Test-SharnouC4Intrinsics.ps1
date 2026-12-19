@@ -1,0 +1,257 @@
+#requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedHeadSha,
+    [Parameter(Mandatory)][string]$OutputDirectory
+)
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$actualHead = (& git -C $repoRoot rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $actualHead -cne $ExpectedHeadSha) {
+    throw "C4 intrinsic test is not running at the requested exact head: expected=$ExpectedHeadSha actual=$actualHead."
+}
+
+. (Join-Path $repoRoot 'Stage0/SharnouC4ComDispatcher.ps1')
+. (Join-Path $repoRoot 'Stage0/SharnouC4Intrinsics.ps1')
+
+$policy = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -Raw | ConvertFrom-Json
+$frame = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Raw | ConvertFrom-Json
+$contracts = Get-Content (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Raw | ConvertFrom-Json
+$codeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -FrameManifestPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -ComContractsPath (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json')
+$codeUnitCheck = Test-SharnouC4RuntimeProbeCodeUnit -CodeUnit $codeUnit
+$registry = New-SharnouC4IntrinsicRegistry -Policy $policy -Frame $frame -Contracts $contracts -CodeUnit $codeUnit
+
+if ($registry.Intrinsics.Count -ne 6 -or $registry.StructOverlay.LayoutCount -ne 2) {
+    throw 'C4 intrinsic registry count mismatch.'
+}
+if ($registry.RdataFixtureBundle.Sha256 -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') {
+    throw 'C4 rdata fixture bundle digest mismatch.'
+}
+if ($registry.RdataFixtureBundle.LengthBytes -ne 48 -or
+    $registry.RdataFixtureBundle.Symbols['__c4i004_dxbc_fixture'].Offset -ne 16 -or
+    $registry.RdataFixtureBundle.Symbols['__c4i004_constants_fixture'].Offset -ne 32 -or
+    $registry.RdataFixtureBundle.Symbols['__c4i004_rgba_fixture'].Offset -ne 48) {
+    throw 'C4 rdata fixture section offsets mismatch.'
+}
+if ($registry.RdataFixtureBundle.SentinelIsValidDxbc -or $registry.RdataFixtureBundle.RealDirect3DExecutionAllowed) {
+    throw 'The opaque 16-byte sentinel was incorrectly authorized for Direct3D execution.'
+}
+if ($registry.WritableDataLayout.FrameSizeBytes -ne 27040 -or
+    $registry.WritableDataLayout.InitializationStateOffsetBytes -ne 27040 -or
+    $registry.WritableDataLayout.VirtualSizeBytes -ne 27044) {
+    throw 'C4 writable .data layout mismatch.'
+}
+$writableImage = New-SharnouC4WritableDataImage -Layout $registry.WritableDataLayout
+if ($writableImage.Length -ne 27044 -or @($writableImage | Where-Object { $_ -ne 0 }).Count -ne 0) {
+    throw 'C4 writable .data image is not exactly sized and zero-initialized.'
+}
+
+# Verify the compiler integration insertion contract: one 48-byte fixture at
+# .rdata+16, with the 8-byte entry anchor and 8-byte zero pad left untouched.
+$script:DataItems = [Collections.Generic.List[object]]::new()
+$script:DataMap = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$script:DataLength = 8
+$fixtureItem = Register-SharnouC4RdataFixtureBundle -Registry $registry
+if ($fixtureItem.Offset -ne 16 -or $fixtureItem.Bytes.Length -ne 48 -or $script:DataLength -ne 64) {
+    throw 'C4 .rdata fixture registration did not reserve the required prefix before ordinary literals.'
+}
+
+# A small emitter host exercises the actual C4 producer/lowering functions
+# without loading or modifying the live compiler. Its expression and frame
+# helpers encode the existing Stage0 instruction contracts.
+function Emit-I32 {
+    param([long]$Value)
+    $script:Code.AddRange([BitConverter]::GetBytes([int32]$Value))
+}
+function Mark-CodeLabel {
+    param([string]$Label)
+    if ($script:CodeLabels.ContainsKey($Label)) { throw "Duplicate test code label: $Label" }
+    $script:CodeLabels.Add($Label,[int]$script:Code.Count)
+    $script:CodeLabelOwners.Add($Label,[string]$script:ActiveContext.FunctionId)
+}
+function Get-ActiveFailureLabel { return '__c4_test_failure' }
+function Emit-JumpConditional {
+    param([int]$ConditionCode,[string]$Label)
+    if ($ConditionCode -eq 0x85) { Add-SharnouC4Branch -Target $Label -Kind Jne; return }
+    if ($ConditionCode -eq 0x84) { Add-SharnouC4Branch -Target $Label -Kind Je; return }
+    throw "Unexpected test condition code $ConditionCode."
+}
+function Get-TempSlotPosition {
+    param([int]$Depth)
+    return (0x80 + (16 * $Depth))
+}
+function Get-TestFrameDisp {
+    param([int]$SlotPosition)
+    return ($SlotPosition - 0xF0)
+}
+function Emit-StoreRaxFrame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x48,0x89,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+}
+function Emit-StoreEaxFrame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x89,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+}
+function Emit-LoadRaxFrame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x48,0x8B,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+}
+function Emit-LoadEaxFrame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x8B,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+}
+function Emit-IntegerExpression {
+    param([object]$Node)
+    if ([string]$Node.Type -like 'ComRef<*>' -or [string]$Node.Type -like 'NativeStructRef<*>' -or [string]$Node.Type -like 'NativeBufferDataRef<*>') {
+        $script:Code.AddRange([byte[]]@(0x48,0xB8))
+        $script:Code.AddRange([BitConverter]::GetBytes([UInt64]0x1122334455667788))
+        return
+    }
+    $value = if ($null -ne $Node.Value) { [int]$Node.Value } else { 0 }
+    $script:Code.AddRange([byte[]]@(0xB8))
+    Emit-I32 $value
+}
+function Get-ConstantValue {
+    param([object]$Node)
+    if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{Known=$true;Type='Integer';Value=[long]$Node.Value} }
+    return [pscustomobject]@{Known=$false;Type=[string]$Node.Type;Value=$null}
+}
+function Reset-TestEmitter {
+    $script:Code = [Collections.Generic.List[byte]]::new()
+    $script:CodeFixups = [Collections.Generic.List[object]]::new()
+    $script:CodeLabels = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
+    $script:CodeLabelOwners = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    $script:ActiveContext = [pscustomobject]@{
+        FunctionId='test:function:c4-intrinsics'
+        SavedNonvolatileRegisters=@('RDI')
+        TempSlots=8
+    }
+    $script:UniqueLabel = 0
+    $script:TempDepth = 0
+}
+
+Reset-TestEmitter
+$initNode = [pscustomobject]@{C4IntrinsicId='C4I001';Type='Void';Arguments=@()}
+Emit-SharnouC4IntrinsicCall -Node $initNode -Registry $registry
+$initCalls = @($script:CodeFixups | Where-Object { $_.Kind -ceq 'C4Call' })
+$initCodePointers = @($script:CodeFixups | Where-Object { $_.Kind -ceq 'CodeAddress' })
+$initDataFixups = @($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' })
+if ($initCalls.Count -ne 16 -or $initCodePointers.Count -ne 280 -or $initDataFixups.Count -lt 20) {
+    throw "C4I001 fixup inventory mismatch: calls=$($initCalls.Count), codeAddresses=$($initCodePointers.Count), writableData=$($initDataFixups.Count)."
+}
+foreach ($call in $initCalls) {
+    if ($script:Code[[int]$call.SourceOffset] -ne 0xE8 -or
+        [string]$call.Target -cne 'SharnouC4_InitProbeInterface' -or
+        [int]$call.DispOffset -ne ([int]$call.SourceOffset + 1)) {
+        throw 'C4I001 initializer call fixup is not an E8 rel32 to SharnouC4_InitProbeInterface.'
+    }
+}
+foreach ($pointer in $initCodePointers) {
+    $at = [int]$pointer.DispOffset
+    if ($script:Code[$at-3] -ne 0x4C -or $script:Code[$at-2] -ne 0x8D -or $script:Code[$at-1] -ne 0x1D) {
+        throw 'C4I001 vtable cell pointer is not encoded as RIP-relative LEA R11.'
+    }
+}
+$zeroSequence = [byte[]]@(0xB9,0x34,0x0D,0x00,0x00,0xFC,0xF3,0x48,0xAB)
+$zeroFound = $false
+for ($i=0; $i -le ($script:Code.Count - $zeroSequence.Length); $i++) {
+    $match = $true
+    for ($j=0; $j -lt $zeroSequence.Length; $j++) { if ($script:Code[$i+$j] -ne $zeroSequence[$j]) { $match=$false; break } }
+    if ($match) { $zeroFound=$true; break }
+}
+if (-not $zeroFound) { throw 'C4I001 does not zero exactly 27,040 bytes through REP STOSQ.' }
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_init_state' }).Count -lt 4) {
+    throw 'C4I001 missing atomic state acquire/read/release fixups.'
+}
+
+$interfaceName = [string]$contracts.interfaces[0].name
+Reset-TestEmitter
+$viewNode = [pscustomobject]@{C4IntrinsicId='C4I002';C4TypeArgument=$interfaceName;Type="ComRef<$interfaceName>";Arguments=@()}
+Emit-SharnouC4IntrinsicCall -Node $viewNode -Registry $registry
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and $_.Target.Offset -eq 0 }).Count -ne 1) {
+    throw 'C4I002 did not lower to the first 112-byte interface view.'
+}
+Mark-CodeLabel -Label '__c4_test_failure'
+
+Reset-TestEmitter
+$modeNode = [pscustomobject]@{
+    C4IntrinsicId='C4I003';C4TypeArgument=$interfaceName;Type='Void'
+    Arguments=@(
+        [pscustomobject]@{Kind='Variable';Type="ComRef<$interfaceName>";Value=$null},
+        [pscustomobject]@{Kind='Integer';Type='Integer';Value=-7}
+    )
+}
+Emit-SharnouC4IntrinsicCall -Node $modeNode -Registry $registry
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and $_.Target.Offset -eq 0 }).Count -ne 1 -or
+    @($script:CodeFixups | Where-Object { $_.Kind -ceq 'Code' }).Count -ne 1) {
+    throw 'C4I003 does not validate the borrowed view before storing hresult mode.'
+}
+$storePattern = [byte[]]@(0x41,0x89,0x42,0x14)
+$storeFound = $false
+for ($i=0; $i -le ($script:Code.Count - $storePattern.Length); $i++) {
+    $match=$true
+    for($j=0;$j -lt $storePattern.Length;$j++){if($script:Code[$i+$j]-ne $storePattern[$j]){$match=$false;break}}
+    if($match){$storeFound=$true;break}
+}
+if(-not $storeFound){throw 'C4I003 did not store the supplied int32 at object-header offset 0x14.'}
+Mark-CodeLabel -Label '__c4_test_failure'
+
+Reset-TestEmitter
+$fixtureNode = [pscustomobject]@{
+    C4IntrinsicId='C4I004';Type='NativeBufferDataRef<U8>'
+    Arguments=@([pscustomobject]@{Kind='Integer';Type='Integer';Value=2})
+}
+Emit-SharnouC4IntrinsicCall -Node $fixtureNode -Registry $registry
+$ro = @($script:CodeFixups | Where-Object { $_.Kind -ceq 'ReadOnlyData' })
+if ($ro.Count -ne 1 -or $ro[0].Target.Symbol -cne '__c4i004_rgba_fixture' -or
+    [int]$ro[0].Target.Offset -ne 0) {
+    throw 'C4I004 fixture ID 2 did not lower to the RGBA fixture symbol.'
+}
+Mark-CodeLabel -Label '__c4_test_failure'
+
+Reset-TestEmitter
+$traceNode = [pscustomobject]@{C4IntrinsicId='C4I005';Type='NativeStructRef<C4_TRACE_HEADER_V1>';Arguments=@()}
+Emit-SharnouC4IntrinsicCall -Node $traceNode -Registry $registry
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and $_.Target.Offset -eq 4032 }).Count -ne 1) {
+    throw 'C4I005 pointer is not frame+0x0FC0.'
+}
+Mark-CodeLabel -Label '__c4_test_failure'
+
+Reset-TestEmitter
+$diagNode = [pscustomobject]@{C4IntrinsicId='C4I006';Type='NativeStructRef<C4_DIAG_COUNTERS_V1>';Arguments=@()}
+Emit-SharnouC4IntrinsicCall -Node $diagNode -Registry $registry
+if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and $_.Target.Offset -eq 26936 }).Count -ne 1) {
+    throw 'C4I006 pointer is not frame+0x6938.'
+}
+Mark-CodeLabel -Label '__c4_test_failure'
+
+[IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
+$report = [pscustomobject][ordered]@{
+    schema='sharnou.tri02c.c4-intrinsics-producer-report.v1'
+    candidateHeadSha=$actualHead
+    disposition='DEFER_NOT_ACCEPTED'
+    registrySchema=$registry.Schema
+    intrinsicCount=$registry.Intrinsics.Count
+    c4StructOverlayCount=$registry.StructOverlay.LayoutCount
+    rdataFixtureBundleSha256=$registry.RdataFixtureBundle.Sha256
+    rdataFixtureBundleBytes=$registry.RdataFixtureBundle.LengthBytes
+    writableDataVirtualSizeBytes=$registry.WritableDataLayout.VirtualSizeBytes
+    codeUnitBodyCount=$codeUnit.bodyCount
+    c4i001=@{initializerCalls=$initCalls.Count;codeAddressFixups=$initCodePointers.Count;writableDataFixups=$initDataFixups.Count;exactFrameZeroingSequence=$zeroFound}
+    c4i002='PASS_TYPED_VIEW_ADDRESS'
+    c4i003='PASS_VIEW_VALIDATION_AND_HRESULT_MODE_STORE'
+    c4i004='PASS_COMPILE_TIME_FIXTURE_ID_AND_RDATA_SYMBOL'
+    c4i005='PASS_TRACE_HEADER_POINTER'
+    c4i006='PASS_DIAGNOSTIC_COUNTERS_POINTER'
+    codeUnitProducerCheck=$codeUnitCheck.result
+    runtimeExecuted=$false
+    finalPeGenerated=$false
+}
+$reportPath = Join-Path $OutputDirectory 'c4-intrinsics-report.json'
+[IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+Write-Host "C4 intrinsic registry/lowering producer checks completed: $reportPath"
+Write-Host 'Qualification remains DEFER_NOT_ACCEPTED; this test does not build a PE or execute native runtime code.'

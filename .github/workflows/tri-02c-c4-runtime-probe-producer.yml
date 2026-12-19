@@ -6,10 +6,12 @@ on:
     paths:
       - 'Stage0/SharnouC4ComProbe.ps1'
       - 'Stage0/SharnouC4ComDispatcher.ps1'
+      - 'Stage0/SharnouC4Intrinsics.ps1'
       - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
       - 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
       - 'Manifests/Win64D3D11ComContracts.v1.json'
       - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
+      - 'Tests/Test-SharnouC4Intrinsics.ps1'
       - '.github/workflows/tri-02c-c4-runtime-probe-producer.yml'
   workflow_dispatch:
 permissions:
@@ -35,6 +37,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/exact-head'
           if ($LASTEXITCODE -ne 0) { throw 'C4 Part-2 producer failed.' }
+      - name: Validate C4I001-C4I006 registry and machine-code lowering
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-SharnouC4Intrinsics.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/exact-head/intrinsics'
+          if ($LASTEXITCODE -ne 0) { throw 'C4 intrinsic registry/lowering test failed.' }
       - uses: actions/upload-artifact@v4
         with:
           name: c4-runtime-probe-exact-head
@@ -63,13 +71,21 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/clean-replay'
           if ($LASTEXITCODE -ne 0) { throw 'Clean-runner C4 producer replay failed.' }
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-SharnouC4Intrinsics.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-producer/clean-replay/intrinsics'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner C4 intrinsic replay failed.' }
           $first = Get-Content 'downloaded-exact-head/c4-producer-report.json' -Raw | ConvertFrom-Json
           $second = Get-Content 'Build/TRI-02C-C4-producer/clean-replay/c4-producer-report.json' -Raw | ConvertFrom-Json
           if ($first.candidateHeadSha -cne $second.candidateHeadSha -or $first.codeBytesSha256 -cne $second.codeBytesSha256 -or $first.codeLengthBytes -ne $second.codeLengthBytes -or $first.bodyCount -ne $second.bodyCount -or $first.externalRel32FixupCount -ne $second.externalRel32FixupCount) {
             throw 'Clean-runner Part-2 replay differs from the exact-head output.'
           }
+          $firstIntrinsic = Get-Content 'downloaded-exact-head/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
+          $secondIntrinsic = Get-Content 'Build/TRI-02C-C4-producer/clean-replay/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
+          if ($firstIntrinsic.candidateHeadSha -cne $secondIntrinsic.candidateHeadSha -or $firstIntrinsic.rdataFixtureBundleSha256 -cne $secondIntrinsic.rdataFixtureBundleSha256 -or $firstIntrinsic.c4i001.initializerCalls -ne $secondIntrinsic.c4i001.initializerCalls -or $firstIntrinsic.c4i001.codeAddressFixups -ne $secondIntrinsic.c4i001.codeAddressFixups) {
+            throw 'Clean-runner C4 intrinsic producer replay differs from exact-head output.'
+          }
           "Exact-head / clean-runner code SHA-256: $($second.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
-          "136 bodies; 26 rel32 fixups: PASS" >> $env:GITHUB_STEP_SUMMARY
+          "136 runtime bodies; 26 runtime-thunk rel32 fixups: PASS" >> $env:GITHUB_STEP_SUMMARY
+          "C4 intrinsic replay: 6 contracts; 16 initializer calls; 280 RIP-relative vtable code addresses: PASS" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
           name: c4-runtime-probe-clean-replay
