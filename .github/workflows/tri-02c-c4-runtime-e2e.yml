@@ -102,7 +102,7 @@ jobs:
           $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
           if((& git -C $Root rev-parse HEAD).Trim() -cne $ExpectedCommit){throw 'Runtime runner exact-head mismatch.'}
           [IO.Directory]::CreateDirectory($OutputDirectory)|Out-Null
-          function Invoke-Checked([string]$File,[string[]]$Args=@()){& $File @Args;if($LASTEXITCODE -ne 0){throw "Command failed ($LASTEXITCODE): $File $($Args -join ' ')"}}
+          function Invoke-Checked([string]$File,[string[]]$Arguments=@()){& $File @Arguments;if($LASTEXITCODE -ne 0){throw "Command failed ($LASTEXITCODE): $File $($Arguments -join ' ')"}}
           function Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
           $src=Join-Path $Root 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
           $exe=Join-Path $OutputDirectory 'C4RuntimeProbe.exe'
