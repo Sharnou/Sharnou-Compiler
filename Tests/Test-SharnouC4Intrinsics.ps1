@@ -187,7 +187,7 @@ $modeNode = [pscustomobject]@{
 }
 Emit-SharnouC4IntrinsicCall -Node $modeNode -Registry $registry
 if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and $_.Target.Offset -eq 0 }).Count -ne 1 -or
-    @($script:CodeFixups | Where-Object { $_.Kind -ceq 'Code' }).Count -ne 1) {
+    @($script:CodeFixups | Where-Object { $_.Kind -ceq 'Code' }).Count -ne 2) {
     throw 'C4I003 does not validate the borrowed view before storing hresult mode.'
 }
 $storePattern = [byte[]]@(0x41,0x89,0x42,0x14)

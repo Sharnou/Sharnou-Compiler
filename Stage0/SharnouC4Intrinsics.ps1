@@ -601,7 +601,7 @@ function Emit-SharnouC4InitFrame {
     # Sixteen unrolled nine-argument initializer calls. Caller stack offsets
     # are +20,+28,+30,+38,+40; the callee observes +28..+48 after CALL.
     foreach ($vtable in @($Registry.CodeUnit.interfaceVtables | Sort-Object interfaceViewId)) {
-        Emit-SharnouC4InitializerCall -ViewId ([int]$vtable.interfaceViewId) -Vtable $vtable
+        Add-SharnouC4InitializerCall -ViewId ([int]$vtable.interfaceViewId) -Vtable $vtable
     }
 
     # x86-64 store ordering is strong; SFENCE explicitly publishes all frame
