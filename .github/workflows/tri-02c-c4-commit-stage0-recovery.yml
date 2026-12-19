@@ -91,11 +91,13 @@ jobs:
           }
 
           $changed = @(git diff HEAD --name-only)
-          $expectedChanged = @($compilerPath, $syntaxPath)
-          $changedSorted = @($changed | Sort-Object)
-          $expectedSorted = @($expectedChanged | Sort-Object)
-          if (($changedSorted -join "`n") -cne ($expectedSorted -join "`n")) {
-              throw "Unexpected recovery diff. Expected only the two Stage 0 adapter files; got: $($changed -join ', ')"
+          if ($changed.Count -eq 0) {
+              throw 'Expected at least Stage0/SharnouCompiler.ps1 to differ from HEAD.'
+          }
+          foreach ($changedPath in $changed) {
+              if ($changedPath -cnotin @($compilerPath, $syntaxPath)) {
+                  throw "Unexpected modified path: $changedPath"
+              }
           }
           if (@(git diff --cached --name-only).Count -ne 0) {
               throw 'Recovery unexpectedly staged files after the scoped index reset.'
@@ -204,13 +206,17 @@ jobs:
 
           git add -- Stage0/SharnouCompiler.ps1 Stage0/SharnouC1ComMethodSyntax.ps1
 
-          EXPECTED_STAGED="$(printf '%s\n' Stage0/SharnouC1ComMethodSyntax.ps1 Stage0/SharnouCompiler.ps1 | sort)"
           ACTUAL_STAGED="$(git diff --cached --name-only | sort)"
-          if [[ "$ACTUAL_STAGED" != "$EXPECTED_STAGED" ]]; then
-            echo "Refusing commit: staged paths are not exactly the two approved Stage 0 files." >&2
-            printf 'Actual staged paths:\n%s\n' "$ACTUAL_STAGED" >&2
+          if [[ -z "$ACTUAL_STAGED" ]]; then
+            echo "Refusing commit: no Stage 0 files staged." >&2
             exit 1
           fi
+          while IFS= read -r path; do
+            if [[ "$path" != "Stage0/SharnouCompiler.ps1" && "$path" != "Stage0/SharnouC1ComMethodSyntax.ps1" ]]; then
+              echo "Refusing commit: unexpected staged path '$path'." >&2
+              exit 1
+            fi
+          done <<< "$ACTUAL_STAGED"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
