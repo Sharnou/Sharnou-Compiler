@@ -934,7 +934,22 @@ function New-SharnouC4RuntimeProbeCodeUnit {
         $symbols.Add([string]$body.symbol,[int]$body.startOffset)
     }
 
-    $linked=Complete-SharnouC4ProbeLink -CodeBytes $combinedBytes -Fixups @($part1.externalRel32Fixups) -Symbols $symbols -Bodies $bodies
+    # The Part-1 contract intentionally exports source identity and resolution state.
+    # Normalize into fresh mutable records for the final linker, which adds displacement
+    # as a first-class field after validating and patching each source site.
+    $finalFixups=[System.Collections.Generic.List[object]]::new()
+    foreach($fixup in $part1.externalRel32Fixups){
+        [void]$finalFixups.Add([pscustomobject]@{
+            sourceDispOffset=[int]$fixup.sourceDispOffset
+            sourceBodySymbol=[string]$fixup.sourceBodySymbol
+            targetSymbol=[string]$fixup.targetSymbol
+            kind=[string]$fixup.kind
+            resolved=[bool]$fixup.resolved
+            resolvedTargetOffset=$fixup.resolvedTargetOffset
+            displacement=[int]0
+        })
+    }
+    $linked=Complete-SharnouC4ProbeLink -CodeBytes $combinedBytes -Fixups @($finalFixups.ToArray()) -Symbols $symbols -Bodies $bodies
     if(-not $linked.allRel32Resolved -or $linked.fixups.Count-ne 26 -or $linked.bodies.Count-ne 136){
         throw 'Final C4 code-unit link did not resolve all 26 rel32 edges in a 136-body image.'
     }
