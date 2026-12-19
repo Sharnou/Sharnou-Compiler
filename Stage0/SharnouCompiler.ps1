@@ -14,6 +14,7 @@ param(
     [switch] $Tri02bStructAstOnly,
     [switch] $Tri02cComAstOnly,
     [switch] $EnableTri02cComVtableLowering,
+    [switch] $EnableTri02cC4RuntimeProbe,
     [switch] $EnableC5NativeMemoryProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = '',
@@ -69,7 +70,19 @@ $script:NativeBufferGuardTestIntrinsicsEnabled = [bool]$EnableNativeBufferGuardT
 $script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:Tri02cComAstOnlyEnabled = [bool]$Tri02cComAstOnly
 $script:Tri02cComVtableLoweringEnabled = [bool]$EnableTri02cComVtableLowering
+$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+$script:AllowVoidC4IntrinsicExpression = $false
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw '-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.' }
+if ($script:C4RuntimeProbeEnabled) {
+    if (-not $script:Tri02cComVtableLoweringEnabled -or $script:Tri02cComAstOnlyEnabled) {
+        throw '-EnableTri02cC4RuntimeProbe requires -EnableTri02cComVtableLowering and rejects -Tri02cComAstOnly.'
+    }
+    if ($OutputKind -ne 'Executable') { throw 'C4 runtime-probe lowering is supported only for Executable output.' }
+    if ($EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableC5NativeMemoryProbe -or $C5BorrowAstOnly -or
+        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {
+        throw 'C4 runtime-probe mode is an isolated executable profile and cannot be combined with unrelated compiler qualification profiles.'
+    }
+}
 $script:C5NativeMemoryProbeEnabled = [bool]$EnableC5NativeMemoryProbe
 $script:C5NativeMemoryProbeDefinitions = @()
 $script:NativeBufferGuardProfile = [pscustomobject][ordered]@{
@@ -4373,6 +4386,26 @@ $script:ComExpressionRecords = [System.Collections.Generic.List[object]]::new()
 . (Join-Path $PSScriptRoot 'SharnouC1ComOwnership.ps1')
 $script:ComDiagnosticOutputPath = $outputFullPath + '.tri02c-com-diagnostics.json'
 if (Test-Path -LiteralPath $script:ComDiagnosticOutputPath) { Remove-Item -LiteralPath $script:ComDiagnosticOutputPath -Force }
+$script:C4CodeUnit = $null
+$script:C4Registry = $null
+$script:C4PolicyPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Tri02cComRuntimeProbePolicy.v1.json'))
+$script:C4FramePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Tri02cComRuntimeProbeFrame.v4_1.json'))
+if ($script:C4RuntimeProbeEnabled) {
+    foreach ($requiredC4Path in @($script:C4PolicyPath,$script:C4FramePath,$script:Win64ComManifestPath)) {
+        if (-not (Test-Path -LiteralPath $requiredC4Path -PathType Leaf)) { throw "Required C4 runtime-probe contract input is missing: $requiredC4Path" }
+    }
+    $c4DispatcherModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'SharnouC4ComDispatcher.ps1'))
+    $c4IntrinsicsModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'SharnouC4Intrinsics.ps1'))
+    if (-not (Test-Path -LiteralPath $c4DispatcherModule -PathType Leaf) -or -not (Test-Path -LiteralPath $c4IntrinsicsModule -PathType Leaf)) {
+        throw 'C4 runtime-probe producer modules are incomplete.'
+    }
+    . $c4DispatcherModule
+    . $c4IntrinsicsModule
+    $script:C4Policy = Get-Content -LiteralPath $script:C4PolicyPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
+    $script:C4Frame = Get-Content -LiteralPath $script:C4FramePath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
+    $script:C4CodeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath $script:C4PolicyPath -FrameManifestPath $script:C4FramePath -ComContractsPath $script:Win64ComManifestPath
+    $script:C4Registry = New-SharnouC4IntrinsicRegistry -Policy $script:C4Policy -Frame $script:C4Frame -Contracts $script:Win64ComManifest -CodeUnit $script:C4CodeUnit
+}
 $script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
 $script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
 foreach ($borrowSignature in $script:NativeMemoryBorrowRegistry.Signatures.Values) {
