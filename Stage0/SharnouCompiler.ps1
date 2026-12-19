@@ -5077,9 +5077,84 @@ for ($rangeIndex = 0; $rangeIndex -lt $orderedContexts.Count; $rangeIndex++) {
         throw "Missing or misplaced function-owned failure block for $($context.FunctionId)."
     }
 }
+$script:C4CallEdges = [System.Collections.Generic.List[object]]::new()
 foreach ($fixup in $script:CodeFixups) {
-    if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
-    elseif ($fixup.Kind -eq 'Iat') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }
+    $targetRva = [long]0
+    $c4Body = $null
+    if ($script:C4RuntimeProbeEnabled -and $fixup.Kind -in @('CodeAddress','C4Call')) {
+        $c4Symbol = [string]$fixup.Target
+        $c4Matches = @($script:C4CodeUnit.bodies | Where-Object { [string]$_.symbol -ceq $c4Symbol })
+        if ($c4Matches.Count -eq 1) { $c4Body = $c4Matches[0] }
+    }
+    $isC4Fixup = $fixup.Kind -in @('WritableData','ReadOnlyData','C4Call') -or
+        ($fixup.Kind -eq 'CodeAddress' -and $null -ne $c4Body)
+    if ($isC4Fixup) {
+        if (-not $script:C4RuntimeProbeEnabled -or $null -eq $script:C4Registry) {
+            throw "C4-only fixup '$($fixup.Kind)' appeared outside the explicit C4 compiler profile."
+        }
+        if (-not $contextById.ContainsKey([string]$fixup.OwnerFunctionId)) {
+            throw "C4 fixup source is not owned by a compiler function: $($fixup.OwnerFunctionId)."
+        }
+        $owner = $contextById[[string]$fixup.OwnerFunctionId]
+        if ([int]$fixup.DispOffset -lt [int]$owner.CodeStartOffset -or
+            ([int]$fixup.DispOffset + 4) -gt [int]$owner.CodeEndOffset) {
+            throw "C4 fixup displacement is outside owning function $($owner.FunctionId)."
+        }
+        switch ($fixup.Kind) {
+            'WritableData' {
+                $symbol = [string]$fixup.Target.Symbol
+                $baseOffset = switch -CaseSensitive ($symbol) {
+                    '__c4_probe_frame' { 0 }
+                    '__c4_probe_init_state' { 27040 }
+                    default { throw "Unknown C4 writable-data symbol '$symbol'." }
+                }
+                $addend = [int]$fixup.Target.Offset
+                if ($addend -lt 0 -or ($baseOffset + $addend) -ge $c4DataBytes.Length) {
+                    throw "C4 writable-data addend escapes .data symbol '$symbol'."
+                }
+                $targetRva = [long]$c4DataRva + [long]$baseOffset + [long]$addend
+            }
+            'ReadOnlyData' {
+                $symbol = [string]$fixup.Target.Symbol
+                if (-not $script:C4Registry.RdataFixtureBundle.Symbols.ContainsKey($symbol)) {
+                    throw "Unknown C4 read-only fixture symbol '$symbol'."
+                }
+                $descriptor = $script:C4Registry.RdataFixtureBundle.Symbols[$symbol]
+                $addend = [int]$fixup.Target.Offset
+                if ($addend -lt 0 -or $addend -ge [int]$descriptor.SizeBytes) {
+                    throw "C4 read-only fixture addend escapes symbol '$symbol'."
+                }
+                $targetRva = [long]$dataRva + [long]$descriptor.Offset + [long]$addend
+            }
+            'CodeAddress' {
+                if ($null -eq $c4Body) { throw "C4 CodeAddress target '$($fixup.Target)' is not one of the 136 runtime bodies." }
+                $targetRva = [long]$textRva + [long]$script:C4CodeBaseOffset + [long]$c4Body.startOffset
+            }
+            'C4Call' {
+                if ($null -eq $c4Body) { throw "C4Call target '$($fixup.Target)' is not one of the 136 runtime bodies." }
+                $sourceOffset = [int]$fixup.SourceOffset
+                if ($sourceOffset -lt [int]$owner.CodeStartOffset -or ($sourceOffset + 5) -gt [int]$owner.CodeEndOffset -or
+                    $script:Code[$sourceOffset] -ne 0xE8) {
+                    throw "C4Call source at .text+$sourceOffset is not an owned CALL rel32."
+                }
+                $targetOffset = [int]$script:C4CodeBaseOffset + [int]$c4Body.startOffset
+                [void]$script:C4CallEdges.Add([pscustomobject][ordered]@{
+                    source_offset=$sourceOffset
+                    target_offset=$targetOffset
+                    source_function_id=[string]$owner.FunctionId
+                    target_symbol=[string]$fixup.Target
+                    edge_kind='c4_intrinsic_runtime_call'
+                })
+                $targetRva = [long]$textRva + [long]$targetOffset
+            }
+        }
+    }
+    elseif ($fixup.Kind -eq 'Data') {
+        $targetRva = [long]$dataRva + [long]$fixup.Target.Offset
+    }
+    elseif ($fixup.Kind -eq 'Iat') {
+        $targetRva = [long]$idataRva + [long]$fixup.TargetOffset
+    }
     elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call' -or $fixup.Kind -eq 'CodeAddress') {
         if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
         $targetOffset = [int]$script:CodeLabels[[string]$fixup.Target]
@@ -5108,13 +5183,16 @@ foreach ($fixup in $script:CodeFixups) {
                 source_offset = [int]$fixup.SourceOffset
                 target_offset = [int]$targetOffset
                 source_function_id = [string]$fixup.OwnerFunctionId
-                target_function_id = if ($fixup.Kind -eq 'Call') { [string]$fixup.TargetFunctionId } else { [string]$fixup.OwnerFunctionId }
+                target_function_id = if ($fixup.Kind -eq 'Call') { [string]$fixup.TargetFunctionId } else { [string]$owner.FunctionId }
                 target_label = [string]$fixup.Target
                 edge_kind = [string]$fixup.EdgeKind
             })
         }
-    } else { throw "Unknown code fixup kind: $($fixup.Kind)" }
-    $nextRva = [long]0x1000 + [long]$fixup.DispOffset + 4; $displacement = $targetRva - $nextRva
+    }
+    else { throw "Unknown code fixup kind: $($fixup.Kind)" }
+
+    $nextRva = [long]0x1000 + [long]$fixup.DispOffset + 4
+    $displacement = $targetRva - $nextRva
     if ($displacement -lt [int]::MinValue -or $displacement -gt [int]::MaxValue) { throw "RIP-relative/call displacement is out of range: $displacement" }
     $dispBytes = [BitConverter]::GetBytes([int32]$displacement)
     for ($j = 0; $j -lt 4; $j++) { $script:Code[$fixup.DispOffset + $j] = $dispBytes[$j] }
