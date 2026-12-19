@@ -5412,6 +5412,7 @@ try {
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
     if ($script:OutputKind -eq 'DynamicLibrary' -and $script:C5NativeMemoryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -RequireC5ProbeDll }
     elseif ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    elseif ($script:C4RuntimeProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -C4ProbeManifestPath $script:C4ProbeManifestPath }
     elseif ($script:A4BCallBoundaryProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowA4BProbeImports }
     elseif ($script:C5BorrowImportsActive) { & $verifierPath -Path $outputFullPath -ImageKind Executable -AllowC5BorrowImports }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
@@ -5579,8 +5580,13 @@ $unwindManifestPath = $outputFullPath + '.unwindinfo.json'
 try {
     if (-not (Test-Path -LiteralPath $ownershipVerifierPath -PathType Leaf)) { throw "NC.3B.3A ownership verifier is missing: $ownershipVerifierPath" }
     if (-not (Test-Path -LiteralPath $unwindEncoderPath -PathType Leaf)) { throw "UNWIND_INFO encoder is missing: $unwindEncoderPath" }
-    & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit
-    & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit -HandlerMapPath $UnwindHandlerMapPath -ScopeMapPath $UnwindScopeMapPath
+    if ($script:C4RuntimeProbeEnabled) {
+        & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit -C4ProbeManifestPath $script:C4ProbeManifestPath
+        & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit -HandlerMapPath $UnwindHandlerMapPath -ScopeMapPath $UnwindScopeMapPath -C4ProbeManifestPath $script:C4ProbeManifestPath
+    } else {
+        & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit
+        & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit -HandlerMapPath $UnwindHandlerMapPath -ScopeMapPath $UnwindScopeMapPath
+    }
     if (-not (Test-Path -LiteralPath $unwindBinaryPath -PathType Leaf) -or -not (Test-Path -LiteralPath $unwindManifestPath -PathType Leaf)) {
         throw 'UNWIND_INFO encoder did not produce both required sidecars.'
     }
@@ -5590,7 +5596,9 @@ try {
     $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
     $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
-    if ($script:OutputKind -eq 'Executable' -and $script:A4BCallBoundaryProbeEnabled) {
+    if ($script:C4RuntimeProbeEnabled) {
+        & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -C4ProbeManifestPath $script:C4ProbeManifestPath
+    } elseif ($script:OutputKind -eq 'Executable' -and $script:A4BCallBoundaryProbeEnabled) {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowA4BProbeImports
     } elseif ($script:OutputKind -eq 'Executable' -and $script:C5BorrowImportsActive) {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowC5BorrowImports
@@ -5601,7 +5609,7 @@ try {
     }
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
+    foreach ($failedOutput in @($outputFullPath, ($outputFullPath + '.tri02c-c4-probe-manifest.json'), $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
