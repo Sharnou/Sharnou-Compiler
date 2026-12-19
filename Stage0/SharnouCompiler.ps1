@@ -4384,7 +4384,7 @@ function Test-ImageBasic {
     if ([BitConverter]::ToUInt16($Image, $pe + 4) -ne 0x8664) { throw 'Internal linker validation: target machine is not AMD64.' }
     if ([BitConverter]::ToUInt16($Image, $pe + 24) -ne 0x020B) { throw 'Internal linker validation: optional header is not PE32+.' }
     $count = [BitConverter]::ToUInt16($Image, $pe + 6)
-    $expectedCount = if ($script:OutputKind -eq 'DynamicLibrary') { 5 } else { 4 }
+    $expectedCount = if ($script:OutputKind -eq 'DynamicLibrary') { 5 } elseif ($script:C4RuntimeProbeEnabled) { 5 } else { 4 }
     if ($count -ne $expectedCount) { throw "Internal linker validation: expected $expectedCount sections, found $count." }
     $fileCharacteristics = [BitConverter]::ToUInt16($Image, $pe + 22)
     if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -4998,7 +4998,20 @@ $idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } elseif ($s
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
-$idataRva = [UInt32]([long]$dataRva + [long]$dataVirtualSpan)
+$c4DataBytes = [byte[]]@()
+$c4DataVirtualSpan = [UInt32]0
+$c4DataRva = [UInt32]0
+if ($script:C4RuntimeProbeEnabled) {
+    $c4DataBytes = New-SharnouC4WritableDataImage -Layout $script:C4Registry.WritableDataLayout
+    if ($c4DataBytes.Length -ne 27044) { throw 'C4 writable .data image must be exactly 27,044 zero-initialized bytes.' }
+    $c4DataVirtualSpan = [UInt32](Align-Up -Value $c4DataBytes.Length -Alignment 0x1000)
+    $c4DataRva = [UInt32]([long]$dataRva + [long]$dataVirtualSpan)
+}
+$idataRva = if ($script:C4RuntimeProbeEnabled) {
+    [UInt32]([long]$c4DataRva + [long]$c4DataVirtualSpan)
+} else {
+    [UInt32]([long]$dataRva + [long]$dataVirtualSpan)
+}
 $relocRva = [UInt32]([long]$idataRva + [long]$idataVirtualSpan)
 $edataRva = [UInt32]([long]$relocRva + [long]$relocVirtualSpan)
 $edataBytes = [byte[]]@(); $edataVirtualSpan = [UInt32]0; $exportDirectorySize = [UInt32]0
