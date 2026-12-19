@@ -179,15 +179,25 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x44,0x89,0xD0,0x41,0x8D,0x52,0x01)) # eax=r10d; edx=r10d+1
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0x0F,0xB1,0x53,0x0C))       # lock cmpxchg [r11+0c],edx
     Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Retry' Jcc 0x85                 # jne retry
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0xD0,0x89,0x41,0x0C,0x31,0xD2,0xF8,0xC3))
-                                                                            # eax=new; snapshot; edx=0; clc; ret
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0xD0,0x4C,0x39,0xD9))         # eax=new; cmp rcx,r11 (view 1 is authoritative)
+    Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Success' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))                   # update only noncanonical view snapshot
+    Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Success'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xD2,0xF8,0xC3))             # edx=0; clc; ret
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Corrupt'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00)) # corrupt diagnostic LOCK INC
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x89,0x41,0x0C,0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
-                                                                            # eax=0; snapshot; edx=1; stc; ret
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x4C,0x39,0xD9))         # corrupt: do not store over canonical atomic count
+    Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Corrupt_NoSnapshot' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
+    Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Corrupt_NoSnapshot'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Saturated'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x40,0x69,0x00,0x00)) # saturation diagnostic LOCK INC
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0xB8,0xFE,0xFF,0xFF,0xFF,0x89,0x41,0x0C,0xBA,0x02,0x00,0x00,0x00,0xF9,0xC3))
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0xB8,0xFE,0xFF,0xFF,0xFF,0x4C,0x39,0xD9))
+    Add-SharnouC4AsmRel32 $a 'C4Helper_AddRef_Saturated_NoSnapshot' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
+    Add-SharnouC4AsmLabel $a 'C4Helper_AddRef_Saturated_NoSnapshot'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0xBA,0x02,0x00,0x00,0x00,0xF9,0xC3))
 
     # BoundedRelease: host-owned anchor count 1 is never decremented.
     Add-SharnouC4AsmLabel $a 'C4Helper_BoundedRelease'
@@ -202,12 +212,24 @@ function New-SharnouC4DispatcherHelperBlock {
     Add-SharnouC4AsmBytes $a ([byte[]]@(0x44,0x89,0xD0,0x41,0x8D,0x52,0xFF))
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0x0F,0xB1,0x53,0x0C))
     Add-SharnouC4AsmRel32 $a 'C4Helper_Release_Retry' Jcc 0x85
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0xD0,0x89,0x41,0x0C,0x31,0xD2,0xF8,0xC3))
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0xD0,0x4C,0x39,0xD9))
+    Add-SharnouC4AsmRel32 $a 'C4Helper_Release_Success' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
+    Add-SharnouC4AsmLabel $a 'C4Helper_Release_Success'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xD2,0xF8,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_Release_Anchor'
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0x89,0x41,0x0C,0x31,0xD2,0xF8,0xC3))
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0x4C,0x39,0xD9))
+    Add-SharnouC4AsmRel32 $a 'C4Helper_Release_Anchor_NoSnapshot' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
+    Add-SharnouC4AsmLabel $a 'C4Helper_Release_Anchor_NoSnapshot'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xD2,0xF8,0xC3))
     Add-SharnouC4AsmLabel $a 'C4Helper_Release_Corrupt'
     Add-SharnouC4AsmBytes $a ([byte[]]@(0xF0,0x41,0xFF,0x82,0x3C,0x69,0x00,0x00))
-    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x89,0x41,0x0C,0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x31,0xC0,0x4C,0x39,0xD9))
+    Add-SharnouC4AsmRel32 $a 'C4Helper_Release_Corrupt_NoSnapshot' Jcc 0x84
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0x89,0x41,0x0C))
+    Add-SharnouC4AsmLabel $a 'C4Helper_Release_Corrupt_NoSnapshot'
+    Add-SharnouC4AsmBytes $a ([byte[]]@(0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
 
     # ReplacePipelineSlot: RCX=context, EDX=slot[0..6], R8=new pointer.
     # Persistent scratch is outside the dispatcher outgoing-call home area:
@@ -276,7 +298,7 @@ function New-SharnouC4DispatcherHelperBlock {
     return [pscustomobject]@{
         Bytes = $completed.Bytes
         Labels = $completed.Labels
-        Sha256 = Get-SharnouC4Sha256 -Bytes $completed.Bytes
+        Sha256 = (Get-SharnouC4Sha256 -Bytes $completed.Bytes)
         EmbeddedInDispatcher = $true
         SeparateRuntimeFunctionBodies = 0
         ScratchContract = [pscustomobject]@{
@@ -306,7 +328,7 @@ function New-SharnouC4BodyRecord {
         startOffset = $StartOffset
         endOffset = [int]($StartOffset + $BodyBytes.Length)
         sizeBytes = [int]$BodyBytes.Length
-        sha256 = Get-SharnouC4Sha256 -Bytes $BodyBytes
+        sha256 = (Get-SharnouC4Sha256 -Bytes $BodyBytes)
         sha256State = $Sha256State
         internalRel32Fixups = @($InternalRel32Fixups)
         resolvedTargets = @($ResolvedTargets)
