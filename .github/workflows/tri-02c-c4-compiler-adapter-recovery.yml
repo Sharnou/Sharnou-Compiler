@@ -1,0 +1,55 @@
+name: TRI-0.2C C4 compiler adapter recovery and PE smoke
+
+on:
+  push:
+    branches:
+      - 'a4-d/c4-stage2-consumers-20261219'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
+      - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
+      - 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou'
+      - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
+  pull_request:
+    branches:
+      - 'a4-d/c4-runtime-probe-v4-1-20261219'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tri-02c-c4-adapter-recovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover-parse-regression-pe:
+    name: Restore baseline, surgical adapter patch, regression and Windows PE verification
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate with full history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 87 static checks and C4 PE smokes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:GITHUB_WORKSPACE 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script -ExpectedHeadSha $env:EXPECTED_HEAD_SHA
+          if ($LASTEXITCODE -ne 0) { throw "C4 compiler adapter recovery/gates failed with exit code $LASTEXITCODE." }
+
+      - name: Upload parse, regression, Stage 1, Stage 2 and PE verification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-compiler-adapter-recovery-${{ github.run_id }}
+          path: Build/TRI-02C-C4-compiler-adapter/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true

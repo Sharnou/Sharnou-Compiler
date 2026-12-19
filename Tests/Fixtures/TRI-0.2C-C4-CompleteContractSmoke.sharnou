@@ -1,0 +1,122 @@
+fn query_inherited(ComRef<ID3D11Buffer> buffer, ComOut<ID3D11Buffer> output) {
+    let iid = registered_iid<ID3D11Buffer>();
+    let hr = buffer.QueryInterface(iid, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn query_intrinsic(ComRef<ID3D11Buffer> buffer, ComOut<ID3D11Buffer> output) {
+    let iid = registered_iid<ID3D11Buffer>();
+    let hr = com_call(buffer, QueryInterface, iid, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn inherited_refcount(ComRef<ID3D11Buffer> buffer) {
+    let added = buffer.AddRef();
+    return buffer.Release();
+}
+fn swapchain_calls(ComRef<IDXGISwapChain> chain, ComOut<ID3D11Texture2D> surface) {
+    let present = chain.Present(1, 0);
+    let iid = registered_iid<ID3D11Texture2D>();
+    let getHr = chain.GetBuffer(0, iid, com_out<ID3D11Texture2D>(surface));
+    if (getHr >= 0) { surface.Release(); } else { }
+    return getHr;
+}
+fn create_buffer(ComRef<ID3D11Device> device, NativeStructRef<D3D11_BUFFER_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Buffer> output) {
+    let hr = device.CreateBuffer(descriptor, initialData, com_out<ID3D11Buffer>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_texture(ComRef<ID3D11Device> device, NativeStructRef<D3D11_TEXTURE2D_DESC> descriptor, NativeStructRef<D3D11_SUBRESOURCE_DATA> initialData, ComOut<ID3D11Texture2D> output) {
+    let hr = device.CreateTexture2D(descriptor, initialData, com_out<ID3D11Texture2D>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_rtv(ComRef<ID3D11Device> device, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_RENDER_TARGET_VIEW_DESC> descriptor, ComOut<ID3D11RenderTargetView> output) {
+    let hr = device.CreateRenderTargetView(resource, descriptor, com_out<ID3D11RenderTargetView>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_layout(ComRef<ID3D11Device> device, NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC> elements, ComOut<ID3D11InputLayout> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreateInputLayout(elements, 1, shaderBytes, 64, com_out<ID3D11InputLayout>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_vertex_shader(ComRef<ID3D11Device> device, NullOnly<ID3D11ClassLinkage> linkage, ComOut<ID3D11VertexShader> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreateVertexShader(shaderBytes, 64, linkage, com_out<ID3D11VertexShader>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn create_pixel_shader(ComRef<ID3D11Device> device, NullOnly<ID3D11ClassLinkage> linkage, ComOut<ID3D11PixelShader> output) {
+    let shaderBytes = sh_native_buffer_u8_read_only(64);
+    let hr = device.CreatePixelShader(shaderBytes, 64, linkage, com_out<ID3D11PixelShader>(output));
+    if (hr >= 0) { output.Release(); } else { }
+    return hr;
+}
+fn map_unmap(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> resource, NativeStructRef<D3D11_MAPPED_SUBRESOURCE> mapped) {
+    let hr = context.Map(resource, 0, 0, 0, mapped);
+    if (hr >= 0) { context.Unmap(resource, 0); } else { }
+    return hr;
+}
+fn ctx_vs_constants(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers) {
+    context.VSSetConstantBuffers(0, 1, buffers);
+    context.ClearState();
+    return 0;
+}
+fn ctx_ps_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11PixelShader> pixelShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
+    context.PSSetShader(pixelShader, classInstances, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_vs_shader(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11VertexShader> vertexShader, NullOnlyArray<ID3D11ClassInstance> classInstances) {
+    context.VSSetShader(vertexShader, classInstances, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_input_layout(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11InputLayout> layout) {
+    context.IASetInputLayout(layout);
+    context.ClearState();
+    return 0;
+}
+fn ctx_vertex_buffers(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11Buffer> buffers, NativeU32ArrayRef strides, NativeU32ArrayRef offsets) {
+    context.IASetVertexBuffers(0, 1, buffers, strides, offsets);
+    context.ClearState();
+    return 0;
+}
+fn ctx_index_buffer(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Buffer> indexBuffer) {
+    context.IASetIndexBuffer(indexBuffer, 0, 0);
+    context.ClearState();
+    return 0;
+}
+fn ctx_topology(ComRef<ID3D11DeviceContext> context) {
+    context.IASetPrimitiveTopology(4);
+    return 0;
+}
+fn ctx_render_targets(ComRef<ID3D11DeviceContext> context, ComRefArray<ID3D11RenderTargetView> renderTargets, NullOnly<ID3D11DepthStencilView> depthStencil) {
+    context.OMSetRenderTargets(1, renderTargets, depthStencil);
+    context.ClearState();
+    return 0;
+}
+fn ctx_viewports(ComRef<ID3D11DeviceContext> context, NativeStructArrayRef<D3D11_VIEWPORT> viewports) {
+    context.RSSetViewports(1, viewports);
+    return 0;
+}
+fn ctx_copy_resource(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11Resource> destination, ComRef<ID3D11Resource> source) {
+    context.CopyResource(destination, source);
+    return 0;
+}
+fn ctx_clear_render_target(ComRef<ID3D11DeviceContext> context, ComRef<ID3D11RenderTargetView> renderTarget, NativeFloat4Ref color) {
+    context.ClearRenderTargetView(renderTarget, color);
+    return 0;
+}
+fn ctx_draw_indexed(ComRef<ID3D11DeviceContext> context) {
+    context.DrawIndexed(3, 0, 0);
+    return 0;
+}
+fn ctx_clear_state(ComRef<ID3D11DeviceContext> context) {
+    context.ClearState();
+    return 0;
+}
+
+c4_probe_init_frame();

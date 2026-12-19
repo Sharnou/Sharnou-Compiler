@@ -249,3 +249,45 @@ function Assert-SharnouComMethodContractRegistry {
     }
     return 26
 }
+
+# TRI-0.2C C4-only names and pointer-result adapters.
+function Test-SharnouC4IntrinsicName {
+    param([string]$Name)
+    if (-not $script:C4RuntimeProbeEnabled) { return $false }
+    return ($Name -cin @('c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode','c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters'))
+}
+function Test-SharnouC4OverlayStructName {
+    param([string]$Name)
+    return ($script:C4RuntimeProbeEnabled -and $Name -cin @('C4_TRACE_HEADER_V1','C4_DIAG_COUNTERS_V1'))
+}
+function Read-SharnouC4InterfaceTypeArgument {
+    param([string]$IntrinsicName,[object]$Token)
+    if (-not (Test-SharnouC4IntrinsicName -Name $IntrinsicName) -or $IntrinsicName -cnotin @('c4_probe_view','c4_probe_set_hresult_mode')) {
+        Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'Only c4_probe_view<T> and c4_probe_set_hresult_mode<T> accept a C4 COM interface type argument.'
+    }
+    $null=Expect-Text -Text '<' -Description "'<' before the C4 COM interface type argument"
+    $target=Get-CurrentToken
+    if ($target.Kind -ne 'Identifier' -or -not $script:ComInterfaceMap.ContainsKey([string]$target.Text)) {
+        Throw-SourceError -Line $target.Line -Column $target.Column -Message 'C4 generic type argument must name one of the sixteen registered COM interfaces.'
+    }
+    $targetName=[string]$target.Text
+    Move-NextToken | Out-Null
+    $null=Expect-Text -Text '>' -Description "'>' after the C4 COM interface type argument"
+    return $targetName
+}
+function Test-SharnouC4PointerResultExpression {
+    param([object]$Expression)
+    if (-not $script:C4RuntimeProbeEnabled -or $null -eq $Expression -or $Expression.Kind -cne 'Call' -or [string]$Expression.Builtin -cne 'C4Intrinsic' -or $null -eq $Expression.PSObject.Properties['C4IntrinsicId']) { return $false }
+    switch ([string]$Expression.C4IntrinsicId) {
+        'C4I002' {
+            if ($null -eq $Expression.PSObject.Properties['C4TypeArgument']) { return $false }
+            $interfaceName=[string]$Expression.C4TypeArgument
+            return ($script:ComInterfaceMap.ContainsKey($interfaceName) -and [string]$Expression.Type -ceq "ComRef<$interfaceName>")
+        }
+        'C4I004' { return ([string]$Expression.Type -ceq 'NativeBufferDataRef<U8>') }
+        'C4I005' { return ([string]$Expression.Type -ceq 'NativeStructRef<C4_TRACE_HEADER_V1>' -and (Test-SharnouC4OverlayStructName 'C4_TRACE_HEADER_V1') -and $null -ne $Expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and [string]$Expression.NativeStructLayoutDescriptor.Name -ceq 'C4_TRACE_HEADER_V1') }
+        'C4I006' { return ([string]$Expression.Type -ceq 'NativeStructRef<C4_DIAG_COUNTERS_V1>' -and (Test-SharnouC4OverlayStructName 'C4_DIAG_COUNTERS_V1') -and $null -ne $Expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and [string]$Expression.NativeStructLayoutDescriptor.Name -ceq 'C4_DIAG_COUNTERS_V1') }
+        default { return $false }
+    }
+}
+
