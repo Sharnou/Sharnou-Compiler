@@ -804,15 +804,15 @@
   },
   "unwind": {
     "dispatcher": {
-      "sizeOfProlog": 8,
+      "sizeOfProlog": 11,
       "countOfCodes": 3,
       "frameRegister": "RBP",
       "frameRegisterNumber": 5,
       "frameOffsetBytes": 0,
-      "prologueHex": "55 48 89 E5 48 83 EC 60",
-      "epilogueHex": "48 83 C4 60 5D C3",
-      "unwindInfoHex": "01 08 03 05 08 B2 04 03 01 50 00 00",
-      "allocationBytes": 96
+      "prologueHex": "55 48 89 E5 48 81 EC 80 00 00 00",
+      "epilogueHex": "48 81 C4 80 00 00 00 5D C3",
+      "unwindInfoHex": "01 0B 03 05 0B F2 04 03 01 50 00 00",
+      "allocationBytes": 128
     },
     "leafBodies": {
       "requiredProperties": [

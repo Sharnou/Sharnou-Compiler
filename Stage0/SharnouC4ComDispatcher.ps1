@@ -50,6 +50,23 @@ function Add-SharnouC4DReturnVoid {
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x31,0xC0,0x89,0x45,0xDC))
     Add-SharnouC4DJmp $Assembler 'C4_Dispatch_Return'
 }
+function Add-SharnouC4DReturnDefaultByOrdinal {
+    param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][string]$Tag)
+    $hresult='C4_'+$Tag+'_DefaultHRESULT'
+    $zero='C4_'+$Tag+'_DefaultZero'
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x8B,0x45,0xA8,0x83,0xF8,0x01))
+    Add-SharnouC4DJcc $Assembler $hresult 0x84
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x83,0xF8,0x04))
+    Add-SharnouC4DJcc $Assembler $zero 0x82
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x83,0xF8,0x0B))
+    Add-SharnouC4DJcc $Assembler $hresult 0x86
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x83,0xF8,0x10))
+    Add-SharnouC4DJcc $Assembler $hresult 0x84
+    Add-SharnouC4DLabel $Assembler $zero
+    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
+    Add-SharnouC4DLabel $Assembler $hresult
+    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x8000FFFF)
+}
 function Add-SharnouC4DTraceSlot {
     param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][int]$Slot,[Parameter(Mandatory)][string]$Tag)
     $skip='C4_'+$Tag+'_TraceSlotSkip'
@@ -110,9 +127,9 @@ function Add-SharnouC4DValidateIncoming {
     $nullPointer='C4_'+$Tag+'_IncomingNull'; $valid='C4_'+$Tag+'_IncomingValid'; $invalid='C4_'+$Tag+'_IncomingInvalid'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x45,0xF8,0x48,0x85,0xC0))
     Add-SharnouC4DJcc $Assembler $nullPointer 0x84
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x89,0xC1,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x89,0xC1))
     Add-SharnouC4DCall $Assembler 'C4Helper_ValidateView'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20,0x85,0xC0))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x85,0xC0))
     Add-SharnouC4DJcc $Assembler $invalid 0x84
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x45,0xF8,0x83,0x78,0x08))
     $Assembler.Code.Add([byte]$ExpectedViewId)
@@ -129,17 +146,16 @@ function Add-SharnouC4DReplacePipelineCall {
     Add-SharnouC4DValidateIncoming $Assembler $Tag $ExpectedViewId
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0xBA))
     $Assembler.Code.Add([byte]$PipelineSlot)
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x45,0xF8,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x45,0xF8))
     Add-SharnouC4DCall $Assembler 'C4Helper_ReplacePipelineSlot'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20))
     Add-SharnouC4DReturnVoid $Assembler
 }
 function Add-SharnouC4DValidatedAddRefCall {
     param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][string]$Tag)
     $success='C4_'+$Tag+'_AddRefOk'; $corrupt='C4_'+$Tag+'_AddRefCorrupt'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x89,0x45,0xD8,0x48,0x89,0xC1,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x89,0x45,0xD8,0x48,0x89,0xC1))
     Add-SharnouC4DCall $Assembler 'C4Helper_ValidatedAddRef'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20,0x85,0xD2))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x85,0xD2))
     Add-SharnouC4DJcc $Assembler $success 0x84
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x83,0xFA,0x01))
     Add-SharnouC4DJcc $Assembler $corrupt 0x84
@@ -215,6 +231,7 @@ function New-SharnouC4ValidatedAddRefBlock {
     Add-SharnouC4DBytes $a ([byte[]]@(0x31,0xC0,0xBA,0x01,0x00,0x00,0x00,0xF9,0xC3))
     Add-SharnouC4DLabel $a 'C4_ValidatedAddRef_Valid'
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x83,0xEC,0x28))
+    Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x55,0xB0))
     Add-SharnouC4DCall $a 'C4Helper_BoundedAddRef'
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x83,0xC4,0x28,0xC3))
     $done=Complete-SharnouC4AsmState $a
@@ -260,15 +277,13 @@ function Add-SharnouC4DispatcherHandlers {
     # 2 AddRef; 3 Release
     Add-SharnouC4DLabel $Assembler 'C4_Handler_02'
     Add-SharnouC4DTraceSlot $Assembler $Slots[2] 'AddRef'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x4C,0x8B,0x55,0xB0))
     Add-SharnouC4DCall $Assembler 'C4Helper_BoundedAddRef'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20))
     Add-SharnouC4DReturnEax $Assembler
     Add-SharnouC4DLabel $Assembler 'C4_Handler_03'
     Add-SharnouC4DTraceSlot $Assembler $Slots[3] 'Release'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x4C,0x8B,0x55,0xB0))
     Add-SharnouC4DCall $Assembler 'C4Helper_BoundedRelease'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20))
     Add-SharnouC4DReturnEax $Assembler
 
     # 4 Present
@@ -627,9 +642,8 @@ function Add-SharnouC4DispatcherHandlers {
     # 26 ClearState
     Add-SharnouC4DLabel $Assembler 'C4_Handler_26'
     Add-SharnouC4DTraceSlot $Assembler $Slots[26] 'ClearState'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x48,0x83,0xEC,0x20))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0))
     Add-SharnouC4DCall $Assembler 'C4Helper_ClearPipeline'
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0xC4,0x20))
     Add-SharnouC4DReturnVoid $Assembler
 }
 
@@ -645,7 +659,7 @@ function New-SharnouC4DispatcherImage {
 
     $a=New-SharnouC4AsmState
     Add-SharnouC4DLabel $a '__c4_dispatcher'
-    Add-SharnouC4DBytes $a ([byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x83,0xEC,0x60))
+    Add-SharnouC4DBytes $a ([byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00))
     Add-SharnouC4DBytes $a ([byte[]]@(0x44,0x89,0x55,0xA8)) # ordinal -> [RBP-58]
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x89,0x4D,0xC0)) # this -> [RBP-40]
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x89,0x55,0xE8)) # arg1 -> [RBP-18]
@@ -660,9 +674,8 @@ function New-SharnouC4DispatcherImage {
 
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x48,0x85,0xC9))
     Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntry' 0x84
-    Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x83,0xEC,0x20))
     Add-SharnouC4DCall $a 'C4Helper_ValidateView'
-    Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x83,0xC4,0x20,0x85,0xC0))
+    Add-SharnouC4DBytes $a ([byte[]]@(0x85,0xC0))
     Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntry' 0x84
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x48,0x8B,0x41,0x30,0x48,0x89,0x45,0xB0))
     Add-SharnouC4DBytes $a ([byte[]]@(0x48,0x8B,0x41,0x18,0x48,0x89,0x45,0xB8))
@@ -721,34 +734,18 @@ function New-SharnouC4DispatcherImage {
     Add-SharnouC4DLabel $a 'C4_Dispatch_BadOrdinal'
     Add-SharnouC4DReturnImmediate $a ([UInt32]0x8000FFFF)
     Add-SharnouC4DLabel $a 'C4_Dispatch_BadMethodView'
-    Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xA8,0x83,0xF8,0x0B))
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadMethodViewHRESULT' 0x86
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0)
-    Add-SharnouC4DLabel $a 'C4_Dispatch_BadMethodViewHRESULT'
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnDefaultByOrdinal $a 'BadMethodView'
 
     Add-SharnouC4DLabel $a 'C4_Dispatch_BadEntry'
-    Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xA8,0x83,0xF8,0x02))
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntryZero' 0x84
-    Add-SharnouC4DBytes $a ([byte[]]@(0x83,0xF8,0x03))
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntryZero' 0x84
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntryHRESULT' 0x86
-    Add-SharnouC4DBytes $a ([byte[]]@(0x83,0xF8,0x0B))
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntryHRESULT' 0x86
-    Add-SharnouC4DBytes $a ([byte[]]@(0x83,0xF8,0x10))
-    Add-SharnouC4DJcc $a 'C4_Dispatch_BadEntryHRESULT' 0x84
-    Add-SharnouC4DLabel $a 'C4_Dispatch_BadEntryZero'
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0)
-    Add-SharnouC4DLabel $a 'C4_Dispatch_BadEntryHRESULT'
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnDefaultByOrdinal $a 'BadEntry'
 
     Add-SharnouC4DLabel $a 'C4_Dispatch_Return'
     Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $a 'C4_Dispatch_NoRecord' 0x84
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x41,0x89,0x43,0x14,0x0F,0xAE,0xF8,0x48,0xB8,0x53,0x48,0x43,0x34,0x52,0x45,0x43,0x31,0x49,0x89,0x03))
     Add-SharnouC4DLabel $a 'C4_Dispatch_NoRecord'
-    Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x48,0x83,0xC4,0x60,0x5D,0xC3))
-    $mainEpilogueOffset=[int]$a.Code.Count-6
+    Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3))
+    $mainEpilogueOffset=[int]$a.Code.Count-9
 
     # All RBP-relative Part-1 helpers are embedded in this same dispatcher
     # runtime-function range; they never execute with a frameless RBP.
@@ -781,10 +778,10 @@ function New-SharnouC4DispatcherImage {
     # handler entry labels during construction, then checks them below.
     $done=Complete-SharnouC4AsmState $a
     $bytes=[byte[]]$done.Bytes
-    $prologue=[byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x83,0xEC,0x60)
-    for($i=0;$i -lt 8;$i++){if($bytes[$i]-ne $prologue[$i]){throw 'C4 dispatcher prologue byte mismatch.'}}
-    $epilogue=[byte[]]@(0x48,0x83,0xC4,0x60,0x5D,0xC3)
-    for($i=0;$i -lt 6;$i++){if($bytes[$mainEpilogueOffset+$i]-ne $epilogue[$i]){throw 'C4 dispatcher epilogue byte mismatch.'}}
+    $prologue=[byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)
+    for($i=0;$i -lt 11;$i++){if($bytes[$i]-ne $prologue[$i]){throw 'C4 dispatcher prologue byte mismatch.'}}
+    $epilogue=[byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
+    for($i=0;$i -lt 9;$i++){if($bytes[$mainEpilogueOffset+$i]-ne $epilogue[$i]){throw 'C4 dispatcher epilogue byte mismatch.'}}
 
     return [pscustomobject]@{
         Bytes=$bytes
@@ -800,18 +797,35 @@ function New-SharnouC4DispatcherImage {
         LocalRel32Fixups=@($done.LocalFixups)
         HandlerLabels=@((1..26)|ForEach-Object{'C4_Handler_'+$_.ToString('D2')})
         FrameContract=[pscustomobject]@{
-            prologueHex='55 48 89 E5 48 83 EC 60'
-            epilogueHex='48 83 C4 60 5D C3'
-            dispatcherFrameSizeBytes=96
+            prologueHex='55 48 89 E5 48 81 EC 80 00 00 00'
+            epilogueHex='48 81 C4 80 00 00 00 5D C3'
+            dispatcherFrameSizeBytes=128
+            prologueSizeBytes=11
+            unwindInfoHex='01 0B 03 05 0B F2 04 03 01 50 00 00'
+            outgoingHomeArea='[RBP-0x80..RBP-0x61]'
+            outgoingHomeAreaBytes=32
+            outgoingHomeAreaUsedDirectly=$true
             rbpIsDispatcherFrame=$true
-            helperScratch=@('[RBP-0x40] this/context','[RBP-0x28] pipeline slot or method temporary')
-            tracePointer='[RBP-0x38]'
+            helperScratch=@('[RBP-0x40] savedContext/this','[RBP-0x28] savedSlot')
             sequenceIndex='[RBP-0x2C]'
+            tracePointer='[RBP-0x38]'
             frameBase='[RBP-0x50]'
             ordinal='[RBP-0x58]'
+            incomingArguments=[pscustomobject]@{
+                thisContext='[RBP-0x40]'
+                RDX_argument1='[RBP-0x18]'
+                R8_argument2='[RBP-0x10]'
+                R9_argument3='[RBP-0x08]'
+                traceRing='[RBP-0x20]'
+                traceHeader='[RBP-0x48]'
+            }
+            returnValue='[RBP-0x24]'
             noIndependentHelperRuntimeFunctions=$true
         }
         Preconditions=[pscustomobject]@{
+            dispatcherRSPIs16ByteAlignedAtCallSites=$true
+            dispatcherOutgoingHomeAreaDoesNotOverlapPersistentLocals=$true
+            dispatcherOutgoingHomeAreaUsedByTopLevelCalls=$true
             refcountHelperRequiresInitializedViewHeader=$true
             childObjPoolPtrEqualsFrameBaseVerifiedByC4Helper_ValidateView=$true
             incomingPipelinePointersValidatedBeforeReplace=$true
@@ -845,8 +859,8 @@ function New-SharnouC4RuntimeProbeCodeUnit {
        [string]$policy.tracePolicy.recordPublication -cne 'populate_record_then_SFENCE_then_write_SHC4REC1_magic_last'){
         throw 'C4 frame/trace contract changed; stop code generation.'
     }
-    if([string]$policy.codeUnit.dispatcher.prologueHex -cne '55 48 89 E5 48 83 EC 60' -or
-       [string]$policy.codeUnit.dispatcher.epilogueHex -cne '48 83 C4 60 5D C3' -or
+    if([string]$policy.codeUnit.dispatcher.prologueHex -cne '55 48 89 E5 48 81 EC 80 00 00 00' -or
+       [string]$policy.codeUnit.dispatcher.epilogueHex -cne '48 81 C4 80 00 00 00 5D C3' -or
        [int]$policy.codeUnit.expectedBodyCount -ne 136){throw 'C4 dispatcher or body-count contract changed.'}
 
     $ordinalByContract=[System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
@@ -914,8 +928,8 @@ function New-SharnouC4RuntimeProbeCodeUnit {
         throw 'Final C4 code-unit link did not resolve all 26 rel32 edges in a 136-body image.'
     }
     $linkedBytes=[byte[]]$linked.codeBytes
-    $prologueHex=[BitConverter]::ToString((Get-SharnouC4ByteSlice -Bytes $linkedBytes -Start 0 -Length 8)).Replace('-',' ')
-    if($prologueHex-cne '55 48 89 E5 48 83 EC 60'){throw 'Final dispatcher prologue failed exact-byte verification.'}
+    $prologueHex=[BitConverter]::ToString((Get-SharnouC4ByteSlice -Bytes $linkedBytes -Start 0 -Length 11)).Replace('-',' ')
+    if($prologueHex-cne '55 48 89 E5 48 81 EC 80 00 00 00'){throw 'Final dispatcher prologue failed exact-byte verification.'}
 
     $publication=[byte[]]@(0x0F,0xAE,0xF8,0x48,0xB8,0x53,0x48,0x43,0x34,0x52,0x45,0x43,0x31,0x49,0x89,0x03)
     $publicationHits=0
@@ -934,7 +948,8 @@ function New-SharnouC4RuntimeProbeCodeUnit {
         codeBytes=$linkedBytes;codeLengthBytes=[int]$linkedBytes.Length;bodies=@($linked.bodies);bodyCount=[int]$linked.bodies.Count
         dispatcher=[pscustomobject]@{
             symbol='__c4_dispatcher';startOffset=0;sizeBytes=[int]$dispatcher.LengthBytes
-            sha256=[string]$dispatcherBody.sha256;prologueHex=$prologueHex;epilogueHex='48 83 C4 60 5D C3'
+            sha256=[string]$dispatcherBody.sha256;prologueHex=$prologueHex;epilogueHex='48 81 C4 80 00 00 00 5D C3'
+            unwindInfoHex='01 0B 03 05 0B F2 04 03 01 50 00 00'
             helperBlockOffset=[int]$dispatcher.HelperBlockOffset;validateViewOffset=[int]$dispatcher.ValidateViewOffset
             validatedAddRefOffset=[int]$dispatcher.ValidatedAddRefOffset;labels=$dispatcher.Labels
             handlerLabels=$dispatcher.HandlerLabels;localRel32Fixups=@($dispatcher.LocalRel32Fixups)
@@ -980,7 +995,9 @@ function Test-SharnouC4RuntimeProbeCodeUnit {
        -not $CodeUnit.helperPreconditions.pipelineHelpersOnlyCalledInsideDispatcherRbpFrame){
         throw 'C4 refcount/RBP helper preconditions are not enforced.'
     }
-    if([string]$CodeUnit.dispatcher.prologueHex-cne '55 48 89 E5 48 83 EC 60' -or
+    if([string]$CodeUnit.dispatcher.prologueHex-cne '55 48 89 E5 48 81 EC 80 00 00 00' -or
+       [string]$CodeUnit.dispatcher.epilogueHex-cne '48 81 C4 80 00 00 00 5D C3' -or
+       [string]$CodeUnit.dispatcher.unwindInfoHex-cne '01 0B 03 05 0B F2 04 03 01 50 00 00' -or
        [string]$CodeUnit.traceContract.publication-cne 'SFENCE_then_magic_qword_store_last'){
         throw 'C4 prologue or record publication contract failed.'
     }
