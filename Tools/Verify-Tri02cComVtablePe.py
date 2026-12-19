@@ -387,10 +387,11 @@ def _check_c4_manifest(pe: PEImage, manifest: dict[str, Any]) -> dict[str, Any]:
         source = int(edge.get("sourceOffset", -1))
         target = int(edge.get("targetOffset", -1))
         symbol = str(edge.get("targetSymbol", ""))
-        require(source not in seen_sources and source >= 0 and source + 5 <= code_base and
+        require(source not in seen_sources, "C4 source CALL rel32 has a duplicate source offset")
+        seen_sources.add(source)
+        require(source >= 0 and source + 5 <= code_base and
                 text_bytes[source:source + 1] == b"\xE8",
                 "C4 source CALL rel32 has an invalid/duplicate source")
-        seen_sources.add(source)
         require(str(edge.get("sourceFunctionId", "")) and symbol in body_by_symbol and
                 target == int(body_by_symbol[symbol]["startOffset"]),
                 "C4 source CALL rel32 owner/target escapes the manifest inventory")
@@ -445,9 +446,20 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
     seen_c4: set[str] = set()
     xdata_cursor = 0
     c4_seen_gap = False
+    code_rva_start = text.virtual_address + int(c4_manifest["codeBaseOffset"]) if c4_manifest is not None else 0
+    code_rva_end = code_rva_start + int(c4_manifest["codeLengthBytes"]) if c4_manifest is not None else 0
+    gap_rva_start = text.virtual_address + int(c4_manifest["alignmentGap"]["startOffset"]) if c4_manifest is not None and int(c4_manifest["alignmentGap"]["sizeBytes"]) else 0
+    gap_rva_end = text.virtual_address + int(c4_manifest["alignmentGap"]["endOffset"]) if c4_manifest is not None and int(c4_manifest["alignmentGap"]["sizeBytes"]) else 0
     for offset in range(0, pdata.virtual_size, 12):
         begin, end, unwind_rva = struct.unpack_from("<III", pdata_bytes, offset)
         require(begin < end, ".pdata: empty/reversed function range")
+        if c4_manifest is not None:
+            if begin < code_rva_end and end > code_rva_start:
+                require(begin in c4_bodies,
+                        ".pdata: synthetic/unknown RUNTIME_FUNCTION overlaps the C4 linked code-unit range")
+            if gap_rva_end > gap_rva_start:
+                require(not (begin < gap_rva_end and end > gap_rva_start),
+                        ".pdata: fabricated RUNTIME_FUNCTION overlaps the NOP alignment gap")
         if begin != previous_end:
             allowed_gap = (c4_gap is not None and not c4_seen_gap and
                            previous_end == c4_gap[0] and begin == c4_gap[1])
@@ -905,7 +917,8 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
                      expected_commit: str | None = None,
                      expected_source_sha256: str | None = None,
                      schema_bytes: bytes | None = None,
-                     abi_module_bytes: bytes | None = None) -> dict[str, Any]:
+                     abi_module_bytes: bytes | None = None,
+                     c4_probe_manifest_bytes: bytes | None = None) -> dict[str, Any]:
     try:
         sidecar = json.loads(sidecar_bytes.decode("utf-8"))
         manifest = json.loads(manifest_bytes.decode("utf-8"))

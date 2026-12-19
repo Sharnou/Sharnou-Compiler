@@ -1,0 +1,170 @@
+name: TRI-0.2C C4 Stage 2 consumers (Windows 2022)
+
+on:
+  push:
+    branches:
+      - 'a4-d/c4-stage2-consumers-20261219'
+    paths:
+      - 'Stage0/SharnouC4ComProbe.ps1'
+      - 'Stage0/SharnouC4ComDispatcher.ps1'
+      - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Tests/Test-Tri02cC4Stage2Static.ps1'
+      - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
+      - 'Tests/Test-SharnouC4Intrinsics.ps1'
+      - '.github/workflows/tri-02c-c4-stage2-consumers.yml'
+  pull_request:
+    branches:
+      - 'a4-d/c4-runtime-probe-v4-1-20261219'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tri-02c-c4-stage2-consumers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage1-exact-head:
+    name: Phase 1 — Stage 1 producer and linked-manifest bridge
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify exact-head Stage 1 producer output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/stage1-exact-head'
+          if ($LASTEXITCODE -ne 0) { throw 'Stage 1 C4 producer qualification failed.' }
+      - name: Exercise C4I001-C4I006 and the Stage-1-to-Stage-2 linked-manifest bridge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-SharnouC4Intrinsics.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/stage1-exact-head/intrinsics'
+          if ($LASTEXITCODE -ne 0) { throw 'Stage 1 intrinsic/linked-manifest bridge test failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c4-stage2-stage1-exact-head
+          path: Build/TRI-02C-C4-stage2/stage1-exact-head/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
+  stage2-static-consumers:
+    name: Phase 2 — static consumer contract audit
+    needs: stage1-exact-head
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Parse and audit all Stage 2 consumers on the exact head
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cC4Stage2Static.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/static-exact-head'
+          if ($LASTEXITCODE -ne 0) { throw 'Stage 2 static consumer contract audit failed.' }
+      - name: Parse the independent Python PE decoder without importing packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $python = Get-Command python.exe -ErrorAction Stop
+          & $python.Source -I -S -m py_compile 'Tools/Verify-Tri02cComVtablePe.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Python PE decoder failed py_compile.' }
+          "Python syntax validation: PASS ($(& $python.Source --version))" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c4-stage2-static-exact-head
+          path: Build/TRI-02C-C4-stage2/static-exact-head/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
+  independent-clean-runner-replay:
+    name: Independent clean-runner replay and deterministic comparison
+    needs:
+      - stage1-exact-head
+      - stage2-static-consumers
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: c4-stage2-stage1-exact-head
+          path: downloaded-stage1-exact-head
+      - uses: actions/download-artifact@v4
+        with:
+          name: c4-stage2-static-exact-head
+          path: downloaded-stage2-static-exact-head
+      - name: Repeat Stage 1 producer, manifest bridge and Stage 2 audit on a clean runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/clean-replay'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner Stage 1 producer replay failed.' }
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-SharnouC4Intrinsics.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/clean-replay/intrinsics'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner intrinsic/manifest bridge replay failed.' }
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cC4Stage2Static.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/clean-replay/static'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner Stage 2 static consumer audit failed.' }
+          $python = Get-Command python.exe -ErrorAction Stop
+          & $python.Source -I -S -m py_compile 'Tools/Verify-Tri02cComVtablePe.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-runner Python decoder syntax check failed.' }
+
+          $firstProducer = Get-Content 'downloaded-stage1-exact-head/c4-producer-report.json' -Raw | ConvertFrom-Json
+          $secondProducer = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/c4-producer-report.json' -Raw | ConvertFrom-Json
+          if ($firstProducer.candidateHeadSha -cne $secondProducer.candidateHeadSha -or
+              $firstProducer.codeBytesSha256 -cne $secondProducer.codeBytesSha256 -or
+              $firstProducer.codeLengthBytes -ne $secondProducer.codeLengthBytes -or
+              $firstProducer.bodyCount -ne $secondProducer.bodyCount -or
+              $firstProducer.externalRel32FixupCount -ne $secondProducer.externalRel32FixupCount) {
+            throw 'Clean-runner Stage 1 linked-code replay differs from exact-head output.'
+          }
+          $firstIntrinsic = Get-Content 'downloaded-stage1-exact-head/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
+          $secondIntrinsic = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
+          if ($firstIntrinsic.candidateHeadSha -cne $secondIntrinsic.candidateHeadSha -or
+              $firstIntrinsic.rdataFixtureBundleSha256 -cne $secondIntrinsic.rdataFixtureBundleSha256 -or
+              $firstIntrinsic.c4i001.initializerCalls -ne $secondIntrinsic.c4i001.initializerCalls -or
+              $firstIntrinsic.c4i001.codeAddressFixups -ne $secondIntrinsic.c4i001.codeAddressFixups) {
+            throw 'Clean-runner Stage 1 intrinsic/manifest replay differs from exact-head output.'
+          }
+          $firstStatic = Get-Content 'downloaded-stage2-static-exact-head/c4-stage2-static-report.json' -Raw | ConvertFrom-Json
+          $secondStatic = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/static/c4-stage2-static-report.json' -Raw | ConvertFrom-Json
+          if ($firstStatic.candidateHeadSha -cne $secondStatic.candidateHeadSha -or
+              $firstStatic.checkCount -ne $secondStatic.checkCount -or
+              (($firstStatic.sourceSha256 | ConvertTo-Json -Compress) -cne ($secondStatic.sourceSha256 | ConvertTo-Json -Compress)) -or
+              (($firstStatic.checkNames | ConvertTo-Json -Compress) -cne ($secondStatic.checkNames | ConvertTo-Json -Compress))) {
+            throw 'Clean-runner Stage 2 audit report differs from exact-head output.'
+          }
+          "Stage 1 code-unit SHA-256: $($secondProducer.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 1 linked manifest and C4I001-C4I006 bridge: deterministic PASS" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 2 static checks: $($secondStatic.checkCount) PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
+          "Disposition remains DEFER_NOT_ACCEPTED; no PE compilation or native runtime execution was performed." >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c4-stage2-clean-runner-replay
+          path: Build/TRI-02C-C4-stage2/clean-replay/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
