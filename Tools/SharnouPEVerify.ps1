@@ -6,7 +6,8 @@ param(
     [string] $ImageKind = 'Executable',
     [switch] $AllowA4BProbeImports,
     [switch] $AllowC5BorrowImports,
-    [switch] $RequireC5ProbeDll
+    [switch] $RequireC5ProbeDll,
+    [string] $C4ProbeManifestPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -25,11 +26,20 @@ if (($AllowA4BProbeImports -or $AllowC5BorrowImports) -and $ImageKind -ne 'Execu
 if ($RequireC5ProbeDll -and $ImageKind -ne 'DynamicLibrary') {
     Fail-PE '-RequireC5ProbeDll is valid only for DynamicLibrary verification.'
 }
+if (-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath) -and ($ImageKind -ne 'Executable' -or $AllowA4BProbeImports -or $AllowC5BorrowImports -or $RequireC5ProbeDll)) {
+    Fail-PE 'C4 runtime-probe verification is an isolated Executable profile.'
+}
 if ($RequireC5ProbeDll -and ($AllowA4BProbeImports -or $AllowC5BorrowImports)) {
     Fail-PE 'The C5.4 no-import DLL profile cannot be combined with executable probe-import profiles.'
 }
 if ($AllowA4BProbeImports -and $AllowC5BorrowImports) {
     Fail-PE 'A4-B call-boundary probe imports and C5 native-memory probe imports are mutually exclusive profiles.'
+}
+function Get-Sha256Hex {
+    param([Parameter(Mandatory)][byte[]]$Data)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($Data))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
 }
 function Read-U16 {
     param([byte[]] $Bytes, [int] $Offset)
@@ -108,6 +118,27 @@ function Read-AsciiZWithinRange {
 
 $file = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
 $bytes = [System.IO.File]::ReadAllBytes($file)
+$hasC4Profile = -not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)
+$c4Manifest = $null
+$c4ManifestBytes = $null
+$c4BodiesByBeginRva = [Collections.Generic.Dictionary[UInt32,object]]::new()
+if ($hasC4Profile) {
+    if (-not (Test-Path -LiteralPath $C4ProbeManifestPath -PathType Leaf)) { Fail-PE "C4 linked manifest does not exist: $C4ProbeManifestPath" }
+    $c4ManifestBytes = [IO.File]::ReadAllBytes([IO.Path]::GetFullPath($C4ProbeManifestPath))
+    $c4Manifest = [Text.Encoding]::UTF8.GetString($c4ManifestBytes) | ConvertFrom-Json -Depth 100
+    if ([string]$c4Manifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or [string]$c4Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') {
+        Fail-PE 'C4 linked manifest schema or qualification disposition is invalid.'
+    }
+    $c4Payload = [ordered]@{}
+    foreach ($property in $c4Manifest.PSObject.Properties) { if ($property.Name -cne 'integrity') { $c4Payload[$property.Name] = $property.Value } }
+    $c4Canonical = ConvertTo-Json -InputObject $c4Payload -Depth 100 -Compress
+    if ([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-Sha256Hex -Data ([Text.Encoding]::UTF8.GetBytes($c4Canonical)))) {
+        Fail-PE 'C4 linked manifest payload integrity digest does not reproduce.'
+    }
+    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7848 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
+        Fail-PE 'C4 linked manifest does not satisfy the frozen 136-body/7,848-byte/552-byte contract.'
+    }
+}
 if ($bytes.Length -lt 0x400) { Fail-PE 'File is shorter than the PE header region.' }
 if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { Fail-PE 'DOS MZ signature is missing.' }
 $pe = [int](Read-U32 -Bytes $bytes -Offset 0x3C)
@@ -116,11 +147,12 @@ if ($bytes[$pe] -ne 0x50 -or $bytes[$pe + 1] -ne 0x45 -or $bytes[$pe + 2] -ne 0 
 if ((Read-U16 -Bytes $bytes -Offset ($pe + 4)) -ne 0x8664) { Fail-PE 'COFF machine is not AMD64.' }
 $sectionCount = [int](Read-U16 -Bytes $bytes -Offset ($pe + 6))
 $optionalSize = [int](Read-U16 -Bytes $bytes -Offset ($pe + 20))
-$legacySectionCount = if ($ImageKind -eq 'DynamicLibrary') { 5 } else { 4 }
+$legacySectionCount = if ($ImageKind -eq 'DynamicLibrary' -or $hasC4Profile) { 5 } else { 4 }
 $hasUnwindSections = $sectionCount -eq ($legacySectionCount + 2)
 if (($sectionCount -ne $legacySectionCount -and -not $hasUnwindSections) -or $optionalSize -lt 240) {
     Fail-PE "Expected $legacySectionCount legacy sections, optionally followed by .pdata/.xdata, and a complete PE32+ optional header."
 }
+if ($hasC4Profile -and -not $hasUnwindSections) { Fail-PE 'C4 runtime-probe executable requires appended .pdata/.xdata sections.' }
 $fileCharacteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($pe + 22))
 if ($ImageKind -eq 'DynamicLibrary') {
     if (($fileCharacteristics -band 0x2000) -eq 0) { Fail-PE 'IMAGE_FILE_DLL is not set for DynamicLibrary verification.' }
@@ -160,7 +192,7 @@ for ($index = 0; $index -lt $sectionCount; $index++) {
     if (($rawPointer + $rawSize) -gt [UInt64]$bytes.Length -or ($rva + $virtualSize) -gt $sizeImage) { Fail-PE "Section '$name' exceeds its image bounds." }
     $sections.Add([pscustomobject]@{ Name = $name; VirtualSize = $virtualSize; Rva = $rva; RawSize = $rawSize; RawPointer = $rawPointer; Flags = $flags })
 }
-$requiredSectionNames = if ($ImageKind -eq 'DynamicLibrary') { @('.text', '.rdata', '.idata', '.reloc', '.edata') } else { @('.text', '.rdata', '.idata', '.reloc') }
+$requiredSectionNames = if ($hasC4Profile) { @('.text', '.rdata', '.data', '.idata', '.reloc') } elseif ($ImageKind -eq 'DynamicLibrary') { @('.text', '.rdata', '.idata', '.reloc', '.edata') } else { @('.text', '.rdata', '.idata', '.reloc') }
 if ($hasUnwindSections) { $requiredSectionNames += @('.pdata', '.xdata') }
 foreach ($name in $requiredSectionNames) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing required section '$name'." } }
 for ($sectionIndex = 0; $sectionIndex -lt $requiredSectionNames.Count; $sectionIndex++) {
@@ -171,6 +203,7 @@ for ($sectionIndex = 0; $sectionIndex -lt $requiredSectionNames.Count; $sectionI
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
 $rdata = $sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
+$c4Data = if ($hasC4Profile) { $sections | Where-Object Name -eq '.data' | Select-Object -First 1 } else { $null }
 $idata = $sections | Where-Object Name -eq '.idata' | Select-Object -First 1
 $reloc = $sections | Where-Object Name -eq '.reloc' | Select-Object -First 1
 $edata = if ($ImageKind -eq 'DynamicLibrary') { $sections | Where-Object Name -eq '.edata' | Select-Object -First 1 } else { $null }
@@ -178,9 +211,15 @@ $pdata = if ($hasUnwindSections) { $sections | Where-Object Name -eq '.pdata' | 
 $xdata = if ($hasUnwindSections) { $sections | Where-Object Name -eq '.xdata' | Select-Object -First 1 } else { $null }
 if ($text.Rva -ne 0x1000) { Fail-PE '.text must start at RVA 0x1000.' }
 $expectedRdata = $text.Rva + (Align-Up-PE -Value $text.VirtualSize -Alignment $sectionAlignment)
-$expectedIdata = $rdata.Rva + (Align-Up-PE -Value $rdata.VirtualSize -Alignment $sectionAlignment)
+$expectedIdata = if ($hasC4Profile) {
+    $c4Data.Rva + (Align-Up-PE -Value $c4Data.VirtualSize -Alignment $sectionAlignment)
+} else {
+    $rdata.Rva + (Align-Up-PE -Value $rdata.VirtualSize -Alignment $sectionAlignment)
+}
 $expectedReloc = $idata.Rva + (Align-Up-PE -Value $idata.VirtualSize -Alignment $sectionAlignment)
-if ($rdata.Rva -ne $expectedRdata -or $idata.Rva -ne $expectedIdata -or $reloc.Rva -ne $expectedReloc) { Fail-PE 'Section RVAs do not follow the aligned preceding sections.' }
+if ($rdata.Rva -ne $expectedRdata -or ($hasC4Profile -and $c4Data.Rva -ne ($rdata.Rva + (Align-Up-PE -Value $rdata.VirtualSize -Alignment $sectionAlignment))) -or $idata.Rva -ne $expectedIdata -or $reloc.Rva -ne $expectedReloc) {
+    Fail-PE 'Section RVAs do not follow the aligned preceding sections.'
+}
 if ($ImageKind -eq 'DynamicLibrary') {
     $expectedEdata = $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
     if ($edata.Rva -ne $expectedEdata) { Fail-PE '.edata does not immediately follow the aligned .reloc section.' }
@@ -212,6 +251,17 @@ if (($text.Flags -band 0x60000000) -ne 0x60000000 -or ($text.Flags -band 0x80000
 if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.rdata must be read-only data.' }
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
+    if ($hasC4Profile) {
+        if ($c4Data.VirtualSize -lt 27044 -or ($c4Data.Flags -band [UInt32]0xC0000040) -ne [UInt32]0xC0000040 -or ($c4Data.Flags -band [UInt32]0x20000000) -ne 0) {
+            Fail-PE 'C4 .data must be at least 27,044 bytes, initialized/read/write, and non-executable.'
+        }
+        if ($rdata.VirtualSize -lt 64 -or $rdata.RawSize -lt 64) { Fail-PE 'C4 .rdata is too small for the reserved 48-byte fixture bundle at +16.' }
+        $fixtureBytes = [byte[]]::new(48)
+        [Buffer]::BlockCopy($bytes,[int]$rdata.RawPointer+16,$fixtureBytes,0,48)
+        if ((Get-Sha256Hex -Data $fixtureBytes) -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') {
+            Fail-PE 'C4 .rdata+16 fixture bundle SHA-256 mismatch.'
+        }
+    }
 } else {
     if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
     if (($edata.Flags -band 0x40000000) -eq 0 -or ($edata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.edata must be read-only and non-executable.' }
