@@ -65,7 +65,7 @@ function Add-SharnouC4DReturnDefaultByOrdinal {
     Add-SharnouC4DLabel $Assembler $zero
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler $hresult
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('8000FFFF',16))
 }
 function Add-SharnouC4DTraceSlot {
     param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][int]$Slot,[Parameter(Mandatory)][string]$Tag)
@@ -114,7 +114,7 @@ function Add-SharnouC4DHresultGate {
     $hasTrace='C4_'+$Tag+'_HasTrace'; $modeOk='C4_'+$Tag+'_ModeOk'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x83,0x7D,0xC8,0x00))
     Add-SharnouC4DJcc $Assembler $hasTrace 0x85
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x8007000E)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('8007000E',16))
     Add-SharnouC4DLabel $Assembler $hasTrace
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0x83,0x79,0x14,0x00))
     Add-SharnouC4DJcc $Assembler $modeOk 0x89
@@ -159,9 +159,9 @@ function Add-SharnouC4DValidatedAddRefCall {
     Add-SharnouC4DJcc $Assembler $success 0x84
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x83,0xFA,0x01))
     Add-SharnouC4DJcc $Assembler $corrupt 0x84
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x8007000E)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('8007000E',16))
     Add-SharnouC4DLabel $Assembler $corrupt
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('8000FFFF',16))
     Add-SharnouC4DLabel $Assembler $success
 }
 
@@ -259,7 +259,7 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DLabel $Assembler 'C4_QI_GuidNext'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x49,0x83,0xC2,0x10,0xFF,0xC1,0x83,0xF9,0x10))
     Add-SharnouC4DJcc $Assembler 'C4_QI_GuidLoop' 0x82
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004002)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004002',16))
     Add-SharnouC4DLabel $Assembler 'C4_QI_GuidFound'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x69,0xC9,0x70,0x00,0x00,0x00,0x48,0x8B,0x45,0xB0,0x48,0x01,0xC8,0x48,0x89,0x45,0xD8))
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
@@ -272,7 +272,7 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'QI' 0xF0
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_QI_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
 
     # 2 AddRef; 3 Release
     Add-SharnouC4DLabel $Assembler 'C4_Handler_02'
@@ -296,7 +296,7 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DHresultGate $Assembler 'Present'
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_Present_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x887A0001)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('887A0001',16))
 
     # 5 GetBuffer: output cell is zeroed before Buffer/RIID validation.
     Add-SharnouC4DLabel $Assembler 'C4_Handler_05'
@@ -314,7 +314,7 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x42,0x08,0x49,0x3B,0x42,0x08))
     Add-SharnouC4DJcc $Assembler 'C4_GetBuffer_Matched' 0x84
     Add-SharnouC4DLabel $Assembler 'C4_GetBuffer_NoMatch'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004002)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004002',16))
     Add-SharnouC4DLabel $Assembler 'C4_GetBuffer_Matched'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $Assembler 'C4_GetBuffer_NoTraceFlag' 0x84
@@ -327,9 +327,9 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'GetBuffer' 0xF8
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_GetBuffer_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_GetBuffer_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x887A0001)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('887A0001',16))
 
     # 6 CreateBuffer
     Add-SharnouC4DLabel $Assembler 'C4_Handler_06'
@@ -345,9 +345,9 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'CreateBuffer' 0xF8
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_CreateBuffer_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_CreateBuffer_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
 
     # 7 CreateTexture2D
     Add-SharnouC4DLabel $Assembler 'C4_Handler_07'
@@ -363,9 +363,9 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'CreateTexture' 0xF8
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_CreateTexture_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_CreateTexture_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
 
     # 8 CreateRenderTargetView
     Add-SharnouC4DLabel $Assembler 'C4_Handler_08'
@@ -381,9 +381,9 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'CreateRtv' 0xF8
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_CreateRtv_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_CreateRtv_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
 
     # 9 CreateInputLayout stack contract: length [RBP+30], ppLayout [RBP+38].
     Add-SharnouC4DLabel $Assembler 'C4_Handler_09'
@@ -408,9 +408,9 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DTraceOut $Assembler 'CreateInputLayout' 0xF0
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_CreateInputLayout_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_CreateInputLayout_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
 
     # 10 / 11 shader creation: output pointer is [RBP+30].
     foreach ($method in @(10,11)) {
@@ -436,9 +436,9 @@ function Add-SharnouC4DispatcherHandlers {
         Add-SharnouC4DTraceOut $Assembler $tag 0xF8
         Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
         Add-SharnouC4DLabel $Assembler ('C4_'+$tag+'_EPointer')
-        Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+        Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
         Add-SharnouC4DLabel $Assembler ('C4_'+$tag+'_Invalid')
-        Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+        Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
     }
 
     # 12 VSSetConstantBuffers: dereference pointer-to-pointer in R9.
@@ -512,11 +512,11 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DJcc $Assembler 'C4_Map_BusyNoTrace' 0x84
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0xC7,0x43,0x84,0x02,0x00,0x00,0x00))
     Add-SharnouC4DLabel $Assembler 'C4_Map_BusyNoTrace'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x887A000A)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('887A000A',16))
     Add-SharnouC4DLabel $Assembler 'C4_Map_EPointer'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80004003)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80004003',16))
     Add-SharnouC4DLabel $Assembler 'C4_Map_Invalid'
-    Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0x80070057)
+    Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('80070057',16))
 
     Add-SharnouC4DLabel $Assembler 'C4_Handler_17'
     Add-SharnouC4DTraceSlot $Assembler $Slots[17] 'Unmap'
@@ -729,10 +729,10 @@ function New-SharnouC4DispatcherImage {
         Add-SharnouC4DBytes $a ([byte[]]@(0x83,0x7D,0xA8,[byte]$ordinal))
         Add-SharnouC4DJcc $a ('C4_Handler_'+$ordinal.ToString('D2')) 0x84
     }
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnImmediate $a ([Convert]::ToUInt32('8000FFFF',16))
 
     Add-SharnouC4DLabel $a 'C4_Dispatch_BadOrdinal'
-    Add-SharnouC4DReturnImmediate $a ([UInt32]0x8000FFFF)
+    Add-SharnouC4DReturnImmediate $a ([Convert]::ToUInt32('8000FFFF',16))
     Add-SharnouC4DLabel $a 'C4_Dispatch_BadMethodView'
     Add-SharnouC4DReturnDefaultByOrdinal $a 'BadMethodView'
 
