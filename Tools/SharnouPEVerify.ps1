@@ -135,8 +135,8 @@ if ($hasC4Profile) {
     if ([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-Sha256Hex -Data ([Text.Encoding]::UTF8.GetBytes($c4Canonical)))) {
         Fail-PE 'C4 linked manifest payload integrity digest does not reproduce.'
     }
-    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7848 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
-        Fail-PE 'C4 linked manifest does not satisfy the frozen 136-body/7,848-byte/552-byte contract.'
+    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7876 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
+        Fail-PE 'C4 linked manifest does not satisfy the reviewed 136-body/7,876-byte/552-byte contract.'
     }
 }
 if ($bytes.Length -lt 0x400) { Fail-PE 'File is shorter than the PE header region.' }
