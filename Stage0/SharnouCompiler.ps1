@@ -4601,7 +4601,7 @@ if ($script:C4RuntimeProbeEnabled) {
     }
     $c4ManifestBuilder = (Get-Item Function:New-SharnouC4LinkedProbeManifest -ErrorAction Stop).ScriptBlock
     $c4ManifestBuilderSource = $c4ManifestBuilder.ToString()
-    $c4FrozenUnfixedHash = '0698fe498beabbff09dfff58d3ebf4dd93a75cc2f17e52fc079687cf6e246de5'
+    $c4FrozenUnfixedHash = 'da7c3901498f6a2d57c01212b3f9bf36b09549f0dcece8803b06935051442ca1'
     $c4OldHashFirst = $c4ManifestBuilderSource.IndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)
     if ($c4OldHashFirst -lt 0 -or $c4OldHashFirst -ne $c4ManifestBuilderSource.LastIndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)) {
         throw 'Frozen Stage1 C4 manifest digest anchor is missing or ambiguous; refusing code-unit rebinding.'
