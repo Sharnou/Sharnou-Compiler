@@ -585,29 +585,66 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
         expected_push_bytes = bytes(0x55 if reg == 5 else 0x57 for reg in chronological_push_regs)
         require(prologue[:len(expected_push_bytes)] == expected_push_bytes,
                 ".text: PUSH_NONVOL instruction bytes do not match decoded RBP/RDI unwind records")
-        sub_offset = len(expected_push_bytes)
-        require(prologue[sub_offset:sub_offset + 3] == b"\x48\x81\xEC",
-                ".text: expected SUB RSP, imm32 after decoded nonvolatile saves")
-        sub_end = sub_offset + 7
+        # CodeOffset is the end of the described instruction. Do not assume
+        # the SUB immediately follows PUSH: large frames contain the compiler's
+        # page-touching stack-probe loop before the final SUB. Also, SizeOfProlog
+        # may include post-LEA register-home stores not represented by unwind ops.
+        sub_end = alloc_ops[0][0]
+        sub_offset = sub_end - 7
+        require(sub_offset >= len(expected_push_bytes) and
+                prologue[sub_offset:sub_offset + 3] == b"\x48\x81\xEC",
+                ".text: ALLOC_LARGE CodeOffset does not identify SUB RSP, imm32")
         stack_alloc = struct.unpack_from("<I", prologue, sub_offset + 3)[0]
         require(stack_alloc == alloc_size, ".xdata: ALLOC_LARGE does not match emitted SUB RSP")
+
+        probe = prologue[len(expected_push_bytes):sub_offset]
+        if alloc_size < 0x1000:
+            require(len(probe) == 0,
+                    ".text: unexpected stack-probe instructions below the 0x1000-byte threshold")
+        else:
+            # Exact bounded decoder for Emit-StackProbe's Win64 page-touch loop:
+            # MOV R10,RSP; SUB R10,frame; MOV RAX,RSP; loop SUB RAX,0x1000 /
+            # CMP RAX,R10 / JBE final / TEST [RAX],EAX / JMP loop; final
+            # MOV RAX,R10 / TEST [RAX],EAX. Both rel32 edges are decoded.
+            require(len(probe) == 40 and
+                    probe[0:3] == bytes((0x49,0x89,0xE2)) and
+                    probe[3:6] == bytes((0x49,0x81,0xEA)) and
+                    struct.unpack_from("<I",probe,6)[0] == alloc_size and
+                    probe[10:13] == bytes((0x48,0x89,0xE0)) and
+                    probe[13:19] == bytes((0x48,0x2D,0x00,0x10,0x00,0x00)) and
+                    probe[19:22] == bytes((0x4C,0x39,0xD0)) and
+                    probe[22:24] == bytes((0x0F,0x86)) and
+                    probe[28:30] == bytes((0x85,0x00)) and
+                    probe[30:31] == bytes((0xE9,)) and
+                    probe[35:38] == bytes((0x4C,0x89,0xD0)) and
+                    probe[38:40] == bytes((0x85,0x00)),
+                    ".text: large-frame stack probe does not match the bounded page-touch sequence")
+            conditional_target = 28 + struct.unpack_from("<i",probe,24)[0]
+            loop_target = 35 + struct.unpack_from("<i",probe,31)[0]
+            require(conditional_target == 35 and loop_target == 13,
+                    ".text: stack-probe rel32 branches do not target final block and loop head")
+
         require((8 - 8 * len(push_regs) - alloc_size) % 16 == 0,
                 ".xdata: push count plus allocation does not preserve 16-byte call-site alignment")
-        require(prologue[sub_end:sub_end + 4] == b"\x48\x8D\xAC\x24",
+        frame_code_offset = frame_ops[0][0]
+        frame_start = frame_code_offset - 8
+        require(frame_start == sub_end and frame_code_offset <= prolog_size,
+                ".xdata: SET_FPREG CodeOffset does not identify the immediately following LEA within SizeOfProlog")
+        require(prologue[frame_start:frame_start + 4] == b"\x48\x8D\xAC\x24",
                 ".text: expected LEA RBP,[RSP+disp32] frame setup after stack allocation")
-        frame_disp = struct.unpack_from("<I", prologue, sub_end + 4)[0]
-        require(frame_disp == frame_offset, ".xdata: SET_FPREG offset does not match emitted LEA RBP")
+        frame_disp = struct.unpack_from("<I", prologue, frame_start + 4)[0]
+        require(frame_disp == frame_offset, ".xdata: SET_FPREG offset does not match emitted LEA")
 
         # Cross-check each decoded operation's CodeOffset against its actual
-        # instruction boundary, including the optional RDI save.
+        # instruction boundary, including the optional RDI save. The unwind
+        # frame-pointer operation is allowed before the full prolog_size because
+        # the compiler homes incoming arguments after setting RBP.
         push_expected_offsets = list(range(len(push_regs), 0, -1))
         require([row[0] for row in push_ops] == push_expected_offsets,
                 ".xdata: PUSH_NONVOL CodeOffset order does not match emitted PUSH sequence")
-        require(frame_ops[0][0] == prolog_size and alloc_ops[0][0] == sub_end,
-                (".xdata: ALLOC_LARGE/SET_FPREG CodeOffset does not match decoded prologue; "
-                 f"alloc_code_offset={alloc_ops[0][0]}, expected_sub_end={sub_end}, "
-                 f"set_fpreg_code_offset={frame_ops[0][0]}, prolog_size={prolog_size}, "
-                 f"push_regs={push_regs}, prologue_hex={prologue.hex()}"))
+        require(alloc_ops[0][0] == sub_end and frame_ops[0][0] == frame_start + 8 and
+                frame_ops[0][0] <= prolog_size,
+                ".xdata: ALLOC_LARGE/SET_FPREG CodeOffset does not match decoded instruction boundaries")
         unwind_rvas.append(unwind_rva)
         records.append({
             "begin_rva": begin, "end_rva": end, "unwind_rva": unwind_rva,
