@@ -221,13 +221,31 @@ function Try-Parse-SharnouC1ComPrimary {
         $null=Expect-Text -Text '(' -Description "'(' after $Name type argument"
         if($Name -ceq 'com_out'){
             $cell=Parse-Expression;$null=Expect-Text -Text ')' -Description "')' after com_out cell"
-            if($cell.Type -cne $type -or $cell.Kind -cne 'Variable'){
-                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires a direct ComOut<$target> variable; received '$($cell.Type)'."
+            $cellStorageKind='ComOutLocal'
+            if($cell.Kind -cne 'Variable' -or [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires one direct, function-owned storage variable."
+            }
+            if([string]$cell.Type -cne $type){
+                if(-not $script:C4RuntimeProbeEnabled -or [string]$cell.Type -cne 'NativeBuffer<U8>'){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires ComOut<$target>; only C4-profile writable NativeBuffer<U8> backing cells are additionally permitted."
+                }
+                $requests=@($script:ActiveContext.NativeBufferRequests | Where-Object {
+                    [int]$_.symbol_id -eq [int]$cell.SymbolId -and
+                    [string]$_.owner_function_id -ceq [string]$script:ActiveContext.FunctionId
+                })
+                if($requests.Count -ne 1 -or [int]$requests[0].capacity_bytes -lt 8 -or
+                   [string]$requests[0].access -notin @('write_only','read_write')){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message 'C4 ComOut backing must be one direct, writable, function-local NativeBuffer<U8> with at least eight payload bytes.'
+                }
+                $cellStorageKind='NativeBufferPayload'
             }
             $node=New-AstNode -Kind 'ComOutExpression' -Type $type -Operand $cell -Line $Token.Line -Column $Token.Column
             $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
             $node | Add-Member -NotePropertyName CellSymbolId -NotePropertyValue ([int]$cell.SymbolId)
-            $script:ComExpressionRecords.Add([pscustomobject]@{kind='ComOut';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;line=[int]$Token.Line;column=[int]$Token.Column})
+            $node | Add-Member -NotePropertyName CellStorageKind -NotePropertyValue $cellStorageKind
+            $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$script:ActiveContext.FunctionId)
+            $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int](Get-CurrentLexicalScopeId))
+            $script:ComExpressionRecords.Add([pscustomobject]@{kind='ComOut';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;cell_storage_kind=$cellStorageKind;line=[int]$Token.Line;column=[int]$Token.Column})
             return $node
         }
         $null=Expect-Text -Text ')' -Description "')' after registered_iid; no arguments are permitted"
