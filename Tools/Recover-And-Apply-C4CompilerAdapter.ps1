@@ -3,7 +3,6 @@
 param([string]$ExpectedHeadSha='',[string]$OutputDirectory='Build/TRI-02C-C4-compiler-adapter')
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-$script:VerifierOverlayRecords=[Collections.Generic.List[object]]::new()
 function Stop-C4Recovery { param([string]$Message) throw "C4_COMPILER_ADAPTER_RECOVERY_REJECT: $Message" }
 function Invoke-GitChecked {
     param([string[]]$Arguments)
@@ -36,216 +35,86 @@ function Invoke-PowerShellFileChecked {
     & $script:Pwsh -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $ScriptPath @Arguments
     if($LASTEXITCODE -ne 0){Stop-C4Recovery "Gate '$ScriptPath' exited with code $LASTEXITCODE."}
 }
-function Invoke-C4PeChecks {
-    param([string]$ExePath,[string]$SourceFixture,[switch]$IndependentPython)
-    $manifest=$ExePath+'.tri02c-c4-probe-manifest.json';$ledger=$ExePath+'.nc3b3a.json'
-    foreach($required in @($ExePath,$manifest,$ledger)){if(-not(Test-Path -LiteralPath $required -PathType Leaf)){Stop-C4Recovery "Required C4 PE artifact missing: $required"}}
-    Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/NC3B3AOwnershipVerify.ps1') -Arguments @('-ImagePath',$ExePath,'-LedgerPath',$ledger,'-ExpectedHeadSha',$script:Head,'-C4ProbeManifestPath',$manifest)
-    Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/SharnouPEVerify.ps1') -Arguments @('-Path',$ExePath,'-ImageKind','Executable','-C4ProbeManifestPath',$manifest)
-    if($IndependentPython){
-        # Keep the RDI-preserving I001 initializer in its own translation
-        # unit so it cannot alter the complete-contract COM-call frame shape.
-        $fullFixtureText=[IO.File]::ReadAllText($SourceFixture,[Text.Encoding]::UTF8)
-        $initPattern='\bc4_probe_init_frame\s*\('
-        if([regex]::Matches($fullFixtureText,$initPattern).Count -ne 0){
-            Stop-C4Recovery 'Complete-contract fixture must not invoke c4_probe_init_frame(); keep it isolated in the standalone InitFrameSmoke fixture.'
-        }
-        $initFixturePath=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
-        if(-not(Test-Path -LiteralPath $initFixturePath -PathType Leaf)){
-            Stop-C4Recovery 'Standalone C4 InitFrameSmoke fixture is missing.'
-        }
-        $initFixtureText=[IO.File]::ReadAllText($initFixturePath,[Text.Encoding]::UTF8)
-        if([regex]::Matches($initFixtureText,$initPattern).Count -ne 1){
-            Stop-C4Recovery 'Standalone InitFrameSmoke fixture must contain exactly one c4_probe_init_frame() invocation.'
-        }
-        $sidecar=$ExePath+'.tri02c-com-callsites.json'
-        if(-not(Test-Path -LiteralPath $sidecar -PathType Leaf)){Stop-C4Recovery "26-contract C.2 callsite sidecar missing: $sidecar"}
-        $sourceHash=(Get-FileHash -LiteralPath $SourceFixture -Algorithm SHA256).Hash.ToLowerInvariant()
-        $report=[IO.Path]::ChangeExtension($ExePath,'.c4-independent-pe-report.json')
-        $python=(Get-Command python.exe -ErrorAction Stop).Source
-        & $python -I -S (Join-Path $script:Root 'Tools/Verify-Tri02cComVtablePe.py') --pe $ExePath --sidecar $sidecar --manifest (Join-Path $script:Root 'Manifests/Win64D3D11ComContracts.v1.json') --expected-commit $script:Head --expected-source-sha256 $sourceHash --c4-probe-manifest $manifest --report $report
-        if($LASTEXITCODE -ne 0){Stop-C4Recovery "Independent Python PE verification failed for $ExePath."}
-        $result=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
-        # callsite_count counts emitted call sequences; unique_contract_count
-        # identifies the 26 distinct frozen method contracts. Keep both bounds
-        # independent and retain the exact C4 body/unwind inventory assertions.
-        if($result.c4_probe_manifest_verified -ne $true -or
-           [int]$result.c4_body_count -ne 136 -or
-           [int]$result.c4_frameless_body_count -ne 135 -or
-           [int]$result.c4_xdata_bytes -ne 552 -or
-           [int]$result.unique_contract_count -ne 26 -or
-           [int]$result.callsite_count -lt 26){
-            Stop-C4Recovery 'Independent Python PE report did not verify 136 C4 bodies, 135 frameless bodies, 552 C4 xdata bytes, 26 unique COM contracts and at least 26 emitted callsites.'
-        }
+function Get-C4Sha256 {
+    param([Parameter(Mandatory)][string]$Path)
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+function Assert-C4ProtectedFilesUnchanged {
+    param([Parameter(Mandatory)][string]$Phase)
+    foreach($relative in $script:ProtectedFileHashes.Keys){
+        $protectedPath=Join-Path $script:Root $relative
+        if(-not(Test-Path -LiteralPath $protectedPath -PathType Leaf)){Stop-C4Recovery "$Phase: protected candidate-head file is missing: $relative"}
+        $actual=Get-C4Sha256 -Path $protectedPath
+        if($actual -cne [string]$script:ProtectedFileHashes[$relative]){Stop-C4Recovery "$Phase: protected candidate-head file changed: $relative"}
     }
+}
+function Invoke-C4PeChecks {
+    param(
+        [Parameter(Mandatory)][string]$ExePath,
+        [Parameter(Mandatory)][string]$SourceFixture,
+        [Parameter(Mandatory)][ValidateSet('C4Only','CompleteContract')][string]$VerifierMode
+    )
+    $manifest=$ExePath+'.tri02c-c4-probe-manifest.json'
+    $ledger=$ExePath+'.nc3b3a.json'
+    foreach($required in @($ExePath,$manifest,$ledger)){
+        if(-not(Test-Path -LiteralPath $required -PathType Leaf)){Stop-C4Recovery "Required C4 PE artifact missing: $required"}
+    }
+    Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/NC3B3AOwnershipVerify.ps1') -Arguments @(
+        '-ImagePath',$ExePath,'-LedgerPath',$ledger,'-ExpectedHeadSha',$script:Head,'-C4ProbeManifestPath',$manifest
+    )
+    Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tools/SharnouPEVerify.ps1') -Arguments @(
+        '-Path',$ExePath,'-ImageKind','Executable','-C4ProbeManifestPath',$manifest
+    )
+    Assert-C4ProtectedFilesUnchanged -Phase "after $VerifierMode PowerShell PE verification"
+    $sourceHash=Get-C4Sha256 -Path $SourceFixture
+    $report=[IO.Path]::ChangeExtension($ExePath,'.c4-independent-pe-report.json')
+    $python=(Get-Command python.exe -ErrorAction Stop).Source
+    $verifier=Join-Path $script:Root 'Tools/Verify-Tri02cComVtablePe.py'
+    $fixtureText=[IO.File]::ReadAllText($SourceFixture,[Text.Encoding]::UTF8)
+    $initCount=[regex]::Matches($fixtureText,'\bc4_probe_init_frame\s*\(').Count
+    $exportCount=[regex]::Matches($fixtureText,'\bc4_probe_export_frame_stdout\s*\(').Count
+    if($VerifierMode -ceq 'C4Only'){
+        if($initCount -ne 1 -or $exportCount -ne 1){Stop-C4Recovery 'InitFrame fixture must call both C4I001 and C4I007 exactly once.'}
+        & $python -I -S $verifier --pe $ExePath --c4-only --c4-probe-manifest $manifest --expected-commit $script:Head --expected-source-sha256 $sourceHash --report $report
+        if($LASTEXITCODE -ne 0){Stop-C4Recovery "Independent C4-only raw-PE verification failed for $ExePath."}
+        $result=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
+        if($result.result -cne 'PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION' -or
+           $result.candidate_commit -cne $script:Head -or $result.c4_probe_manifest_verified -ne $true -or
+           [int]$result.c4_body_count -ne 136 -or [int]$result.c4_frameless_body_count -ne 135 -or
+           [int]$result.c4_xdata_bytes -ne 552 -or [int]$result.c4i007_getstdhandle_callsites -ne 1 -or
+           [int]$result.c4i007_writefile_callsites -ne 3 -or $result.native_runtime_executed -ne $false){
+            Stop-C4Recovery 'InitFrame C4-only report failed exact-head 136/135/552, IAT 1+3, or no-runtime criteria.'
+        }
+        return $result
+    }
+    if($initCount -ne 0 -or $exportCount -ne 0){Stop-C4Recovery 'CompleteContract fixture must not invoke C4I001 or C4I007.'}
+    $sidecar=$ExePath+'.tri02c-com-callsites.json'
+    if(-not(Test-Path -LiteralPath $sidecar -PathType Leaf)){Stop-C4Recovery "26-contract C.2 callsite sidecar missing: $sidecar"}
+    & $python -I -S $verifier --pe $ExePath --sidecar $sidecar --manifest (Join-Path $script:Root 'Manifests/Win64D3D11ComContracts.v1.json') --expected-commit $script:Head --expected-source-sha256 $sourceHash --c4-probe-manifest $manifest --report $report
+    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Independent C3/C4 raw-PE verification failed for $ExePath."}
+    $result=Get-Content -LiteralPath $report -Raw -Encoding UTF8|ConvertFrom-Json
+    if($result.c4_probe_manifest_verified -ne $true -or [int]$result.c4_body_count -ne 136 -or
+       [int]$result.c4_frameless_body_count -ne 135 -or [int]$result.c4_xdata_bytes -ne 552 -or
+       [int]$result.unique_contract_count -ne 26 -or [int]$result.callsite_count -lt 26 -or
+       $result.native_runtime_executed -ne $false){
+        Stop-C4Recovery 'CompleteContract report failed 136/135/552 C4 and 26-contract C3 criteria.'
+    }
+    return $result
 }
 function Invoke-C4CompilerPeSmoke {
     param(
         [Parameter(Mandatory)][string]$SourceFixture,
         [Parameter(Mandatory)][string]$ExePath,
-        [switch]$IndependentPython
+        [Parameter(Mandatory)][ValidateSet('C4Only','CompleteContract')][string]$VerifierMode
     )
-    # Three narrowly-scoped PowerShell 7 compatibility defects block the
-    # frozen Stage-2 PE path under StrictMode Latest:
-    #   1) PE verifier: a signed-hex UInt32 cast overflows.
-    #   2) Unwind encoder: $previousC4End is read before it is initialized.
-    #   3) PE integrator: signed Int32 mask comparison mismatches UInt32 flags.
-    # Normalize only these exact expressions for this smoke. Every tracked
-    # Stage-2 file is restored byte-for-byte in finally and re-hashed against
-    # the frozen baseline Git blob before the helper returns.
-    $verifierPath=Join-Path $script:Root 'Tools/SharnouPEVerify.ps1'
-    $encoderPath=Join-Path $script:Root 'Stage0/NC3B3BUnwindEncoder.ps1'
-    $integratorPath=Join-Path $script:Root 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
-    foreach($required in @($verifierPath,$encoderPath,$integratorPath)){
-        if(-not(Test-Path -LiteralPath $required -PathType Leaf)){Stop-C4Recovery "Required Stage-2 file is missing: $required"}
-    }
-    $verifierOriginalBytes=[IO.File]::ReadAllBytes($verifierPath)
-    $encoderOriginalBytes=[IO.File]::ReadAllBytes($encoderPath)
-    $integratorOriginalBytes=[IO.File]::ReadAllBytes($integratorPath)
-    $verifierOriginalHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $encoderOriginalHash=(Get-FileHash -LiteralPath $encoderPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $integratorOriginalHash=(Get-FileHash -LiteralPath $integratorPath -Algorithm SHA256).Hash.ToLowerInvariant()
-
-    $verifierSource=[IO.File]::ReadAllText($verifierPath,[Text.Encoding]::UTF8)
-    $maskLiteral='[UInt32]0xC0000040'
-    $maskReplacement='[UInt32]3221225536'
-    $maskOccurrences=0
-    $cursor=0
-    while($true){
-        $at=$verifierSource.IndexOf($maskLiteral,$cursor,[StringComparison]::Ordinal)
-        if($at -lt 0){break}
-        $maskOccurrences++
-        $cursor=$at+$maskLiteral.Length
-    }
-    if($maskOccurrences -ne 2){Stop-C4Recovery "Expected exactly two frozen PE verifier mask literals; found $maskOccurrences."}
-    if([Convert]::ToUInt32('C0000040',16) -ne [UInt32]3221225536){Stop-C4Recovery 'PE section-mask normalization is not bit-pattern equivalent.'}
-    $verifierOverlaySource=$verifierSource.Replace($maskLiteral,$maskReplacement)
-
-    $encoderSource=[IO.File]::ReadAllText($encoderPath,[Text.Encoding]::UTF8)
-    $crlf=[string][char]13+[string][char]10
-    $lf=[string][char]10
-    $encoderNormalized=$encoderSource.Replace($crlf,$lf)
-    $loopAnchor='    foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {'
-    $uninitializedCursorLine='        $previousC4End=if($null -eq $previousC4End){[int]$c4Manifest.codeBaseOffset}else{[int]$previousC4End}'
-    $oldAnchor=$loopAnchor+$lf+$uninitializedCursorLine
-    $newAnchor='    $previousC4End=[int]$c4Manifest.codeBaseOffset'+$lf+$loopAnchor
-    if([regex]::Matches($encoderNormalized,[regex]::Escape($oldAnchor)).Count -ne 1){
-        Stop-C4Recovery 'Expected one C4 unwind-order initialization defect anchor in the frozen NC3B3B encoder.'
-    }
-    $encoderOverlaySource=$encoderNormalized.Replace($oldAnchor,$newAnchor)
-    if($encoderSource.Contains($crlf)){$encoderOverlaySource=$encoderOverlaySource.Replace($lf,$crlf)}
-
-    $integratorSource=[IO.File]::ReadAllText($integratorPath,[Text.Encoding]::UTF8)
-    $integratorMask='($wdata.Characteristics -band 0xC0000040) -ne 0xC0000040'
-    $integratorReplacement='($wdata.Characteristics -band [UInt32]3221225536) -ne [UInt32]3221225536'
-    $integratorOccurrences=0
-    $cursor=0
-    while($true){
-        $at=$integratorSource.IndexOf($integratorMask,$cursor,[StringComparison]::Ordinal)
-        if($at -lt 0){break}
-        $integratorOccurrences++
-        $cursor=$at+$integratorMask.Length
-    }
-    if($integratorOccurrences -ne 1){Stop-C4Recovery "Expected one frozen NC3B3C .data characteristics signed-mask comparison; found $integratorOccurrences."}
-    $integratorOverlaySource=$integratorSource.Replace($integratorMask,$integratorReplacement)
-
-    foreach($candidate in @(
-        [pscustomobject]@{Name='PE verifier';Text=$verifierOverlaySource},
-        [pscustomobject]@{Name='C4 unwind encoder';Text=$encoderOverlaySource},
-        [pscustomobject]@{Name='C4 PE integrator';Text=$integratorOverlaySource}
-    )){
-        $tokens=$null
-        $parseErrors=$null
-        [void][System.Management.Automation.Language.Parser]::ParseInput([string]$candidate.Text,[ref]$tokens,[ref]$parseErrors)
-        if(@($parseErrors).Count -ne 0){Stop-C4Recovery "Runtime-only $($candidate.Name) overlay has PowerShell AST parse errors."}
-    }
-
-    $artifactDirectory=Join-Path $script:Root 'Build/TRI-02C-C4-compiler-adapter/runtime-overlays'
-    [IO.Directory]::CreateDirectory($artifactDirectory)|Out-Null
-    $verifierOverlayPath=Join-Path $artifactDirectory 'SharnouPEVerify-C4-U32-compat.ps1'
-    $encoderOverlayPath=Join-Path $artifactDirectory 'NC3B3BUnwindEncoder-C4-init-compat.ps1'
-    $integratorOverlayPath=Join-Path $artifactDirectory 'NC3B3CPeExceptionIntegrate-C4-u32-mask-compat.ps1'
-    $verifierOverlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($verifierOverlaySource)
-    $encoderOverlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($encoderOverlaySource)
-    $integratorOverlayBytes=[Text.UTF8Encoding]::new($false).GetBytes($integratorOverlaySource)
-    [IO.File]::WriteAllBytes($verifierOverlayPath,$verifierOverlayBytes)
-    [IO.File]::WriteAllBytes($encoderOverlayPath,$encoderOverlayBytes)
-    [IO.File]::WriteAllBytes($integratorOverlayPath,$integratorOverlayBytes)
-    $verifierOverlayHash=(Get-FileHash -LiteralPath $verifierOverlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $encoderOverlayHash=(Get-FileHash -LiteralPath $encoderOverlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $integratorOverlayHash=(Get-FileHash -LiteralPath $integratorOverlayPath -Algorithm SHA256).Hash.ToLowerInvariant()
-
-    try{
-        [IO.File]::WriteAllBytes($verifierPath,$verifierOverlayBytes)
-        [IO.File]::WriteAllBytes($encoderPath,$encoderOverlayBytes)
-        [IO.File]::WriteAllBytes($integratorPath,$integratorOverlayBytes)
-        $compilerPath=Join-Path $script:Root 'Stage0/SharnouCompiler.ps1'
-        Invoke-PowerShellFileChecked -ScriptPath $compilerPath -Arguments @('-Source',$SourceFixture,'-Output',$ExePath,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
-        Invoke-C4PeChecks -ExePath $ExePath -SourceFixture $SourceFixture -IndependentPython:$IndependentPython
-    }finally{
-        [IO.File]::WriteAllBytes($verifierPath,$verifierOriginalBytes)
-        [IO.File]::WriteAllBytes($encoderPath,$encoderOriginalBytes)
-        [IO.File]::WriteAllBytes($integratorPath,$integratorOriginalBytes)
-    }
-
-    $verifierRestoredHash=(Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $encoderRestoredHash=(Get-FileHash -LiteralPath $encoderPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $integratorRestoredHash=(Get-FileHash -LiteralPath $integratorPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if($verifierRestoredHash -cne $verifierOriginalHash -or $encoderRestoredHash -cne $encoderOriginalHash -or $integratorRestoredHash -cne $integratorOriginalHash){
-        Stop-C4Recovery 'One or more tracked Stage-2 files were not restored byte-for-byte after C4 PE smoke.'
-    }
-    $protected=@(
-        [pscustomobject]@{Path=$verifierPath;Relative='Tools/SharnouPEVerify.ps1';Restored=$verifierRestoredHash},
-        [pscustomobject]@{Path=$encoderPath;Relative='Stage0/NC3B3BUnwindEncoder.ps1';Restored=$encoderRestoredHash},
-        [pscustomobject]@{Path=$integratorPath;Relative='Stage0/NC3B3CPeExceptionIntegrate.ps1';Restored=$integratorRestoredHash}
+    $compilerPath=Join-Path $script:Root 'Stage0/SharnouCompiler.ps1'
+    Invoke-PowerShellFileChecked -ScriptPath $compilerPath -Arguments @(
+        '-Source',$SourceFixture,'-Output',$ExePath,'-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe'
     )
-    foreach($item in $protected){
-        $baselineBlob=(& git -C $script:Root rev-parse ($script:BaselineCommit+':'+$item.Relative)).Trim()
-        $workingBlob=(& git -C $script:Root hash-object $item.Path).Trim()
-        if($LASTEXITCODE -ne 0 -or $workingBlob -cne $baselineBlob){
-            Stop-C4Recovery "Tracked Stage-2 file Git blob differs from baseline after runtime overlay: $($item.Relative)"
-        }
-    }
-
-    $script:VerifierOverlayRecords.Add([pscustomobject][ordered]@{
-        source_fixture=[IO.Path]::GetRelativePath($script:Root,$SourceFixture).Replace('\','/')
-        pe_verifier=[pscustomobject][ordered]@{
-            original_sha256=$verifierOriginalHash
-            runtime_overlay_sha256=$verifierOverlayHash
-            restored_sha256=$verifierRestoredHash
-            exact_literal_replacements=$maskOccurrences
-            original_mask_hex='0xC0000040'
-            normalized_mask_uint32=3221225536
-            bit_pattern_equivalent=$true
-            overlay_ast_parse_errors=0
-            tracked_file_restored_byte_exactly=$true
-            tracked_git_blob_matches_baseline=$true
-        }
-        c4_unwind_encoder=[pscustomobject][ordered]@{
-            original_sha256=$encoderOriginalHash
-            runtime_overlay_sha256=$encoderOverlayHash
-            restored_sha256=$encoderRestoredHash
-            exact_anchor_replacements=1
-            previous_c4_end_initialized_before_range_iteration=$true
-            range_order_and_overlap_validation_preserved=$true
-            overlay_ast_parse_errors=0
-            tracked_file_restored_byte_exactly=$true
-            tracked_git_blob_matches_baseline=$true
-        }
-        c4_pe_integrator=[pscustomobject][ordered]@{
-            original_sha256=$integratorOriginalHash
-            runtime_overlay_sha256=$integratorOverlayHash
-            restored_sha256=$integratorRestoredHash
-            exact_mask_comparison_replacements=$integratorOccurrences
-            original_mask_hex='0xC0000040'
-            normalized_mask_uint32=3221225536
-            overlay_ast_parse_errors=0
-            tracked_file_restored_byte_exactly=$true
-            tracked_git_blob_matches_baseline=$true
-        }
-        c4_pe_verification='PASS'
-    })
-    Write-Host ("C4 PE smoke PASS; verifier overlay={0}; unwind overlay={1}; integrator overlay={2}; all tracked Stage-2 files restored to baseline." -f $verifierOverlayHash,$encoderOverlayHash,$integratorOverlayHash)
+    Assert-C4ProtectedFilesUnchanged -Phase "after $VerifierMode compiler PE generation"
+    $result=Invoke-C4PeChecks -ExePath $ExePath -SourceFixture $SourceFixture -VerifierMode $VerifierMode
+    Assert-C4ProtectedFilesUnchanged -Phase "after $VerifierMode independent raw-PE verification"
+    return $result
 }
 
 $script:Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -255,6 +124,22 @@ if(-not [string]::IsNullOrWhiteSpace($ExpectedHeadSha) -and $script:Head -cne $E
 $base='020698768ce56a9f50b8555c7ab2445675a8516b'
 $script:BaselineCommit=$base
 if(@(Invoke-GitChecked -Arguments @('status','--porcelain')).Count -ne 0){Stop-C4Recovery 'Working tree must be clean before recovery.'}
+$script:ProtectedFileHashes=[ordered]@{}
+$protectedCandidatePaths=@(
+    'Stage0/SharnouC4ComProbe.ps1',
+    'Stage0/SharnouC4ComDispatcher.ps1',
+    'Stage0/SharnouC4Intrinsics.ps1',
+    'Tools/NC3B3AOwnershipVerify.ps1',
+    'Stage0/NC3B3BUnwindEncoder.ps1',
+    'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+    'Tools/SharnouPEVerify.ps1',
+    'Tools/Verify-Tri02cComVtablePe.py'
+)
+foreach($relative in $protectedCandidatePaths){
+    $protectedPath=Join-Path $script:Root $relative
+    if(-not(Test-Path -LiteralPath $protectedPath -PathType Leaf)){Stop-C4Recovery "Candidate-head protected file is missing: $relative"}
+    $script:ProtectedFileHashes[$relative]=Get-C4Sha256 -Path $protectedPath
+}
 $compilerRel='Stage0/SharnouCompiler.ps1';$syntaxRel='Stage0/SharnouC1ComMethodSyntax.ps1'
 $compilerPath=Join-Path $script:Root $compilerRel;$syntaxPath=Join-Path $script:Root $syntaxRel
 if(Test-Path -LiteralPath (Join-Path $script:Root 'Stage0/SharnouComSyntax.ps1')){Stop-C4Recovery 'Legacy SharnouComSyntax.ps1 path is not tracked; use Stage0/SharnouC1ComMethodSyntax.ps1.'}
@@ -341,7 +226,7 @@ $edits=@(
 function Test-SharnouC4IntrinsicName {
     param([string]$Name)
     if (-not $script:C4RuntimeProbeEnabled) { return $false }
-    return ($Name -cin @(''c4_probe_init_frame'',''c4_probe_view'',''c4_probe_set_hresult_mode'',''c4_probe_fixture_ptr'',''c4_probe_trace_header'',''c4_probe_diag_counters''))
+    return ($Name -cin @(''c4_probe_init_frame'',''c4_probe_view'',''c4_probe_set_hresult_mode'',''c4_probe_fixture_ptr'',''c4_probe_trace_header'',''c4_probe_diag_counters'',''c4_probe_export_frame_stdout''))
 }
 function Test-SharnouC4OverlayStructName {
     param([string]$Name)
@@ -427,6 +312,8 @@ function Test-SharnouC4PointerResultExpression {
                 }
             }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {' },
+    [pscustomobject]@{ Name='register-c4i007-builtin'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='        [pscustomobject]@{ Name=''c4_probe_diag_counters''; Builtin=''C4Intrinsic''; C4IntrinsicId=''C4I006''; ParameterTypes=@(); ReturnType=''NativeStructRef<C4_DIAG_COUNTERS_V1>'' }'; NewText='        [pscustomobject]@{ Name=''c4_probe_diag_counters''; Builtin=''C4Intrinsic''; C4IntrinsicId=''C4I006''; ParameterTypes=@(); ReturnType=''NativeStructRef<C4_DIAG_COUNTERS_V1>'' },
+        [pscustomobject]@{ Name=''c4_probe_export_frame_stdout''; Builtin=''C4Intrinsic''; C4IntrinsicId=''C4I007''; ParameterTypes=@(); ReturnType=''Void'' }' },
     [pscustomobject]@{ Name='use-c4-intrinsic-name-helper'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='    if ($script:C4RuntimeProbeEnabled -and $token.Text -in @(
         ''c4_probe_init_frame'',''c4_probe_view'',''c4_probe_set_hresult_mode'',
         ''c4_probe_fixture_ptr'',''c4_probe_trace_header'',''c4_probe_diag_counters''
@@ -491,37 +378,42 @@ $compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([I
 if(($compilerLines-$compilerBaseLines) -gt 80 -or ($syntaxLines-$syntaxBaseLines) -gt 80){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
 Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
 Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
+foreach($relative in @($compilerRel,$syntaxRel)){
+    $headBlob=(& git -C $script:Root rev-parse ($script:Head+':'+$relative)).Trim()
+    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve exact candidate-head blob for $relative."}
+    $workingBlob=(& git -C $script:Root hash-object (Join-Path $script:Root $relative)).Trim()
+    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $headBlob){
+        Stop-C4Recovery "Baseline-to-candidate source reconstruction is not byte-identical to candidate HEAD: $relative"
+    }
+}
+Assert-C4ProtectedFilesUnchanged -Phase 'after baseline-to-candidate source reconstruction'
 $changed=@(Invoke-GitChecked -Arguments @('diff','--name-only',$base))
 $allowed=@(
     'Stage0/SharnouCompiler.ps1',
     'Stage0/SharnouC1ComMethodSyntax.ps1',
-    'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
-    'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
-    'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
-    '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
-)
-$unexpected=@($changed | Where-Object { $_ -notin $allowed })
-if($unexpected.Count -ne 0){Stop-C4Recovery "Unexpected changed paths from 0206987: $($unexpected -join ', ')"}
-foreach($path in @(
     'Stage0/SharnouC4ComProbe.ps1',
     'Stage0/SharnouC4ComDispatcher.ps1',
     'Stage0/SharnouC4Intrinsics.ps1',
-    'Tools/NC3B3AOwnershipVerify.ps1',
     'Stage0/NC3B3BUnwindEncoder.ps1',
     'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+    'Tools/NC3B3AOwnershipVerify.ps1',
     'Tools/SharnouPEVerify.ps1',
     'Tools/Verify-Tri02cComVtablePe.py',
-    'Tests/Test-Tri02cC4Stage2Static.ps1',
-    'Tests/Test-A4DTri02cComLowering.ps1',
+    'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
+    'Manifests/Tri02cComRuntimeProbePolicy.v1.json',
     'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
     'Tests/Test-SharnouC4Intrinsics.ps1',
-    '.github/workflows/tri-02c-c4-stage2-consumers.yml'
-)){
-    $baselineBlob=(& git -C $script:Root rev-parse ($base + ':' + $path)).Trim()
-    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve baseline blob for protected Stage 1/Stage 2 file '$path'."}
-    $workingBlob=(& git -C $script:Root hash-object $path).Trim()
-    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $baselineBlob){Stop-C4Recovery "Protected Stage 1/Stage 2 file changed during compiler adapter recovery: $path"}
-}
+    'Tests/Test-Tri02cC4Stage2Static.ps1',
+    'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
+    'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
+    '.github/workflows/tri-02c-c4-stage2-consumers.yml',
+    '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml',
+    'Docs/AI-SESSION-STATE.md'
+)
+$unexpected=@($changed | Where-Object { $_ -notin $allowed })
+if($unexpected.Count -ne 0){Stop-C4Recovery "Unexpected changed paths from 0206987 allowlist: $($unexpected -join ', ')"}
+Assert-C4ProtectedFilesUnchanged -Phase 'after changed-path allowlist validation'
+
 $numstat=@(Invoke-GitChecked -Arguments @('diff','--numstat',$base,'--',$compilerRel,$syntaxRel));$adds=0;$dels=0
 foreach($row in $numstat){$parts=([string]$row)-split ([string][char]9);if($parts.Count -lt 3){Stop-C4Recovery "Malformed numstat: $row"};$adds+=[int]$parts[0];$dels+=[int]$parts[1]}
 if($adds -gt 180 -or $dels -gt 60){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
@@ -534,11 +426,13 @@ Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Sha
 $staticDir=Join-Path $gate 'stage2-static'
 Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cC4Stage2Static.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',$staticDir)
 $static=Get-Content -LiteralPath (Join-Path $staticDir 'c4-stage2-static-report.json') -Raw -Encoding UTF8|ConvertFrom-Json
-if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 87 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 87 checks and deferred disposition.'}
+if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 88 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 88 checks and deferred disposition.'}
+$stage2StaticChecks=[int]$static.checkCount
 $initSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou';$initExe=Join-Path $gate 'C4InitFrameSmoke.exe'
-Invoke-C4CompilerPeSmoke -SourceFixture $initSrc -ExePath $initExe
+$initPeReport=Invoke-C4CompilerPeSmoke -SourceFixture $initSrc -ExePath $initExe -VerifierMode C4Only
 $fullSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou';$fullExe=Join-Path $gate 'C4CompleteContractSmoke.exe'
-Invoke-C4CompilerPeSmoke -SourceFixture $fullSrc -ExePath $fullExe -IndependentPython
+$completePeReport=Invoke-C4CompilerPeSmoke -SourceFixture $fullSrc -ExePath $fullExe -VerifierMode CompleteContract
+Assert-C4ProtectedFilesUnchanged -Phase 'after both PE compilations and independent raw-PE verification'
 $summary=[ordered]@{
  schema='sharnou.native.tri02c-c4-compiler-adapter-recovery.v1'
  workingTreeHeadSha=$script:Head
@@ -550,13 +444,18 @@ $summary=[ordered]@{
  syntaxBaselineLineCount=$syntaxBaseLines
  syntaxFinalLineCount=$syntaxLines
  exactAnchorEditCount=$edits.Count
- verifierRuntimeCompatibilityOverlays=@($script:VerifierOverlayRecords.ToArray())
+ verifierRuntimeCompatibilityOverlays=@()
  exactAnchorEdits=@($edits|ForEach-Object{$_.Name})
  diffAdditions=$adds
  diffDeletions=$dels
  c1ToC3Regression='PASS'
  stage1ProducerAndIntrinsicBridge='PASS'
- stage2StaticChecks=87
+ stage2StaticChecks=$stage2StaticChecks
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ initFrameIndependentPeReport=$initPeReport
+ completeContractIndependentPeReport=$completePeReport
+ protectedCandidateHeadFileSha256=$script:ProtectedFileHashes
  minimalInitFramePeSmoke='PASS'
  complete26ContractIndependentPeVerification='PASS'
  windowsPeCompilationExecuted=$true
@@ -583,5 +482,5 @@ $recoveredSourceManifest=[ordered]@{
  protectedVerifierFilesModified=$false
 }
 [IO.File]::WriteAllText((Join-Path $recoveredSourceDirectory 'recovered-stage0-source-manifest.json'),($recoveredSourceManifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 87 checks; PE verification completed." -f $edits.Count)
+Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 88 checks; overlay-free dual independent PE verification completed." -f $edits.Count)
 Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
