@@ -481,8 +481,12 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
                     f"record {index}: unexpected nonzero GUID snapshot")
 
         if contract_id in ("IUnknown.AddRef", "IUnknown.Release"):
-            require(int(record["return_i32"]) >= 1,
+            returned_count = int(record["return_i32"])
+            require(returned_count >= 1,
                     f"record {index}: AddRef/Release count is below host anchor")
+            require(returned_count == after,
+                    f"record {index}: AddRef/Release return count {returned_count} "
+                    f"does not equal canonical post-call snapshot {after}")
         elif str(method["return"]["type"]) == "HRESULT":
             require(int(record["return_i32"]) == 0,
                     f"record {index}: expected successful HRESULT 0")

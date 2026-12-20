@@ -16,6 +16,8 @@ on:
       - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
       - 'Tools/Verify-Tri02cComVtablePe.py'
       - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
       - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
   pull_request:
     branches: ['a4-d/c4-runtime-probe-v4-1-20261219']
