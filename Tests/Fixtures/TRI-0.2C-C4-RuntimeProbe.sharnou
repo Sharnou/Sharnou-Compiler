@@ -70,7 +70,7 @@ let release_count = view_device_child.Release();
 
 // 05-07: IDXGISwapChain Present and GetBuffer(Texture2D), including output release.
 let hr_present = view_swapchain.Present(1, 0);
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_present
+
 let hr_get_buffer = view_swapchain.GetBuffer(
     0,
     registered_iid<ID3D11Texture2D>(),
@@ -79,6 +79,7 @@ let hr_get_buffer = view_swapchain.GetBuffer(
 if (hr_get_buffer >= 0) {
     get_buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_getbuffer_release
 
 // 08-19: All six registered ID3D11Device creation contracts and their owned outputs.
 let hr_create_buffer = view_device.CreateBuffer(
