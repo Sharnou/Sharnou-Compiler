@@ -40,6 +40,40 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      - name: Parse all C4 compiler PowerShell sources and report exact AST errors
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @(
+            'Stage0/SharnouCompiler.ps1',
+            'Stage0/SharnouC1ComMethodSyntax.ps1',
+            'Stage0/SharnouC1ComOwnership.ps1',
+            'Stage0/SharnouC4Intrinsics.ps1',
+            'Stage0/SharnouC4ComDispatcher.ps1',
+            'Stage0/SharnouC4ComProbe.ps1'
+          )
+          $allErrors = @()
+          foreach ($relative in $paths) {
+            $full = Join-Path $env:GITHUB_WORKSPACE $relative
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($full,[ref]$tokens,[ref]$errors)
+            foreach ($parseError in @($errors)) {
+              $allErrors += [pscustomobject]@{
+                file=$relative
+                line=[int]$parseError.Extent.StartLineNumber
+                column=[int]$parseError.Extent.StartColumnNumber
+                message=[string]$parseError.Message
+                text=[string]$parseError.Extent.Text
+              }
+            }
+          }
+          if ($allErrors.Count -gt 0) {
+            $allErrors | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath 'Build/C4-PowerShell-AST-errors.json' -Encoding utf8
+            $allErrors | ForEach-Object { Write-Host ("AST_REJECT {0}:{1}:{2}: {3} [{4}]" -f $_.file,$_.line,$_.column,$_.message,$_.text) }
+            throw "C4 PowerShell AST validation rejected $($allErrors.Count) syntax error(s)."
+          }
+          Write-Host "AST_PARSE_PASS: all six C4 PowerShell inputs"
       - name: Compile the exact-head runtime fixture
         shell: pwsh
         run: |
