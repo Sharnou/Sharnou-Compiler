@@ -102,7 +102,15 @@ function Test-SharnouComMethodArgument {
         return ($actual -ceq "NativeStruct<$target>" -and $Argument.Kind -ceq 'Variable' -and [int]$Argument.SymbolId -gt 0)
     }
     if($expected -ceq 'NativeBufferDataRef<U8>'){
-        return (($actual -ceq $expected -or $actual -ceq 'NativeBuffer<U8>') -and $Argument.Kind -ceq 'Variable')
+        if($Argument.Kind -cne 'Variable' -or [string]$actual -cne $expected){return ($actual -ceq 'NativeBuffer<U8>' -and $Argument.Kind -ceq 'Variable')}
+        if($script:C4RuntimeProbeEnabled){
+            return ($null -ne $Argument.PSObject.Properties['C4IntrinsicId'] -and
+                    [string]$Argument.C4IntrinsicId -ceq 'C4I004' -and
+                    $null -ne $Argument.PSObject.Properties['C4FixtureId'] -and
+                    [int]$Argument.C4FixtureId -in @(0,1,2) -and
+                    [string]$Argument.OwnerFunctionId -ceq [string]$script:ActiveContext.FunctionId)
+        }
+        return $true
     }
     if($expected -in @('NativeU32ArrayRef','NativeFloat4Ref')){
         return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')
@@ -119,6 +127,11 @@ function New-SharnouComVariableNode {
     $node | Add-Member -NotePropertyName SymbolId -NotePropertyValue ([int]$Symbol.SymbolId)
     $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int]$Symbol.OwnerScopeId)
     $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$Symbol.OwnerFunctionId)
+    foreach($provenanceName in @('C4IntrinsicId','C4FixtureId')){
+        if($null -ne $Symbol.PSObject.Properties[$provenanceName]){
+            $node | Add-Member -NotePropertyName $provenanceName -NotePropertyValue $Symbol.PSObject.Properties[$provenanceName].Value
+        }
+    }
     return $node
 }
 
