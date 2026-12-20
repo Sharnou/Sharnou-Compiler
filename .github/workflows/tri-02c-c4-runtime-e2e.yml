@@ -53,6 +53,7 @@ jobs:
             'Stage0/SharnouC4ComProbe.ps1'
           )
           $allErrors = @()
+          New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE 'Build') -Force | Out-Null
           foreach ($relative in $paths) {
             $full = Join-Path $env:GITHUB_WORKSPACE $relative
             $tokens = $null
