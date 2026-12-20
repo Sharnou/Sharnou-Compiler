@@ -21,6 +21,8 @@ $codeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath (Join-Path $repoRoot '
 $codeUnitCheck = Test-SharnouC4RuntimeProbeCodeUnit -CodeUnit $codeUnit
 
 $registry = New-SharnouC4IntrinsicRegistry -Policy $policy -Frame $frame -Contracts $contracts -CodeUnit $codeUnit
+$script:C4Registry=$registry
+if($registry.Materializers.Count -ne 6 -or (@($registry.Materializers.Keys | Sort-Object) -join '|') -cne 'C4M001|C4M002|C4M003|C4M004|C4M005|C4M006'){throw 'C4 materializer registry must contain exactly C4M001-C4M006.'}
 
 # Stage-1-to-Stage-2 bridge: bind all 136 producer body ranges to final .text.
 # The 3-byte alignment gap is synthetic here; consumers must verify the actual
@@ -212,6 +214,10 @@ function Emit-LoadEaxFrame {
 }
 function Emit-IntegerExpression {
     param([object]$Node)
+    if($Node.Kind -ceq 'Call' -and [string]$Node.Builtin -ceq 'C4Intrinsic'){
+        Emit-SharnouC4IntrinsicCall -Node $Node -Registry $script:C4Registry
+        return
+    }
     if ([string]$Node.Type -like 'ComRef<*>' -or [string]$Node.Type -like 'NativeStructRef<*>' -or [string]$Node.Type -like 'NativeBufferDataRef<*>') {
         $script:Code.AddRange([byte[]]@(0x48,0xB8))
         $script:Code.AddRange([BitConverter]::GetBytes([UInt64]0x1122334455667788))
@@ -239,6 +245,97 @@ function Reset-TestEmitter {
     $script:UniqueLabel = 0
     $script:TempDepth = 0
 }
+
+
+# Direct lowering tests for C4M001-C4M006. All temporary objects are tied to
+# the current function frame and are never materialized as source locals.
+$script:C4RuntimeProbeEnabled=$true
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new()
+$script:ScopeStack.Add(1)
+$owner=[string]$script:ActiveContext.FunctionId
+
+function New-TestC4MaterializerNode {
+    param([string]$Id,[string]$Name,[string]$Type,[object[]]$Arguments=@(),[string]$Target='')
+    return [pscustomobject]@{
+        Kind='C4Materializer';C4MaterializerId=$Id;Name=$Name;Type=$Type;Arguments=$Arguments
+        C4MaterializerTarget=$Target;C4MaterializerOwnerFunctionId=$owner
+        C4MaterializerOwnerScopeId=1;C4MaterializerScratchSlots=(Get-SharnouC4MaterializerScratchSlots $Id)
+        Line=1;Column=1
+    }
+}
+
+$m1=New-TestC4MaterializerNode 'C4M001' 'c4_null_ptr' 'NativePtr<ID3D11ClassLinkage>' @() 'ID3D11ClassLinkage'
+$p1=[pscustomobject]@{type='NullOnly<ID3D11ClassLinkage>';shape='null_only_interface_slot'}
+$k1=Emit-SharnouC4MaterializerArgument -Node $m1 -Parameter $p1 -ScratchSlotPosition -1
+if($k1 -cne 'C4M001_ContractBoundNullPointer' -or [BitConverter]::ToString($script:Code.ToArray()) -cne '31-C0'){throw 'C4M001 null-only lowering mismatch.'}
+
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new();$script:ScopeStack.Add(1)
+$owner=[string]$script:ActiveContext.FunctionId
+$v2=[pscustomobject]@{Kind='Variable';Type='ComRef<ID3D11Buffer>';Name='buffer';Slot=0;OwnerFunctionId=$owner;Line=1;Column=1}
+$m2=New-TestC4MaterializerNode 'C4M002' 'c4_com_array_1' 'ComRefArray<ID3D11Buffer>' @($v2) 'ID3D11Buffer'
+$p2=[pscustomobject]@{type='ComRefArray<ID3D11Buffer>';shape='bounded_com_ref_array'}
+$k2=Emit-SharnouC4MaterializerArgument -Node $m2 -Parameter $p2 -ScratchSlotPosition 0x180
+if($k2 -cne 'C4M002_BorrowedComRefSingleElementArray' -or $script:Code.Count -lt 30){throw 'C4M002 borrowed single-element COM array mismatch.'}
+
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new();$script:ScopeStack.Add(1)
+$v3=[pscustomobject]@{Kind='Integer';Type='Integer';Value=16;Line=1;Column=1}
+$m3=New-TestC4MaterializerNode 'C4M003' 'c4_u32_array_1' 'NativeU32ArrayRef' @($v3)
+$p3=[pscustomobject]@{type='NativeU32ArrayRef';shape='bounded_u32_array_pointer'}
+$k3=Emit-SharnouC4MaterializerArgument -Node $m3 -Parameter $p3 -ScratchSlotPosition 0x180
+if($k3 -cne 'C4M003_AlignedSingleU32Array' -or $script:Code.Count -lt 30){throw 'C4M003 aligned U32 array mismatch.'}
+
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new();$script:ScopeStack.Add(1)
+$f4=[pscustomobject]@{Kind='Call';Builtin='C4Intrinsic';C4IntrinsicId='C4I004';Type='NativeBufferDataRef<U8>';Arguments=@([pscustomobject]@{Kind='Integer';Type='Integer';Value=2;Line=1;Column=1});Line=1;Column=1}
+$m4=New-TestC4MaterializerNode 'C4M004' 'c4_float4_from_fixture' 'NativeFloat4Ref' @($f4)
+$p4=[pscustomobject]@{type='NativeFloat4Ref';shape='fixed_float4_pointer'}
+$k4=Emit-SharnouC4MaterializerArgument -Node $m4 -Parameter $p4 -ScratchSlotPosition -1
+$fx=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'ReadOnlyData' -and $_.Target.Symbol -ceq '__c4i004_rgba_fixture'})
+if($k4 -cne 'C4M004_ImmutableAlignedRgbaFixturePointer' -or $fx.Count -ne 1){throw 'C4M004 fixture-2 RGBA provenance mismatch.'}
+
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new();$script:ScopeStack.Add(1)
+$va=@(
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]0;Line=1;Column=1},
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]0;Line=1;Column=1},
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]640;Line=1;Column=1},
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]480;Line=1;Column=1},
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]0;Line=1;Column=1},
+ [pscustomobject]@{Kind='Float';Type='Float';Value=[single]1;Line=1;Column=1}
+)
+$m5=New-TestC4MaterializerNode 'C4M005' 'c4_viewport_1' 'NativeStructArrayRef<D3D11_VIEWPORT>' $va
+$p5=[pscustomobject]@{type='NativeStructArrayRef<D3D11_VIEWPORT>';shape='bounded_struct_array_pointer'}
+$k5=Emit-SharnouC4MaterializerArgument -Node $m5 -Parameter $p5 -ScratchSlotPosition 0x180
+if($k5 -cne 'C4M005_AlignedD3D11ViewportOneElementArray' -or $script:Code.Count -lt 80){throw 'C4M005 viewport layout mismatch.'}
+
+Reset-TestEmitter
+$script:ActiveContext | Add-Member -NotePropertyName SlotCount -NotePropertyValue 0 -Force
+$script:ActiveContext | Add-Member -NotePropertyName ScratchPosition -NotePropertyValue 0x200 -Force
+$script:ActiveContext | Add-Member -NotePropertyName SubAllocationBytes -NotePropertyValue 0x400 -Force
+$script:ScopeStack=[Collections.Generic.List[int]]::new();$script:ScopeStack.Add(1)
+$m6=New-TestC4MaterializerNode 'C4M006' 'c4_input_element_desc_1' 'NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>' @()
+$p6=[pscustomobject]@{type='NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>';shape='bounded_struct_array_pointer'}
+$k6=Emit-SharnouC4MaterializerArgument -Node $m6 -Parameter $p6 -ScratchSlotPosition 0x180
+if($k6 -cne 'C4M006_AlignedPositionInputElement' -or -not $script:DataMap.ContainsKey('POSITION') -or
+   @($script:CodeFixups|Where-Object{$_.Kind -ceq 'Data' -and $_.Target.Value -ceq 'POSITION'}).Count -ne 1){throw 'C4M006 POSITION descriptor mismatch.'}
 
 Reset-TestEmitter
 $initNode = [pscustomobject]@{C4IntrinsicId='C4I001';Type='Void';Arguments=@()}
