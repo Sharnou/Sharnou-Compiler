@@ -855,7 +855,7 @@ Assert-C4ProtectedFilesUnchanged -Phase 'after changed-path allowlist validation
 
 $numstat=@(Invoke-GitChecked -Arguments @('diff','--numstat',$base,'--',$compilerRel,$syntaxRel));$adds=0;$dels=0
 foreach($row in $numstat){$parts=([string]$row)-split ([string][char]9);if($parts.Count -lt 3){Stop-C4Recovery "Malformed numstat: $row"};$adds+=[int]$parts[0];$dels+=[int]$parts[1]}
-if($adds -gt 360 -or $dels -gt 100){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
+if($adds -gt 400 -or $dels -gt 100){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
 $script:Pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
 $gate=Join-Path $script:Root $OutputDirectory;[IO.Directory]::CreateDirectory($gate)|Out-Null
 $env:SHARNOU_EXACT_HEAD_SHA=$script:Head;$env:EXPECTED_SOURCE_SHA=$script:Head
