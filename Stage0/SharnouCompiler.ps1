@@ -697,6 +697,9 @@ function Parse-Primary {
         if ($null -ne $symbol.PSObject.Properties['C4IntrinsicId']) {
             $node | Add-Member -NotePropertyName C4IntrinsicId -NotePropertyValue ([string]$symbol.C4IntrinsicId)
         }
+        if ($null -ne $symbol.PSObject.Properties['C4FixtureId']) {
+            $node | Add-Member -NotePropertyName C4FixtureId -NotePropertyValue ([int]$symbol.C4FixtureId)
+        }
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
             $node | Add-Member -NotePropertyName PointeeSymbolId -NotePropertyValue ([int]$symbol.PointeeSymbolId)
