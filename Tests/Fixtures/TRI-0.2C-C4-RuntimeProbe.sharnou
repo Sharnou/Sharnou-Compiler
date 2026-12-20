@@ -23,6 +23,7 @@ let view_pixel_shader = c4_probe_view<ID3D11PixelShader>();
 let view_context = c4_probe_view<ID3D11DeviceContext>();
 
 // Native structures are compiler-owned frame objects with frozen Win64 layouts.
+// C4M002 borrows each single-element COM array from the same live ComRef<T> symbol.
 let buffer_desc = NativeStruct<D3D11_BUFFER_DESC>();
 let texture_desc = NativeStruct<D3D11_TEXTURE2D_DESC>();
 let mapped_subresource = NativeStruct<D3D11_MAPPED_SUBRESOURCE>();
