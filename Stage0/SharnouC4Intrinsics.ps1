@@ -642,8 +642,14 @@ function Emit-SharnouC4InitFrame {
 
     # x86-64 store ordering is strong; SFENCE explicitly publishes all frame
     # writes before the state changes to READY=2.
-    $script:Code.AddRange([byte[]]@(0x0F,0xAE,0xF8,0xC7,0x05))
-    Add-SharnouC4Fixup -Kind WritableData -Target ([pscustomobject]@{Symbol='__c4_probe_init_state';Offset=0})
+    #
+    # Do not encode this as C7 05 disp32 imm32: RIP-relative addressing for
+    # that instruction is based on the end of the immediate, while the
+    # generic linker fixup intentionally uses disp32-end. Materialize the
+    # address with LEA (whose RIP base is disp32-end), then store through R10.
+    $script:Code.AddRange([byte[]]@(0x0F,0xAE,0xF8)) # SFENCE
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x15)) 'WritableData' '__c4_probe_init_state' 0 # LEA R10,[RIP+state]
+    $script:Code.AddRange([byte[]]@(0x41,0xC7,0x02)) # MOV DWORD PTR [R10],2
     Emit-I32 -Value 2
     Mark-CodeLabel -Label $done
 }
