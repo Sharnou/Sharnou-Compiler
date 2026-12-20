@@ -160,12 +160,13 @@ view_context.VSSetShader(
 );
 
 view_context.DrawIndexed(3, 0, 0);
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_drawindexed
+
 
 // 24-25: One valid Map/Unmap lease transition.
 // C.1 creates the Map lease only on the HRESULT-success edge; Unmap must
 // remain inside that same edge so a failed Map can never be paired with it.
 let hr_map = view_context.Map(view_resource, 0, 1, 0, mapped_subresource);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_map_call
 if (hr_map >= 0) {
     view_context.Unmap(view_resource, 0);
 }
