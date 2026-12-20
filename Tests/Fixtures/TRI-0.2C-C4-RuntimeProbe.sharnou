@@ -55,7 +55,7 @@ let hr_query_interface = view_buffer.QueryInterface(
     registered_iid<ID3D11Buffer>(),
     com_out<ID3D11Buffer>(buffer_out)
 );
-let addref_count = view_iunknown.AddRef();
+let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
 
 // 04-05: IDXGISwapChain Present and GetBuffer(Texture2D).
