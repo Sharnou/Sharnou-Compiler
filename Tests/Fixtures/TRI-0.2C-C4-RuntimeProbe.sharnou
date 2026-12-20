@@ -3,7 +3,6 @@
 // All COM dispatch is the compiler-owned bounded C4 probe dispatcher; this is not
 // a real Direct3D device or GPU execution test.
 c4_probe_init_frame();
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_init
 
 // Bind every frozen interface view (view IDs are defined by the v4.1 frame manifest).
 let view_iunknown = c4_probe_view<IUnknown>();
@@ -188,3 +187,4 @@ view_context.ClearState();
 // Consume both frame-backed diagnostic views, then export the exact 35-record frame.
 let trace_header = c4_probe_trace_header();
 let diagnostic_counters = c4_probe_diag_counters();
+c4_probe_export_frame_stdout();
