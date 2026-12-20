@@ -145,7 +145,8 @@ function Add-SharnouC4DReplacePipelineCall {
     param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][string]$Tag,[Parameter(Mandatory)][int]$PipelineSlot,[Parameter(Mandatory)][int]$ExpectedViewId)
     Add-SharnouC4DValidateIncoming $Assembler $Tag $ExpectedViewId
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0xBA))
-    $Assembler.Code.Add([byte]$PipelineSlot)
+    # MOV EDX,imm32 is five bytes after the opcode; append the full little-endian DWORD.
+    $Assembler.Code.AddRange([BitConverter]::GetBytes([UInt32]$PipelineSlot))
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x45,0xF8))
     Add-SharnouC4DCall $Assembler 'C4Helper_ReplacePipelineSlot'
     Add-SharnouC4DReturnVoid $Assembler
@@ -752,6 +753,9 @@ function New-SharnouC4DispatcherImage {
     # R11 still addresses this record; R10 temporarily holds the frame base.
     # Publish the canonical post-call count before SFENCE + SHC4REC1 magic-last.
     Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x55,0xB0,0x41,0x8B,0x42,0x0C,0x41,0x89,0x43,0x70))
+    # The context is view 16 at frame+0x690; its occupancy ULONG is +0x10.
+    # Snapshot the authoritative seven-slot count before magic-last publication.
+    Add-SharnouC4DBytes $a ([byte[]]@(0x41,0x8B,0x82,0xA0,0x06,0x00,0x00,0x41,0x89,0x43,0x74))
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x41,0x89,0x43,0x14,0x0F,0xAE,0xF8,0x48,0xB8,0x53,0x48,0x43,0x34,0x52,0x45,0x43,0x31,0x49,0x89,0x03))
     Add-SharnouC4DLabel $a 'C4_Dispatch_NoRecord'
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3))

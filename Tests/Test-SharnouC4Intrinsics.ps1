@@ -71,6 +71,31 @@ for($i=0;$i -le $unitBytes.Length-$resourcePointerStore.Length;$i++){
 }
 if($resourcePointerStoreCount -ne 2){throw "C4 Map and Unmap must each publish one pResource pointer at record +0x78; found $resourcePointerStoreCount stores."}
 
+$requiredPipelineSlotCalls = @(6,2,1,0,3,4,5)
+foreach($slot in $requiredPipelineSlotCalls){
+    $expected = [byte[]]@(0x48,0x8B,0x4D,0xC0,0xBA,[byte]$slot,0x00,0x00,0x00,0x4C,0x8B,0x45,0xF8)
+    $count=0
+    for($i=0;$i -le $unitBytes.Length-$expected.Length;$i++){
+        $match=$true
+        for($j=0;$j -lt $expected.Length;$j++){
+            if($unitBytes[$i+$j] -ne $expected[$j]){$match=$false;break}
+        }
+        if($match){$count++}
+    }
+    if($count -ne 1){throw "C4 pipeline slot $slot must encode a full imm32 followed by R8 pointer load exactly once; found $count."}
+}
+
+$pipelineSnapshot = [byte[]]@(0x41,0x8B,0x82,0xA0,0x06,0x00,0x00,0x41,0x89,0x43,0x74)
+$pipelineSnapshotCount=0
+for($i=0;$i -le $unitBytes.Length-$pipelineSnapshot.Length;$i++){
+    $match=$true
+    for($j=0;$j -lt $pipelineSnapshot.Length;$j++){
+        if($unitBytes[$i+$j] -ne $pipelineSnapshot[$j]){$match=$false;break}
+    }
+    if($match){$pipelineSnapshotCount++}
+}
+if($pipelineSnapshotCount -ne 1){throw "C4 dispatcher must snapshot context pipeline_held_count to trace +0x74 exactly once; found $pipelineSnapshotCount."}
+
 $requiredRefcountTraceStores = @(
     [pscustomobject]@{Name='host-anchor pre-call snapshot at record +0x6C';Bytes=[byte[]]@(0x4C,0x8B,0x5D,0xB0,0x41,0x8B,0x4B,0x0C,0x41,0x89,0x4A,0x6C)},
     [pscustomobject]@{Name='host-anchor post-call snapshot at record +0x70';Bytes=[byte[]]@(0x4C,0x8B,0x55,0xB0,0x41,0x8B,0x42,0x0C,0x41,0x89,0x43,0x70)}
