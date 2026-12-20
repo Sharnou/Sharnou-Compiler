@@ -776,18 +776,9 @@ function Assert-SharnouComMethodContractRegistry {
         return ($actual -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'' -and $Argument.Kind -in @(''Variable'',''ComOutExpression''))
     }
     if($expected -ceq ''RegisteredIID<T>''){' }
-,
-    [pscustomobject]@{ Name='c4m-comout-reconstruct-1'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='            }
-            elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
-                if($Statement.Expression.Kind -cne ''NativeStructCreate''){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeStruct local binding must use its compiler-owned constructor.''}
-                # Payload is compiler-owned frame storage and was zeroed on function entry.
-            }
-            elseif ($Statement.Type.StartsWith(''NativeBuffer<'',[System.StringComparison]::Ordinal)) {
-                if ($Statement.Expression.Kind -ne ''Call'' -or $Statement.Expression.Builtin -cne ''NativeBufferCreate'') {
-                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeBuffer code generation requires its compiler-owned constructor expression.''
-                }
-                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })'; NewText='            }
-            elseif ($script:C4RuntimeProbeEnabled -and [string]$Statement.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>
+)
+$editIndex=0
+foreach($item in $edits){
     $fieldNames=@($item.PSObject.Properties | ForEach-Object { [string]$_.Name })
     if(($fieldNames -contains 'OldTextB64') -and ($fieldNames -contains 'NewTextB64')){
         $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.OldTextB64))
@@ -801,7 +792,22 @@ function Assert-SharnouComMethodContractRegistry {
     Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
     $editIndex++
 }
-$compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
+$incrementalC4MEdits = @(
+    [pscustomobject]@{
+        Name='c4m-comout-incremental-1'
+        RelativePath='Stage0/SharnouCompiler.ps1'
+        OldText='            }
+            elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
+                if($Statement.Expression.Kind -cne ''NativeStructCreate''){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeStruct local binding must use its compiler-owned constructor.''}
+                # Payload is compiler-owned frame storage and was zeroed on function entry.
+            }
+            elseif ($Statement.Type.StartsWith(''NativeBuffer<'',[System.StringComparison]::Ordinal)) {
+                if ($Statement.Expression.Kind -ne ''Call'' -or $Statement.Expression.Builtin -cne ''NativeBufferCreate'') {
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeBuffer code generation requires its compiler-owned constructor expression.''
+                }
+                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })'
+        NewText='            }
+            elseif ($script:C4RuntimeProbeEnabled -and [string]$Statement.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
 if(($compilerLines-$compilerBaseLines) -gt 200 -or ($syntaxLines-$syntaxBaseLines) -gt 200){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
 Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
 Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
@@ -936,8 +942,12 @@ Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
                 if ($Statement.Expression.Kind -ne ''Call'' -or $Statement.Expression.Builtin -cne ''NativeBufferCreate'') {
                     Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeBuffer code generation requires its compiler-owned constructor expression.''
                 }
-                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })' },
-    [pscustomobject]@{ Name='c4m-comout-reconstruct-2'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='        }
+                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })'
+    },
+    [pscustomobject]@{
+        Name='c4m-comout-incremental-2'
+        RelativePath='Stage0/SharnouCompiler.ps1'
+        OldText='        }
         if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
             if ([string]$expression.Kind -cne ''NativeStructCreate'') {
                 $observedKind = if ($null -eq $expression.PSObject.Properties[''Kind'']) { ''<missing>'' } else { [string]$expression.Kind }
@@ -946,22 +956,9 @@ Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
         }
         if ($expression.Type -ceq ''Void'') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''Void COM methods are valid only as standalone COM call statements, not local initializers.'' }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
-        if (Test-SharnouC4PointerResultExpression -Expression $expression) {'; NewText='        }
-        if([string]$expression.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>
-    $fieldNames=@($item.PSObject.Properties | ForEach-Object { [string]$_.Name })
-    if(($fieldNames -contains 'OldTextB64') -and ($fieldNames -contains 'NewTextB64')){
-        $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.OldTextB64))
-        $newText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.NewTextB64))
-    }elseif(($fieldNames -contains 'OldText') -and ($fieldNames -contains 'NewText')){
-        $oldText=[string]$item.OldText
-        $newText=[string]$item.NewText
-    }else{
-        Stop-C4Recovery ("Edit record {0} '{1}' has no complete OldText/NewText or OldTextB64/NewTextB64 pair; fields={2}" -f $editIndex,$item.Name,($fieldNames -join ','))
-    }
-    Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
-    $editIndex++
-}
-$compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
+        if (Test-SharnouC4PointerResultExpression -Expression $expression) {'
+        NewText='        }
+        if([string]$expression.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
 if(($compilerLines-$compilerBaseLines) -gt 200 -or ($syntaxLines-$syntaxBaseLines) -gt 200){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
 Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
 Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
@@ -1093,8 +1090,12 @@ Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
         }
         if ($expression.Type -ceq ''Void'') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''Void COM methods are valid only as standalone COM call statements, not local initializers.'' }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
-        if (Test-SharnouC4PointerResultExpression -Expression $expression) {' },
-    [pscustomobject]@{ Name='c4m-comout-reconstruct-3'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+        if (Test-SharnouC4PointerResultExpression -Expression $expression) {'
+    },
+    [pscustomobject]@{
+        Name='c4m-comout-incremental-3'
+        RelativePath='Stage0/SharnouCompiler.ps1'
+        OldText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
 $script:AllowVoidC4IntrinsicExpression = $false
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw ''-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.'' }
 if ($script:C4RuntimeProbeEnabled) {
@@ -1103,7 +1104,8 @@ if ($script:C4RuntimeProbeEnabled) {
     }
     if ($OutputKind -ne ''Executable'') { throw ''C4 runtime-probe lowering is supported only for Executable output.'' }
     if ($EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableC5NativeMemoryProbe -or $C5BorrowAstOnly -or
-        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {'; NewText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {'
+        NewText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
 $script:C4ComArgumentParseDepth = 0
 $script:AllowVoidC4IntrinsicExpression = $false
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw ''-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.'' }
@@ -1113,8 +1115,12 @@ if ($script:C4RuntimeProbeEnabled) {
     }
     if ($OutputKind -ne ''Executable'') { throw ''C4 runtime-probe lowering is supported only for Executable output.'' }
     if ($EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableC5NativeMemoryProbe -or $C5BorrowAstOnly -or
-        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {' },
-    [pscustomobject]@{ Name='c4m-comout-reconstruct-4'; RelativePath='Stage0/SharnouC1ComMethodSyntax.ps1'; OldText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
+        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {'
+    },
+    [pscustomobject]@{
+        Name='c4m-comout-incremental-4'
+        RelativePath='Stage0/SharnouC1ComMethodSyntax.ps1'
+        OldText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
             if($cell.Type -cne $type -or $cell.Kind -cne ''Variable''){
                 Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires a direct ComOut<$target> variable; received ''$($cell.Type)''."
             }
@@ -1130,7 +1136,8 @@ if ($script:C4RuntimeProbeEnabled) {
         $script:ComExpressionRecords.Add([pscustomobject]@{kind=''RegisteredIID'';target_interface=$target;line=[int]$Token.Line;column=[int]$Token.Column})
         return $node
     }
-    if($Name -ceq ''com_call''){'; NewText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
+    if($Name -ceq ''com_call''){'
+        NewText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
             $cellStorageKind=''ComOutLocal''
             if($cell.Kind -cne ''Variable'' -or [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
                 Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires one direct, function-owned storage variable."
@@ -1164,22 +1171,11 @@ if ($script:C4RuntimeProbeEnabled) {
         $script:ComExpressionRecords.Add([pscustomobject]@{kind=''RegisteredIID'';target_interface=$target;line=[int]$Token.Line;column=[int]$Token.Column})
         return $node
     }
-    if($Name -ceq ''com_call''){' }
-)
-$editIndex=0
-foreach($item in $edits){
-    $fieldNames=@($item.PSObject.Properties | ForEach-Object { [string]$_.Name })
-    if(($fieldNames -contains 'OldTextB64') -and ($fieldNames -contains 'NewTextB64')){
-        $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.OldTextB64))
-        $newText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.NewTextB64))
-    }elseif(($fieldNames -contains 'OldText') -and ($fieldNames -contains 'NewText')){
-        $oldText=[string]$item.OldText
-        $newText=[string]$item.NewText
-    }else{
-        Stop-C4Recovery ("Edit record {0} '{1}' has no complete OldText/NewText or OldTextB64/NewTextB64 pair; fields={2}" -f $editIndex,$item.Name,($fieldNames -join ','))
+    if($Name -ceq ''com_call''){'
     }
-    Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
-    $editIndex++
+)
+foreach($incrementalEdit in $incrementalC4MEdits){
+    Invoke-ExactTextEdit -Path (Join-Path $script:Root $incrementalEdit.RelativePath) -Name $incrementalEdit.Name -OldText $incrementalEdit.OldText -NewText $incrementalEdit.NewText
 }
 $compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
 if(($compilerLines-$compilerBaseLines) -gt 200 -or ($syntaxLines-$syntaxBaseLines) -gt 200){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
