@@ -232,7 +232,13 @@ function Get-SharnouC1ComArgumentTargetSymbol {
     }
     $key=Get-SharnouC1ComSymbolKey -Node $ownershipArgument
     if([string]::IsNullOrEmpty($key)) {
-        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message "Method '$MethodName' requires a direct compiler-owned COM symbol for ownership tracking."
+        $argKind=if($null -ne $Argument.PSObject.Properties['Kind']){[string]$Argument.Kind}else{'<missing>'}
+        $argBuiltin=if($null -ne $Argument.PSObject.Properties['Builtin']){[string]$Argument.Builtin}else{'<missing>'}
+        $argMaterializer=if($null -ne $Argument.PSObject.Properties['C4MaterializerId']){[string]$Argument.C4MaterializerId}else{'<missing>'}
+        $argType=if($null -ne $Argument.PSObject.Properties['Type']){[string]$Argument.Type}else{'<missing>'}
+        $argFunction=if($null -ne $Argument.PSObject.Properties['FunctionId']){[string]$Argument.FunctionId}else{'<missing>'}
+        $callFunction=if($null -ne $Call.PSObject.Properties['FunctionId']){[string]$Call.FunctionId}else{'<missing>'}
+        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message ("Method '{0}' requires a direct compiler-owned COM symbol for ownership tracking. observed kind='{1}' builtin='{2}' materializer='{3}' type='{4}' argFunction='{5}' callFunction='{6}'." -f $MethodName,$argKind,$argBuiltin,$argMaterializer,$argType,$argFunction,$callFunction)
     }
     return $key
 }
