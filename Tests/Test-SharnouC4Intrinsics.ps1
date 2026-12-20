@@ -513,6 +513,29 @@ $ioFixups=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'WritableData' -and $_.
 if($ioFixups.Count -ne 9){throw "C4I007 must recompute io_scratch on success/failure paths for all three writes; found $($ioFixups.Count)."}
 
 $exportCode=[byte[]]$script:Code.ToArray()
+
+# The 32/64-byte chunk lengths are disp32 + imm32 C7 stores. Each encoding
+# is exactly 11 bytes; an extra zero between disp32 and imm32 shifts the
+# decoder into the following byte-loop and causes a native access violation.
+$expectedChunkStores = @(
+    [pscustomobject]@{Name='tail chunk byte count';Bytes=[byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x20,0,0,0)},
+    [pscustomobject]@{Name='tail output length';Bytes=[byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x41,0,0,0)},
+    [pscustomobject]@{Name='full chunk byte count';Bytes=[byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x40,0,0,0)},
+    [pscustomobject]@{Name='full output length';Bytes=[byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x81,0,0,0)}
+)
+foreach($expected in $expectedChunkStores){
+    $count=0
+    for($i=0;$i -le $exportCode.Length-$expected.Bytes.Length;$i++){
+        $match=$true
+        for($j=0;$j -lt $expected.Bytes.Length;$j++){
+            if($exportCode[$i+$j] -ne $expected.Bytes[$j]){$match=$false;break}
+        }
+        if($match){$count++}
+    }
+    if($count -ne 1){
+        throw "C4I007 must emit exactly one canonical 11-byte '$($expected.Name)' C7 disp32+imm32 store; found $count."
+    }
+}
 $disp32ModRm=@(0x84,0x8C,0x94,0x9C,0xA4,0xAC,0xB4,0xBC)
 $disp8ModRm=@(0x44,0x4C,0x54,0x5C,0x64,0x6C,0x74,0x7C)
 foreach($disp in @(0xB8,0xC0,0xC8,0xCC)){
