@@ -8,6 +8,8 @@ on:
       - 'Stage0/SharnouC4ComProbe.ps1'
       - 'Stage0/SharnouC4ComDispatcher.ps1'
       - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
+      - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
@@ -147,7 +149,9 @@ jobs:
           if ($firstIntrinsic.candidateHeadSha -cne $secondIntrinsic.candidateHeadSha -or
               $firstIntrinsic.rdataFixtureBundleSha256 -cne $secondIntrinsic.rdataFixtureBundleSha256 -or
               $firstIntrinsic.c4i001.initializerCalls -ne $secondIntrinsic.c4i001.initializerCalls -or
-              $firstIntrinsic.c4i001.codeAddressFixups -ne $secondIntrinsic.c4i001.codeAddressFixups) {
+              $firstIntrinsic.c4i001.codeAddressFixups -ne $secondIntrinsic.c4i001.codeAddressFixups -or
+              $firstIntrinsic.intrinsicCount -ne $secondIntrinsic.intrinsicCount -or
+              $firstIntrinsic.c4i007 -cne $secondIntrinsic.c4i007) {
             throw 'Clean-runner Stage 1 intrinsic/manifest replay differs from exact-head output.'
           }
           $firstStatic = Get-Content 'downloaded-stage2-static-exact-head/c4-stage2-static-report.json' -Raw | ConvertFrom-Json
@@ -159,8 +163,8 @@ jobs:
             throw 'Clean-runner Stage 2 audit report differs from exact-head output.'
           }
           "Stage 1 code-unit SHA-256: $($secondProducer.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
-          "Stage 1 linked manifest and C4I001-C4I006 bridge: deterministic PASS" >> $env:GITHUB_STEP_SUMMARY
-          "Stage 2 static checks: $($secondStatic.checkCount) PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 1 linked manifest and C4I001-C4I007 bridge: deterministic PASS" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 2 static checks: $($secondStatic.checkCount)/88 PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
           "Disposition remains DEFER_NOT_ACCEPTED; no PE compilation or native runtime execution was performed." >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:

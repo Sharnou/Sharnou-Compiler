@@ -7,6 +7,12 @@ on:
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
+      - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
       - 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
       - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
       - 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou'
@@ -37,7 +43,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 87 static checks and C4 PE smokes
+      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 88 static checks and dual independent raw-PE smokes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
