@@ -52,10 +52,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "C4 compiler adapter recovery/gates failed with exit code $LASTEXITCODE." }
 
       - name: Upload parse, regression, Stage 1, Stage 2 and PE verification evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: c4-compiler-adapter-recovery-${{ github.run_id }}
           path: Build/TRI-02C-C4-compiler-adapter/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
           include-hidden-files: true
