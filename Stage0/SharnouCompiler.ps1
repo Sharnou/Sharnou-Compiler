@@ -1259,7 +1259,7 @@ function Parse-Statement {
                              $script:C4Registry.StructOverlay.Layouts.ContainsKey($expectedC4Struct))
             $isC4OverlayPointerResult = ([string]$expression.Type -ceq $expectedC4Type -and $hasC4Descriptor -and $hasC4Overlay)
         }
-        if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type) -and -not $isC4OverlayPointerResult) {
+        if ((Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) -and -not $isC4OverlayPointerResult) {
             Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage; only a matching compiler-owned C4I005/C4I006 overlay result may materialize a C4 overlay reference.'
         }
         if([string]$expression.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'){
