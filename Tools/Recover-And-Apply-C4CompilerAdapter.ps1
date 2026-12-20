@@ -842,6 +842,7 @@ $allowed=@(
     'Tools/Verify-Tri02cComRuntimeProbe.py',
     '.github/workflows/tri-02c-c4-stage2-consumers.yml',
     '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml',
+    '.github/workflows/tri-02c-c4-runtime-e2e.yml',
     'Docs/AI-SESSION-STATE.md'
 )
 $unexpected=@($changed | Where-Object { $_ -notin $allowed })
