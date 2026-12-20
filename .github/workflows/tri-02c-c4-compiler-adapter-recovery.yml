@@ -11,6 +11,8 @@ on:
       - 'Stage0/SharnouC4ComDispatcher.ps1'
       - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
       - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+      - 'Tools/Verify-Tri02cComRuntimeProbe.py'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tools/SharnouPEVerify.ps1'
@@ -18,6 +20,8 @@ on:
       - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
       - 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou'
       - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
+      - '.github/workflows/tri-02c-c4-stage2-consumers.yml'
+      - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
   pull_request:
     branches:
       - 'a4-d/c4-runtime-probe-v4-1-20261219'

@@ -21,6 +21,8 @@ on:
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
+      - '.github/workflows/tri-02c-c4-stage2-consumers.yml'
+      - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
   pull_request:
     branches: ['a4-d/c4-runtime-probe-v4-1-20261219']
   workflow_dispatch:
