@@ -4596,8 +4596,8 @@ if ($script:C4RuntimeProbeEnabled) {
     # Pin the exact corrected code-unit digest here; do not accept a dynamically changing digest.
     $c4ExpectedResolvedCodeHash = '6cf835f57424373cbbee5d060f6fe24e33e38ba0af143c990f11d4fac887f29a'
     $c4ActualResolvedCodeHash = Get-SharnouC4Sha256 -Bytes ([byte[]]$script:C4CodeUnit.codeBytes)
-    if ($c4ActualResolvedCodeHash -cne $c4ExpectedResolvedCodeHash -or [int]$script:C4CodeUnit.codeLengthBytes -ne 7903) {
-        throw ('C4 dispatcher internal rel32 fixup output is not the reviewed 7,903-byte code unit: ' + $c4ActualResolvedCodeHash)
+    if ($c4ActualResolvedCodeHash -cne $c4ExpectedResolvedCodeHash -or [int]$script:C4CodeUnit.codeLengthBytes -ne 7907) {
+        throw ('C4 dispatcher internal rel32 fixup output is not the reviewed 7,907-byte code unit: ' + $c4ActualResolvedCodeHash)
     }
     $c4ManifestBuilder = (Get-Item Function:New-SharnouC4LinkedProbeManifest -ErrorAction Stop).ScriptBlock
     $c4ManifestBuilderSource = $c4ManifestBuilder.ToString()

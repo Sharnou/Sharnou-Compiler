@@ -60,6 +60,17 @@ foreach($expected in $requiredMapUnmapTraceStores){
     }
 }
 
+$resourcePointerStore = [byte[]]@(0x49,0x89,0x43,0x78)
+$resourcePointerStoreCount = 0
+for($i=0;$i -le $unitBytes.Length-$resourcePointerStore.Length;$i++){
+    $match=$true
+    for($j=0;$j -lt $resourcePointerStore.Length;$j++){
+        if($unitBytes[$i+$j] -ne $resourcePointerStore[$j]){$match=$false;break}
+    }
+    if($match){$resourcePointerStoreCount++}
+}
+if($resourcePointerStoreCount -ne 2){throw "C4 Map and Unmap must each publish one pResource pointer at record +0x78; found $resourcePointerStoreCount stores."}
+
 $requiredRefcountTraceStores = @(
     [pscustomobject]@{Name='host-anchor pre-call snapshot at record +0x6C';Bytes=[byte[]]@(0x4C,0x8B,0x5D,0xB0,0x41,0x8B,0x4B,0x0C,0x41,0x89,0x4A,0x6C)},
     [pscustomobject]@{Name='host-anchor post-call snapshot at record +0x70';Bytes=[byte[]]@(0x4C,0x8B,0x55,0xB0,0x41,0x8B,0x42,0x0C,0x41,0x89,0x43,0x70)}
