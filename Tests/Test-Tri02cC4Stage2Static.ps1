@@ -234,7 +234,7 @@ Assert-C4Static -Condition (
     $compiler -match 'if\s*\(\$script:C4RuntimeProbeEnabled\)[\s\S]{0,900}c4_probe_export_frame_stdout' -and
     $compiler -match 'C4IntrinsicStatement[\s\S]{0,500}Emit-SharnouC4IntrinsicCall' -and
     # 3) Actual emitter bytes: 0xE0 frame and disp32 encodings, checked by the emitter test.
-    $intrinsics -match '48,0x81,0xEC,0xE0' -and $intrinsics -match '48,0x81,0xC4,0xE0' -and
+    $intrinsics -match '0x48,0x81,0xEC,0xE0' -and $intrinsics -match '0x48,0x81,0xC4,0xE0' -and
     $intrinsics -match '0x48,0x89,0x84,0x24,0xB8,0,0,0' -and
     $intrinsics -match '0xC7,0x84,0x24,0xC0,0,0,0' -and
     $intrinsics -match '0x44,0x8B,0x94,0x24,0xC0,0,0,0' -and
