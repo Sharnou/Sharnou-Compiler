@@ -3,6 +3,7 @@
 // All COM dispatch is the compiler-owned bounded C4 probe dispatcher; this is not
 // a real Direct3D device or GPU execution test.
 c4_probe_init_frame();
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_init
 
 // Bind every frozen interface view (view IDs are defined by the v4.1 frame manifest).
 let view_iunknown = c4_probe_view<IUnknown>();
@@ -54,6 +55,7 @@ let pixel_shader_out = com_out<ID3D11PixelShader>(pixel_shader_out_storage);
 
 // Exercise the simulated HRESULT-success path and both frozen fixture payloads.
 c4_probe_set_hresult_mode<ID3D11Device>(view_device, 0);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_hresult_mode
 
 // 01-04: QueryInterface output ownership and the independent AddRef/Release pair.
 let hr_query_interface = view_buffer.QueryInterface(
@@ -63,11 +65,14 @@ let hr_query_interface = view_buffer.QueryInterface(
 if (hr_query_interface >= 0) {
     query_buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_query_interface_and_output_release
 let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_addref_release_pair
 
 // 05-07: IDXGISwapChain Present and GetBuffer(Texture2D), including output release.
 let hr_present = view_swapchain.Present(1, 0);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_present
 let hr_get_buffer = view_swapchain.GetBuffer(
     0,
     registered_iid<ID3D11Texture2D>(),
@@ -76,6 +81,7 @@ let hr_get_buffer = view_swapchain.GetBuffer(
 if (hr_get_buffer >= 0) {
     get_buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_get_buffer_and_output_release
 
 // 08-19: All six registered ID3D11Device creation contracts and their owned outputs.
 let hr_create_buffer = view_device.CreateBuffer(
@@ -86,6 +92,7 @@ let hr_create_buffer = view_device.CreateBuffer(
 if (hr_create_buffer >= 0) {
     buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_buffer_release
 let hr_create_texture2d = view_device.CreateTexture2D(
     texture_desc,
     c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
@@ -94,6 +101,7 @@ let hr_create_texture2d = view_device.CreateTexture2D(
 if (hr_create_texture2d >= 0) {
     texture_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_texture2d_release
 let hr_create_rtv = view_device.CreateRenderTargetView(
     view_resource,
     c4_null_ptr<D3D11_RENDER_TARGET_VIEW_DESC>(),
@@ -102,6 +110,7 @@ let hr_create_rtv = view_device.CreateRenderTargetView(
 if (hr_create_rtv >= 0) {
     rtv_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_rtv_release
 let hr_create_input_layout = view_device.CreateInputLayout(
     c4_input_element_desc_1(),
     1,
@@ -112,6 +121,7 @@ let hr_create_input_layout = view_device.CreateInputLayout(
 if (hr_create_input_layout >= 0) {
     layout_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_input_layout_release
 let hr_create_vertex_shader = view_device.CreateVertexShader(
     shader_fixture_8,
     8,
@@ -121,6 +131,7 @@ let hr_create_vertex_shader = view_device.CreateVertexShader(
 if (hr_create_vertex_shader >= 0) {
     vertex_shader_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_vertex_shader_release
 let hr_create_pixel_shader = view_device.CreatePixelShader(
     shader_fixture_16,
     16,
@@ -130,6 +141,7 @@ let hr_create_pixel_shader = view_device.CreatePixelShader(
 if (hr_create_pixel_shader >= 0) {
     pixel_shader_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_create_pixel_shader_release
 
 // 20-23: Constant-buffer/shader state and a deterministic indexed draw trace.
 view_context.VSSetConstantBuffers(0, 1, c4_com_array_1<ID3D11Buffer>(view_buffer));
@@ -144,6 +156,7 @@ view_context.VSSetShader(
     0
 );
 view_context.DrawIndexed(3, 0, 0);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_draw_indexed
 
 // 24-25: One valid Map/Unmap lease transition.
 // C.1 creates the Map lease only on the HRESULT-success edge; Unmap must
@@ -152,9 +165,11 @@ let hr_map = view_context.Map(view_resource, 0, 1, 0, mapped_subresource);
 if (hr_map >= 0) {
     view_context.Unmap(view_resource, 0);
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_map_unmap
 
 // 26-33: Remaining frozen device-context contracts and C4 typed payloads.
 view_context.IASetInputLayout(view_input_layout);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_ia_set_input_layout
 view_context.IASetVertexBuffers(
     0,
     1,
@@ -164,6 +179,7 @@ view_context.IASetVertexBuffers(
 );
 view_context.IASetIndexBuffer(view_buffer, 0, 0);
 view_context.IASetPrimitiveTopology(4);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_ia_set_primitive_topology
 view_context.OMSetRenderTargets(
     1,
     c4_com_array_1<ID3D11RenderTargetView>(view_rtv),
@@ -174,6 +190,7 @@ view_context.RSSetViewports(
     c4_viewport_1(0.0, 0.0, 1280.0, 720.0, 0.0, 1.0)
 );
 view_context.CopyResource(view_resource, view_resource);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_copy_resource
 view_context.ClearRenderTargetView(
     view_rtv,
     c4_float4_from_fixture(c4_probe_fixture_ptr(2))
@@ -183,6 +200,7 @@ view_context.ClearRenderTargetView(
 // 35: Repeat ClearState to make the expected trace cursor exactly 35.
 view_context.ClearState();
 view_context.ClearState();
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_both_clear_state_calls
 
 // Consume both frame-backed diagnostic views, then export the exact 35-record frame.
 let trace_header = c4_probe_trace_header();
