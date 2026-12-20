@@ -776,6 +776,395 @@ function Assert-SharnouComMethodContractRegistry {
         return ($actual -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'' -and $Argument.Kind -in @(''Variable'',''ComOutExpression''))
     }
     if($expected -ceq ''RegisteredIID<T>''){' }
+,
+    [pscustomobject]@{ Name='c4m-comout-reconstruct-1'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='            }
+            elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
+                if($Statement.Expression.Kind -cne ''NativeStructCreate''){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeStruct local binding must use its compiler-owned constructor.''}
+                # Payload is compiler-owned frame storage and was zeroed on function entry.
+            }
+            elseif ($Statement.Type.StartsWith(''NativeBuffer<'',[System.StringComparison]::Ordinal)) {
+                if ($Statement.Expression.Kind -ne ''Call'' -or $Statement.Expression.Builtin -cne ''NativeBufferCreate'') {
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeBuffer code generation requires its compiler-owned constructor expression.''
+                }
+                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })'; NewText='            }
+            elseif ($script:C4RuntimeProbeEnabled -and [string]$Statement.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>
+    $fieldNames=@($item.PSObject.Properties | ForEach-Object { [string]$_.Name })
+    if(($fieldNames -contains 'OldTextB64') -and ($fieldNames -contains 'NewTextB64')){
+        $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.OldTextB64))
+        $newText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.NewTextB64))
+    }elseif(($fieldNames -contains 'OldText') -and ($fieldNames -contains 'NewText')){
+        $oldText=[string]$item.OldText
+        $newText=[string]$item.NewText
+    }else{
+        Stop-C4Recovery ("Edit record {0} '{1}' has no complete OldText/NewText or OldTextB64/NewTextB64 pair; fields={2}" -f $editIndex,$item.Name,($fieldNames -join ','))
+    }
+    Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
+    $editIndex++
+}
+$compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
+if(($compilerLines-$compilerBaseLines) -gt 200 -or ($syntaxLines-$syntaxBaseLines) -gt 200){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
+Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
+Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
+foreach($relative in @($compilerRel,$syntaxRel)){
+    $headBlob=(& git -C $script:Root rev-parse ($script:Head+':'+$relative)).Trim()
+    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve exact candidate-head blob for $relative."}
+    $workingBlob=(& git -C $script:Root hash-object (Join-Path $script:Root $relative)).Trim()
+    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $headBlob){
+        $reconstructionDiff=@(& git -C $script:Root diff --no-ext-diff --unified=2 $script:Head -- $relative)
+        if($LASTEXITCODE -ne 0){$reconstructionDiff=@('git diff diagnostic failed')}
+        $diffPreview=(@($reconstructionDiff | Select-Object -First 40) -join ' | ')
+        Stop-C4Recovery ("Baseline-to-candidate source reconstruction is not byte-identical to candidate HEAD: {0}; headBlob={1}; reconstructedBlob={2}; diff={3}" -f $relative,$headBlob,$workingBlob,$diffPreview)
+    }
+}
+Assert-C4ProtectedFilesUnchanged -Phase 'after baseline-to-candidate source reconstruction'
+$changed=@(Invoke-GitChecked -Arguments @('diff','--name-only',$base))
+$allowed=@(
+    'Stage0/SharnouCompiler.ps1',
+    'Stage0/SharnouC1ComMethodSyntax.ps1',
+    'Stage0/SharnouC4ComProbe.ps1',
+    'Stage0/SharnouC4ComDispatcher.ps1',
+    'Stage0/SharnouC4Intrinsics.ps1',
+    'Stage0/NC3B3BUnwindEncoder.ps1',
+    'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+    'Tools/NC3B3AOwnershipVerify.ps1',
+    'Tools/SharnouPEVerify.ps1',
+    'Tools/Verify-Tri02cComVtablePe.py',
+    'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
+    'Manifests/Tri02cComRuntimeProbePolicy.v1.json',
+    'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
+    'Tests/Test-SharnouC4Intrinsics.ps1',
+    'Tests/Test-Tri02cC4Stage2Static.ps1',
+    'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
+    'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
+    '.github/workflows/tri-02c-c4-stage2-consumers.yml',
+    '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml',
+    'Docs/AI-SESSION-STATE.md'
+)
+$unexpected=@($changed | Where-Object { $_ -notin $allowed })
+if($unexpected.Count -ne 0){Stop-C4Recovery "Unexpected changed paths from 0206987 allowlist: $($unexpected -join ', ')"}
+Assert-C4ProtectedFilesUnchanged -Phase 'after changed-path allowlist validation'
+
+$numstat=@(Invoke-GitChecked -Arguments @('diff','--numstat',$base,'--',$compilerRel,$syntaxRel));$adds=0;$dels=0
+foreach($row in $numstat){$parts=([string]$row)-split ([string][char]9);if($parts.Count -lt 3){Stop-C4Recovery "Malformed numstat: $row"};$adds+=[int]$parts[0];$dels+=[int]$parts[1]}
+if($adds -gt 360 -or $dels -gt 100){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
+$script:Pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+$gate=Join-Path $script:Root $OutputDirectory;[IO.Directory]::CreateDirectory($gate)|Out-Null
+$env:SHARNOU_EXACT_HEAD_SHA=$script:Head;$env:EXPECTED_SOURCE_SHA=$script:Head
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-A4DTri02cComLowering.ps1') -Arguments @('-RepositoryRoot',$script:Root,'-ExpectedHeadSha',$script:Head,'-ReportPath',(Join-Path $gate 'c1-c3-regression-report.json'))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',([IO.Path]::GetRelativePath($script:Root,(Join-Path $gate 'stage1-producer'))))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-SharnouC4Intrinsics.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',(Join-Path $gate 'stage1-intrinsics'))
+$staticDir=Join-Path $gate 'stage2-static'
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cC4Stage2Static.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',$staticDir)
+$static=Get-Content -LiteralPath (Join-Path $staticDir 'c4-stage2-static-report.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 88 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 88 checks and deferred disposition.'}
+$stage2StaticChecks=[int]$static.checkCount
+$initSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou';$initExe=Join-Path $gate 'C4InitFrameSmoke.exe'
+$initPeReport=Invoke-C4CompilerPeSmoke -SourceFixture $initSrc -ExePath $initExe -VerifierMode C4Only
+$fullSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou';$fullExe=Join-Path $gate 'C4CompleteContractSmoke.exe'
+$completePeReport=Invoke-C4CompilerPeSmoke -SourceFixture $fullSrc -ExePath $fullExe -VerifierMode CompleteContract
+Assert-C4ProtectedFilesUnchanged -Phase 'after both PE compilations and independent raw-PE verification'
+$summary=[ordered]@{
+ schema='sharnou.native.tri02c-c4-compiler-adapter-recovery.v1'
+ workingTreeHeadSha=$script:Head
+ baselineCommit=$base
+ restoredFiles=@($compilerRel,$syntaxRel)
+ actualSyntaxModule=$syntaxRel
+ compilerBaselineLineCount=$compilerBaseLines
+ compilerFinalLineCount=$compilerLines
+ syntaxBaselineLineCount=$syntaxBaseLines
+ syntaxFinalLineCount=$syntaxLines
+ exactAnchorEditCount=$edits.Count
+ verifierRuntimeCompatibilityOverlays=@()
+ exactAnchorEdits=@($edits|ForEach-Object{$_.Name})
+ diffAdditions=$adds
+ diffDeletions=$dels
+ c1ToC3Regression='PASS'
+ stage1ProducerAndIntrinsicBridge='PASS'
+ stage2StaticChecks=$stage2StaticChecks
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ initFrameIndependentPeReport=$initPeReport
+ completeContractIndependentPeReport=$completePeReport
+ protectedCandidateHeadFileSha256=$script:ProtectedFileHashes
+ minimalInitFramePeSmoke='PASS'
+ complete26ContractIndependentPeVerification='PASS'
+ windowsPeCompilationExecuted=$true
+ nativeRuntimeTraceExecuted=$false
+ qualificationDisposition='DEFER_NOT_ACCEPTED'
+}
+[IO.File]::WriteAllText((Join-Path $gate 'recovery-and-adapter-report.json'),($summary|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+# Preserve the exact materialized Stage-0 source outputs as CI evidence so
+# the second commit can be independently created from the validated runner output.
+$recoveredSourceDirectory=Join-Path $gate 'recovered-stage0'
+[IO.Directory]::CreateDirectory($recoveredSourceDirectory)|Out-Null
+$recoveredCompilerPath=Join-Path $recoveredSourceDirectory 'SharnouCompiler.ps1'
+$recoveredSyntaxPath=Join-Path $recoveredSourceDirectory 'SharnouC1ComMethodSyntax.ps1'
+[IO.File]::WriteAllBytes($recoveredCompilerPath,[IO.File]::ReadAllBytes($compilerPath))
+[IO.File]::WriteAllBytes($recoveredSyntaxPath,[IO.File]::ReadAllBytes($syntaxPath))
+$recoveredSourceManifest=[ordered]@{
+ schema='sharnou.native.tri02c-c4-recovered-stage0-source.v1'
+ exactHeadSha=$script:Head
+ baselineCommit=$base
+ compilerSha256=(Get-FileHash -LiteralPath $recoveredCompilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ syntaxSha256=(Get-FileHash -LiteralPath $recoveredSyntaxPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ protectedVerifierFilesModified=$false
+}
+[IO.File]::WriteAllText((Join-Path $recoveredSourceDirectory 'recovered-stage0-source-manifest.json'),($recoveredSourceManifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 88 checks; overlay-free dual independent PE verification completed." -f $edits.Count)
+Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
+' -and
+                    $Statement.Expression.Kind -ceq ''ComOutExpression'' -and
+                    [string]$Statement.Expression.CellStorageKind -ceq ''NativeBufferPayload'') {
+                if([string]$Statement.Expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+                   [int]$Statement.Expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''C4 ComOut cell escaped its owning function or lexical scope.''
+                }
+                $buffer=Get-Tri02cComNativeBufferObject -Node $Statement.Expression.Operand
+                if($null -eq $buffer -or [int]$buffer.capacity_bytes -lt 8 -or ([int]$buffer.payload_offset % 8) -ne 0){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''C4 ComOut cell requires an aligned compiler-owned NativeBuffer payload with at least eight bytes.''
+                }
+                Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
+                Emit-StoreRaxFrame -SlotPosition $slot
+            }
+            elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
+                if($Statement.Expression.Kind -cne ''NativeStructCreate''){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeStruct local binding must use its compiler-owned constructor.''}
+                # Payload is compiler-owned frame storage and was zeroed on function entry.
+            }
+            elseif ($Statement.Type.StartsWith(''NativeBuffer<'',[System.StringComparison]::Ordinal)) {
+                if ($Statement.Expression.Kind -ne ''Call'' -or $Statement.Expression.Builtin -cne ''NativeBufferCreate'') {
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ''NativeBuffer code generation requires its compiler-owned constructor expression.''
+                }
+                $matches = @($script:ActiveContext.NativeBufferLocalObjects | Where-Object { [int]$_.source_symbol_id -eq [int]$Statement.SymbolId })' },
+    [pscustomobject]@{ Name='c4m-comout-reconstruct-2'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='        }
+        if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
+            if ([string]$expression.Kind -cne ''NativeStructCreate'') {
+                $observedKind = if ($null -eq $expression.PSObject.Properties[''Kind'']) { ''<missing>'' } else { [string]$expression.Kind }
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor; observed AST kind=''{0}'', type=''{1}''." -f $observedKind,[string]$expression.Type)
+            }
+        }
+        if ($expression.Type -ceq ''Void'') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''Void COM methods are valid only as standalone COM call statements, not local initializers.'' }
+        $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if (Test-SharnouC4PointerResultExpression -Expression $expression) {'; NewText='        }
+        if([string]$expression.Type -match ''^ComOut<[A-Za-z_][A-Za-z0-9_]*>
+    $fieldNames=@($item.PSObject.Properties | ForEach-Object { [string]$_.Name })
+    if(($fieldNames -contains 'OldTextB64') -and ($fieldNames -contains 'NewTextB64')){
+        $oldText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.OldTextB64))
+        $newText=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$item.NewTextB64))
+    }elseif(($fieldNames -contains 'OldText') -and ($fieldNames -contains 'NewText')){
+        $oldText=[string]$item.OldText
+        $newText=[string]$item.NewText
+    }else{
+        Stop-C4Recovery ("Edit record {0} '{1}' has no complete OldText/NewText or OldTextB64/NewTextB64 pair; fields={2}" -f $editIndex,$item.Name,($fieldNames -join ','))
+    }
+    Invoke-ExactTextEdit -Path (Join-Path $script:Root $item.RelativePath) -Name $item.Name -OldText $oldText -NewText $newText
+    $editIndex++
+}
+$compilerLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
+if(($compilerLines-$compilerBaseLines) -gt 200 -or ($syntaxLines-$syntaxBaseLines) -gt 200){Stop-C4Recovery 'Adapter line growth exceeds 80 lines per file.'}
+Assert-PowerShellAst -Path $compilerPath -EditName 'final-compiler-adapter'
+Assert-PowerShellAst -Path $syntaxPath -EditName 'final-com-syntax-adapter'
+foreach($relative in @($compilerRel,$syntaxRel)){
+    $headBlob=(& git -C $script:Root rev-parse ($script:Head+':'+$relative)).Trim()
+    if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve exact candidate-head blob for $relative."}
+    $workingBlob=(& git -C $script:Root hash-object (Join-Path $script:Root $relative)).Trim()
+    if($LASTEXITCODE -ne 0 -or $workingBlob -cne $headBlob){
+        $reconstructionDiff=@(& git -C $script:Root diff --no-ext-diff --unified=2 $script:Head -- $relative)
+        if($LASTEXITCODE -ne 0){$reconstructionDiff=@('git diff diagnostic failed')}
+        $diffPreview=(@($reconstructionDiff | Select-Object -First 40) -join ' | ')
+        Stop-C4Recovery ("Baseline-to-candidate source reconstruction is not byte-identical to candidate HEAD: {0}; headBlob={1}; reconstructedBlob={2}; diff={3}" -f $relative,$headBlob,$workingBlob,$diffPreview)
+    }
+}
+Assert-C4ProtectedFilesUnchanged -Phase 'after baseline-to-candidate source reconstruction'
+$changed=@(Invoke-GitChecked -Arguments @('diff','--name-only',$base))
+$allowed=@(
+    'Stage0/SharnouCompiler.ps1',
+    'Stage0/SharnouC1ComMethodSyntax.ps1',
+    'Stage0/SharnouC4ComProbe.ps1',
+    'Stage0/SharnouC4ComDispatcher.ps1',
+    'Stage0/SharnouC4Intrinsics.ps1',
+    'Stage0/NC3B3BUnwindEncoder.ps1',
+    'Stage0/NC3B3CPeExceptionIntegrate.ps1',
+    'Tools/NC3B3AOwnershipVerify.ps1',
+    'Tools/SharnouPEVerify.ps1',
+    'Tools/Verify-Tri02cComVtablePe.py',
+    'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
+    'Manifests/Tri02cComRuntimeProbePolicy.v1.json',
+    'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
+    'Tests/Test-SharnouC4Intrinsics.ps1',
+    'Tests/Test-Tri02cC4Stage2Static.ps1',
+    'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
+    'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
+    '.github/workflows/tri-02c-c4-stage2-consumers.yml',
+    '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml',
+    'Docs/AI-SESSION-STATE.md'
+)
+$unexpected=@($changed | Where-Object { $_ -notin $allowed })
+if($unexpected.Count -ne 0){Stop-C4Recovery "Unexpected changed paths from 0206987 allowlist: $($unexpected -join ', ')"}
+Assert-C4ProtectedFilesUnchanged -Phase 'after changed-path allowlist validation'
+
+$numstat=@(Invoke-GitChecked -Arguments @('diff','--numstat',$base,'--',$compilerRel,$syntaxRel));$adds=0;$dels=0
+foreach($row in $numstat){$parts=([string]$row)-split ([string][char]9);if($parts.Count -lt 3){Stop-C4Recovery "Malformed numstat: $row"};$adds+=[int]$parts[0];$dels+=[int]$parts[1]}
+if($adds -gt 360 -or $dels -gt 100){Stop-C4Recovery "Adapter diff too large: +$adds -$dels."}
+$script:Pwsh=(Get-Command pwsh.exe -ErrorAction Stop).Source
+$gate=Join-Path $script:Root $OutputDirectory;[IO.Directory]::CreateDirectory($gate)|Out-Null
+$env:SHARNOU_EXACT_HEAD_SHA=$script:Head;$env:EXPECTED_SOURCE_SHA=$script:Head
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-A4DTri02cComLowering.ps1') -Arguments @('-RepositoryRoot',$script:Root,'-ExpectedHeadSha',$script:Head,'-ReportPath',(Join-Path $gate 'c1-c3-regression-report.json'))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',([IO.Path]::GetRelativePath($script:Root,(Join-Path $gate 'stage1-producer'))))
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-SharnouC4Intrinsics.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',(Join-Path $gate 'stage1-intrinsics'))
+$staticDir=Join-Path $gate 'stage2-static'
+Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cC4Stage2Static.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',$staticDir)
+$static=Get-Content -LiteralPath (Join-Path $staticDir 'c4-stage2-static-report.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 88 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 88 checks and deferred disposition.'}
+$stage2StaticChecks=[int]$static.checkCount
+$initSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou';$initExe=Join-Path $gate 'C4InitFrameSmoke.exe'
+$initPeReport=Invoke-C4CompilerPeSmoke -SourceFixture $initSrc -ExePath $initExe -VerifierMode C4Only
+$fullSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou';$fullExe=Join-Path $gate 'C4CompleteContractSmoke.exe'
+$completePeReport=Invoke-C4CompilerPeSmoke -SourceFixture $fullSrc -ExePath $fullExe -VerifierMode CompleteContract
+Assert-C4ProtectedFilesUnchanged -Phase 'after both PE compilations and independent raw-PE verification'
+$summary=[ordered]@{
+ schema='sharnou.native.tri02c-c4-compiler-adapter-recovery.v1'
+ workingTreeHeadSha=$script:Head
+ baselineCommit=$base
+ restoredFiles=@($compilerRel,$syntaxRel)
+ actualSyntaxModule=$syntaxRel
+ compilerBaselineLineCount=$compilerBaseLines
+ compilerFinalLineCount=$compilerLines
+ syntaxBaselineLineCount=$syntaxBaseLines
+ syntaxFinalLineCount=$syntaxLines
+ exactAnchorEditCount=$edits.Count
+ verifierRuntimeCompatibilityOverlays=@()
+ exactAnchorEdits=@($edits|ForEach-Object{$_.Name})
+ diffAdditions=$adds
+ diffDeletions=$dels
+ c1ToC3Regression='PASS'
+ stage1ProducerAndIntrinsicBridge='PASS'
+ stage2StaticChecks=$stage2StaticChecks
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ initFrameIndependentPeReport=$initPeReport
+ completeContractIndependentPeReport=$completePeReport
+ protectedCandidateHeadFileSha256=$script:ProtectedFileHashes
+ minimalInitFramePeSmoke='PASS'
+ complete26ContractIndependentPeVerification='PASS'
+ windowsPeCompilationExecuted=$true
+ nativeRuntimeTraceExecuted=$false
+ qualificationDisposition='DEFER_NOT_ACCEPTED'
+}
+[IO.File]::WriteAllText((Join-Path $gate 'recovery-and-adapter-report.json'),($summary|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+# Preserve the exact materialized Stage-0 source outputs as CI evidence so
+# the second commit can be independently created from the validated runner output.
+$recoveredSourceDirectory=Join-Path $gate 'recovered-stage0'
+[IO.Directory]::CreateDirectory($recoveredSourceDirectory)|Out-Null
+$recoveredCompilerPath=Join-Path $recoveredSourceDirectory 'SharnouCompiler.ps1'
+$recoveredSyntaxPath=Join-Path $recoveredSourceDirectory 'SharnouC1ComMethodSyntax.ps1'
+[IO.File]::WriteAllBytes($recoveredCompilerPath,[IO.File]::ReadAllBytes($compilerPath))
+[IO.File]::WriteAllBytes($recoveredSyntaxPath,[IO.File]::ReadAllBytes($syntaxPath))
+$recoveredSourceManifest=[ordered]@{
+ schema='sharnou.native.tri02c-c4-recovered-stage0-source.v1'
+ exactHeadSha=$script:Head
+ baselineCommit=$base
+ compilerSha256=(Get-FileHash -LiteralPath $recoveredCompilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ syntaxSha256=(Get-FileHash -LiteralPath $recoveredSyntaxPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ compilerAstErrors=0
+ syntaxAstErrors=0
+ protectedVerifierFilesModified=$false
+}
+[IO.File]::WriteAllText((Join-Path $recoveredSourceDirectory 'recovered-stage0-source-manifest.json'),($recoveredSourceManifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 88 checks; overlay-free dual independent PE verification completed." -f $edits.Count)
+Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
+'){
+            if($expression.Kind -cne ''ComOutExpression'' -or
+               -not $script:C4RuntimeProbeEnabled -or
+               [string]$expression.CellStorageKind -cne ''NativeBufferPayload'' -or
+               [string]$expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+               [int]$expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''ComOut<T> locals are restricted to direct C4-profile NativeBuffer-backed cells in the owning lexical scope; aliases and copies are forbidden.''
+            }
+        } elseif($expression.Kind -ceq ''ComOutExpression''){
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''com_out<T>(cell) may initialize a local only for an approved C4 NativeBuffer payload cell; otherwise use it directly as the registered COM call argument.''
+        }
+        if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
+            if ([string]$expression.Kind -cne ''NativeStructCreate'') {
+                $observedKind = if ($null -eq $expression.PSObject.Properties[''Kind'']) { ''<missing>'' } else { [string]$expression.Kind }
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("NativeStruct<T> locals must be initialized directly by the compiler-owned NativeStruct<T>() constructor; observed AST kind=''{0}'', type=''{1}''." -f $observedKind,[string]$expression.Type)
+            }
+        }
+        if ($expression.Type -ceq ''Void'') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ''Void COM methods are valid only as standalone COM call statements, not local initializers.'' }
+        $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if (Test-SharnouC4PointerResultExpression -Expression $expression) {' },
+    [pscustomobject]@{ Name='c4m-comout-reconstruct-3'; RelativePath='Stage0/SharnouCompiler.ps1'; OldText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+$script:AllowVoidC4IntrinsicExpression = $false
+if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw ''-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.'' }
+if ($script:C4RuntimeProbeEnabled) {
+    if (-not $script:Tri02cComVtableLoweringEnabled -or $script:Tri02cComAstOnlyEnabled) {
+        throw ''-EnableTri02cC4RuntimeProbe requires -EnableTri02cComVtableLowering and rejects -Tri02cComAstOnly.''
+    }
+    if ($OutputKind -ne ''Executable'') { throw ''C4 runtime-probe lowering is supported only for Executable output.'' }
+    if ($EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableC5NativeMemoryProbe -or $C5BorrowAstOnly -or
+        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {'; NewText='$script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+$script:C4ComArgumentParseDepth = 0
+$script:AllowVoidC4IntrinsicExpression = $false
+if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw ''-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.'' }
+if ($script:C4RuntimeProbeEnabled) {
+    if (-not $script:Tri02cComVtableLoweringEnabled -or $script:Tri02cComAstOnlyEnabled) {
+        throw ''-EnableTri02cC4RuntimeProbe requires -EnableTri02cComVtableLowering and rejects -Tri02cComAstOnly.''
+    }
+    if ($OutputKind -ne ''Executable'') { throw ''C4 runtime-probe lowering is supported only for Executable output.'' }
+    if ($EnableNativeSehPersonality -or $EnableA4BCallBoundaryProbe -or $EnableC5NativeMemoryProbe -or $C5BorrowAstOnly -or
+        $EnableNativeBufferGuardTestIntrinsics -or $EnableInternalAbiTestIntrinsics -or $Tri02bStructAstOnly) {' },
+    [pscustomobject]@{ Name='c4m-comout-reconstruct-4'; RelativePath='Stage0/SharnouC1ComMethodSyntax.ps1'; OldText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
+            if($cell.Type -cne $type -or $cell.Kind -cne ''Variable''){
+                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires a direct ComOut<$target> variable; received ''$($cell.Type)''."
+            }
+            $node=New-AstNode -Kind ''ComOutExpression'' -Type $type -Operand $cell -Line $Token.Line -Column $Token.Column
+            $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
+            $node | Add-Member -NotePropertyName CellSymbolId -NotePropertyValue ([int]$cell.SymbolId)
+            $script:ComExpressionRecords.Add([pscustomobject]@{kind=''ComOut'';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;line=[int]$Token.Line;column=[int]$Token.Column})
+            return $node
+        }
+        $null=Expect-Text -Text '')'' -Description "'')'' after registered_iid; no arguments are permitted"
+        $node=New-AstNode -Kind ''RegisteredIIDExpression'' -Type $type -Line $Token.Line -Column $Token.Column
+        $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
+        $script:ComExpressionRecords.Add([pscustomobject]@{kind=''RegisteredIID'';target_interface=$target;line=[int]$Token.Line;column=[int]$Token.Column})
+        return $node
+    }
+    if($Name -ceq ''com_call''){'; NewText='            $cell=Parse-Expression;$null=Expect-Text -Text '')'' -Description "'')'' after com_out cell"
+            $cellStorageKind=''ComOutLocal''
+            if($cell.Kind -cne ''Variable'' -or [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires one direct, function-owned storage variable."
+            }
+            if([string]$cell.Type -cne $type){
+                if(-not $script:C4RuntimeProbeEnabled -or [string]$cell.Type -cne ''NativeBuffer<U8>''){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires ComOut<$target>; only C4-profile writable NativeBuffer<U8> backing cells are additionally permitted."
+                }
+                $requests=@($script:ActiveContext.NativeBufferRequests | Where-Object {
+                    [int]$_.symbol_id -eq [int]$cell.SymbolId -and
+                    [string]$_.owner_function_id -ceq [string]$script:ActiveContext.FunctionId
+                })
+                if($requests.Count -ne 1 -or [int]$requests[0].capacity_bytes -lt 8 -or
+                   [string]$requests[0].access -notin @(''write_only'',''read_write'')){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message ''C4 ComOut backing must be one direct, writable, function-local NativeBuffer<U8> with at least eight payload bytes.''
+                }
+                $cellStorageKind=''NativeBufferPayload''
+            }
+            $node=New-AstNode -Kind ''ComOutExpression'' -Type $type -Operand $cell -Line $Token.Line -Column $Token.Column
+            $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
+            $node | Add-Member -NotePropertyName CellSymbolId -NotePropertyValue ([int]$cell.SymbolId)
+            $node | Add-Member -NotePropertyName CellStorageKind -NotePropertyValue $cellStorageKind
+            $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$script:ActiveContext.FunctionId)
+            $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int](Get-CurrentLexicalScopeId))
+            $script:ComExpressionRecords.Add([pscustomobject]@{kind=''ComOut'';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;cell_storage_kind=$cellStorageKind;line=[int]$Token.Line;column=[int]$Token.Column})
+            return $node
+        }
+        $null=Expect-Text -Text '')'' -Description "'')'' after registered_iid; no arguments are permitted"
+        $node=New-AstNode -Kind ''RegisteredIIDExpression'' -Type $type -Line $Token.Line -Column $Token.Column
+        $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
+        $script:ComExpressionRecords.Add([pscustomobject]@{kind=''RegisteredIID'';target_interface=$target;line=[int]$Token.Line;column=[int]$Token.Column})
+        return $node
+    }
+    if($Name -ceq ''com_call''){' }
 )
 $editIndex=0
 foreach($item in $edits){
