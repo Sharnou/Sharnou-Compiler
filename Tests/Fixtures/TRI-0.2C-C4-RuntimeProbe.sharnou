@@ -66,10 +66,11 @@ if (hr_query_interface >= 0) {
 
 let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_addref_release_pair
+
 
 // 05-07: IDXGISwapChain Present and GetBuffer(Texture2D), including output release.
 let hr_present = view_swapchain.Present(1, 0);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_present
 let hr_get_buffer = view_swapchain.GetBuffer(
     0,
     registered_iid<ID3D11Texture2D>(),
