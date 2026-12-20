@@ -352,7 +352,34 @@ for($i=0;$i -le $script:Code.Count-$subE0.Length;$i++){$match=$true;for($j=0;$j 
 for($i=0;$i -le $script:Code.Count-$addE0.Length;$i++){$match=$true;for($j=0;$j -lt $addE0.Length;$j++){if($script:Code[$i+$j]-ne $addE0[$j]){$match=$false;break}};if($match){$addCount++}}
 if($subCount -ne 1 -or $addCount -ne 2){throw "C4I007 stack restore mismatch: SUB=$subCount ADD=$addCount."}
 $ioFixups=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and [int]$_.Target.Offset -eq 26592})
-if($ioFixups.Count -lt 6){throw "C4I007 must recompute io_scratch pointer on each call; found $($ioFixups.Count)."}
+if($ioFixups.Count -ne 9){throw "C4I007 must recompute io_scratch on success/failure paths for all three writes; found $($ioFixups.Count)."}
+
+$exportCode=[byte[]]$script:Code.ToArray()
+$disp32ModRm=@(0x84,0x8C,0x94,0x9C,0xA4,0xAC,0xB4,0xBC)
+$disp8ModRm=@(0x44,0x4C,0x54,0x5C,0x64,0x6C,0x74,0x7C)
+foreach($disp in @(0xB8,0xC0,0xC8,0xCC)){
+    $d=[BitConverter]::GetBytes([int]$disp)
+    $found=$false
+    for($i=0;$i -le $exportCode.Length-6;$i++){
+        if(($disp32ModRm -contains [int]$exportCode[$i]) -and $exportCode[$i+1] -eq 0x24 -and
+           $exportCode[$i+2] -eq $d[0] -and $exportCode[$i+3] -eq 0 -and
+           $exportCode[$i+4] -eq 0 -and $exportCode[$i+5] -eq 0){$found=$true;break}
+    }
+    if(-not $found){throw ("C4I007 [RSP+0x{0:X2}] lacks SIB + disp32." -f $disp)}
+    for($i=0;$i -le $exportCode.Length-3;$i++){
+        if(($disp8ModRm -contains [int]$exportCode[$i]) -and $exportCode[$i+1] -eq 0x24 -and
+           $exportCode[$i+2] -eq [byte]$disp){
+            throw ("C4I007 contains signed disp8 for [RSP+0x{0:X2}]." -f $disp)
+        }
+    }
+}
+$failureJump=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'Code' -and $_.Target -ceq '__c4_test_failure'})
+if($failureJump.Count -ne 1){throw 'C4I007 failure cleanup must branch to the owning function failure label exactly once.'}
+$failureAt=[int]$failureJump[0].SourceOffset
+$restore=[byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0)
+if($failureAt -lt 7 -or -not ([BitConverter]::ToString($exportCode[($failureAt-7)..($failureAt-1)]) -ceq [BitConverter]::ToString($restore))){
+    throw 'C4I007 failure cleanup must restore RSP by 0xE0 before the owning-function failure branch.'
+}
 
 [IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
 $report = [pscustomobject][ordered]@{

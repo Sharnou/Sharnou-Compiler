@@ -639,12 +639,12 @@ function Emit-SharnouC4WriteFileCall {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$FailureLabel,[int]$FixedLength=0,[int]$LengthStackOffset=-1)
     if (($FixedLength -le 0 -and $LengthStackOffset -lt 0) -or ($FixedLength -gt 0 -and $LengthStackOffset -ge 0)) { throw 'C4I007 requires exactly one WriteFile length source.' }
-    $script:Code.AddRange([byte[]]@(0x48,0x8B,0x4C,0x24,0xB8))
+    $script:Code.AddRange([byte[]]@(0x48,0x8B,0x8C,0x24,0xB8,0,0,0))
     $script:Code.AddRange([byte[]]@(0x48,0x8D,0x54,0x24,0x30))
     if ($FixedLength -gt 0) {
         $script:Code.AddRange([byte[]]@(0x41,0xB8)); Emit-I32 -Value $FixedLength
     } else {
-        $script:Code.AddRange([byte[]]@(0x44,0x8B,0x44,0x24,[byte]$LengthStackOffset))
+        $script:Code.AddRange([byte[]]@(0x44,0x8B,0x84,0x24,[byte]$LengthStackOffset,0,0,0))
     }
     Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
     $script:Code.AddRange([byte[]]@(0x4D,0x89,0xD9))
@@ -658,7 +658,7 @@ function Emit-SharnouC4WriteFileCall {
     if ($FixedLength -gt 0) {
         $script:Code.AddRange([byte[]]@(0x41,0x81,0x3B)); Emit-I32 -Value $FixedLength
     } else {
-        $script:Code.AddRange([byte[]]@(0x8B,0x44,0x24,[byte]$LengthStackOffset,0x41,0x39,0x03))
+        $script:Code.AddRange([byte[]]@(0x8B,0x84,0x24,[byte]$LengthStackOffset,0,0,0,0x41,0x39,0x03))
     }
     Emit-JumpConditional -ConditionCode 0x85 -Label $failed
     $script:Code.AddRange([byte[]]@(0x49,0xC7,0x03,0,0,0,0))
@@ -696,8 +696,8 @@ function Emit-SharnouC4ExportFrameStdout {
     Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
     $script:Code.AddRange([byte[]]@(0x48,0x83,0xF8,0xFF))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
-    $script:Code.AddRange([byte[]]@(0x48,0x89,0x44,0x24,0xB8))
-    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC0,0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x48,0x89,0x84,0x24,0xB8,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC0,0,0,0,0,0,0,0))
 
     $header=[Text.Encoding]::ASCII.GetBytes([string]$Registry.Intrinsics['C4I007'].headerText)
     if ($header.Length -ne 26) { throw 'C4I007 header length must be exactly 26.' }
@@ -705,23 +705,23 @@ function Emit-SharnouC4ExportFrameStdout {
     Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -FixedLength 26
 
     Mark-CodeLabel -Label $chunkLoop
-    $script:Code.AddRange([byte[]]@(0x8B,0x44,0x24,0xC0))
+    $script:Code.AddRange([byte[]]@(0x8B,0x84,0x24,0xC0,0,0,0))
     $script:Code.Add([byte]0x3D); Emit-I32 -Value 27040
     Emit-JumpConditional -ConditionCode 0x84 -Label $footer
     Emit-JumpConditional -ConditionCode 0x87 -Label $failureCleanup
     $script:Code.Add([byte]0x3D); Emit-I32 -Value 27008
     Emit-JumpConditional -ConditionCode 0x82 -Label $fullChunk
-    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC8,0x20,0,0,0))
-    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xCC,0x41,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0,0x20,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0,0x41,0,0,0))
     Emit-Jump -Label $chunkReady
     Mark-CodeLabel -Label $fullChunk
-    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC8,0x40,0,0,0))
-    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xCC,0x81,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0,0x40,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0,0x81,0,0,0))
     Mark-CodeLabel -Label $chunkReady
 
-    $script:Code.AddRange([byte[]]@(0x44,0x8B,0x54,0x24,0xC0))
+    $script:Code.AddRange([byte[]]@(0x44,0x8B,0x94,0x24,0xC0,0,0,0))
     Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 0
-    $script:Code.AddRange([byte[]]@(0x8B,0x4C,0x24,0xC8))
+    $script:Code.AddRange([byte[]]@(0x8B,0x8C,0x24,0xC8,0,0,0))
     $script:Code.AddRange([byte[]]@(0x31,0xD2))
     Mark-CodeLabel -Label $byteLoop
     $script:Code.AddRange([byte[]]@(0x39,0xCA))
@@ -746,7 +746,7 @@ function Emit-SharnouC4ExportFrameStdout {
 
     Mark-CodeLabel -Label $bytesComplete
     $script:Code.AddRange([byte[]]@(0xC6,0x44,0x54,0x30,0x0A))
-    $script:Code.AddRange([byte[]]@(0x44,0x89,0x54,0x24,0xC0))
+    $script:Code.AddRange([byte[]]@(0x44,0x89,0x94,0x24,0xC0,0,0,0))
     Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -LengthStackOffset 0xCC
     Emit-Jump -Label $chunkLoop
 
