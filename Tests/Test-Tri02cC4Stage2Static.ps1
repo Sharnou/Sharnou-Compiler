@@ -244,7 +244,7 @@ Assert-C4Static -Condition (
     # 4) Exactly one GetStdHandle and three WriteFile IAT fixups; no new import.
     $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)[\s\S]{0,2200}Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
     $intrinsicTests -match 'getStdCalls.Count -ne 1 -or \$writeFileCalls.Count -ne 3' -and
-    $intrinsicTests -match 'additionalImports' -and
+    $intrinsics -match 'additionalImports' -and
     # 5) The standalone verifier has a separate raw-PE route, not a C3-sidecar bypass.
     $pythonVerifier -match 'def\s+verify_c4_only_pe\(' -and $pythonVerifier -match '"--c4-only"' -and
     $pythonVerifier -match 'PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION' -and
