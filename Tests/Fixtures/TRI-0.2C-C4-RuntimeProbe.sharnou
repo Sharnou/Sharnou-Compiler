@@ -142,10 +142,11 @@ let hr_create_pixel_shader = view_device.CreatePixelShader(
 if (hr_create_pixel_shader >= 0) {
     pixel_shader_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createpixelshader_release
+
 
 // 20-23: Constant-buffer/shader state and a deterministic indexed draw trace.
 view_context.VSSetConstantBuffers(0, 1, c4_com_array_1<ID3D11Buffer>(view_buffer));
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_vssetconstantbuffers
 view_context.PSSetShader(
     view_pixel_shader,
     c4_null_ptr<ID3D11ClassInstance>(),
