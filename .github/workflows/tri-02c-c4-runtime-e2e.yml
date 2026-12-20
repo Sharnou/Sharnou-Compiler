@@ -1,0 +1,317 @@
+name: TRI-0.2C C4 native runtime qualification triad (Windows 2022)
+
+on:
+  push:
+    branches: ['a4-d/c4-stage2-consumers-20261219']
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Stage0/SharnouC4ComDispatcher.ps1'
+      - 'Stage0/SharnouC4ComProbe.ps1'
+      - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
+      - 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
+      - 'Manifests/Win64D3D11ComContracts.v1.json'
+      - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+      - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
+  pull_request:
+    branches: ['a4-d/c4-runtime-probe-v4-1-20261219']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tri-02c-c4-runtime-e2e-${ github.ref }
+  cancel-in-progress: false
+
+jobs:
+  runtime-exact-head:
+    name: Exact-head PE verification and bounded native-process trace
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      EXPECTED_HEAD_SHA: ${ github.event.pull_request.head.sha || github.sha }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${ github.event.pull_request.head.sha || github.sha }
+          fetch-depth: 0
+
+      - name: Compile the exact-head runtime fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SHARNOU_EXACT_HEAD_SHA = $env:EXPECTED_HEAD_SHA
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $fixture -Output $exe -EnableTri02cComVtableLowering -EnableTri02cC4RuntimeProbe
+          if ($LASTEXITCODE -ne 0) { throw "Compiler failed: exit=$LASTEXITCODE" }
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Compiler produced no PE image.' }
+          @{
+            schema='sharnou.native.tri02c-c4-runtime-execution-input.v1'
+            candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
+            fixtureSha256=(Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+            compilerParameters=@('-Source','-Output','-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
+            qualificationDisposition='DEFER_NOT_ACCEPTED'
+          } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'execution-input.json') -Encoding utf8
+
+      - name: Independently verify exact-head raw PE before execution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+          $manifest = $exe + '.tri02c-c4-probe-manifest.json'
+          $report = Join-Path $root 'c4-independent-pe-report.json'
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'C4 linked-probe manifest is missing.' }
+          $sourceHash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+          $python = (Get-Command python.exe -ErrorAction Stop).Source
+          & $python -I -S 'Tools/Verify-Tri02cComVtablePe.py' --pe $exe --expected-commit $env:EXPECTED_HEAD_SHA --expected-source-sha256 $sourceHash --c4-probe-manifest $manifest --c4-only --report $report
+          if ($LASTEXITCODE -ne 0) { throw "Independent C4-only PE verification failed: exit=$LASTEXITCODE" }
+          $pe = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ([string]$pe.result -cnotlike 'PASS_TRI_0_2C_C4_ONLY*' -or $pe.c4_probe_manifest_verified -ne $true -or [int]$pe.c4_body_count -ne 136 -or $pe.native_runtime_executed -ne $false) {
+            throw 'Independent PE report does not satisfy the C4-only 136-body static contract.'
+          }
+
+      - name: Run exact-head PE with a 30-second process bound
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          $stdoutPath = Join-Path $root 'runtime-stdout.bin'
+          $stderrPath = Join-Path $root 'runtime-stderr.txt'
+          $psi = [Diagnostics.ProcessStartInfo]::new()
+          $psi.FileName = $exe
+          $psi.WorkingDirectory = $root
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.StandardOutputEncoding = [Text.Encoding]::ASCII
+          $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+          $process = [Diagnostics.Process]::new()
+          $process.StartInfo = $psi
+          $started = $false
+          try {
+            if (-not $process.Start()) { throw 'Process.Start returned false.' }
+            $started = $true
+            $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+            $stderrTask = $process.StandardError.ReadToEndAsync()
+            $moduleBase = [UInt64]$process.MainModule.BaseAddress.ToInt64()
+            if ($moduleBase -eq 0 -or ($moduleBase % 0x10000) -ne 0) { throw 'Loaded image base is invalid or unaligned.' }
+            if (-not $process.WaitForExit(30000)) {
+              try { $process.Kill($true) } catch { }
+              $process.WaitForExit()
+              throw 'Runtime exceeded its 30-second hard timeout and was terminated.'
+            }
+            $process.WaitForExit()
+            $stdout = $stdoutTask.GetAwaiter().GetResult()
+            $stderr = $stderrTask.GetAwaiter().GetResult()
+            [IO.File]::WriteAllBytes($stdoutPath,[Text.Encoding]::ASCII.GetBytes($stdout))
+            [IO.File]::WriteAllText($stderrPath,$stderr,[Text.UTF8Encoding]::new($false))
+            @{
+              schema='sharnou.native.tri02c-c4-runtime-process-metadata.v1'
+              candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
+              processId=$process.Id
+              exitCode=$process.ExitCode
+              timeoutSeconds=30
+              timedOut=$false
+              moduleBase=('0x{0:X}' -f $moduleBase)
+              stdoutBytes=([IO.FileInfo]::new($stdoutPath)).Length
+              stderrBytes=([IO.FileInfo]::new($stderrPath)).Length
+              qualificationDisposition='DEFER_NOT_ACCEPTED'
+            } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Encoding utf8
+            if ($process.ExitCode -ne 0) { throw "Runtime executable exit code $($process.ExitCode): $stderr" }
+          } finally {
+            if ($started -and -not $process.HasExited) {
+              try { $process.Kill($true) } catch { }
+              try { $process.WaitForExit() } catch { }
+            }
+            $process.Dispose()
+          }
+
+      - name: Verify the exact 27-record frame and adversarial mutations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
+          $metadata = Get-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Raw | ConvertFrom-Json
+          $report = Join-Path $root 'runtime-probe-report.json'
+          $python = (Get-Command python.exe -ErrorAction Stop).Source
+          & $python -I -S 'Tools/Verify-Tri02cComRuntimeProbe.py' --stdout-file (Join-Path $root 'runtime-stdout.bin') --pe-file (Join-Path $root 'C4RuntimeProbe.exe') --pe-report (Join-Path $root 'c4-independent-pe-report.json') --frame-manifest 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json' --com-manifest 'Manifests/Win64D3D11ComContracts.v1.json' --expected-commit $env:EXPECTED_HEAD_SHA --module-base $metadata.moduleBase --report $report
+          if ($LASTEXITCODE -ne 0) { throw "Runtime frame verification failed: exit=$LASTEXITCODE" }
+          $runtime = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or [int]$runtime.trace_records.record_count -ne 27) {
+            throw 'Exact-head runtime report failed its 27-record / deferred-disposition gate.'
+          }
+          "Exact-head C4 runtime canonical SHA-256: $($runtime.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY
+          "Disposition remains DEFER_NOT_ACCEPTED; real Direct3D execution is false." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head PE, raw stdout, reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-exact-head-evidence
+          path: Build/TRI-02C-C4-runtime/exact-head/
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true
+
+  runtime-clean-runner-replay:
+    name: Clean-runner independent compile, PE verification and canonical replay
+    needs: runtime-exact-head
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      EXPECTED_HEAD_SHA: ${ github.event.pull_request.head.sha || github.sha }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${ github.event.pull_request.head.sha || github.sha }
+          fetch-depth: 0
+
+      - name: Download exact-head evidence for canonical comparison
+        uses: actions/download-artifact@v4
+        with:
+          name: c4-runtime-exact-head-evidence
+          path: downloaded-exact-head-evidence
+
+      - name: Compile the fixture independently on the clean runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SHARNOU_EXACT_HEAD_SHA = $env:EXPECTED_HEAD_SHA
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'Stage0/SharnouCompiler.ps1' -Source $fixture -Output $exe -EnableTri02cComVtableLowering -EnableTri02cC4RuntimeProbe
+          if ($LASTEXITCODE -ne 0) { throw "Clean-runner compiler failed: exit=$LASTEXITCODE" }
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Clean-runner compile did not produce a PE.' }
+          @{
+            schema='sharnou.native.tri02c-c4-runtime-execution-input.v1'
+            candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
+            fixtureSha256=(Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+            compilerParameters=@('-Source','-Output','-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
+            qualificationDisposition='DEFER_NOT_ACCEPTED'
+          } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'execution-input.json') -Encoding utf8
+
+      - name: Independently verify clean-runner raw PE before process start
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+          $manifest = $exe + '.tri02c-c4-probe-manifest.json'
+          $report = Join-Path $root 'c4-independent-pe-report.json'
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'Clean-runner C4 linked manifest is missing.' }
+          $sourceHash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+          $python = (Get-Command python.exe -ErrorAction Stop).Source
+          & $python -I -S 'Tools/Verify-Tri02cComVtablePe.py' --pe $exe --expected-commit $env:EXPECTED_HEAD_SHA --expected-source-sha256 $sourceHash --c4-probe-manifest $manifest --c4-only --report $report
+          if ($LASTEXITCODE -ne 0) { throw "Clean-runner independent C4-only PE verification failed: exit=$LASTEXITCODE" }
+          $pe = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          if ([string]$pe.result -cnotlike 'PASS_TRI_0_2C_C4_ONLY*' -or $pe.c4_probe_manifest_verified -ne $true -or [int]$pe.c4_body_count -ne 136 -or $pe.native_runtime_executed -ne $false) {
+            throw 'Clean-runner independent PE report failed its static C4-only contract.'
+          }
+
+      - name: Execute clean-runner image with the same 30-second process bound
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
+          $exe = Join-Path $root 'C4RuntimeProbe.exe'
+          $stdoutPath = Join-Path $root 'runtime-stdout.bin'
+          $stderrPath = Join-Path $root 'runtime-stderr.txt'
+          $psi = [Diagnostics.ProcessStartInfo]::new()
+          $psi.FileName = $exe
+          $psi.WorkingDirectory = $root
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.StandardOutputEncoding = [Text.Encoding]::ASCII
+          $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+          $process = [Diagnostics.Process]::new()
+          $process.StartInfo = $psi
+          $started = $false
+          try {
+            if (-not $process.Start()) { throw 'Clean-runner Process.Start returned false.' }
+            $started = $true
+            $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+            $stderrTask = $process.StandardError.ReadToEndAsync()
+            $moduleBase = [UInt64]$process.MainModule.BaseAddress.ToInt64()
+            if ($moduleBase -eq 0 -or ($moduleBase % 0x10000) -ne 0) { throw 'Clean-runner image base is invalid.' }
+            if (-not $process.WaitForExit(30000)) {
+              try { $process.Kill($true) } catch { }
+              $process.WaitForExit()
+              throw 'Clean-runner runtime exceeded 30 seconds and was terminated.'
+            }
+            $process.WaitForExit()
+            $stdout = $stdoutTask.GetAwaiter().GetResult()
+            $stderr = $stderrTask.GetAwaiter().GetResult()
+            [IO.File]::WriteAllBytes($stdoutPath,[Text.Encoding]::ASCII.GetBytes($stdout))
+            [IO.File]::WriteAllText($stderrPath,$stderr,[Text.UTF8Encoding]::new($false))
+            @{
+              schema='sharnou.native.tri02c-c4-runtime-process-metadata.v1'
+              candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
+              processId=$process.Id
+              exitCode=$process.ExitCode
+              timeoutSeconds=30
+              timedOut=$false
+              moduleBase=('0x{0:X}' -f $moduleBase)
+              stdoutBytes=([IO.FileInfo]::new($stdoutPath)).Length
+              stderrBytes=([IO.FileInfo]::new($stderrPath)).Length
+              qualificationDisposition='DEFER_NOT_ACCEPTED'
+            } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Encoding utf8
+            if ($process.ExitCode -ne 0) { throw "Clean-runner process exited $($process.ExitCode): $stderr" }
+          } finally {
+            if ($started -and -not $process.HasExited) {
+              try { $process.Kill($true) } catch { }
+              try { $process.WaitForExit() } catch { }
+            }
+            $process.Dispose()
+          }
+
+      - name: Verify clean-runner runtime and compare canonical exact-head records
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
+          $metadata = Get-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Raw | ConvertFrom-Json
+          $report = Join-Path $root 'runtime-probe-report.json'
+          $python = (Get-Command python.exe -ErrorAction Stop).Source
+          & $python -I -S 'Tools/Verify-Tri02cComRuntimeProbe.py' --stdout-file (Join-Path $root 'runtime-stdout.bin') --pe-file (Join-Path $root 'C4RuntimeProbe.exe') --pe-report (Join-Path $root 'c4-independent-pe-report.json') --frame-manifest 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json' --com-manifest 'Manifests/Win64D3D11ComContracts.v1.json' --expected-commit $env:EXPECTED_HEAD_SHA --module-base $metadata.moduleBase --report $report
+          if ($LASTEXITCODE -ne 0) { throw "Clean-runner runtime frame verification failed: exit=$LASTEXITCODE" }
+          $clean = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+          $exactPath = Join-Path $env:GITHUB_WORKSPACE 'downloaded-exact-head-evidence/runtime-probe-report.json'
+          if (-not (Test-Path -LiteralPath $exactPath -PathType Leaf)) { throw 'Downloaded exact-head runtime report is missing.' }
+          $exact = Get-Content -LiteralPath $exactPath -Raw | ConvertFrom-Json
+          if ([string]$clean.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or
+              [string]$exact.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or
+              [string]$clean.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
+              [string]$exact.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
+              [string]$clean.canonical_records_sha256 -cne [string]$exact.canonical_records_sha256 -or
+              [string]$clean.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') {
+            throw 'Clean-runner canonical runtime records differ from exact-head or disposition changed.'
+          }
+          "Exact-head / clean-runner canonical record SHA-256: $($clean.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY
+          "Independent raw-PE verification occurred in both jobs before execution." >> $env:GITHUB_STEP_SUMMARY
+          "Disposition remains DEFER_NOT_ACCEPTED; real Direct3D execution is false." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload clean-runner PE, process and runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-runtime-clean-runner-replay-evidence
+          path: Build/TRI-02C-C4-runtime/clean-replay/
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true
