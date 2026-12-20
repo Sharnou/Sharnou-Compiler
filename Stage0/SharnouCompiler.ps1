@@ -1246,6 +1246,17 @@ function Parse-Statement {
         if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type) -and -not (Test-SharnouC4PointerResultExpression -Expression $expression)) {
             Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage; only the matching C4I005/C4I006 intrinsic may materialize a C4 overlay reference.'
         }
+        if([string]$expression.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'){
+            if($expression.Kind -cne 'ComOutExpression' -or
+               -not $script:C4RuntimeProbeEnabled -or
+               [string]$expression.CellStorageKind -cne 'NativeBufferPayload' -or
+               [string]$expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+               [int]$expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'ComOut<T> locals are restricted to direct C4-profile NativeBuffer-backed cells in the owning lexical scope; aliases and copies are forbidden.'
+            }
+        } elseif($expression.Kind -ceq 'ComOutExpression'){
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'com_out<T>(cell) may initialize a local only for an approved C4 NativeBuffer payload cell; otherwise use it directly as the registered COM call argument.'
+        }
         if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
             if ([string]$expression.Kind -cne 'NativeStructCreate') {
                 $observedKind = if ($null -eq $expression.PSObject.Properties['Kind']) { '<missing>' } else { [string]$expression.Kind }
@@ -3595,6 +3606,20 @@ function Emit-Statement {
             elseif ($Statement.Type.StartsWith('RegisteredIID<',[StringComparison]::Ordinal) -and ([string]$Statement.Type).EndsWith('>',[StringComparison]::Ordinal)) {
                 if(-not $script:Tri02cComVtableLoweringEnabled){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'RegisteredIID local storage is available only in explicit C.2 lowering mode.'}
                 Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+            }
+            elseif ($script:C4RuntimeProbeEnabled -and [string]$Statement.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$' -and
+                    $Statement.Expression.Kind -ceq 'ComOutExpression' -and
+                    [string]$Statement.Expression.CellStorageKind -ceq 'NativeBufferPayload') {
+                if([string]$Statement.Expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+                   [int]$Statement.Expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell escaped its owning function or lexical scope.'
+                }
+                $buffer=Get-Tri02cComNativeBufferObject -Node $Statement.Expression.Operand
+                if($null -eq $buffer -or [int]$buffer.capacity_bytes -lt 8 -or [int]$buffer.alignment_bytes -lt 8){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell requires an aligned compiler-owned NativeBuffer payload with at least eight bytes.'
+                }
+                Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
             elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
