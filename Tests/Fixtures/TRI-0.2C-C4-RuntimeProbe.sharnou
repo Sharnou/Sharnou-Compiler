@@ -108,7 +108,7 @@ let hr_create_rtv = view_device.CreateRenderTargetView(
 if (hr_create_rtv >= 0) {
     rtv_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_creatertv_release
+
 let hr_create_input_layout = view_device.CreateInputLayout(
     c4_input_element_desc_1(),
     1,
@@ -116,6 +116,7 @@ let hr_create_input_layout = view_device.CreateInputLayout(
     16,
     com_out<ID3D11InputLayout>(layout_out)
 );
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createinputlayout_call
 if (hr_create_input_layout >= 0) {
     layout_out.Release();
 }
