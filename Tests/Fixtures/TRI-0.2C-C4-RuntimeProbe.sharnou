@@ -152,12 +152,13 @@ view_context.PSSetShader(
     c4_null_ptr<ID3D11ClassInstance>(),
     0
 );
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_pssetshader
+
 view_context.VSSetShader(
     view_vertex_shader,
     c4_null_ptr<ID3D11ClassInstance>(),
     0
 );
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_vssetshader
 view_context.DrawIndexed(3, 0, 0);
 
 // 24-25: One valid Map/Unmap lease transition.
