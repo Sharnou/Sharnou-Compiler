@@ -484,7 +484,7 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
-        if($name -in @('com_out','registered_iid','com_call') -or (($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled) -and (Test-CurrentText '.'))) {
+        if($name -in @('com_out','registered_iid','com_call','c4_null_ptr','c4_com_array_1','c4_u32_array_1','c4_float4_from_fixture','c4_viewport_1','c4_input_element_desc_1') -or (($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled) -and (Test-CurrentText '.'))) {
             $comNode=Try-Parse-SharnouC1ComPrimary -Name $name -Token $token
             if($null -ne $comNode){return $comNode}
         }
@@ -2800,8 +2800,11 @@ function Assert-Tri02cComBoundedArguments {
     }
 }
 function Emit-Tri02cComArgumentValue {
-    param([object]$Argument,[object]$Parameter,[string]$GenericInterfaceTarget='')
+    param([object]$Argument,[object]$Parameter,[string]$GenericInterfaceTarget='',[int]$ScratchSlotPosition=-1)
     $type=[string]$Parameter.type
+    if([string]$Argument.Kind -ceq 'C4Materializer'){
+        return (Emit-SharnouC4MaterializerArgument -Node $Argument -Parameter $Parameter -ScratchSlotPosition $ScratchSlotPosition)
+    }
     switch([string]$Parameter.shape){
         'scalar'{
             if([string]$Argument.Type -cne 'Integer'){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 scalar '$($Parameter.name)' requires an integer expression."}
@@ -2914,6 +2917,7 @@ function Emit-Tri02cComVtableCall {
     $base=[int]$script:TempDepth;$sequenceStart=[int]$script:Code.Count
     $staging=[Collections.Generic.List[object]]::new()
     $outCellCopies=[Collections.Generic.List[object]]::new()
+    $materializerScratchCursor=0
     $receiver=$Node.Left
     if($receiver.Kind -cne 'Variable' -or [string]$receiver.Type -notmatch '^(ComRef|ComOut)<[A-Za-z_][A-Za-z0-9_]*>$' -or
        [string]$receiver.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
@@ -2963,14 +2967,25 @@ function Emit-Tri02cComVtableCall {
                 local_cell_slot_position=[int]$temp;local_cell_displacement=[int](Get-FrameDisp -SlotPosition $temp)
             })
         }else{
-            $stagingKind=Emit-Tri02cComArgumentValue -Argument $argument -Parameter $parameter -GenericInterfaceTarget ([string]$Node.GenericInterfaceTarget)
+            $scratchSlotPosition=-1
+            $materializerScratchSlots=0
+            if([string]$argument.Kind -ceq 'C4Materializer'){
+                $materializerScratchSlots=Get-SharnouC4MaterializerScratchSlots -MaterializerId ([string]$argument.C4MaterializerId)
+                if($materializerScratchSlots -gt 0){
+                    $scratchDepth=$base+1+$Node.Arguments.Count+$materializerScratchCursor
+                    $scratchSlotPosition=Get-TempSlotPosition -Depth $scratchDepth
+                }
+            }
+            $stagingKind=Emit-Tri02cComArgumentValue -Argument $argument -Parameter $parameter -GenericInterfaceTarget ([string]$Node.GenericInterfaceTarget) -ScratchSlotPosition $scratchSlotPosition
             Emit-StoreRaxFrame -SlotPosition $temp
+            $materializerScratchCursor += $materializerScratchSlots
         }
         $place=$plan.Arguments[$i+1]
         $staging.Add([pscustomobject][ordered]@{
             ordinal=[int]$place.Ordinal;name=[string]$parameter.name;canonical_type=[string]$parameter.type
             source_symbol=$argumentName;source_type=[string]$argument.Type;staging_kind=$stagingKind
             shape=[string]$parameter.shape;staging_start_offset=$stageStart;staging_end_offset=[int]$script:Code.Count
+            materializer_scratch_slots=[int]$materializerScratchSlots;materializer_scratch_slot_position=[int]$scratchSlotPosition
             temporary_frame_displacement=[int](Get-FrameDisp -SlotPosition $temp)
             location=[string]$place.Location;register=[string]$place.Register;stack_offset=[int]$place.StackOffset
         })
@@ -3678,7 +3693,9 @@ function Emit-Statement {
 function Add-ExpressionNonvolatileClobbers {
     param([object] $Node, [System.Collections.Generic.HashSet[string]] $Registers)
     if ($null -eq $Node) { return }
-    if ($Node.Kind -eq 'Call') {
+    if ($Node.Kind -eq 'C4Materializer') {
+        foreach($argument in @($Node.Arguments)){Add-ExpressionNonvolatileClobbers -Node $argument -Registers $Registers}
+    } elseif ($Node.Kind -eq 'Call') {
         switch ([string]$Node.Builtin) {
             'C4Intrinsic' { if ([string]$Node.C4IntrinsicId -ceq 'C4I001') { $null = $Registers.Add('RDI') } }
             'StringEqual' { $null = $Registers.Add('RSI'); $null = $Registers.Add('RDI') }
@@ -3828,7 +3845,7 @@ function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
  if($null -eq $Node){throw "Null AST expression at $Path."}
  switch -CaseSensitive ([string]$Node.Kind){
-  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate','ComOutExpression','RegisteredIIDExpression')}{return 0}
+  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate','ComOutExpression','RegisteredIIDExpression','C4Materializer')}{return 0}
   'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
   {$_ -in @('Binary','Comparison')}{
    $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
@@ -3836,12 +3853,17 @@ function Measure-A4C4AstExpressionTempSlots {
    return [int][Math]::Max([long]$l,[long](1+$r))
   }
   'ComMethodCall'{
-   $high=1
+   $high=1;$materializerScratchSlots=0
    for($i=0;$i -lt @($Node.Arguments).Count;$i++){
-    $n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i+1) $Context ("$Path.arguments[$i]") $CallSites
-    $high=[Math]::Max([int]$high,[int]($i+2))
-    $high=[Math]::Max([int]$high,[int]($i+1+$n))
+    $argument=$Node.Arguments[$i]
+    if([string]$argument.Kind -ceq 'C4Materializer'){
+     $required=Get-SharnouC4MaterializerScratchSlots -MaterializerId ([string]$argument.C4MaterializerId)
+     if([int]$argument.C4MaterializerScratchSlots -ne [int]$required){throw "C4 materializer scratch plan mismatch at $Path.arguments[$i]."}
+     $materializerScratchSlots += [int]$required;$n=0
+    }else{$n=Measure-A4C4AstExpressionTempSlots $argument ($BaseDepth+$i+1) $Context ("$Path.arguments[$i]") $CallSites}
+    $high=[Math]::Max([int]$high,[int]($i+2));$high=[Math]::Max([int]$high,[int]($i+1+$n))
    }
+   $high=[Math]::Max([int]$high,[int](1+@($Node.Arguments).Count+$materializerScratchSlots))
    return [int]$high
   }
   'Call'{
