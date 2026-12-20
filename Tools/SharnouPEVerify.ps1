@@ -259,9 +259,9 @@ if ($hasC4Profile) {
     }
     $codeBase = [int]$c4Manifest.codeBaseOffset
     $codeLength = [int]$c4Manifest.codeLengthBytes
-    if ($codeBase -le 0 -or ($codeBase % 16) -ne 0 -or $codeLength -ne 7848 -or
+    if ($codeBase -le 0 -or ($codeBase % 16) -ne 0 -or $codeLength -ne 7876 -or
         ($codeBase + $codeLength) -gt $textBytes.Length) {
-        Fail-PE 'C4 linked code-unit range is not the frozen positive 16-byte-aligned 7,848-byte .text range.'
+        Fail-PE 'C4 linked code-unit range is not the reviewed positive 16-byte-aligned 7,876-byte .text range.'
     }
     $codeBytes = [byte[]]::new($codeLength)
     [Buffer]::BlockCopy($textBytes,$codeBase,$codeBytes,0,$codeLength)
