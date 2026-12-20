@@ -26,6 +26,10 @@ let buffer_desc = NativeStruct<D3D11_BUFFER_DESC>();
 let texture_desc = NativeStruct<D3D11_TEXTURE2D_DESC>();
 let mapped_subresource = NativeStruct<D3D11_MAPPED_SUBRESOURCE>();
 
+// Bind immutable C4I004 fixture pointers once before passing them through C.2.
+let shader_fixture_16 = c4_probe_fixture_ptr(0);
+let shader_fixture_8 = c4_probe_fixture_ptr(1);
+
 // ComOut backing storage is an eight-byte, writable, zero-initialized NativeBuffer
 // payload. C4 materializes only its address and forbids aliases or pointer escape.
 let buffer_out_storage = sh_native_buffer_u8_write_only(8);
@@ -80,12 +84,12 @@ let hr_create_rtv = view_device.CreateRenderTargetView(
 let hr_create_input_layout = view_device.CreateInputLayout(
     c4_input_element_desc_1(),
     1,
-    c4_probe_fixture_ptr(0),
+    shader_fixture_16,
     16,
     com_out<ID3D11InputLayout>(layout_out)
 );
 let hr_create_vertex_shader = view_device.CreateVertexShader(
-    c4_probe_fixture_ptr(1),
+    shader_fixture_8,
     8,
     c4_null_ptr<ID3D11ClassLinkage>(),
     com_out<ID3D11VertexShader>(vertex_shader_out)
