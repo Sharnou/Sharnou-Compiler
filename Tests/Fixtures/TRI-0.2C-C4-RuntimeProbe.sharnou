@@ -63,6 +63,7 @@ let hr_query_interface = view_buffer.QueryInterface(
 if (hr_query_interface >= 0) {
     query_buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_query_release
 let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
 
@@ -187,4 +188,3 @@ view_context.ClearState();
 // Consume both frame-backed diagnostic views, then export the exact 35-record frame.
 let trace_header = c4_probe_trace_header();
 let diagnostic_counters = c4_probe_diag_counters();
-c4_probe_export_frame_stdout();
