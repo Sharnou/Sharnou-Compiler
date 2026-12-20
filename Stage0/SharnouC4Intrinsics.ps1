@@ -731,12 +731,12 @@ function Emit-SharnouC4ExportFrameStdout {
     Emit-JumpConditional -ConditionCode 0x87 -Label $failureCleanup
     $script:Code.Add([byte]0x3D); Emit-I32 -Value 27008
     Emit-JumpConditional -ConditionCode 0x82 -Label $fullChunk
-    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0,0x20,0,0,0))
-    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0,0x41,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x20,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x41,0,0,0))
     Emit-Jump -Label $chunkReady
     Mark-CodeLabel -Label $fullChunk
-    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0,0x40,0,0,0))
-    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0,0x81,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x40,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x81,0,0,0))
     Mark-CodeLabel -Label $chunkReady
 
     $script:Code.AddRange([byte[]]@(0x44,0x8B,0x94,0x24,0xC0,0,0,0))
