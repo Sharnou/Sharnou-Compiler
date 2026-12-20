@@ -828,6 +828,7 @@ $changed=@(Invoke-GitChecked -Arguments @('diff','--name-only',$base))
 $allowed=@(
     'Stage0/SharnouCompiler.ps1',
     'Stage0/SharnouC1ComMethodSyntax.ps1',
+    'Stage0/SharnouC1ComOwnership.ps1',
     'Stage0/SharnouC4ComProbe.ps1',
     'Stage0/SharnouC4ComDispatcher.ps1',
     'Stage0/SharnouC4Intrinsics.ps1',
