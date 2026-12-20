@@ -31,6 +31,10 @@ BEGIN_MARKER = b"SHC4FRAMEDUMP_BEGIN_27040\n"
 END_MARKER = b"SHC4FRAMEDUMP_END_27040\n"
 ZERO_TAIL_START = 26948
 ZERO_TAIL_END = 27040
+EXPECTED_FRAME_MANIFEST_SHA256 = "7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b"
+EXPECTED_COM_MANIFEST_SHA256 = "c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92"
+ALLOWED_OVERALL_DISPOSITIONS = {"DEFER_NOT_ACCEPTED", "ACCEPTED"}
+
 
 # All 26 frozen method contracts are exercised. The eight successful COM out
 # calls are balanced by explicit Release dispatches, and ClearState is repeated
@@ -635,8 +639,29 @@ def main(argv: list[str] | None = None) -> int:
                 "expected commit must be a 40-character Git SHA")
         pe_bytes = Path(args.pe_file).read_bytes()
         pe_report = json.loads(Path(args.pe_report).read_text(encoding="utf-8"))
-        frame_manifest = json.loads(Path(args.frame_manifest).read_text(encoding="utf-8"))
-        com_manifest = json.loads(Path(args.com_manifest).read_text(encoding="utf-8"))
+        frame_manifest_path = Path(args.frame_manifest)
+        com_manifest_path = Path(args.com_manifest)
+        frame_manifest_bytes = frame_manifest_path.read_bytes()
+        com_manifest_bytes = com_manifest_path.read_bytes()
+        frame_manifest = json.loads(frame_manifest_bytes.decode("utf-8"))
+        com_manifest = json.loads(com_manifest_bytes.decode("utf-8"))
+        require(sha256(frame_manifest_bytes) == EXPECTED_FRAME_MANIFEST_SHA256,
+                "frozen C4 v4.1 frame manifest SHA-256 changed")
+        require(sha256(com_manifest_bytes) == EXPECTED_COM_MANIFEST_SHA256,
+                "frozen Win64 D3D11 COM contract manifest SHA-256 changed")
+        policy_path = frame_manifest_path.with_name("Tri02cComRuntimeProbePolicy.v1.json")
+        policy_bytes = policy_path.read_bytes()
+        policy = json.loads(policy_bytes.decode("utf-8"))
+        require(policy.get("schema") == "sharnou.native.tri02c-com-runtime-probe-policy.v1",
+                "C4 runtime policy schema mismatch")
+        frozen_bindings = policy.get("qualificationEvidence", {}).get("frozenInputSha256", {})
+        require(frozen_bindings.get("Manifests/Tri02cComRuntimeProbeFrame.v4_1.json") == EXPECTED_FRAME_MANIFEST_SHA256,
+                "C4 runtime policy frame-manifest binding differs from the frozen SHA-256")
+        require(frozen_bindings.get("Manifests/Win64D3D11ComContracts.v1.json") == EXPECTED_COM_MANIFEST_SHA256,
+                "C4 runtime policy COM-manifest binding differs from the frozen SHA-256")
+        overall_disposition = str(policy.get("qualificationDisposition", ""))
+        require(overall_disposition in ALLOWED_OVERALL_DISPOSITIONS,
+                "C4 runtime policy has an unknown overall qualificationDisposition")
         stdout = Path(args.stdout_file).read_bytes()
 
         require(str(pe_report.get("candidate_commit", "")).lower() == args.expected_commit.lower(),
@@ -669,7 +694,9 @@ def main(argv: list[str] | None = None) -> int:
             "schema": "sharnou.native.tri02c-c4-runtime-probe-report.v1",
             "result": "PASS_C4_RUNTIME_TRACE_AUDIT_ONLY",
             "candidate_commit": args.expected_commit.lower(),
-            "qualificationDisposition": "DEFER_NOT_ACCEPTED",
+            "stageDisposition": "PASS_C4_RUNTIME_TRACE_AUDIT_ONLY",
+            "qualificationScope": "BOUNDED_SIMULATED_COM_DISPATCH_AND_FRAME_TRACE_ONLY",
+            "qualificationDisposition": overall_disposition,
             "nativeRuntimeExecuted": True,
             "realDirect3DExecution": False,
             "frame_size_bytes": FRAME_SIZE,
@@ -708,6 +735,7 @@ def main(argv: list[str] | None = None) -> int:
             "pe_sha256": sha256(pe_bytes),
             "source_frame_manifest_sha256": sha256(Path(args.frame_manifest).read_bytes()),
             "source_com_manifest_sha256": sha256(Path(args.com_manifest).read_bytes()),
+            "source_policy_sha256": sha256(policy_bytes),
         }
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)
         Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -715,6 +743,7 @@ def main(argv: list[str] | None = None) -> int:
             "result": report["result"],
             "candidate_commit": report["candidate_commit"],
             "record_count": report["trace_records"]["record_count"],
+            "stageDisposition": report["stageDisposition"],
             "canonical_records_sha256": report["canonical_records_sha256"],
             "qualificationDisposition": report["qualificationDisposition"],
         }, sort_keys=True) + "\n")

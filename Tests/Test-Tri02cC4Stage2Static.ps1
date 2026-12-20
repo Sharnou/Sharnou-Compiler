@@ -115,6 +115,19 @@ $peVerifier = $sources['Tools/SharnouPEVerify.ps1']
 $pythonVerifier = $sources['Tools/Verify-Tri02cComVtablePe.py']
 $intrinsicTests = $sources['Tests/Test-SharnouC4Intrinsics.ps1']
 $policy = $sources['Manifests/Tri02cComRuntimeProbePolicy.v1.json'] | ConvertFrom-Json
+$framePath = Join-Path $root 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
+$contractsPath = Join-Path $root 'Manifests/Win64D3D11ComContracts.v1.json'
+$frameSha256 = Get-C4Sha256 -Bytes ([IO.File]::ReadAllBytes($framePath))
+$contractsSha256 = Get-C4Sha256 -Bytes ([IO.File]::ReadAllBytes($contractsPath))
+$frozenInputsAndDispositionValid =
+    $frameSha256 -ceq '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -and
+    $contractsSha256 -ceq 'c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92' -and
+    [string]$policy.qualificationDisposition -cin @('DEFER_NOT_ACCEPTED','ACCEPTED') -and
+    $intrinsics -match 'StageDisposition\s*=\s*''PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY''' -and
+    $intrinsics -match 'OverallQualificationDisposition\s*=\s*\[string\]\$Policy\.qualificationDisposition' -and
+    $dispatcher -match 'stageDisposition=''PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY''' -and
+    $dispatcher -match 'overallQualificationDisposition=\[string\]\$policy\.qualificationDisposition'
+Assert-C4Static -Condition $frozenInputsAndDispositionValid -Name 'overall-vs-stage-disposition-and-frozen-manifests' -Failure 'C4 overall qualification state is not distinct from producer-stage dispositions, or a frozen input manifest changed.'
 $syntax = [IO.File]::ReadAllText((Join-Path $root 'Stage0/SharnouC1ComMethodSyntax.ps1'),[Text.Encoding]::UTF8)
 $syntaxTokens=$null;$syntaxParseErrors=$null
 [void][System.Management.Automation.Language.Parser]::ParseInput($syntax,[ref]$syntaxTokens,[ref]$syntaxParseErrors)
@@ -131,7 +144,7 @@ Assert-C4Contains $dispatcher 'SFENCE|0F[\s\S]{0,20}AE[\s\S]{0,20}F8' 'stage1-tr
 Assert-C4Contains $dispatcher 'SHC4REC1' 'stage1-trace-magic' 'Dispatcher trace write-last magic is missing.'
 Assert-C4Contains $intrinsics 'function\s+New-SharnouC4LinkedProbeManifest' 'stage1-stage2-bridge' 'Linked-probe manifest bridge function is missing.'
 Assert-C4Contains $intrinsics 'total_xdata_bytes\s*=\s*552' 'stage1-xdata-total' 'Linked manifest does not emit the exact 552-byte C4 xdata contribution.'
-Assert-C4Contains $intrinsics 'qualificationDisposition\s*=\s*''DEFER_NOT_ACCEPTED''' 'stage1-deferred-disposition' 'Linked manifest disposition must remain DEFER_NOT_ACCEPTED.'
+Assert-C4Contains $intrinsics 'qualificationDisposition\s*=\s*''DEFER_NOT_ACCEPTED''' 'stage1-code-unit-deferred-disposition' 'The linked code-unit artifact must remain locally unqualified before PE/runtime integration.'
 Assert-C4Contains $intrinsics 'helperLabels\s*=\s*@\(\$helperLabelRows\.ToArray\(\)\)' 'stage1-helper-label-export' 'Linked manifest does not export rebased dispatcher helper labels.'
 Assert-C4Contains $intrinsics 'pdataEntryCount\s*=\s*0' 'stage1-no-gap-pdata' 'Alignment-gap manifest must explicitly prohibit a fabricated .pdata entry.'
 
@@ -268,7 +281,8 @@ $output = [ordered]@{
     schema = 'sharnou.native.tri02c-c4-stage2-static-report.v1'
     candidateHeadSha = $actualHead
     result = 'PASS_STATIC_CONTRACT_AUDIT_ONLY'
-    qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+    stageDisposition = 'PASS_STATIC_CONTRACT_AUDIT_ONLY'
+    qualificationDisposition = [string]$policy.qualificationDisposition
     checkCount = $script:CheckCount
     checkNames = @($script:CheckNames.ToArray())
     sourceSha256 = $sourceHashes
@@ -280,5 +294,5 @@ $output = [ordered]@{
 $reportPath = Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'c4-stage2-static-report.json'
 $reportJson = (ConvertTo-Json -InputObject $output -Depth 20) + [Environment]::NewLine
 [IO.File]::WriteAllText($reportPath,$reportJson,[Text.UTF8Encoding]::new($false))
-Write-Host ("C4 Stage 2 static contract audit: PASS; checks={0}; head={1}; disposition=DEFER_NOT_ACCEPTED" -f $script:CheckCount,$actualHead)
+Write-Host ("C4 Stage 2 static contract audit: PASS; checks={0}; head={1}; stage=PASS_STATIC_CONTRACT_AUDIT_ONLY; overall={2}" -f $script:CheckCount,$actualHead,$policy.qualificationDisposition)
 Write-Host ("Report: {0}" -f $reportPath)

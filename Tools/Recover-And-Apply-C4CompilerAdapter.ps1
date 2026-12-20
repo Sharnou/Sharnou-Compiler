@@ -867,7 +867,9 @@ Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Sha
 $staticDir=Join-Path $gate 'stage2-static'
 Invoke-PowerShellFileChecked -ScriptPath (Join-Path $script:Root 'Tests/Test-Tri02cC4Stage2Static.ps1') -Arguments @('-ExpectedHeadSha',$script:Head,'-OutputDirectory',$staticDir)
 $static=Get-Content -LiteralPath (Join-Path $staticDir 'c4-stage2-static-report.json') -Raw -Encoding UTF8|ConvertFrom-Json
-if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 88 -or $static.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 static report did not reproduce all 88 checks and deferred disposition.'}
+$policy=Get-Content -LiteralPath (Join-Path $script:Root 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if([string]$policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')){Stop-C4Recovery 'Overall C4 qualification policy contains an unknown disposition.'}
+if($static.result -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or [int]$static.checkCount -ne 89 -or $static.stageDisposition -cne 'PASS_STATIC_CONTRACT_AUDIT_ONLY' -or $static.qualificationDisposition -cne $policy.qualificationDisposition -or $static.windowsPeCompilationExecuted -ne $false -or $static.nativeRuntimeTraceExecuted -ne $false){Stop-C4Recovery 'Stage 2 report did not reproduce all 89 checks, a local static PASS, and the policy-bound overall disposition.'}
 $stage2StaticChecks=[int]$static.checkCount
 $initSrc=Join-Path $script:Root 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou';$initExe=Join-Path $gate 'C4InitFrameSmoke.exe'
 $initPeReport=Invoke-C4CompilerPeSmoke -SourceFixture $initSrc -ExePath $initExe -VerifierMode C4Only
@@ -901,7 +903,9 @@ $summary=[ordered]@{
  complete26ContractIndependentPeVerification='PASS'
  windowsPeCompilationExecuted=$true
  nativeRuntimeTraceExecuted=$false
- qualificationDisposition='DEFER_NOT_ACCEPTED'
+ stageDisposition='PASS_ADAPTER_RECOVERY_AND_DUAL_PE_VERIFICATION'
+ qualificationScope='RECOVERY_AND_DUAL_PE_STAGE_ONLY'
+ qualificationDisposition=[string]$policy.qualificationDisposition
 }
 [IO.File]::WriteAllText((Join-Path $gate 'recovery-and-adapter-report.json'),($summary|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
 # Preserve the exact materialized Stage-0 source outputs as CI evidence so
@@ -923,5 +927,5 @@ $recoveredSourceManifest=[ordered]@{
  protectedVerifierFilesModified=$false
 }
 [IO.File]::WriteAllText((Join-Path $recoveredSourceDirectory 'recovered-stage0-source-manifest.json'),($recoveredSourceManifest|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 88 checks; overlay-free dual independent PE verification completed." -f $edits.Count)
-Write-Host 'Disposition remains DEFER_NOT_ACCEPTED.'
+Write-Host ("C4 adapter validation: PASS; {0} exact edits; Stage 2 89 checks; overlay-free dual independent PE verification completed." -f $edits.Count)
+Write-Host ("Stage disposition: PASS_ADAPTER_RECOVERY_AND_DUAL_PE_VERIFICATION; overall C4 qualification: " + $policy.qualificationDisposition + '.')

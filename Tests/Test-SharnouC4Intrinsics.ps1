@@ -17,6 +17,13 @@ if ($LASTEXITCODE -ne 0 -or $actualHead -cne $ExpectedHeadSha) {
 $policy = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -Raw | ConvertFrom-Json
 $frame = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Raw | ConvertFrom-Json
 $contracts = Get-Content (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Raw | ConvertFrom-Json
+if ([string]$policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')) {
+    throw 'C4 intrinsics test rejects an unknown overall policy qualificationDisposition.'
+}
+if ((Get-FileHash -LiteralPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -or
+    (Get-FileHash -LiteralPath (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92') {
+    throw 'C4 intrinsics test detected mutation of a frozen frame or COM contract manifest.'
+}
 $codeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -FrameManifestPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -ComContractsPath (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json')
 $codeUnitCheck = Test-SharnouC4RuntimeProbeCodeUnit -CodeUnit $codeUnit
 
@@ -144,6 +151,9 @@ $linkedManifest = New-SharnouC4LinkedProbeManifest -Registry $registry -CodeBase
 
 if ($linkedManifest.QualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
     $linkedManifest.Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    $linkedManifest.StageDisposition -cne 'PASS_LINKED_CODE_UNIT_BINDING_ONLY' -or
+    $linkedManifest.OverallQualificationDisposition -cne [string]$policy.qualificationDisposition -or
+    $linkedManifest.Manifest.overallQualificationDisposition -cne [string]$policy.qualificationDisposition -or
     $linkedManifest.Manifest.bodyInventory.runtimeFunctions -ne 136 -or
     $linkedManifest.Manifest.bodyInventory.framelessLeaves -ne 135 -or
     $linkedManifest.Manifest.bodies.Count -ne 136 -or
@@ -668,7 +678,10 @@ if($failureAt -lt 7 -or -not ([BitConverter]::ToString($exportCode[($failureAt-7
 $report = [pscustomobject][ordered]@{
     schema='sharnou.tri02c.c4-intrinsics-producer-report.v1'
     candidateHeadSha=$actualHead
-    disposition='DEFER_NOT_ACCEPTED'
+    stageDisposition='PASS_C4_INTRINSICS_AND_LINKED_MANIFEST_AUDIT_ONLY'
+    qualificationScope='INTRINSIC_AND_LINKED_CODE_UNIT_STAGE_ONLY'
+    qualificationDisposition=[string]$policy.qualificationDisposition
+    linkedCodeUnitQualificationDisposition=$linkedManifest.QualificationDisposition
     registrySchema=$registry.Schema
     intrinsicCount=$registry.Intrinsics.Count
     c4StructOverlayCount=$registry.StructOverlay.LayoutCount
@@ -703,4 +716,4 @@ $report = [pscustomobject][ordered]@{
 $reportPath = Join-Path $OutputDirectory 'c4-intrinsics-report.json'
 [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
 Write-Host "C4 intrinsic registry/lowering producer checks completed: $reportPath"
-Write-Host 'Qualification remains DEFER_NOT_ACCEPTED; this test does not build a PE or execute native runtime code.'
+Write-Host ("Stage disposition: PASS_C4_INTRINSICS_AND_LINKED_MANIFEST_AUDIT_ONLY; overall C4 qualification: " + $policy.qualificationDisposition + '. This test does not build a PE or execute native runtime code.')

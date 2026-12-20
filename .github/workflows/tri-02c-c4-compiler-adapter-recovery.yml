@@ -48,7 +48,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 88 static checks and dual independent raw-PE smokes
+      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 89 static checks and dual independent raw-PE smokes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

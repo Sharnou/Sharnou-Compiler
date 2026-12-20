@@ -15,10 +15,10 @@
       CodeAddress   -> .text symbol address (RIP-relative LEA)
       C4Call        -> .text runtime-function call (E8 rel32)
 
-    The compiler linker/PE consumers must implement the latter three C4-specific
-    fixup routes before -EnableTri02cC4RuntimeProbe can produce an executable.
-    Qualification remains DEFER_NOT_ACCEPTED until final PE and Windows runtime
-    evidence are inspected.
+    The compiler linker/PE consumers now implement the C4-specific fixup routes
+    required by -EnableTri02cC4RuntimeProbe. Producer-stage dispositions describe
+    only their emitted artifacts; policy qualificationDisposition is the
+    authoritative overall C4 state and remains DEFER_NOT_ACCEPTED until CLOSE-02.
 #>
 
 function Get-SharnouC4Property {
@@ -125,7 +125,7 @@ function Get-SharnouC4StructOverlay {
         LayoutCount=$layouts.Count
         Layouts=$layouts
         MutatesFrozenWin64D3D11Registry=$false
-        Disposition='DEFER_NOT_ACCEPTED'
+        StageDisposition='PASS_C4_STRUCT_OVERLAY_CONTRACT_ONLY'
     }
 }
 
@@ -319,10 +319,14 @@ function New-SharnouC4IntrinsicRegistry {
         [string]$CodeUnit.schema -cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1') {
         throw 'C4 intrinsic registry schema binding mismatch.'
     }
-    Assert-SharnouC4Equal $Policy.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 policy disposition'
+    if ([string]$Policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')) {
+        throw 'C4 policy qualificationDisposition must be DEFER_NOT_ACCEPTED or ACCEPTED.'
+    }
     Assert-SharnouC4Equal $Frame.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 frame disposition'
     Assert-SharnouC4Equal $Policy.enableSwitch '-EnableTri02cC4RuntimeProbe' 'C4 enable switch'
     Assert-SharnouC4Equal $CodeUnit.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 code-unit disposition'
+    Assert-SharnouC4Equal $CodeUnit.stageDisposition 'PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY' 'C4 code-unit stage disposition'
+    Assert-SharnouC4Equal $CodeUnit.overallQualificationDisposition $Policy.qualificationDisposition 'C4 code-unit overall policy binding'
     if ([int]$CodeUnit.bodyCount -ne 136 -or @($CodeUnit.bodies).Count -ne 136) {
         throw 'C4 intrinsic registry requires the validated 136-body producer result.'
     }
@@ -455,7 +459,8 @@ function New-SharnouC4IntrinsicRegistry {
         StructOverlay=$overlay
         RdataFixtureBundle=$fixtures
         WritableDataLayout=$dataLayout
-        Disposition='DEFER_NOT_ACCEPTED'
+        StageDisposition='PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY'
+        OverallQualificationDisposition=[string]$Policy.qualificationDisposition
         RuntimeExecuted=$false
     }
 }
@@ -1053,9 +1058,9 @@ function New-SharnouC4LinkedProbeManifest {
     if ([string]$Registry.Schema -cne 'sharnou.compiler.c4-intrinsic-registry.v1') {
         throw 'C4 linked-manifest bridge requires the validated C4 intrinsic registry.'
     }
-    if ([string]$Registry.Disposition -cne 'DEFER_NOT_ACCEPTED' -or
+    if ([string]$Registry.StageDisposition -cne 'PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY' -or
         $Registry.RuntimeExecuted -ne $false) {
-        throw 'C4 linked-manifest bridge rejected a registry with an invalid qualification state.'
+        throw 'C4 linked-manifest bridge rejected a registry with an invalid producer-stage state.'
     }
     if ($CodeBaseOffset -le 0 -or ($CodeBaseOffset % 16) -ne 0) {
         throw 'C4 code-unit base must be a positive 16-byte-aligned .text section offset.'
@@ -1367,7 +1372,9 @@ function New-SharnouC4LinkedProbeManifest {
     $manifestPayload = [ordered]@{
         schema = 'sharnou.native.tri02c-c4-linked-probe-manifest.v1'
         producerState = 'GENERATED_LINKED_CODE_NOT_PE_OR_RUNTIME_QUALIFIED'
+        stageDisposition = 'PASS_LINKED_CODE_UNIT_BINDING_ONLY'
         qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+        overallQualificationDisposition = [string]$Registry.OverallQualificationDisposition
         sourceCommit = $SourceCommit.ToLowerInvariant()
         codeSection = '.text'
         codeBaseOffset = $CodeBaseOffset
@@ -1463,6 +1470,8 @@ function New-SharnouC4LinkedProbeManifest {
         PayloadSha256 = $payloadSha256
         CodeUnitSha256 = $codeUnitSha256
         QualificationDisposition = 'DEFER_NOT_ACCEPTED'
+        StageDisposition = 'PASS_LINKED_CODE_UNIT_BINDING_ONLY'
+        OverallQualificationDisposition = [string]$Registry.OverallQualificationDisposition
     }
 }
 

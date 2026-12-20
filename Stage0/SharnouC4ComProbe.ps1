@@ -769,6 +769,7 @@ function Test-SharnouC4ComProbePart1 {
         vtableSummary = $Part1.vtableSummary
         helperBlockBytes = [int]$Part1.helperBlock.Bytes.Length
         helperBlockSha256 = [string]$Part1.helperBlock.Sha256
-        disposition = 'DEFER_NOT_ACCEPTED'
+        stageDisposition = 'PASS_STATIC_PART1_INVARIANTS_ONLY'
+        qualificationScope = 'PART1_PRODUCER_CONTRACT_ONLY'
     }
 }

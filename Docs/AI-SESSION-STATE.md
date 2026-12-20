@@ -1,5 +1,32 @@
 # AI Session State - Sharnou Compiler
 
+## 2026-12-20 — TRI-0.2C C.4 evidence record and two-commit closure
+
+### Technical candidate evidence (not the CLOSE-01 qualification gate)
+
+The technical evidence base is commit `3a0239bd5063c09e391f2e75793806b4d2e9ae28` on `a4-d/c4-stage2-consumers-20261219`, PR #268. The three predecessor Windows Server 2022 workflows completed successfully on that exact candidate:
+
+- Stage 2 consumers: run `50585517530`, artifacts `17349477685` and `17349880344`.
+- Adapter recovery and dual independent PE verification: run `50585517534`, artifact `17349731704`.
+- Native runtime qualification triad: run `50585517533`, artifacts `17349072592` and `17349138768`.
+
+The downloaded raw artifacts were audited independently: 141/141 checks passed, 0 failed. Audit bundle SHA-256: `0c6515735ca02808fe9d45adb8b07be0cc11cf78d9789261b02394836e29cbf5`. This is an evidence-audit PASS, not an ACCEPTED qualification disposition. The audit itself left `qualificationDisposition=DEFER_NOT_ACCEPTED` and `qualificationPromotionAuthorized=false`.
+
+The native runtime evidence binds final PE SHA-256 `34cb02c469dfb898b9bbad42764971f1c69588e430ce8f45b0504c5aca9e35ca` and canonical normalized trace SHA-256 `a3df4f0eb0c00b21becece184281fa7909ee01f3ba7e5366a30cead3268c9c31`. The executable has 29 imports: `KERNEL32.dll` (18), `USER32.dll` (9), `D3D11.dll` (1), and `DXGI.dll` (1). The legacy imports `D3D11CreateDeviceAndSwapChain` and `CreateDXGIFactory` remain in the import table and are loader-resolved. The disassembly audit found no direct indirect CALL/JMP targets to those legacy IAT slots; this is not a claim that the loader avoids loading the imported DLLs. The tested runtime boundary is a bounded compiler-owned simulated COM dispatcher and frame/trace path: `realDirect3DExecution=false`; no live D3D11 device creation or GPU rendering is claimed.
+
+The frozen inputs remain byte-identical and are pinned by raw-file SHA-256:
+
+- `Manifests/Tri02cComRuntimeProbeFrame.v4_1.json`: `7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b`.
+- `Manifests/Win64D3D11ComContracts.v1.json`: `c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92`.
+
+### Closure sequence and disposition controls
+
+`C4-CLOSE-01` records the predecessor evidence and makes stage-local producer/PE/runtime reports distinguish their own `stageDisposition` from the policy's overall `qualificationDisposition`. A producer-only report must never claim that its stage has independently qualified the final executable. The linked code-unit manifest therefore remains locally unqualified (`qualificationDisposition=DEFER_NOT_ACCEPTED`) while carrying a separate `overallQualificationDisposition` copied from the policy.
+
+The policy remains `DEFER_NOT_ACCEPTED` in CLOSE-01. Promotion is not authorized by the predecessor runs or the 141/141 raw-artifact audit. CLOSE-01 must pass all three Windows Server 2022 workflows on the exact CLOSE-01 commit, and the generated JSON reports and artifacts must be downloaded and inspected. Only then may `C4-CLOSE-02` change the policy-level `qualificationDisposition` to `ACCEPTED`. The three workflows must then pass again on the exact CLOSE-02 head; the final reports must bind `qualificationDisposition=ACCEPTED`, and both frozen-manifest SHA-256 values above must still match before PR #268 can be considered for review or merge.
+
+PR #268 remains OPEN / DRAFT / UNMERGED through the CLOSE-01 exact-head CI and raw-artifact review gate. After that gate passes, CLOSE-02 may promote the policy and mark the PR ready for review; the PR remains unmerged until the exact CLOSE-02 workflows and frozen-manifest hashes are reverified. No default-branch promotion, merge, release, or live Direct3D/GPU qualification is authorized by this evidence record.
+
 ## Current status supplement — TRI-0.2C C4 Stage 1/Stage 2 consumer verification (2026-12-19)
 
 This supplement records the C4 Stage 2 implementation candidate and exact-head Windows evidence. It does not supersede any unrelated A4-C/A4-D or TRI-0.2C parent disposition.

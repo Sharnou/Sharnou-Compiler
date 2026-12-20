@@ -195,7 +195,7 @@ jobs:
           }
           "Stage 1 code-unit SHA-256: $($secondProducer.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
           "Stage 1 linked manifest and C4I001-C4I007 bridge: deterministic PASS" >> $env:GITHUB_STEP_SUMMARY
-          "Stage 2 static checks: $($secondStatic.checkCount)/88 PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 2 static checks: $($secondStatic.checkCount)/89 PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
           "Disposition remains DEFER_NOT_ACCEPTED; no PE compilation or native runtime execution was performed." >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:

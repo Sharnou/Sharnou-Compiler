@@ -2,8 +2,72 @@
   "schema": "sharnou.native.tri02c-com-runtime-probe-policy.v1",
   "schemaVersion": "1.0.0",
   "artifactKind": "runtime-policy-and-producer-input-contract",
-  "specificationState": "RECONCILED_POLICY_CANDIDATE; PRODUCER_AND_CONSUMER_INTEGRATION_NOT_IMPLEMENTED_OR_QUALIFIED",
+  "specificationState": "C4_PRODUCER_PE_AND_BOUNDED_RUNTIME_IMPLEMENTED; CLOSE_01_EXACT_HEAD_CI_PENDING",
   "qualificationDisposition": "DEFER_NOT_ACCEPTED",
+  "qualificationEvidence": {
+    "evidenceBasisCommit": "3a0239bd5063c09e391f2e75793806b4d2e9ae28",
+    "priorCandidateRuns": [
+      {
+        "workflow": "TRI-0.2C C4 Stage 2 consumers (Windows 2022)",
+        "runId": "50585517530",
+        "result": "SUCCESS",
+        "artifactIds": ["17349477685", "17349880344"]
+      },
+      {
+        "workflow": "TRI-0.2C C4 compiler adapter recovery and PE smoke",
+        "runId": "50585517534",
+        "result": "SUCCESS",
+        "artifactIds": ["17349731704"]
+      },
+      {
+        "workflow": "TRI-0.2C C4 native runtime qualification triad (Windows 2022)",
+        "runId": "50585517533",
+        "result": "SUCCESS",
+        "artifactIds": ["17349072592", "17349138768"]
+      }
+    ],
+    "rawArtifactAudit": {
+      "result": "PASS",
+      "passedChecks": 141,
+      "failedChecks": 0,
+      "totalChecks": 141,
+      "bundle": "TRI-02C-C4-Raw-Artifact-Audit-Bundle.zip",
+      "bundleSha256": "0c6515735ca02808fe9d45adb8b07be0cc11cf78d9789261b02394836e29cbf5",
+      "qualificationDisposition": "DEFER_NOT_ACCEPTED",
+      "qualificationPromotionAuthorized": false
+    },
+    "runtimeEvidence": {
+      "finalPeSha256": "34cb02c469dfb898b9bbad42764971f1c69588e430ce8f45b0504c5aca9e35ca",
+      "canonicalNormalizedTraceSha256": "a3df4f0eb0c00b21becece184281fa7909ee01f3ba7e5366a30cead3268c9c31",
+      "nativeRuntimeExecuted": true,
+      "realDirect3DExecution": false,
+      "finalImportCount": 29,
+      "importsByDll": {
+        "d3d11.dll": 1,
+        "dxgi.dll": 1,
+        "kernel32.dll": 18,
+        "user32.dll": 9
+      },
+      "preservedLegacyImports": [
+        "d3d11.dll!D3D11CreateDeviceAndSwapChain",
+        "dxgi.dll!CreateDXGIFactory"
+      ],
+      "directIndirectCallOrJumpTargetsToLegacyIatSlots": 0,
+      "boundary": "The tested process exercised the bounded compiler-owned COM simulation and trace path. The PE retains loader-resolved D3D11/DXGI imports; no live D3D11 device creation or GPU rendering is claimed."
+    },
+    "frozenInputSha256": {
+      "Manifests/Tri02cComRuntimeProbeFrame.v4_1.json": "7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b",
+      "Manifests/Win64D3D11ComContracts.v1.json": "c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92"
+    },
+    "close01Gate": {
+      "requiredHead": "C4-CLOSE-01",
+      "requiredWindowsWorkflows": 3,
+      "requiresExactHead": true,
+      "requiresRawJsonArtifactInspection": true,
+      "promotionCommit": "C4-CLOSE-02",
+      "promotionAuthorized": false
+    }
+  },
   "sourceBinding": {
     "repository": "Sharnou/Sharnou-Compiler",
     "baseCommit": "7c57951b827b780a86eb07691c33cd97acd4eb36",

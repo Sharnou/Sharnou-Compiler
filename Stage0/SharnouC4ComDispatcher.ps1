@@ -981,6 +981,8 @@ function New-SharnouC4RuntimeProbeCodeUnit {
         schema='sharnou.native.tri02c-com-runtime-probe-code-unit.v1'
         producerState='GENERATED_SOURCE_CANDIDATE_NOT_EXECUTED_OR_QUALIFIED'
         qualificationDisposition='DEFER_NOT_ACCEPTED'
+        stageDisposition='PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY'
+        overallQualificationDisposition=[string]$policy.qualificationDisposition
         policySchema=[string]$policy.schema;frameSchema=[string]$frame.schema;comContractsSchema=[string]$contracts.schema
         codeBytes=$linkedBytes;codeLengthBytes=[int]$linkedBytes.Length;bodies=@($linked.bodies);bodyCount=[int]$linked.bodies.Count
         dispatcher=[pscustomobject]@{
@@ -1016,6 +1018,11 @@ function Test-SharnouC4RuntimeProbeCodeUnit {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object]$CodeUnit)
     if($CodeUnit.schema-cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1'){throw 'Not a C4 combined code unit.'}
+    if([string]$CodeUnit.qualificationDisposition-cne 'DEFER_NOT_ACCEPTED' -or
+       [string]$CodeUnit.stageDisposition-cne 'PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY' -or
+       [string]$CodeUnit.overallQualificationDisposition-cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')){
+        throw 'C4 code-unit local qualification, producer stage, or overall policy binding is invalid.'
+    }
     if([int]$CodeUnit.bodyCount-ne 136 -or
        @($CodeUnit.bodies|Where-Object{$_.kind-ceq 'dispatcher'}).Count-ne 1 -or
        @($CodeUnit.bodies|Where-Object{$_.kind-ceq 'frameless_initializer'}).Count-ne 1 -or
@@ -1041,6 +1048,9 @@ function Test-SharnouC4RuntimeProbeCodeUnit {
     return [pscustomobject]@{
         result='PASS_STATIC_CODE_UNIT_INVARIANTS';bodyCount=136;dispatcherHandlers=26
         contractThunks=26;fallbackThunks=108;rel32Resolved=$true;traceCapacity=128
-        runtimeExecuted=$false;disposition='DEFER_NOT_ACCEPTED'
+        runtimeExecuted=$false
+        stageDisposition='PASS_STATIC_CODE_UNIT_INVARIANTS_ONLY'
+        qualificationDisposition=[string]$CodeUnit.overallQualificationDisposition
+        codeUnitQualificationDisposition=[string]$CodeUnit.qualificationDisposition
     }
 }
