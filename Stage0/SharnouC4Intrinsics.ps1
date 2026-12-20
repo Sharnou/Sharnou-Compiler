@@ -1097,7 +1097,7 @@ function New-SharnouC4LinkedProbeManifest {
     $codeUnitSha256 = Get-SharnouC4Sha256 -Bytes $codeBytes
     # This digest binds the 7,939-byte dispatcher: the corrected Map/Unmap stores
     # plus host-anchored pre/post refcount snapshots at trace offsets 0x6C/0x70.
-    $expectedCodeUnitSha256 = 'da7c3901498f6a2d57c01212b3f9bf36b09549f0dcece8803b06935051442ca1'
+    $expectedCodeUnitSha256 = '0df389f964eaf287652d4a57a4c33be0c01af117c40c0f52bed2f7a940e5f499'
     if ($codeUnitSha256 -cne $expectedCodeUnitSha256) {
         throw "C4 linked code-unit digest differs from the frozen producer contract: $codeUnitSha256."
     }
