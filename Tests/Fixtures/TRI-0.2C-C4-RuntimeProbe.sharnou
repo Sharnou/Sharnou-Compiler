@@ -131,7 +131,7 @@ if (hr_create_pixel_shader >= 0) {
     pixel_shader_out.Release();
 }
 
-// 12-15: Constant-buffer/shader state and a deterministic indexed draw trace.
+// 20-23: Constant-buffer/shader state and a deterministic indexed draw trace.
 view_context.VSSetConstantBuffers(0, 1, c4_com_array_1<ID3D11Buffer>(view_buffer));
 view_context.PSSetShader(
     view_pixel_shader,
@@ -145,7 +145,7 @@ view_context.VSSetShader(
 );
 view_context.DrawIndexed(3, 0, 0);
 
-// 16-17: One valid Map/Unmap lease transition.
+// 24-25: One valid Map/Unmap lease transition.
 // C.1 creates the Map lease only on the HRESULT-success edge; Unmap must
 // remain inside that same edge so a failed Map can never be paired with it.
 let hr_map = view_context.Map(view_resource, 0, 1, 0, mapped_subresource);
@@ -153,7 +153,7 @@ if (hr_map >= 0) {
     view_context.Unmap(view_resource, 0);
 }
 
-// 18-25: Remaining frozen device-context contracts and C4 typed payloads.
+// 26-33: Remaining frozen device-context contracts and C4 typed payloads.
 view_context.IASetInputLayout(view_input_layout);
 view_context.IASetVertexBuffers(
     0,
@@ -179,12 +179,12 @@ view_context.ClearRenderTargetView(
     c4_float4_from_fixture(c4_probe_fixture_ptr(2))
 );
 
-// 26: ClearState must atomically release all seven occupied pipeline slots.
-// 27: Repeat ClearState to make the expected trace cursor exactly 27.
+// 34: ClearState must atomically release all seven occupied pipeline slots.
+// 35: Repeat ClearState to make the expected trace cursor exactly 35.
 view_context.ClearState();
 view_context.ClearState();
 
-// Consume both frame-backed diagnostic views, then export the exact 27-record frame.
+// Consume both frame-backed diagnostic views, then export the exact 35-record frame.
 let trace_header = c4_probe_trace_header();
 let diagnostic_counters = c4_probe_diag_counters();
 c4_probe_export_frame_stdout();
