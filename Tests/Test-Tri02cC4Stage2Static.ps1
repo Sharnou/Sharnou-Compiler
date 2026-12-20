@@ -249,6 +249,12 @@ Assert-C4Static -Condition (
     # 5) The standalone verifier has a separate raw-PE route, not a C3-sidecar bypass.
     $pythonVerifier -match 'def\s+verify_c4_only_pe\(' -and $pythonVerifier -match '"--c4-only"' -and
     $pythonVerifier -match 'PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION' -and
+    $pythonVerifier -match 'import_rva,\s*import_size\s*=\s*pe\.directory\(1\)' -and
+    $pythonVerifier -match 'get_std_handle_iat_rva\s*-\s*idata\.virtual_address\s*==\s*0x70' -and
+    $pythonVerifier -match 'write_file_iat_rva\s*-\s*idata\.virtual_address\s*==\s*0x78' -and
+    $pythonVerifier -match 'allocation_positions' -and $pythonVerifier -match 'restoration_positions' -and
+    $pythonVerifier -match 'get_std_handle_calls\s*==\s*1\s+and\s+write_file_calls\s*==\s*3' -and
+    $pythonVerifier -match 'disp8_positions' -and
     $peVerifier -match 'requiredC4DataCharacteristics'
 ) -Name 'c4i007-bounded-export-and-c4-only-raw-pe' -Failure 'C4I007 policy, syntax, builtin, stack, IAT, or C4-only verifier contract is incomplete.'
 

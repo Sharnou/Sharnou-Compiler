@@ -1155,38 +1155,142 @@ def verify_c4_only_pe(pe_path: str, c4_manifest_path: str,
     require(text_bytes[-3:] == bytes((0x31, 0xC0, 0xC3)),
             "C4-only: final worker tail is not 31 C0 C3")
 
-    # Decode FF 15 rel32 call instructions to actual IAT RVAs from raw .text.
+    # Resolve the imports by name from the raw PE import descriptors. 0x70
+    # and 0x78 are offsets in the compiler's logical IAT layout; the final PE
+    # stores that table at the actual .idata RVA (0xD000 in this image).
+    def read_ascii_rva(rva: int, label: str) -> str:
+        offset = pe.rva_to_offset(rva, 1, label)
+        section = next((sec for sec in pe.section_order
+                        if sec.raw_pointer <= offset < sec.raw_pointer + sec.raw_size), None)
+        require(section is not None, f"{label}: string is not inside a raw section")
+        section_end = section.raw_pointer + section.raw_size
+        terminator = pe.data.find(b"\x00", offset, section_end)
+        require(terminator >= 0, f"{label}: unterminated import string")
+        try:
+            return pe.data[offset:terminator].decode("ascii")
+        except UnicodeDecodeError as exc:
+            raise VerificationError(f"{label}: import string is not ASCII") from exc
+
+    import_rva, import_size = pe.directory(1)
+    require(import_rva != 0 and import_size >= 20,
+            "C4-only: PE import directory is missing or truncated")
+    import_offset = pe.rva_to_offset(import_rva, import_size, "import descriptor table")
+    imported_slots: dict[tuple[str, str], list[int]] = {}
+    import_terminated = False
+    for descriptor_offset in range(0, import_size, 20):
+        require(import_size - descriptor_offset >= 20,
+                "C4-only: truncated 20-byte import descriptor")
+        original_thunk, timestamp, forwarder, name_rva, first_thunk = struct.unpack_from(
+            "<IIIII", pe.data, import_offset + descriptor_offset
+        )
+        if not any((original_thunk, timestamp, forwarder, name_rva, first_thunk)):
+            import_terminated = True
+            break
+        require(name_rva != 0 and first_thunk != 0,
+                "C4-only: import descriptor has a null DLL name or FirstThunk")
+        dll_name = read_ascii_rva(name_rva, "import DLL name").lower()
+        lookup_rva = original_thunk or first_thunk
+        thunk_terminated = False
+        for thunk_index in range(4096):
+            thunk_rva = lookup_rva + thunk_index * 8
+            thunk_offset = pe.rva_to_offset(thunk_rva, 8, "import lookup thunk")
+            thunk_value = struct.unpack_from("<Q", pe.data, thunk_offset)[0]
+            if thunk_value == 0:
+                thunk_terminated = True
+                break
+            if thunk_value & 0x8000000000000000:
+                continue
+            name_value = thunk_value & 0x7FFFFFFFFFFFFFFF
+            require(name_value <= 0xFFFFFFFF,
+                    "C4-only: import-by-name thunk contains a non-RVA value")
+            name_offset = pe.rva_to_offset(int(name_value), 3, "import-by-name record")
+            function_name_end = pe.data.find(
+                b"\x00", name_offset + 2,
+                min(len(pe.data), name_offset + 2 + 4096)
+            )
+            require(function_name_end >= 0,
+                    "C4-only: import-by-name function name is unterminated")
+            try:
+                function_name = pe.data[name_offset + 2:function_name_end].decode("ascii")
+            except UnicodeDecodeError as exc:
+                raise VerificationError("C4-only: import function name is not ASCII") from exc
+            imported_slots.setdefault((dll_name, function_name), []).append(
+                first_thunk + thunk_index * 8
+            )
+        require(thunk_terminated,
+                f"C4-only: import lookup table for {dll_name} has no bounded terminator")
+    require(import_terminated,
+            "C4-only: import descriptor array has no all-zero terminator")
+
+    get_std_handle_slots = imported_slots.get(("kernel32.dll", "GetStdHandle"), [])
+    write_file_slots = imported_slots.get(("kernel32.dll", "WriteFile"), [])
+    require(len(get_std_handle_slots) == 1 and len(write_file_slots) == 1,
+            "C4-only: raw import table must contain exactly one KERNEL32 GetStdHandle and WriteFile slot")
+    idata = pe.sections[".idata"]
+    get_std_handle_iat_rva = get_std_handle_slots[0]
+    write_file_iat_rva = write_file_slots[0]
+    require(get_std_handle_iat_rva - idata.virtual_address == 0x70 and
+            write_file_iat_rva - idata.virtual_address == 0x78,
+            "C4-only: GetStdHandle/WriteFile import slots moved from logical IAT offsets 0x70/0x78")
+
+    # C4I007 is an inline source intrinsic in the owning entry function. Bound
+    # its machine-code region using its unique 0xE0 local allocation and the
+    # two explicit success/failure stack restorations, excluding the unrelated
+    # GetStdHandle used earlier by ordinary executable startup.
+    allocation = bytes((0x48, 0x81, 0xEC, 0xE0, 0x00, 0x00, 0x00))
+    restoration = bytes((0x48, 0x81, 0xC4, 0xE0, 0x00, 0x00, 0x00))
+    allocation_positions = [
+        pos for pos in range(max(0, len(text_bytes) - len(allocation) + 1))
+        if text_bytes.startswith(allocation, pos)
+    ]
+    require(len(allocation_positions) == 1,
+            "C4-only: expected one unique C4I007 SUB RSP,0xE0 frame in .text")
+    c4i007_start = allocation_positions[0]
+    restoration_positions = [
+        pos for pos in range(c4i007_start + len(allocation), len(text_bytes) - len(restoration) + 1)
+        if text_bytes.startswith(restoration, pos)
+    ]
+    require(len(restoration_positions) == 2,
+            "C4-only: C4I007 must have exactly two ADD RSP,0xE0 success/failure restores")
+    c4i007_end = restoration_positions[1] + len(restoration)
+    c4i007_text = text_bytes[c4i007_start:c4i007_end]
+    require(c4i007_text.find(bytes((0xB9, 0xF5, 0xFF, 0xFF, 0xFF))) >= 0,
+            "C4-only: C4I007 does not request STD_OUTPUT_HANDLE (-11) before GetStdHandle")
+
     iat_targets: list[int] = []
-    for pos in range(0, max(0, len(text_bytes) - 5)):
-        if text_bytes[pos:pos + 2] == b"\xFF\x15":
-            displacement = struct.unpack_from("<i", text_bytes, pos + 2)[0]
-            iat_targets.append(text_sec.virtual_address + pos + 6 + displacement)
-    get_std_handle_calls = sum(target == 0x3070 for target in iat_targets)
-    write_file_calls = sum(target == 0x3078 for target in iat_targets)
-    c4i007_present = get_std_handle_calls != 0 or write_file_calls != 0
-    if c4i007_present:
-        require(get_std_handle_calls == 1 and write_file_calls == 3,
-                "C4-only: C4I007 must decode to one GetStdHandle IAT 0x70 and three WriteFile IAT 0x78 calls")
-        # For RSP displacements >= 0x80, ModR/M mod=10 plus SIB and disp32 are mandatory.
-        disp32_modrm = {0x84, 0x8C, 0x94, 0x9C, 0xA4, 0xAC, 0xB4, 0xBC}
-        disp8_modrm = {0x44, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C}
-        required_displacements = (0xB8, 0xC0, 0xC8, 0xCC)
-        for displacement in required_displacements:
-            encoded = struct.pack("<I", displacement)
-            found_disp32 = any(
-                text_bytes[pos] in disp32_modrm and text_bytes[pos + 1] == 0x24 and
-                text_bytes[pos + 2:pos + 6] == encoded
-                for pos in range(max(0, len(text_bytes) - 5))
-            )
-            require(found_disp32,
-                    f"C4-only: [RSP+0x{displacement:02X}] lacks SIB + disp32 encoding")
-            found_bad_disp8 = any(
-                text_bytes[pos] in disp8_modrm and text_bytes[pos + 1] == 0x24 and
-                text_bytes[pos + 2] == displacement
-                for pos in range(max(0, len(text_bytes) - 2))
-            )
-            require(not found_bad_disp8,
-                    f"C4-only: signed disp8 encoding found for [RSP+0x{displacement:02X}]")
+    for pos in range(0, max(0, len(c4i007_text) - 5)):
+        if c4i007_text[pos:pos + 2] == b"\xFF\x15":
+            displacement = struct.unpack_from("<i", c4i007_text, pos + 2)[0]
+            iat_targets.append(text_sec.virtual_address + c4i007_start + pos + 6 + displacement)
+    get_std_handle_calls = sum(target == get_std_handle_iat_rva for target in iat_targets)
+    write_file_calls = sum(target == write_file_iat_rva for target in iat_targets)
+    require(len(iat_targets) == 4 and get_std_handle_calls == 1 and write_file_calls == 3,
+            ("C4-only: bounded C4I007 frame must contain exactly one GetStdHandle and "
+             f"three WriteFile calls; raw IAT call targets={[hex(x) for x in iat_targets]}"))
+
+    # RSP displacements >= 0x80 must use ModR/M mod=10 + SIB + disp32.
+    # Any matching ModR/M mod=01 disp8 byte is sign-extended by AMD64.
+    disp32_modrm = {0x84, 0x8C, 0x94, 0x9C, 0xA4, 0xAC, 0xB4, 0xBC}
+    disp8_modrm = {0x44, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C}
+    required_displacements = (0xB8, 0xC0, 0xC8, 0xCC)
+    verified_disp32_counts: dict[int, int] = {}
+    for displacement in required_displacements:
+        encoded = struct.pack("<I", displacement)
+        disp32_positions = [
+            pos for pos in range(max(0, len(c4i007_text) - 5))
+            if c4i007_text[pos] in disp32_modrm and c4i007_text[pos + 1] == 0x24 and
+            c4i007_text[pos + 2:pos + 6] == encoded
+        ]
+        require(len(disp32_positions) > 0,
+                f"C4-only: [RSP+0x{displacement:02X}] lacks SIB + disp32 encoding")
+        disp8_positions = [
+            pos for pos in range(max(0, len(c4i007_text) - 2))
+            if c4i007_text[pos] in disp8_modrm and c4i007_text[pos + 1] == 0x24 and
+            c4i007_text[pos + 2] == displacement
+        ]
+        require(not disp8_positions,
+                f"C4-only: signed disp8 encoding found for [RSP+0x{displacement:02X}]")
+        verified_disp32_counts[displacement] = len(disp32_positions)
 
     report = {
         "schema": "sharnou.compiler.tri-0-2c-c4-only-independent-pe-report.v1",
@@ -1208,7 +1312,14 @@ def verify_c4_only_pe(pe_path: str, c4_manifest_path: str,
         "c4_dispatcher_prologue_and_unwind_verified": True,
         "ordinary_rbp_f0_frames_verified": len(ordinary_records),
         "worker_tail_31_c0_c3_verified": True,
-        "rsp_disp32_offsets_verified": [0xB8, 0xC0, 0xC8, 0xCC] if c4i007_present else [],
+        "c4i007_frame_text_offset_start": c4i007_start,
+        "c4i007_frame_text_offset_end": c4i007_end,
+        "getstdhandle_iat_rva": get_std_handle_iat_rva,
+        "writefile_iat_rva": write_file_iat_rva,
+        "getstdhandle_iat_offset": get_std_handle_iat_rva - idata.virtual_address,
+        "writefile_iat_offset": write_file_iat_rva - idata.virtual_address,
+        "rsp_disp32_offsets_verified": [0xB8, 0xC0, 0xC8, 0xCC],
+        "rsp_disp32_operand_counts": {f"0x{k:02X}": v for k, v in verified_disp32_counts.items()},
         "native_runtime_executed": False,
     }
     if report_path:
