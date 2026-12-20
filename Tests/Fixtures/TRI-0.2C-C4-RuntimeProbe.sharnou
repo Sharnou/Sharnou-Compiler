@@ -79,7 +79,7 @@ let hr_get_buffer = view_swapchain.GetBuffer(
 if (hr_get_buffer >= 0) {
     get_buffer_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_getbuffer_release
+
 
 // 08-19: All six registered ID3D11Device creation contracts and their owned outputs.
 let hr_create_buffer = view_device.CreateBuffer(
@@ -90,6 +90,7 @@ let hr_create_buffer = view_device.CreateBuffer(
 if (hr_create_buffer >= 0) {
     buffer_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createbuffer_release
 let hr_create_texture2d = view_device.CreateTexture2D(
     texture_desc,
     c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
