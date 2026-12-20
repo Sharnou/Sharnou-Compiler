@@ -407,8 +407,29 @@ for ($i=0; $i -le ($script:Code.Count - $zeroSequence.Length); $i++) {
     if ($match) { $zeroFound=$true; break }
 }
 if (-not $zeroFound) { throw 'C4I001 does not zero exactly 27,040 bytes through REP STOSQ.' }
-if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_init_state' }).Count -lt 3) {
+$initStateFixups=@($script:CodeFixups | Where-Object {
+    $_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_init_state'
+})
+if ($initStateFixups.Count -lt 3) {
     throw 'C4I001 missing atomic state acquire/read/release fixups.'
+}
+$publishFixups=@($initStateFixups | Where-Object {
+    $at=[int]$_.DispOffset
+    $at -ge 3 -and $script:Code[$at-3] -eq 0x4C -and
+    $script:Code[$at-2] -eq 0x8D -and $script:Code[$at-1] -eq 0x15
+})
+if($publishFixups.Count -ne 1){
+    throw 'C4I001 READY publication must use one LEA R10,[RIP+state] relocation, not a trailing-immediate RIP-relative store.'
+}
+$publishAt=[int]$publishFixups[0].DispOffset
+$publishStore=[byte[]]@(0x41,0xC7,0x02,0x02,0x00,0x00,0x00)
+if(($publishAt+4+$publishStore.Length) -gt $script:Code.Count){
+    throw 'C4I001 READY publication store is truncated.'
+}
+for($i=0;$i -lt $publishStore.Length;$i++){
+    if($script:Code[$publishAt+4+$i] -ne $publishStore[$i]){
+        throw 'C4I001 READY publication must store DWORD 2 through the resolved R10 state pointer.'
+    }
 }
 
 $interfaceName = [string]$contracts.interfaces[0].name
