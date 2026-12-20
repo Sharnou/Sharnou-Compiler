@@ -127,10 +127,11 @@ let hr_create_vertex_shader = view_device.CreateVertexShader(
     c4_null_ptr<ID3D11ClassLinkage>(),
     com_out<ID3D11VertexShader>(vertex_shader_out)
 );
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createvertexshader_call
+
 if (hr_create_vertex_shader >= 0) {
     vertex_shader_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createvertexshader_release
 let hr_create_pixel_shader = view_device.CreatePixelShader(
     shader_fixture_16,
     16,
