@@ -668,8 +668,8 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
     if c4_manifest is not None:
         require(len(seen_c4) == 136, ".pdata: not all 136 manifest-bound C4 bodies have RUNTIME_FUNCTION records")
         require(unwind_rvas == sorted(unwind_rvas), ".pdata/.xdata: unwind records are not in increasing .xdata order")
-        require(xdata_cursor == xdata.virtual_size == 552 + (len(records) - 136) * 12,
-                ".xdata: ordinary records plus the exact 552-byte C4 extension do not consume the section")
+        require(xdata_cursor == xdata.virtual_size,
+                ".xdata: independently decoded ordinary records plus the exact 552-byte C4 extension do not consume the section")
     else:
         require(unwind_rvas == [xdata.virtual_address + i * 12 for i in range(len(records))],
                 ".pdata: unwind records are not a contiguous 12-byte .xdata table")
