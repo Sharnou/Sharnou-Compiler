@@ -149,7 +149,7 @@ $report = [ordered]@{
     powerShellParsedOnWindows = $true
     runtimeExecuted = $false
     peImageGenerated = $false
-    qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+    codeUnitQualificationDisposition = 'DEFER_NOT_ACCEPTED'
 }
 $reportPath = Join-Path $outputRoot 'c4-producer-report.json'
 $reportJson = $report | ConvertTo-Json -Depth 24
