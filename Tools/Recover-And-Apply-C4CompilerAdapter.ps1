@@ -838,6 +838,8 @@ $allowed=@(
     'Tests/Test-Tri02cC4Stage2Static.ps1',
     'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou',
     'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou',
+    'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou',
+    'Tools/Verify-Tri02cComRuntimeProbe.py',
     '.github/workflows/tri-02c-c4-stage2-consumers.yml',
     '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml',
     'Docs/AI-SESSION-STATE.md'
