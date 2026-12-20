@@ -212,6 +212,46 @@ function Emit-LoadEaxFrame {
     $script:Code.AddRange([byte[]]@(0x8B,0x85))
     Emit-I32 (Get-TestFrameDisp $SlotPosition)
 }
+
+function Emit-StoreZero64Frame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x48,0xC7,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+    Emit-I32 0
+}
+function Emit-LeaRaxFrame {
+    param([int]$SlotPosition)
+    $script:Code.AddRange([byte[]]@(0x48,0x8D,0x85))
+    Emit-I32 (Get-TestFrameDisp $SlotPosition)
+}
+function Get-FrameDisp {
+    param([int]$SlotPosition)
+    return (Get-TestFrameDisp $SlotPosition)
+}
+function Emit-Bytes {
+    param([byte[]]$Bytes)
+    $script:Code.AddRange($Bytes)
+}
+function Register-DataConstant {
+    param([string]$Value)
+    if($script:DataMap.ContainsKey($Value)){return $script:DataMap[$Value]}
+    $bytes=[Text.Encoding]::ASCII.GetBytes($Value)
+    $itemBytes=[byte[]]::new($bytes.Length+1)
+    [Array]::Copy($bytes,0,$itemBytes,0,$bytes.Length)
+    $item=[pscustomobject]@{Value=$Value;Offset=$script:DataLength;Bytes=$itemBytes}
+    $script:DataItems.Add($item)
+    $script:DataMap.Add($Value,$item)
+    $script:DataLength += $itemBytes.Length
+    return $item
+}
+function Emit-DataAddress {
+    param([object]$DataItem)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x05))
+    $dispOffset=[int]$script:Code.Count
+    Emit-I32 0
+    $script:CodeFixups.Add([pscustomobject]@{Kind='Data';DispOffset=$dispOffset;Target=$DataItem})
+}
+
 function Emit-IntegerExpression {
     param([object]$Node)
     if($Node.Kind -ceq 'Call' -and [string]$Node.Builtin -ceq 'C4Intrinsic'){
