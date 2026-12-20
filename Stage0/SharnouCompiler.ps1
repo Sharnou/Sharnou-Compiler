@@ -1267,6 +1267,13 @@ function Parse-Statement {
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
         if (Test-SharnouC4PointerResultExpression -Expression $expression) {
             $symbol | Add-Member -NotePropertyName C4IntrinsicId -NotePropertyValue ([string]$expression.C4IntrinsicId) -Force
+            if([string]$expression.C4IntrinsicId -ceq 'C4I004'){
+                $fixtureValue=Get-ConstantValue -Node $expression.Arguments[0]
+                if(-not $fixtureValue.Known -or $fixtureValue.Type -cne 'Integer' -or [long]$fixtureValue.Value -lt 0 -or [long]$fixtureValue.Value -gt 2){
+                    Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'C4I004 fixture provenance must remain one compile-time fixture ID in the range 0..2.'
+                }
+                $symbol | Add-Member -NotePropertyName C4FixtureId -NotePropertyValue ([int]$fixtureValue.Value) -Force
+            }
         }
         if(Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)){
             $descriptor=$symbol.NativeStructLayoutDescriptor
@@ -2804,9 +2811,26 @@ function Assert-Tri02cComBoundedArguments {
             }
             if($pointerIndex -lt 0){throw "No ABI-grouped buffer pointer for '$($Method.contractId).$($p.name)'."}
             $length=Get-ConstantValue -Node $Node.Arguments[$i]
-            $buffer=Get-Tri02cComNativeBufferObject -Node $Node.Arguments[$pointerIndex]
-            if(-not $length.Known -or $length.Type -cne 'Integer' -or [long]$length.Value -lt 1 -or [long]$length.Value -gt [long]$p.maximum -or $null -eq $buffer -or [long]$length.Value -gt [long]$buffer.capacity_bytes){
-                Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message 'C.2 byte length exceeds its compiler-owned NativeBuffer capacity or manifest maximum.'
+            $pointerNode=$Node.Arguments[$pointerIndex]
+            $availableBytes=0
+            $fixturePointer=($script:C4RuntimeProbeEnabled -and [string]$pointerNode.Type -ceq 'NativeBufferDataRef<U8>' -and
+                $pointerNode.Kind -ceq 'Variable' -and
+                $null -ne $pointerNode.PSObject.Properties['C4IntrinsicId'] -and [string]$pointerNode.C4IntrinsicId -ceq 'C4I004' -and
+                $null -ne $pointerNode.PSObject.Properties['C4FixtureId'] -and [int]$pointerNode.C4FixtureId -in @(0,1,2) -and
+                [string]$pointerNode.OwnerFunctionId -ceq [string]$script:ActiveContext.FunctionId)
+            if($fixturePointer){
+                $fixturePolicies=@($script:C4Policy.intrinsics | Where-Object { [string]$_.id -ceq 'C4I004' })
+                if($fixturePolicies.Count -ne 1){throw 'C4 bounded shader pointer has no unique frozen C4I004 fixture contract.'}
+                $lengthProperty=$fixturePolicies[0].fixtureLengthsBytes.PSObject.Properties[[string]$pointerNode.C4FixtureId]
+                if($null -eq $lengthProperty){throw 'C4 bounded shader pointer references an unknown frozen C4I004 fixture ID.'}
+                $availableBytes=[int]$lengthProperty.Value
+            }else{
+                $buffer=Get-Tri02cComNativeBufferObject -Node $pointerNode
+                if($null -ne $buffer){$availableBytes=[int]$buffer.capacity_bytes}
+            }
+            if(-not $length.Known -or $length.Type -cne 'Integer' -or [long]$length.Value -lt 1 -or
+               [long]$length.Value -gt [long]$p.maximum -or $availableBytes -lt 1 -or [long]$length.Value -gt $availableBytes){
+                Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message 'C.2 byte length exceeds its compiler-owned NativeBuffer/C4 fixture extent or manifest maximum.'
             }
         }
     }
