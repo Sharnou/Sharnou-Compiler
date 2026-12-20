@@ -523,9 +523,16 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
         require(4 <= count_codes <= 8, f".xdata: unexpected unwind-code count {count_codes}")
         require(frame_register == 5 and frame_offset == 0xF0,
                 ".xdata: frame register/offset do not match emitted RBP frame")
-        info_size = 4 + count_codes * 2
+        # The Win64 UNWIND_INFO code array is padded to an even number
+        # of 16-bit slots. The padding is part of the encoded record size and
+        # therefore of the .xdata sidecar cursor, but not CountOfCodes.
+        padded_count_codes = count_codes + (count_codes & 1)
+        info_size = 4 + padded_count_codes * 2
         xoff = pe.rva_to_offset(unwind_rva, info_size, "UNWIND_INFO codes")
         raw_info = pe.data[xoff:xoff + info_size]
+        if count_codes & 1:
+            require(raw_info[4 + count_codes * 2:6 + count_codes * 2] == b"\x00\x00",
+                    ".xdata: odd UNWIND_CODE array has nonzero DWORD-alignment padding")
         slots = [raw_info[4 + i * 2:6 + i * 2] for i in range(count_codes)]
         parsed_ops: list[tuple[int, int, int]] = []
         i = 0
