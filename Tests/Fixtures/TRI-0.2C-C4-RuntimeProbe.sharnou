@@ -90,7 +90,7 @@ let hr_create_buffer = view_device.CreateBuffer(
 if (hr_create_buffer >= 0) {
     buffer_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createbuffer_release
+
 let hr_create_texture2d = view_device.CreateTexture2D(
     texture_desc,
     c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
@@ -99,6 +99,7 @@ let hr_create_texture2d = view_device.CreateTexture2D(
 if (hr_create_texture2d >= 0) {
     texture_out.Release();
 }
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_createtexture2d_release
 let hr_create_rtv = view_device.CreateRenderTargetView(
     view_resource,
     c4_null_ptr<D3D11_RENDER_TARGET_VIEW_DESC>(),
