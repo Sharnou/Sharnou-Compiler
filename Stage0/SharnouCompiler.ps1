@@ -1246,14 +1246,21 @@ function Parse-Statement {
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
-        if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type) -and -not (Test-SharnouC4PointerResultExpression -Expression $expression)) {
-            $descriptorName = if($null -ne $expression.PSObject.Properties['NativeStructLayoutDescriptor']){[string]$expression.NativeStructLayoutDescriptor.Name}else{'<missing>'}
-            $profileEnabled = [bool]$script:C4RuntimeProbeEnabled
-            $overlayHeader = Test-SharnouC4OverlayStructName -Name 'C4_TRACE_HEADER_V1'
-            $descriptorPresent = ($null -ne $expression.PSObject.Properties['NativeStructLayoutDescriptor'])
-            $descriptorMatches = ($descriptorPresent -and $descriptorName -ceq 'C4_TRACE_HEADER_V1')
-            $c4PointerAccepted = Test-SharnouC4PointerResultExpression -Expression $expression
-            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("NativeStructRef is a borrowed parameter type and cannot be copied into local storage; only the matching C4I005/C4I006 intrinsic may materialize a C4 overlay reference. observed kind='{0}' builtin='{1}' id='{2}' type='{3}' descriptor='{4}' profile='{5}' overlay_header='{6}' descriptor_present='{7}' descriptor_matches='{8}' c4_result_accepted='{9}'." -f [string]$expression.Kind,[string]$expression.Builtin,[string]$expression.C4IntrinsicId,[string]$expression.Type,$descriptorName,[string]$profileEnabled,[string]$overlayHeader,[string]$descriptorPresent,[string]$descriptorMatches,[string]$c4PointerAccepted)
+        $isC4OverlayPointerResult = $false
+        if($script:C4RuntimeProbeEnabled -and $expression.Kind -ceq 'Call' -and
+           [string]$expression.Builtin -ceq 'C4Intrinsic' -and
+           [string]$expression.C4IntrinsicId -cin @('C4I005','C4I006')){
+            $expectedC4Struct = if([string]$expression.C4IntrinsicId -ceq 'C4I005'){'C4_TRACE_HEADER_V1'}else{'C4_DIAG_COUNTERS_V1'}
+            $expectedC4Type = "NativeStructRef<$expectedC4Struct>"
+            $hasC4Descriptor = ($null -ne $expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and
+                                [string]$expression.NativeStructLayoutDescriptor.Name -ceq $expectedC4Struct)
+            $hasC4Overlay = ($null -ne $script:C4Registry -and $null -ne $script:C4Registry.StructOverlay -and
+                             $null -ne $script:C4Registry.StructOverlay.Layouts -and
+                             $script:C4Registry.StructOverlay.Layouts.ContainsKey($expectedC4Struct))
+            $isC4OverlayPointerResult = ([string]$expression.Type -ceq $expectedC4Type -and $hasC4Descriptor -and $hasC4Overlay)
+        }
+        if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type) -and -not $isC4OverlayPointerResult) {
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage; only a matching compiler-owned C4I005/C4I006 overlay result may materialize a C4 overlay reference.'
         }
         if([string]$expression.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'){
             if($expression.Kind -cne 'ComOutExpression' -or
