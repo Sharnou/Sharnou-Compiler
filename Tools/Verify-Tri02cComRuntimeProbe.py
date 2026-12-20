@@ -255,7 +255,17 @@ def parse_pe_layout(pe_bytes: bytes) -> dict[str, Any]:
 
 
 def normalize_pointer(value: int, module_base: int, sections: dict[str, dict[str, int]],
-                      frame_base: int, frame_size: int, stack_anchor: int) -> str | int:
+                      frame_base: int, frame_size: int, low_external_anchor: int | None,
+                      high_external_anchor: int | None) -> str | int:
+    """Normalize image-relative and non-image process-local pointer clusters.
+
+    The fixture's typed native buffers are allocated in a low 32-bit process
+    region, not on the OS thread stack. Other non-image pointers in a future
+    fixture may be high 64-bit allocations. Normalize both address classes
+    relative to their observed anchors instead of mislabelling low allocations
+    as integers or requiring a stack pointer that the frozen COM calls do not
+    actually pass.
+    """
     if value == 0:
         return "NULL"
     for name in (".text", ".rdata", ".data"):
@@ -268,10 +278,19 @@ def normalize_pointer(value: int, module_base: int, sections: dict[str, dict[str
             prefix = {".text": "TEXT", ".rdata": "RDATA", ".data": "DATA"}[name]
             return f"{prefix}+0x{value - start:X}"
     if value >= 0x100000000:
-        delta = value - stack_anchor
-        require(-0x100000 <= delta <= 0x100000,
-                f"pointer 0x{value:X} is outside the bounded process stack normalization window")
-        return f"STACK{delta:+#x}"
+        require(high_external_anchor is not None,
+                f"pointer 0x{value:X} has no high-address normalization anchor")
+        delta = value - high_external_anchor
+        require(0 <= delta <= 0x100000,
+                f"pointer 0x{value:X} is outside the bounded high-address normalization window")
+        return f"EXT64+0x{delta:X}"
+    if value >= 0x10000:
+        require(low_external_anchor is not None,
+                f"pointer 0x{value:X} has no low-address normalization anchor")
+        delta = value - low_external_anchor
+        require(0 <= delta <= 0x100000,
+                f"pointer 0x{value:X} is outside the bounded low-address normalization window")
+        return f"EXT32+0x{delta:X}"
     return value
 
 
@@ -305,9 +324,13 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
     rdata_end = rdata_start + max(module_sections[".rdata"]["virtual_size"], module_sections[".rdata"]["raw_size"])
     require(frame_base + FRAME_SIZE + 4 <= data_end, ".data: runtime frame and init-state cell exceed loaded section")
 
-    # First prove that every non-null pointer-looking value belongs to the image
-    # or to this process's one bounded compiler frame stack.
+    # Every pointer field must resolve either into the PE image or into a
+    # bounded external process-local allocation region. This fixture's
+    # ComOut/mapped-subresource buffers are in a low 32-bit native allocation
+    # pool; high non-image addresses are normalized separately when present.
     pointer_candidates: list[int] = []
+    low_external_candidates: list[int] = []
+    high_external_candidates: list[int] = []
     pointer_fields = (
         "this_ptr", "arg1_rdx", "arg2_r8", "arg3_r9", "arg4_stack28",
         "arg5_stack30", "com_out_cell_ptr", "com_out_written_ptr",
@@ -316,19 +339,30 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
     for record in records:
         for field in pointer_fields:
             value = int(record[field])
-            if value >= 0x100000000:
-                in_image = any(
-                    module_base + section["virtual_address"] <= value <
-                    module_base + section["virtual_address"] +
-                    max(section["virtual_size"], section["raw_size"])
-                    for section in module_sections.values()
-                )
-                if not in_image:
-                    pointer_candidates.append(value)
-    require(pointer_candidates, "runtime trace: no process-stack pointers were captured for ASLR normalization")
-    stack_anchor = min(pointer_candidates)
-    require(max(pointer_candidates) - stack_anchor <= 0x100000,
-            "runtime trace: stack pointers exceed the one-megabyte normalization window")
+            if value < 0x10000:
+                continue
+            in_image = any(
+                module_base + section["virtual_address"] <= value <
+                module_base + section["virtual_address"] +
+                max(section["virtual_size"], section["raw_size"])
+                for section in module_sections.values()
+            )
+            if not in_image:
+                pointer_candidates.append(value)
+                if value >= 0x100000000:
+                    high_external_candidates.append(value)
+                else:
+                    low_external_candidates.append(value)
+    require(pointer_candidates,
+            "runtime trace: no non-image process pointers were captured for ASLR normalization")
+    low_external_anchor = min(low_external_candidates) if low_external_candidates else None
+    high_external_anchor = min(high_external_candidates) if high_external_candidates else None
+    if low_external_candidates:
+        require(max(low_external_candidates) - low_external_anchor <= 0x100000,
+                "runtime trace: low-address native buffers exceed the one-megabyte normalization window")
+    if high_external_candidates:
+        require(max(high_external_candidates) - high_external_anchor <= 0x100000,
+                "runtime trace: high-address external pointers exceed the one-megabyte normalization window")
 
     # Bind all 16 runtime object headers, not only the subset used as COM receivers.
     header = frame_manifest["objectHeader"]
@@ -466,7 +500,8 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
                     f"record {index}: unexpected mapped-resource state")
 
         normalized = {key: normalize_pointer(int(record[key]), module_base, module_sections,
-                                              frame_base, FRAME_SIZE, stack_anchor)
+                                              frame_base, FRAME_SIZE, low_external_anchor,
+                                              high_external_anchor)
                       for key in pointer_fields}
         canonical_records.append({
             "sequence_index": index,
@@ -498,11 +533,55 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
         "text_section_va": f"0x{module_sections['.text']['virtual_address']:X}",
         "rdata_section_va": f"0x{module_sections['.rdata']['virtual_address']:X}",
         "data_section_va": f"0x{module_sections['.data']['virtual_address']:X}",
-        "stack_anchor": "STACK+0x0",
+        "low_external_anchor": "EXT32+0x0" if low_external_anchor is not None else None,
+        "high_external_anchor": "EXT64+0x0" if high_external_anchor is not None else None,
+        "low_external_pointer_count": len(low_external_candidates),
+        "high_external_pointer_count": len(high_external_candidates),
         "pointer_candidates": len(pointer_candidates),
         "object_view_count": len(object_headers),
         "object_views": object_headers,
         "pipeline_held_counts": pipeline_counts,
+    }
+
+
+def test_pointer_normalization_aslr() -> dict[str, bool]:
+    """Prove image, frame, and external pointer values survive independent rebases."""
+    sections = {
+        ".text": {"virtual_address": 0x1000, "virtual_size": 0x1000, "raw_size": 0x1000},
+        ".rdata": {"virtual_address": 0x2000, "virtual_size": 0x1000, "raw_size": 0x1000},
+        ".data": {"virtual_address": 0x3000, "virtual_size": 0x10000, "raw_size": 0x10000},
+    }
+
+    def normal(value: int, base: int, low_anchor: int | None,
+               high_anchor: int | None) -> str | int:
+        return normalize_pointer(value, base, sections, base + 0x3000,
+                                 FRAME_SIZE, low_anchor, high_anchor)
+
+    text_a = normal(0x180001100, 0x180000000, None, None)
+    text_b = normal(0x190001100, 0x190000000, None, None)
+    require(text_a == text_b == "TEXT+0x100",
+            "ASLR self-test: PE text pointer normalization changed after image rebase")
+
+    frame_a = normal(0x180003020, 0x180000000, None, None)
+    frame_b = normal(0x190003020, 0x190000000, None, None)
+    require(frame_a == frame_b == "FRAME+0x20",
+            "ASLR self-test: frame pointer normalization changed after image rebase")
+
+    low_a = normal(0x015FF730, 0x180000000, 0x015FF710, None)
+    low_b = normal(0x025FF730, 0x180000000, 0x025FF710, None)
+    require(low_a == low_b == "EXT32+0x20",
+            "ASLR self-test: low native-buffer pointer normalization changed after rebase")
+
+    high_a = normal(0x7FFD00000030, 0x180000000, None, 0x7FFD00000010)
+    high_b = normal(0x7FFE00000030, 0x180000000, None, 0x7FFE00000010)
+    require(high_a == high_b == "EXT64+0x20",
+            "ASLR self-test: high external pointer normalization changed after rebase")
+
+    return {
+        "image_pointer_rebase": True,
+        "frame_pointer_rebase": True,
+        "low_external_pointer_rebase": True,
+        "high_external_pointer_rebase": True,
     }
 
 
@@ -548,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
         frame = parse_stdout_export(stdout)
         records = validate_binary_frame(frame)
         mutation_results = test_adversarial_mutations(frame)
+        mutation_results.update(test_pointer_normalization_aslr())
         canonical_records, normalization = validate_runtime_records(
             frame, records, frame_manifest, com_manifest, module_base, sections
         )
