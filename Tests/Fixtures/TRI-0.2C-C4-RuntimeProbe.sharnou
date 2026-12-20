@@ -162,7 +162,8 @@ view_context.IASetVertexBuffers(
     c4_u32_array_1(16),
     c4_u32_array_1(0)
 );
-view_context.IASetIndexBuffer(view_buffer, 0, 0);
+// DXGI_FORMAT_R16_UINT (57) is one of the two policy-approved index formats.
+view_context.IASetIndexBuffer(view_buffer, 57, 0);
 view_context.IASetPrimitiveTopology(4);
 view_context.OMSetRenderTargets(
     1,

@@ -505,6 +505,13 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
             require(int(record["com_out_cell_ptr"]) == 0 and int(record["com_out_written_ptr"]) == 0,
                     f"record {index}: unexpected COM output-cell trace on a non-output method")
 
+        if contract_id == "ID3D11DeviceContext.IASetIndexBuffer":
+            expected_index_buffer = frame_base + (9 - 1) * header_size
+            require(int(record["arg1_rdx"]) == expected_index_buffer,
+                    "IASetIndexBuffer: pIndexBuffer must be the registered ID3D11Buffer view")
+            require(int(record["arg2_r8"]) in (57, 42),
+                    "IASetIndexBuffer: format must be DXGI_FORMAT_R16_UINT (57) or R32_UINT (42)")
+
         if contract_id in ("ID3D11DeviceContext.Map", "ID3D11DeviceContext.Unmap"):
             expected_resource = frame_base + (8 - 1) * header_size
             require(int(record["map_resource_ptr"]) == expected_resource,
