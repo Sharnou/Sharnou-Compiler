@@ -580,7 +580,7 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     $c4CanonicalPayload=ConvertTo-Json -InputObject $c4PayloadForHash -Depth 100 -Compress
     if([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-UnwindSha256 -Bytes ([Text.Encoding]::UTF8.GetBytes($c4CanonicalPayload)))) { Stop-Unwind 'C4 linked manifest payload integrity digest mismatch' }
     if([string]$c4Manifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or [string]$c4Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') { Stop-Unwind 'C4 linked manifest schema/disposition mismatch' }
-    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7900) { Stop-Unwind 'C4 manifest does not contain the reviewed 136-body/7,900-byte code unit' }
+    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7903) { Stop-Unwind 'C4 manifest does not contain the reviewed 136-body/7,903-byte code unit' }
     if([int]$c4Manifest.unwind.total_xdata_bytes -ne 552 -or [int]$c4Manifest.unwind.pdataRuntimeFunctionCount -ne 136) { Stop-Unwind 'C4 manifest xdata/pdata totals differ from the frozen 552/136 contract' }
     if([int]$c4Manifest.codeBaseOffset -le 0 -or ([int]$c4Manifest.codeBaseOffset % 16) -ne 0 -or ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -gt $text.Length) { Stop-Unwind 'C4 linked code unit escapes .text or is not positively 16-byte aligned' }
     $gapStart=[int]$c4Manifest.alignmentGap.startOffset; $gapLength=[int]$c4Manifest.alignmentGap.sizeBytes

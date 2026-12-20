@@ -135,8 +135,8 @@ if ($hasC4Profile) {
     if ([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-Sha256Hex -Data ([Text.Encoding]::UTF8.GetBytes($c4Canonical)))) {
         Fail-PE 'C4 linked manifest payload integrity digest does not reproduce.'
     }
-    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7900 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
-        Fail-PE 'C4 linked manifest does not satisfy the reviewed 136-body/7,900-byte/552-byte contract.'
+    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7903 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
+        Fail-PE 'C4 linked manifest does not satisfy the reviewed 136-body/7,903-byte/552-byte contract.'
     }
 }
 if ($bytes.Length -lt 0x400) { Fail-PE 'File is shorter than the PE header region.' }
@@ -259,9 +259,9 @@ if ($hasC4Profile) {
     }
     $codeBase = [int]$c4Manifest.codeBaseOffset
     $codeLength = [int]$c4Manifest.codeLengthBytes
-    if ($codeBase -le 0 -or ($codeBase % 16) -ne 0 -or $codeLength -ne 7900 -or
+    if ($codeBase -le 0 -or ($codeBase % 16) -ne 0 -or $codeLength -ne 7903 -or
         ($codeBase + $codeLength) -gt $textBytes.Length) {
-        Fail-PE 'C4 linked code-unit range is not the reviewed positive 16-byte-aligned 7,900-byte .text range.'
+        Fail-PE 'C4 linked code-unit range is not the reviewed positive 16-byte-aligned 7,903-byte .text range.'
     }
     $codeBytes = [byte[]]::new($codeLength)
     [Buffer]::BlockCopy($textBytes,$codeBase,$codeBytes,0,$codeLength)

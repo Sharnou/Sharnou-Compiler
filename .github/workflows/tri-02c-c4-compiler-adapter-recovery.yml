@@ -8,6 +8,7 @@ on:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/SharnouC1ComMethodSyntax.ps1'
       - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Stage0/SharnouC4ComDispatcher.ps1'
       - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
       - 'Tools/Verify-Tri02cComVtablePe.py'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
