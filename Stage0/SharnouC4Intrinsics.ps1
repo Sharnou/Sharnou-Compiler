@@ -830,7 +830,7 @@ function Emit-SharnouC4MaterializerArgument {
             }
             $m=[regex]::Match([string]$Parameter.type,'^[A-Za-z0-9_]+<([A-Za-z_][A-Za-z0-9_]*)>$')
             if(-not $m.Success -or [string]$m.Groups[1].Value -cne [string]$Node.C4MaterializerTarget -or
-               [string]$Node.Type -cne ('NativePtr<'+[string]$Node.C4MaterializerTarget+'>'){
+               [string]$Node.Type -cne ('NativePtr<'+[string]$Node.C4MaterializerTarget+'>')){
                 Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M001 target does not match frozen nullable/null-only parameter.'
             }
             Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
