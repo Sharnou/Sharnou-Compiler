@@ -205,14 +205,37 @@ function Get-SharnouC1ComArgumentTargetSymbol {
     $ownershipArgument=$Argument
     if($script:C4RuntimeProbeEnabled -and
        $null -ne $Argument -and
-       $Argument.Kind -ceq 'Call' -and
+       [string]$Argument.Kind -ceq 'Call' -and
        [string]$Argument.Builtin -ceq 'C4Materializer' -and
        $null -ne $Argument.PSObject.Properties['C4MaterializerId'] -and
        [string]$Argument.C4MaterializerId -ceq 'C4M002') {
         $materializedArguments=@($Argument.Arguments)
+        $callFunctionId=[string]$Call.FunctionId
+        $targetInterface=[string]$Argument.C4TypeArgument
         if($materializedArguments.Count -ne 1 -or
-           [string]$Argument.FunctionId -cne [string]$State.FunctionId -or
-           [string]$Argument.C4TypeArgument -notmatch '^[A-Za-z_][A-Za-z0-9_]*
+           [string]::IsNullOrWhiteSpace($callFunctionId) -or
+           [string]$Argument.FunctionId -cne $callFunctionId -or
+           $targetInterface -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
+            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 ownership projection requires one same-function materializer argument and a frozen interface type.'
+        }
+        $ownershipArgument=$materializedArguments[0]
+        if([string]$ownershipArgument.Kind -cne 'Variable' -or
+           [string]$ownershipArgument.Type -cne ("ComRef<"+$targetInterface+">") -or
+           [int]$ownershipArgument.SymbolId -le 0 -or
+           [string]$ownershipArgument.OwnerFunctionId -cne $callFunctionId) {
+            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $ownershipArgument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 may borrow only a direct same-function ComRef<T> symbol; temporaries, aliases, and cross-function references are prohibited.'
+        }
+        $activeScopes=@($Argument.ActiveLexicalScopeIds | ForEach-Object { [int]$_ })
+        if($activeScopes.Count -lt 1 -or $activeScopes -notcontains [int]$ownershipArgument.OwnerScopeId) {
+            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $ownershipArgument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 borrowed ComRef<T> must remain inside its owner lexical scope for the complete COM call.'
+        }
+    }
+    $key=Get-SharnouC1ComSymbolKey -Node $ownershipArgument
+    if([string]::IsNullOrEmpty($key)) {
+        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message "Method '$MethodName' requires a direct compiler-owned COM symbol for ownership tracking."
+    }
+    return $key
+}
 function Register-SharnouC1PipelineBinding {
     param([object]$State,[string]$Slot,[object]$Argument,[object]$Call,[string]$MethodName)
     $key=Get-SharnouC1ComArgumentTargetSymbol -Argument $Argument -Call $Call -MethodName $MethodName
