@@ -113,6 +113,7 @@ $unwind = $sources['Stage0/NC3B3BUnwindEncoder.ps1']
 $integrator = $sources['Stage0/NC3B3CPeExceptionIntegrate.ps1']
 $peVerifier = $sources['Tools/SharnouPEVerify.ps1']
 $pythonVerifier = $sources['Tools/Verify-Tri02cComVtablePe.py']
+$intrinsicTests = $sources['Tests/Test-SharnouC4Intrinsics.ps1']
 $policy = $sources['Manifests/Tri02cComRuntimeProbePolicy.v1.json'] | ConvertFrom-Json
 $syntax = [IO.File]::ReadAllText((Join-Path $root 'Stage0/SharnouC1ComMethodSyntax.ps1'),[Text.Encoding]::UTF8)
 $syntaxTokens=$null;$syntaxParseErrors=$null
@@ -213,20 +214,39 @@ Assert-C4Contains $pythonVerifier 'text_bytes\[-3:\] == bytes\(\(0x31, 0xC0, 0xC
 
 
 Assert-C4Static -Condition (
+    # 1) Frozen policy contract: the export is bounded, C4-profile-only, and import-neutral.
     @($syntaxParseErrors).Count -eq 0 -and [int]$policy.intrinsicCount -eq 7 -and
     @($policy.intrinsics | Where-Object {
         $_.id -ceq 'C4I007' -and $_.name -ceq 'c4_probe_export_frame_stdout' -and @($_.args).Count -eq 0 -and
         $_.returnType -ceq 'void' -and $_.c4ProfileOnly -eq $true -and $_.totalBytes -eq 27040 -and
         $_.chunkBytes -eq 64 -and $_.finalChunkBytes -eq 32 -and $_.fullChunkCount -eq 422 -and
+        $_.headerText -ceq ('SHC4FRAMEDUMP_BEGIN_27040' + [char]10) -and
+        $_.footerText -ceq ('SHC4FRAMEDUMP_END_27040' + [char]10) -and
         $_.stackAllocationBytes -eq 224 -and $_.stackBufferOffsetBytes -eq 48 -and $_.stackBufferCapacityBytes -eq 129 -and
+        $_.savedStdoutHandleOffsetBytes -eq 184 -and $_.savedFrameOffsetBytes -eq 192 -and
+        $_.chunkBytesLocalOffsetBytes -eq 200 -and $_.lineLengthLocalOffsetBytes -eq 204 -and
         $_.ioScratchOffsetBytes -eq 26592 -and $_.getStdHandleIatOffsetBytes -eq 112 -and
         $_.writeFileIatOffsetBytes -eq 120 -and @($_.additionalImports).Count -eq 0
     }).Count -eq 1 -and
-    $intrinsics -match 'Emit-SharnouC4ExportFrameStdout[\s\S]{0,600}0xE0[\s\S]{0,1200}0xB8[\s\S]{0,1200}0xC0' -and
-    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)[\s\S]{0,1800}Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
-    $syntax -match 'c4_probe_export_frame_stdout' -and
-    $compiler -match 'c4_probe_export_frame_stdout[\s\S]{0,160}C4I007' -and
-    $pythonVerifier -match '--c4-only' -and
+    # 2) Syntax and builtin identity: visible only under the C4 runtime profile.
+    $syntax -match 'function\s+Test-SharnouC4IntrinsicName[\s\S]{0,800}c4_probe_export_frame_stdout' -and
+    $compiler -match "Name='c4_probe_export_frame_stdout'.{0,160}C4I007" -and
+    $compiler -match 'if\s*\(\$script:C4RuntimeProbeEnabled\)[\s\S]{0,900}c4_probe_export_frame_stdout' -and
+    $compiler -match 'C4IntrinsicStatement[\s\S]{0,500}Emit-SharnouC4IntrinsicCall' -and
+    # 3) Actual emitter bytes: 0xE0 frame and disp32 encodings, checked by the emitter test.
+    $intrinsics -match '48,0x81,0xEC,0xE0' -and $intrinsics -match '48,0x81,0xC4,0xE0' -and
+    $intrinsics -match '0x48,0x89,0x84,0x24,0xB8,0,0,0' -and
+    $intrinsics -match '0xC7,0x84,0x24,0xC0,0,0,0' -and
+    $intrinsics -match '0x44,0x8B,0x94,0x24,0xC0,0,0,0' -and
+    $intrinsics -match '0x8B,0x8C,0x24,0xC8,0,0,0' -and
+    $intrinsicTests -match '\$disp32ModRm' -and $intrinsicTests -match '\$disp8ModRm' -and
+    $intrinsicTests -match 'signed disp8' -and $intrinsicTests -match 'restore RSP by 0xE0' -and
+    # 4) Exactly one GetStdHandle and three WriteFile IAT fixups; no new import.
+    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)[\s\S]{0,2200}Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
+    $intrinsicTests -match 'getStdCalls.Count -ne 1 -or \$writeFileCalls.Count -ne 3' -and
+    $intrinsicTests -match 'additionalImports' -and
+    # 5) The standalone verifier has a separate raw-PE route, not a C3-sidecar bypass.
+    $pythonVerifier -match 'def\s+verify_c4_only_pe\(' -and $pythonVerifier -match '"--c4-only"' -and
     $pythonVerifier -match 'PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION' -and
     $peVerifier -match 'requiredC4DataCharacteristics'
 ) -Name 'c4i007-bounded-export-and-c4-only-raw-pe' -Failure 'C4I007 policy, syntax, builtin, stack, IAT, or C4-only verifier contract is incomplete.'
