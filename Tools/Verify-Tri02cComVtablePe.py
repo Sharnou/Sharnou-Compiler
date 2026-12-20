@@ -1084,7 +1084,7 @@ def verify_c4_only_pe(pe_path: str, c4_manifest_path: str,
     # Decode FF 15 rel32 call instructions to actual IAT RVAs from raw .text.
     iat_targets: list[int] = []
     for pos in range(0, max(0, len(text_bytes) - 5)):
-        if text_bytes[pos:pos + 2] == b"\\xFF\\x15":
+        if text_bytes[pos:pos + 2] == b"\xFF\x15":
             displacement = struct.unpack_from("<i", text_bytes, pos + 2)[0]
             iat_targets.append(text_sec.virtual_address + pos + 6 + displacement)
     get_std_handle_calls = sum(target == 0x3070 for target in iat_targets)
@@ -1139,7 +1139,7 @@ def verify_c4_only_pe(pe_path: str, c4_manifest_path: str,
     }
     if report_path:
         Path(report_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(report_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        Path(report_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
 def main(argv: list[str] | None = None) -> int:
@@ -1177,12 +1177,12 @@ def main(argv: list[str] | None = None) -> int:
                                       schema_bytes, abi_module_bytes, c4_probe_manifest_bytes)
             if args.report:
                 Path(args.report).parent.mkdir(parents=True, exist_ok=True)
-                Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
-        sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\\n")
+                Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
         return 0
     except (OSError, VerificationError, KeyError, TypeError, ValueError, struct.error) as exc:
         prefix = "C4_VERIFY_REJECT" if args.c4_only else "C3_VERIFY_REJECT"
-        sys.stderr.write(prefix + ": " + str(exc) + "\\n")
+        sys.stderr.write(prefix + ": " + str(exc) + "\n")
         return 1
 
 if __name__ == "__main__":
