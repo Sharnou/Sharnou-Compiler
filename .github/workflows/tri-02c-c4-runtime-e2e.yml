@@ -173,7 +173,7 @@ jobs:
             $process.Dispose()
           }
 
-      - name: Verify the exact 27-record frame and adversarial mutations
+      - name: Verify the exact 35-record frame and adversarial mutations
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -184,8 +184,8 @@ jobs:
           & $python -I -S 'Tools/Verify-Tri02cComRuntimeProbe.py' --stdout-file (Join-Path $root 'runtime-stdout.bin') --pe-file (Join-Path $root 'C4RuntimeProbe.exe') --pe-report (Join-Path $root 'c4-independent-pe-report.json') --frame-manifest 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json' --com-manifest 'Manifests/Win64D3D11ComContracts.v1.json' --expected-commit $env:EXPECTED_HEAD_SHA --module-base $metadata.moduleBase --report $report
           if ($LASTEXITCODE -ne 0) { throw "Runtime frame verification failed: exit=$LASTEXITCODE" }
           $runtime = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-          if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or [int]$runtime.trace_records.record_count -ne 27) {
-            throw 'Exact-head runtime report failed its 27-record / deferred-disposition gate.'
+          if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or [int]$runtime.trace_records.record_count -ne 35) {
+            throw 'Exact-head runtime report failed its 35-record / deferred-disposition gate.'
           }
           "Exact-head C4 runtime canonical SHA-256: $($runtime.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY
           "Disposition remains DEFER_NOT_ACCEPTED; real Direct3D execution is false." >> $env:GITHUB_STEP_SUMMARY
