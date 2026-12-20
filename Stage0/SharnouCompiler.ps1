@@ -3616,7 +3616,7 @@ function Emit-Statement {
                     Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell escaped its owning function or lexical scope.'
                 }
                 $buffer=Get-Tri02cComNativeBufferObject -Node $Statement.Expression.Operand
-                if($null -eq $buffer -or [int]$buffer.capacity_bytes -lt 8 -or [int]$buffer.alignment_bytes -lt 8){
+                if($null -eq $buffer -or [int]$buffer.capacity_bytes -lt 8 -or ([int]$buffer.payload_offset % 8) -ne 0){
                     Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell requires an aligned compiler-owned NativeBuffer payload with at least eight bytes.'
                 }
                 Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
