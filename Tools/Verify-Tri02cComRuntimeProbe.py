@@ -68,7 +68,7 @@ EXPECTED_CONTRACTS = [
 # distinct from the declaring interface in the method manifest: inherited
 # IUnknown calls are dispatched through the receiver view used by the fixture.
 EXPECTED_VIEW_IDS = [
-    9, 1, 6, 4, 4, 5, 5, 5, 5, 5, 5, 16, 16, 16, 16, 16, 16,
+    9, 6, 6, 4, 4, 5, 5, 5, 5, 5, 5, 16, 16, 16, 16, 16, 16,
     16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
 ]
 
