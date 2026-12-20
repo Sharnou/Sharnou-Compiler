@@ -2,7 +2,7 @@ name: TRI-0.2C C4 native runtime qualification triad (Windows 2022)
 
 on:
   push:
-    branches: ['a4-d/c4-stage2-consumers-20261219']
+    branches: ['a4-d/**']
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/SharnouC1ComMethodSyntax.ps1'
