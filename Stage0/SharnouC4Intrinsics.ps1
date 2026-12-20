@@ -430,6 +430,19 @@ function New-SharnouC4IntrinsicRegistry {
     $overlay = Get-SharnouC4StructOverlay -Policy $Policy
     $fixtures = Get-SharnouC4RdataFixtureBundle -Frame $Frame
     $dataLayout = Get-SharnouC4WritableDataLayout -Policy $Policy -Frame $Frame
+    $materializers = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach($row in @(
+        [pscustomobject]@{Id='C4M001';Name='c4_null_ptr';ReturnType='NativePtr<T>';ScratchSlots=0;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M002';Name='c4_com_array_1';ReturnType='ComRefArray<T>';ScratchSlots=1;AlignmentBytes=16;ExtentBytes=16;RefcountDelta=0;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M003';Name='c4_u32_array_1';ReturnType='NativeU32ArrayRef';ScratchSlots=1;AlignmentBytes=16;ExtentBytes=16;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M004';Name='c4_float4_from_fixture';ReturnType='NativeFloat4Ref';ScratchSlots=0;AlignmentBytes=16;ExtentBytes=16;FixtureSymbol='__c4i004_rgba_fixture';Escape='forbidden'}
+        [pscustomobject]@{Id='C4M005';Name='c4_viewport_1';ReturnType='NativeStructArrayRef<D3D11_VIEWPORT>';ScratchSlots=2;AlignmentBytes=16;ExtentBytes=24;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M006';Name='c4_input_element_desc_1';ReturnType='NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>';ScratchSlots=2;AlignmentBytes=16;ExtentBytes=32;SemanticName='POSITION';Escape='forbidden'}
+    )){
+        if($materializers.ContainsKey([string]$row.Id)){throw "Duplicate C4 materializer contract '$($row.Id)'."}
+        $materializers.Add([string]$row.Id,$row)
+    }
+    if($materializers.Count -ne 6){throw 'C4M001-C4M006 materializer registry must contain exactly six entries.'}
     return [pscustomobject][ordered]@{
         Schema='sharnou.compiler.c4-intrinsic-registry.v1'
         Policy=$Policy
@@ -437,6 +450,7 @@ function New-SharnouC4IntrinsicRegistry {
         Contracts=$Contracts
         CodeUnit=$CodeUnit
         Intrinsics=$byId
+        Materializers=$materializers
         InterfaceByName=$interfaceByName
         StructOverlay=$overlay
         RdataFixtureBundle=$fixtures
@@ -762,6 +776,147 @@ function Emit-SharnouC4ExportFrameStdout {
     $script:Code.AddRange([byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0))
     Emit-Jump -Label (Get-ActiveFailureLabel)
     Mark-CodeLabel -Label $successContinuation
+}
+
+
+function Get-SharnouC4MaterializerScratchSlots {
+    param([string]$MaterializerId)
+    switch -CaseSensitive ($MaterializerId) {
+        'C4M002' { return 1 }
+        'C4M003' { return 1 }
+        'C4M005' { return 2 }
+        'C4M006' { return 2 }
+        default { return 0 }
+    }
+}
+
+function Emit-SharnouC4MaterializerArgument {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object]$Node,
+        [Parameter(Mandatory)][object]$Parameter,
+        [Parameter(Mandatory)][int]$ScratchSlotPosition
+    )
+    if(-not $script:C4RuntimeProbeEnabled -or $null -eq $script:C4Registry){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M materializers require the explicit C4 runtime-probe profile.'
+    }
+    $id=[string]$Node.C4MaterializerId
+    if(-not $script:C4Registry.Materializers.ContainsKey($id)){throw "Unregistered C4 materializer '$id'."}
+    $contract=$script:C4Registry.Materializers[$id]
+    if([string]$Node.Name -cne [string]$contract.Name){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer AST name differs from $id."
+    }
+    if([string]$Node.C4MaterializerOwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+       [int]$Node.C4MaterializerOwnerScopeId -notin @($script:ScopeStack.ToArray())){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4 materializer escaped its lexical function/scope.'
+    }
+    $required=[int]$contract.ScratchSlots
+    if([int]$Node.C4MaterializerScratchSlots -ne $required){throw "C4 materializer $id scratch extent differs from registry."}
+    if($required -gt 0){
+        if($ScratchSlotPosition -lt 0 -or ($ScratchSlotPosition % [int]$contract.AlignmentBytes) -ne 0 -or
+           ($ScratchSlotPosition+$required*16) -gt [int]$script:ActiveContext.ScratchPosition -or
+           ($ScratchSlotPosition+$required*16) -gt [int]$script:ActiveContext.SubAllocationBytes){
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer $id lacks a bounded aligned frame extent."
+        }
+        if($ScratchSlotPosition -lt (0x80+([int]$script:ActiveContext.SlotCount*16))){
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer $id overlaps source locals."
+        }
+    }
+    switch -CaseSensitive ($id){
+        'C4M001' {
+            $nullable=($null -ne $Parameter.PSObject.Properties['nullable'] -and [bool]$Parameter.nullable)
+            if(-not $nullable -and [string]$Parameter.shape -notin @('null_only_interface_slot','null_only_array')){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M001 is restricted to nullable/null-only contracts.'
+            }
+            $m=[regex]::Match([string]$Parameter.type,'^[A-Za-z0-9_]+<([A-Za-z_][A-Za-z0-9_]*)>$')
+            if(-not $m.Success -or [string]$m.Groups[1].Value -cne [string]$Node.C4MaterializerTarget -or
+               [string]$Node.Type -cne ('NativePtr<'+[string]$Node.C4MaterializerTarget+'>'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M001 target does not match frozen nullable/null-only parameter.'
+            }
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+            return 'C4M001_ContractBoundNullPointer'
+        }
+        'C4M002' {
+            $m=[regex]::Match([string]$Parameter.type,'^ComRefArray<([A-Za-z_][A-Za-z0-9_]*)>$')
+            $v=$Node.Arguments[0]
+            if(-not $m.Success -or [string]$Node.Type -cne [string]$Parameter.type -or
+               [string]$v.Type -cne ('ComRef<'+[string]$m.Groups[1].Value+'>') -or
+               $v.Kind -cne 'Variable' -or [string]$v.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M002 requires one direct borrowed function-owned ComRef<T>; no AddRef/Release.'
+            }
+            Emit-StoreZero64Frame -SlotPosition $ScratchSlotPosition
+            Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+8)
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$v.Slot*16))
+            Emit-StoreRaxFrame -SlotPosition $ScratchSlotPosition
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M002_BorrowedComRefSingleElementArray'
+        }
+        'C4M003' {
+            if([string]$Parameter.type -cne 'NativeU32ArrayRef' -or [string]$Node.Type -cne 'NativeU32ArrayRef'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M003 only binds NativeU32ArrayRef.'
+            }
+            $v=Get-ConstantValue -Node $Node.Arguments[0]
+            if(-not $v.Known -or $v.Type -cne 'Integer' -or [long]$v.Value -lt 0 -or [long]$v.Value -gt [long][UInt32]::MaxValue){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M003 requires compile-time U32.'
+            }
+            Emit-StoreZero64Frame -SlotPosition $ScratchSlotPosition
+            Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+8)
+            Emit-IntegerExpression -Node $Node.Arguments[0]
+            Emit-StoreEaxFrame -SlotPosition $ScratchSlotPosition
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M003_AlignedSingleU32Array'
+        }
+        'C4M004' {
+            if([string]$Parameter.type -cne 'NativeFloat4Ref' -or [string]$Node.Type -cne 'NativeFloat4Ref'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 only binds ColorRGBA.'
+            }
+            $fx=$Node.Arguments[0]
+            if($fx.Kind -cne 'Call' -or [string]$fx.Builtin -cne 'C4Intrinsic' -or [string]$fx.C4IntrinsicId -cne 'C4I004'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 requires direct fixture-2 C4I004 provenance.'
+            }
+            $v=Get-ConstantValue -Node $fx.Arguments[0]
+            if(-not $v.Known -or [long]$v.Value -ne 2 -or [int]$script:C4Registry.RdataFixtureBundle.Symbols['__c4i004_rgba_fixture'].Offset -ne 48){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 binds only .rdata+48 fixture-2.'
+            }
+            Emit-IntegerExpression -Node $fx
+            return 'C4M004_ImmutableAlignedRgbaFixturePointer'
+        }
+        'C4M005' {
+            if([string]$Parameter.type -cne 'NativeStructArrayRef<D3D11_VIEWPORT>' -or [string]$Node.Type -cne [string]$Parameter.type -or @($Node.Arguments).Count -ne 6){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M005 materializes one D3D11_VIEWPORT.'
+            }
+            foreach($offset in @(0,8,16,24)){Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+$offset)}
+            for($i=0;$i -lt 6;$i++){
+                $v=$Node.Arguments[$i]
+                if($v.Kind -cne 'Float' -or [single]::IsNaN([single]$v.Value) -or [single]::IsInfinity([single]$v.Value)){
+                    Throw-SourceError -Line $v.Line -Column $v.Column -Message 'C4M005 requires finite binary32 values.'
+                }
+                $bits=[BitConverter]::ToUInt32([BitConverter]::GetBytes([single]$v.Value),0)
+                Emit-Bytes -Bytes ([byte[]]@(0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$bits))
+                Emit-StoreEaxFrame -SlotPosition ($ScratchSlotPosition+$i*4)
+            }
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M005_AlignedD3D11ViewportOneElementArray'
+        }
+        'C4M006' {
+            if([string]$Parameter.type -cne 'NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>' -or [string]$Node.Type -cne [string]$Parameter.type -or @($Node.Arguments).Count -ne 0){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M006 materializes one D3D11_INPUT_ELEMENT_DESC.'
+            }
+            $semantic=Register-DataConstant -Value 'POSITION'
+            Emit-DataAddress -DataItem $semantic
+            Emit-StoreRaxFrame -SlotPosition $ScratchSlotPosition
+            $fields=[UInt32[]]@(0,6,0,0,0,0)
+            for($i=0;$i -lt $fields.Length;$i++){
+                Emit-Bytes -Bytes ([byte[]]@(0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$fields[$i]))
+                Emit-StoreEaxFrame -SlotPosition ($ScratchSlotPosition+8+$i*4)
+            }
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M006_AlignedPositionInputElement'
+        }
+        default {Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Unsupported C4 materializer '$id'."}
+    }
 }
 
 function Emit-SharnouC4IntrinsicCall {
