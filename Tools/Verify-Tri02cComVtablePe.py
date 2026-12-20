@@ -520,7 +520,7 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
             continue
 
         require(version == 1 and flags == 0, ".xdata: unsupported UNWIND_INFO version/flags")
-        require(count_codes == 4, ".xdata: unexpected unwind-code count")
+        require(4 <= count_codes <= 8, f".xdata: unexpected unwind-code count {count_codes}")
         require(frame_register == 5 and frame_offset == 0xF0,
                 ".xdata: frame register/offset do not match emitted RBP frame")
         info_size = 4 + count_codes * 2
@@ -530,6 +530,7 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
         parsed_ops: list[tuple[int, int, int]] = []
         i = 0
         alloc_size = None
+        alloc_opinfo = None
         while i < len(slots):
             code_offset = slots[i][0]
             opbyte = slots[i][1]
@@ -550,34 +551,60 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
                     i += 3
                 else:
                     raise VerificationError(".xdata: invalid ALLOC_LARGE OpInfo")
+                alloc_opinfo = opinfo
                 parsed_ops.append((code_offset, op, opinfo))
             elif op == 0:
-                require(opinfo == 5, ".xdata: expected PUSH_NONVOL RBP")
+                # C4I001 makes RDI nonvolatile in the owning source function.
+                # The compiler records PUSH RDI as well as the mandatory PUSH RBP.
+                require(opinfo in (5, 7), ".xdata: ordinary prologue saves an unapproved nonvolatile register")
                 parsed_ops.append((code_offset, op, opinfo))
                 i += 1
             else:
                 raise VerificationError(f".xdata: unsupported unwind operation {op}")
-        require({op for _, op, _ in parsed_ops} == {0, 1, 3},
-                ".xdata: unwind operations do not describe PUSH RBP, ALLOC, SET_FPREG")
-        require(len(parsed_ops) == 3 and alloc_size is not None,
-                ".xdata: unwind operations contain duplicates or missing allocation")
+        push_ops = [row for row in parsed_ops if row[1] == 0]
+        push_regs = [row[2] for row in push_ops]  # unwind order is reverse prologue order
+        require(push_regs in ([5], [7, 5]),
+                f".xdata: expected PUSH RBP with optional compiler-owned PUSH RDI; found {push_regs}")
+        alloc_ops = [row for row in parsed_ops if row[1] == 1]
+        frame_ops = [row for row in parsed_ops if row[1] == 3]
+        require(len(alloc_ops) == 1 and len(frame_ops) == 1 and alloc_size is not None and
+                alloc_opinfo in (0, 1) and len(parsed_ops) == len(push_regs) + 2,
+                ".xdata: unwind operations contain duplicates or missing allocation/frame setup")
+        expected_count_codes = len(push_regs) + 1 + (2 if alloc_opinfo == 0 else 3)
+        require(count_codes == expected_count_codes,
+                ".xdata: CountOfCodes does not match PUSH/ALLOC_LARGE/SET_FPREG slot consumption")
         require(all(code_offset > 0 and code_offset <= prolog_size
                     for code_offset, _, _ in parsed_ops),
                 ".xdata: unwind code offset escapes declared prologue")
         require(prolog_size >= 16 and prolog_size <= end - begin,
                 ".xdata: invalid prologue size")
+
         function_offset = begin - text.virtual_address
         prologue = pe.section_bytes(".text")[function_offset:function_offset + prolog_size]
-        require(prologue[:1] == b"\x55", ".text: expected PUSH RBP prologue")
-        require(prologue[1:4] == b"\x48\x81\xEC", ".text: expected SUB RSP, imm32 prologue")
-        stack_alloc = struct.unpack_from("<I", prologue, 4)[0]
+        chronological_push_regs = list(reversed(push_regs))
+        expected_push_bytes = bytes(0x55 if reg == 5 else 0x57 for reg in chronological_push_regs)
+        require(prologue[:len(expected_push_bytes)] == expected_push_bytes,
+                ".text: PUSH_NONVOL instruction bytes do not match decoded RBP/RDI unwind records")
+        sub_offset = len(expected_push_bytes)
+        require(prologue[sub_offset:sub_offset + 3] == b"\x48\x81\xEC",
+                ".text: expected SUB RSP, imm32 after decoded nonvolatile saves")
+        sub_end = sub_offset + 7
+        stack_alloc = struct.unpack_from("<I", prologue, sub_offset + 3)[0]
         require(stack_alloc == alloc_size, ".xdata: ALLOC_LARGE does not match emitted SUB RSP")
-        require(alloc_size % 16 == 0,
-                ".xdata: function stack allocation does not preserve 16-byte call-site alignment")
-        require(prologue[8:12] == b"\x48\x8D\xAC\x24",
-                ".text: expected LEA RBP,[RSP+disp32] frame setup")
-        frame_disp = struct.unpack_from("<I", prologue, 12)[0]
+        require((8 - 8 * len(push_regs) - alloc_size) % 16 == 0,
+                ".xdata: push count plus allocation does not preserve 16-byte call-site alignment")
+        require(prologue[sub_end:sub_end + 4] == b"\x48\x8D\xAC\x24",
+                ".text: expected LEA RBP,[RSP+disp32] frame setup after stack allocation")
+        frame_disp = struct.unpack_from("<I", prologue, sub_end + 4)[0]
         require(frame_disp == frame_offset, ".xdata: SET_FPREG offset does not match emitted LEA RBP")
+
+        # Cross-check each decoded operation's CodeOffset against its actual
+        # instruction boundary, including the optional RDI save.
+        push_expected_offsets = list(range(len(push_regs), 0, -1))
+        require([row[0] for row in push_ops] == push_expected_offsets,
+                ".xdata: PUSH_NONVOL CodeOffset order does not match emitted PUSH sequence")
+        require(frame_ops[0][0] == prolog_size and alloc_ops[0][0] == sub_end,
+                ".xdata: ALLOC_LARGE/SET_FPREG CodeOffset does not match decoded prologue")
         unwind_rvas.append(unwind_rva)
         records.append({
             "begin_rva": begin, "end_rva": end, "unwind_rva": unwind_rva,
