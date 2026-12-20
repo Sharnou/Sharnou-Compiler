@@ -151,7 +151,7 @@ Assert-C4Contains $compiler 'Emit-SharnouC4IntrinsicCall[\s\S]{0,400}return' 'co
 Assert-C4Contains $compiler 'C4IntrinsicStatement[\s\S]{0,300}Emit-SharnouC4IntrinsicCall' 'compiler-intrinsic-statement-lowering' 'Standalone C4 intrinsic statements do not route through the shared emitter.'
 Assert-C4Contains $compiler 'C4I001[\s\S]{0,200}Registers\.Add\(''RDI''\)' 'compiler-rdi-preservation' 'C4I001 does not add RDI to the owning function nonvolatile-save set.'
 Assert-C4Contains $compiler '\$script:DataLength\s*=\s*8[\s\S]{0,160}Register-SharnouC4RdataFixtureBundle' 'compiler-rdata-registration-order' 'The C4 rdata fixture bundle is not registered immediately after the reserved data anchor.'
-Assert-C4Contains $compiler 'C4AlignmentGapLength[\s\S]{0,500}AddRange\(\[byte\[\]\]\$script:C4CodeUnit\.codeBytes\)' 'compiler-codeunit-alignment' 'Compiler does not align and append the 7,876-byte C4 code unit.'
+Assert-C4Contains $compiler 'C4AlignmentGapLength[\s\S]{0,500}AddRange\(\[byte\[\]\]\$script:C4CodeUnit\.codeBytes\)' 'compiler-codeunit-alignment' 'Compiler does not align and append the 7,900-byte C4 code unit.'
 Assert-C4Contains $compiler '__sharnou_worker[\s\S]{0,200}0x31,0xC0,0xC3' 'compiler-worker-tail' 'Compiler worker tail is not the preserved 31 C0 C3 stub.'
 Assert-C4Contains $compiler 'New-SharnouC4WritableDataImage[\s\S]{0,300}27044' 'compiler-writable-data-size' 'Compiler does not build the exact 27,044-byte writable data image.'
 Assert-C4Contains $compiler 'sectionWritableData[\s\S]{0,500}0xC0000040' 'compiler-writable-data-characteristics' 'Compiler does not emit the initialized read/write .data section characteristics.'

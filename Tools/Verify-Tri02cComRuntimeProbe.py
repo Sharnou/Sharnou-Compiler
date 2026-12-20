@@ -148,6 +148,12 @@ def validate_binary_frame(frame: bytes) -> list[dict[str, int]]:
         observed_sequence = read_u32(raw, 8, f"record {sequence}.sequence_index")
         require(observed_sequence == sequence,
                 f"record order: expected sequence {sequence}, got {observed_sequence}")
+        ref_count_before = read_u32(raw, 108, f"record {sequence}.ref_count_before")
+        ref_count_after = read_u32(raw, 112, f"record {sequence}.ref_count_after")
+        require(1 <= ref_count_before <= 0xFFFFFFFE,
+                f"record {sequence}: pre-call host refcount snapshot is outside [1, 0xFFFFFFFE]")
+        require(1 <= ref_count_after <= 0xFFFFFFFE,
+                f"record {sequence}: post-call host refcount snapshot is outside [1, 0xFFFFFFFE]")
         reserved = raw[152:176]
         require(reserved == bytes(24), f"record {sequence}: reserved 24-byte tail is not zero")
         records.append({
@@ -164,8 +170,8 @@ def validate_binary_frame(frame: bytes) -> list[dict[str, int]]:
             "com_out_cell_ptr": read_u64(raw, 72, f"record {sequence}.com_out_cell_ptr"),
             "com_out_written_ptr": read_u64(raw, 80, f"record {sequence}.com_out_written_ptr"),
             "guid_match_flag": read_u32(raw, 104, f"record {sequence}.guid_match_flag"),
-            "ref_count_before": read_u32(raw, 108, f"record {sequence}.ref_count_before"),
-            "ref_count_after": read_u32(raw, 112, f"record {sequence}.ref_count_after"),
+            "ref_count_before": ref_count_before,
+            "ref_count_after": ref_count_after,
             "pipeline_held_count": read_u32(raw, 116, f"record {sequence}.pipeline_held_count"),
             "map_resource_ptr": read_u64(raw, 120, f"record {sequence}.map_resource_ptr"),
             "map_subresource": read_u32(raw, 128, f"record {sequence}.map_subresource"),
@@ -208,6 +214,14 @@ def test_adversarial_mutations(frame: bytes) -> dict[str, bool]:
     a = bytearray(frame)
     a[TRACE_RING_OFFSET] ^= 0x01
     must_reject("record_magic_corruption", bytes(a))
+
+    a = bytearray(frame)
+    a[TRACE_RING_OFFSET + 108:TRACE_RING_OFFSET + 112] = bytes(4)
+    must_reject("zero_refcount_before_snapshot", bytes(a))
+
+    a = bytearray(frame)
+    a[TRACE_RING_OFFSET + 112:TRACE_RING_OFFSET + 116] = bytes(4)
+    must_reject("zero_refcount_after_snapshot", bytes(a))
 
     a = bytearray(frame)
     a[26936] = 1
@@ -443,6 +457,14 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
         after = int(record["ref_count_after"])
         require(1 <= before <= 0xFFFFFFFE and 1 <= after <= 0xFFFFFFFE,
                 f"record {index}: refcount escaped host-anchored [1, 0xFFFFFFFE] range")
+        # The fixture starts at the host anchor (1), then exercises a successful
+        # QueryInterface/Release pair and a direct AddRef/Release pair across aliases.
+        first_four_refcount_transitions = ((1, 2), (2, 1), (1, 2), (2, 1))
+        if index < len(first_four_refcount_transitions):
+            expected_before, expected_after = first_four_refcount_transitions[index]
+            require((before, after) == (expected_before, expected_after),
+                    f"record {index}: expected host-anchor transition "
+                    f"{expected_before}->{expected_after}, got {before}->{after}")
         pipeline = int(record["pipeline_held_count"])
         require(0 <= pipeline <= 7, f"record {index}: pipeline occupancy outside 0..7")
         pipeline_counts.append(pipeline)

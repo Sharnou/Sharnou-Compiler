@@ -1091,11 +1091,12 @@ function New-SharnouC4LinkedProbeManifest {
     }
 
     $codeBytes = [byte[]]$codeUnit.codeBytes
-    if ($codeBytes.Length -ne 7876 -or [int]$codeUnit.codeLengthBytes -ne 7876) {
-        throw "C4 linked code-unit length must remain exactly 7,876 bytes; got $($codeBytes.Length)."
+    if ($codeBytes.Length -ne 7900 -or [int]$codeUnit.codeLengthBytes -ne 7900) {
+        throw "C4 linked code-unit length must remain exactly 7,900 bytes; got $($codeBytes.Length)."
     }
     $codeUnitSha256 = Get-SharnouC4Sha256 -Bytes $codeBytes
-    # This digest binds the 7,876-byte dispatcher after the Map/Unmap trace-record stores were corrected to use R11 + disp32 (record offsets 0x80..0x94).
+    # This digest binds the 7,900-byte dispatcher: the corrected Map/Unmap stores
+    # plus host-anchored pre/post refcount snapshots at trace offsets 0x6C/0x70.
     $expectedCodeUnitSha256 = 'e13085484a832734d925462041803aeb4ee5fe5b8460ed6f7943da8489f43e21'
     if ($codeUnitSha256 -cne $expectedCodeUnitSha256) {
         throw "C4 linked code-unit digest differs from the frozen producer contract: $codeUnitSha256."

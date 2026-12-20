@@ -59,6 +59,22 @@ foreach($expected in $requiredMapUnmapTraceStores){
     }
 }
 
+$requiredRefcountTraceStores = @(
+    [pscustomobject]@{Name='host-anchor pre-call snapshot at record +0x6C';Bytes=[byte[]]@(0x4C,0x8B,0x5D,0xB0,0x41,0x8B,0x4B,0x0C,0x41,0x89,0x4A,0x6C)},
+    [pscustomobject]@{Name='host-anchor post-call snapshot at record +0x70';Bytes=[byte[]]@(0x4C,0x8B,0x55,0xB0,0x41,0x8B,0x42,0x0C,0x41,0x89,0x43,0x70)}
+)
+foreach($expected in $requiredRefcountTraceStores){
+    $count=0
+    for($i=0;$i -le $unitBytes.Length-$expected.Bytes.Length;$i++){
+        $match=$true
+        for($j=0;$j -lt $expected.Bytes.Length;$j++){
+            if($unitBytes[$i+$j] -ne $expected.Bytes[$j]){$match=$false;break}
+        }
+        if($match){$count++}
+    }
+    if($count -ne 1){throw "C4 dispatcher must emit exactly one '$($expected.Name)' sequence; found $count."}
+}
+
 # Explicitly reject the former signed-disp8 encodings that wrote via RBX-0x80
 # or RBX-0x7C instead of the R11 trace-record pointer.
 $forbiddenMapUnmapTraceStores = @(
