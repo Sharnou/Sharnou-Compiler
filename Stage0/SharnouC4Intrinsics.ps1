@@ -1091,8 +1091,8 @@ function New-SharnouC4LinkedProbeManifest {
     }
 
     $codeBytes = [byte[]]$codeUnit.codeBytes
-    if ($codeBytes.Length -ne 7848 -or [int]$codeUnit.codeLengthBytes -ne 7848) {
-        throw "C4 linked code-unit length must remain exactly 7,848 bytes; got $($codeBytes.Length)."
+    if ($codeBytes.Length -ne 7876 -or [int]$codeUnit.codeLengthBytes -ne 7876) {
+        throw "C4 linked code-unit length must remain exactly 7,876 bytes; got $($codeBytes.Length)."
     }
     $codeUnitSha256 = Get-SharnouC4Sha256 -Bytes $codeBytes
     $expectedCodeUnitSha256 = 'b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f'
