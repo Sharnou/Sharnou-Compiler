@@ -43,9 +43,9 @@ function Assert-C4ProtectedFilesUnchanged {
     param([Parameter(Mandatory)][string]$Phase)
     foreach($relative in $script:ProtectedFileHashes.Keys){
         $protectedPath=Join-Path $script:Root $relative
-        if(-not(Test-Path -LiteralPath $protectedPath -PathType Leaf)){Stop-C4Recovery "$Phase: protected candidate-head file is missing: $relative"}
+        if(-not(Test-Path -LiteralPath $protectedPath -PathType Leaf)){Stop-C4Recovery "${Phase}: protected candidate-head file is missing: $relative"}
         $actual=Get-C4Sha256 -Path $protectedPath
-        if($actual -cne [string]$script:ProtectedFileHashes[$relative]){Stop-C4Recovery "$Phase: protected candidate-head file changed: $relative"}
+        if($actual -cne [string]$script:ProtectedFileHashes[$relative]){Stop-C4Recovery "${Phase}: protected candidate-head file changed: $relative"}
     }
 }
 function Invoke-C4PeChecks {

@@ -373,7 +373,7 @@ foreach($disp in @(0xB8,0xC0,0xC8,0xCC)){
         }
     }
 }
-$failureJump=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'Code' -and $_.Target -ceq '__c4_test_failure'})
+$failureJump=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'Code' -and $_.EdgeKind -ceq 'unconditional' -and $_.Target -ceq '__c4_test_failure'})
 if($failureJump.Count -ne 1){throw 'C4I007 failure cleanup must branch to the owning function failure label exactly once.'}
 $failureAt=[int]$failureJump[0].SourceOffset
 $restore=[byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0)
