@@ -74,6 +74,7 @@ $relativePaths = @(
     'Stage0/SharnouC4ComProbe.ps1',
     'Stage0/SharnouC4ComDispatcher.ps1',
     'Stage0/SharnouC4Intrinsics.ps1',
+    'Manifests/Tri02cComRuntimeProbePolicy.v1.json',
     'Stage0/SharnouCompiler.ps1',
     'Tools/NC3B3AOwnershipVerify.ps1',
     'Stage0/NC3B3BUnwindEncoder.ps1',
@@ -112,6 +113,10 @@ $unwind = $sources['Stage0/NC3B3BUnwindEncoder.ps1']
 $integrator = $sources['Stage0/NC3B3CPeExceptionIntegrate.ps1']
 $peVerifier = $sources['Tools/SharnouPEVerify.ps1']
 $pythonVerifier = $sources['Tools/Verify-Tri02cComVtablePe.py']
+$policy = $sources['Manifests/Tri02cComRuntimeProbePolicy.v1.json'] | ConvertFrom-Json
+$syntax = [IO.File]::ReadAllText((Join-Path $root 'Stage0/SharnouC1ComMethodSyntax.ps1'),[Text.Encoding]::UTF8)
+$syntaxTokens=$null;$syntaxParseErrors=$null
+[void][System.Management.Automation.Language.Parser]::ParseInput($syntax,[ref]$syntaxTokens,[ref]$syntaxParseErrors)
 
 # Phase 1: exact producer contract and the single linked-manifest bridge.
 Assert-C4Contains $probe 'function\s+Complete-SharnouC4ProbeLink' 'stage1-probe-linker' 'Stage 1 probe linker is missing.'
@@ -205,6 +210,26 @@ Assert-C4Contains $pythonVerifier 'frame_offset == 0xF0' 'python-ordinary-frame-
 Assert-C4Contains $pythonVerifier 'C4 contract thunk: tail-jump target is not dispatcher' 'python-contract-thunk-rel32' 'Python verifier does not decode all 26 raw contract-thunk rel32 targets.'
 Assert-C4Contains $pythonVerifier 'C4 fallback thunk: exact E_NOTIMPL/RET bytes mismatch' 'python-fallback-thunk-bytes' 'Python verifier does not enforce the exact 108 fallback-thunk bytes.'
 Assert-C4Contains $pythonVerifier 'text_bytes\[-3:\] == bytes\(\(0x31, 0xC0, 0xC3\)\)' 'python-worker-tail' 'Python verifier does not preserve the final 31 C0 C3 worker tail.'
+
+
+Assert-C4Static -Condition (
+    @($syntaxParseErrors).Count -eq 0 -and [int]$policy.intrinsicCount -eq 7 -and
+    @($policy.intrinsics | Where-Object {
+        $_.id -ceq 'C4I007' -and $_.name -ceq 'c4_probe_export_frame_stdout' -and @($_.args).Count -eq 0 -and
+        $_.returnType -ceq 'void' -and $_.c4ProfileOnly -eq $true -and $_.totalBytes -eq 27040 -and
+        $_.chunkBytes -eq 64 -and $_.finalChunkBytes -eq 32 -and $_.fullChunkCount -eq 422 -and
+        $_.stackAllocationBytes -eq 224 -and $_.stackBufferOffsetBytes -eq 48 -and $_.stackBufferCapacityBytes -eq 129 -and
+        $_.ioScratchOffsetBytes -eq 26592 -and $_.getStdHandleIatOffsetBytes -eq 112 -and
+        $_.writeFileIatOffsetBytes -eq 120 -and @($_.additionalImports).Count -eq 0
+    }).Count -eq 1 -and
+    $intrinsics -match 'Emit-SharnouC4ExportFrameStdout[\s\S]{0,600}0xE0[\s\S]{0,1200}0xB8[\s\S]{0,1200}0xC0' -and
+    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)[\s\S]{0,1800}Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
+    $syntax -match 'c4_probe_export_frame_stdout' -and
+    $compiler -match 'c4_probe_export_frame_stdout[\s\S]{0,160}C4I007' -and
+    $pythonVerifier -match '--c4-only' -and
+    $pythonVerifier -match 'PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION' -and
+    $peVerifier -match 'requiredC4DataCharacteristics'
+) -Name 'c4i007-bounded-export-and-c4-only-raw-pe' -Failure 'C4I007 policy, syntax, builtin, stack, IAT, or C4-only verifier contract is incomplete.'
 
 $output = [ordered]@{
     schema = 'sharnou.native.tri02c-c4-stage2-static-report.v1'

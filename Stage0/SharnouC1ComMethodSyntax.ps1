@@ -254,7 +254,7 @@ function Assert-SharnouComMethodContractRegistry {
 function Test-SharnouC4IntrinsicName {
     param([string]$Name)
     if (-not $script:C4RuntimeProbeEnabled) { return $false }
-    return ($Name -cin @('c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode','c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters'))
+    return ($Name -cin @('c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode','c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters','c4_probe_export_frame_stdout'))
 }
 function Test-SharnouC4OverlayStructName {
     param([string]$Name)

@@ -109,7 +109,7 @@ if ([string]$roundTripManifest.schema -cne 'sharnou.native.tri02c-c4-linked-prob
     throw 'Serialized C4 linked-probe manifest did not round-trip with the exact schema, digest, and body inventory.'
 }
 
-if ($registry.Intrinsics.Count -ne 6 -or $registry.StructOverlay.LayoutCount -ne 2) {
+if ($registry.Intrinsics.Count -ne 7 -or $registry.StructOverlay.LayoutCount -ne 2) {
     throw 'C4 intrinsic registry count mismatch.'
 }
 if ($registry.RdataFixtureBundle.Sha256 -cne '9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf') {
@@ -160,9 +160,27 @@ function Mark-CodeLabel {
 function Get-ActiveFailureLabel { return '__c4_test_failure' }
 function Emit-JumpConditional {
     param([int]$ConditionCode,[string]$Label)
-    if ($ConditionCode -eq 0x85) { Add-SharnouC4Branch -Target $Label -Kind Jne; return }
-    if ($ConditionCode -eq 0x84) { Add-SharnouC4Branch -Target $Label -Kind Je; return }
-    throw "Unexpected test condition code $ConditionCode."
+    $source=[int]$script:Code.Count
+    $script:Code.AddRange([byte[]]@(0x0F,[byte]$ConditionCode))
+    $disp=[int]$script:Code.Count
+    $script:Code.AddRange([byte[]]@(0,0,0,0))
+    $script:CodeFixups.Add([pscustomobject]@{Kind='Code';OwnerFunctionId=[string]$script:ActiveContext.FunctionId;SourceOffset=$source;DispOffset=$disp;Target=$Label;EdgeKind='conditional'})
+}
+function Emit-Jump {
+    param([string]$Label)
+    $source=[int]$script:Code.Count;$script:Code.Add([byte]0xE9);$disp=[int]$script:Code.Count
+    $script:Code.AddRange([byte[]]@(0,0,0,0))
+    $script:CodeFixups.Add([pscustomobject]@{Kind='Code';OwnerFunctionId=[string]$script:ActiveContext.FunctionId;SourceOffset=$source;DispOffset=$disp;Target=$Label;EdgeKind='unconditional'})
+}
+function New-UniqueLabel {
+    param([string]$Prefix)
+    $label='__'+$Prefix+'_'+[string]$script:UniqueLabel;$script:UniqueLabel++;return $label
+}
+function Emit-CallIat {
+    param([UInt32]$TargetRva)
+    $script:Code.AddRange([byte[]]@(0xFF,0x15));$disp=[int]$script:Code.Count
+    $script:Code.AddRange([byte[]]@(0,0,0,0))
+    $script:CodeFixups.Add([pscustomobject]@{Kind='Iat';OwnerFunctionId=[string]$script:ActiveContext.FunctionId;DispOffset=$disp;TargetOffset=[int]([long]$TargetRva-0x3000)})
 }
 function Get-TempSlotPosition {
     param([int]$Depth)
@@ -317,6 +335,25 @@ if (@($script:CodeFixups | Where-Object { $_.Kind -ceq 'WritableData' -and $_.Ta
 }
 Mark-CodeLabel -Label '__c4_test_failure'
 
+
+Reset-TestEmitter
+$exportNode=[pscustomobject]@{C4IntrinsicId='C4I007';Type='Void';Arguments=@()}
+Emit-SharnouC4IntrinsicCall -Node $exportNode -Registry $registry
+Mark-CodeLabel -Label '__c4_test_failure'
+$exportIat=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'Iat'})
+$getStdCalls=@($exportIat|Where-Object{[int]$_.TargetOffset -eq 0x70})
+$writeFileCalls=@($exportIat|Where-Object{[int]$_.TargetOffset -eq 0x78})
+if($getStdCalls.Count -ne 1 -or $writeFileCalls.Count -ne 3 -or $exportIat.Count -ne 4){
+    throw "C4I007 IAT inventory mismatch: GetStdHandle=$($getStdCalls.Count), WriteFile=$($writeFileCalls.Count)."
+}
+$subE0=[byte[]]@(0x48,0x81,0xEC,0xE0,0,0,0);$addE0=[byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0)
+$subCount=0;$addCount=0
+for($i=0;$i -le $script:Code.Count-$subE0.Length;$i++){$match=$true;for($j=0;$j -lt $subE0.Length;$j++){if($script:Code[$i+$j]-ne $subE0[$j]){$match=$false;break}};if($match){$subCount++}}
+for($i=0;$i -le $script:Code.Count-$addE0.Length;$i++){$match=$true;for($j=0;$j -lt $addE0.Length;$j++){if($script:Code[$i+$j]-ne $addE0[$j]){$match=$false;break}};if($match){$addCount++}}
+if($subCount -ne 1 -or $addCount -ne 2){throw "C4I007 stack restore mismatch: SUB=$subCount ADD=$addCount."}
+$ioFixups=@($script:CodeFixups|Where-Object{$_.Kind -ceq 'WritableData' -and $_.Target.Symbol -ceq '__c4_probe_frame' -and [int]$_.Target.Offset -eq 26592})
+if($ioFixups.Count -lt 6){throw "C4I007 must recompute io_scratch pointer on each call; found $($ioFixups.Count)."}
+
 [IO.Directory]::CreateDirectory($OutputDirectory) | Out-Null
 $report = [pscustomobject][ordered]@{
     schema='sharnou.tri02c.c4-intrinsics-producer-report.v1'
@@ -335,6 +372,7 @@ $report = [pscustomobject][ordered]@{
     c4i004='PASS_COMPILE_TIME_FIXTURE_ID_AND_RDATA_SYMBOL'
     c4i005='PASS_TRACE_HEADER_POINTER'
     c4i006='PASS_DIAGNOSTIC_COUNTERS_POINTER'
+    c4i007='PASS_BOUNDED_STDOUT_HEX_EXPORT_E0_VOLATILE_SAFE'
     codeUnitProducerCheck=$codeUnitCheck.result
     linkedProbeManifest=@{
         schema=$linkedManifest.Manifest.schema

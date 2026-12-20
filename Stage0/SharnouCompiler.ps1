@@ -4630,7 +4630,8 @@ if ($script:C4RuntimeProbeEnabled) {
         [pscustomobject]@{ Name='c4_probe_set_hresult_mode'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I003'; ParameterTypes=@(); ReturnType='Void' },
         [pscustomobject]@{ Name='c4_probe_fixture_ptr'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I004'; ParameterTypes=@('Integer'); ReturnType='NativeBufferDataRef<U8>' },
         [pscustomobject]@{ Name='c4_probe_trace_header'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I005'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_TRACE_HEADER_V1>' },
-        [pscustomobject]@{ Name='c4_probe_diag_counters'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I006'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_DIAG_COUNTERS_V1>' }
+        [pscustomobject]@{ Name='c4_probe_diag_counters'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I006'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_DIAG_COUNTERS_V1>' },
+        [pscustomobject]@{ Name='c4_probe_export_frame_stdout'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I007'; ParameterTypes=@(); ReturnType='Void' }
     )
 }
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
