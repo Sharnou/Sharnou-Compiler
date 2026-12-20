@@ -95,7 +95,7 @@ let hr_create_vertex_shader = view_device.CreateVertexShader(
     com_out<ID3D11VertexShader>(vertex_shader_out)
 );
 let hr_create_pixel_shader = view_device.CreatePixelShader(
-    c4_probe_fixture_ptr(0),
+    shader_fixture_16,
     16,
     c4_null_ptr<ID3D11ClassLinkage>(),
     com_out<ID3D11PixelShader>(pixel_shader_out)
