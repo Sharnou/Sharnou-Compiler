@@ -255,7 +255,13 @@ Assert-C4Static -Condition (
     $pythonVerifier -match 'allocation_positions' -and $pythonVerifier -match 'restoration_positions' -and
     $pythonVerifier -match 'get_std_handle_calls\s*==\s*1\s+and\s+write_file_calls\s*==\s*3' -and
     $pythonVerifier -match 'disp8_positions' -and
-    $peVerifier -match 'requiredC4DataCharacteristics'
+    $peVerifier -match 'requiredC4DataCharacteristics' -and
+    $syntax -match 'C4ComArgumentParseDepth -le 0' -and $syntax -match 'Test-SharnouC4MaterializerArgument' -and
+    $syntax -match 'C4M001' -and $syntax -match 'C4M002' -and $syntax -match 'C4M003' -and $syntax -match 'C4M004' -and $syntax -match 'C4M005' -and $syntax -match 'C4M006' -and
+    $compiler -match 'Emit-SharnouC4MaterializerArgument' -and $compiler -match 'materializerScratchCursor' -and $compiler -match 'materializerScratchSlots' -and
+    $intrinsics -match 'C4M001-C4M006 materializer registry must contain exactly six entries' -and
+    $intrinsics -match 'ScratchSlots=2;AlignmentBytes=16;ExtentBytes=24' -and $intrinsics -match 'ScratchSlots=2;AlignmentBytes=16;ExtentBytes=32' -and
+    $intrinsics -match 'C4M004_ImmutableAlignedRgbaFixturePointer' -and $intrinsicTests -match 'C4M006 POSITION descriptor mismatch'
 ) -Name 'c4i007-bounded-export-and-c4-only-raw-pe' -Failure 'C4I007 policy, syntax, builtin, stack, IAT, or C4-only verifier contract is incomplete.'
 
 $output = [ordered]@{
