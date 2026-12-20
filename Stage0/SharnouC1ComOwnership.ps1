@@ -205,40 +205,36 @@ function Get-SharnouC1ComArgumentTargetSymbol {
     $ownershipArgument=$Argument
     if($script:C4RuntimeProbeEnabled -and
        $null -ne $Argument -and
-       [string]$Argument.Kind -ceq 'Call' -and
-       [string]$Argument.Builtin -ceq 'C4Materializer' -and
+       [string]$Argument.Kind -ceq 'C4Materializer' -and
        $null -ne $Argument.PSObject.Properties['C4MaterializerId'] -and
        [string]$Argument.C4MaterializerId -ceq 'C4M002') {
         $materializedArguments=@($Argument.Arguments)
         $callFunctionId=[string]$Call.FunctionId
-        $targetInterface=[string]$Argument.C4TypeArgument
+        $targetInterface=[string]$Argument.C4MaterializerTarget
+        $ownerFunctionId=[string]$Argument.C4MaterializerOwnerFunctionId
+        $ownerScopeId=[int]$Argument.C4MaterializerOwnerScopeId
         if($materializedArguments.Count -ne 1 -or
            [string]::IsNullOrWhiteSpace($callFunctionId) -or
-           [string]$Argument.FunctionId -cne $callFunctionId -or
-           $targetInterface -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
-            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 ownership projection requires one same-function materializer argument and a frozen interface type.'
+           $ownerFunctionId -cne $callFunctionId -or
+           $targetInterface -notmatch '^[A-Za-z_][A-Za-z0-9_]*$' -or
+           $ownerScopeId -le 0) {
+            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 ownership projection requires one same-function materializer argument, a frozen interface type and a valid owner lexical scope.'
         }
         $ownershipArgument=$materializedArguments[0]
         if([string]$ownershipArgument.Kind -cne 'Variable' -or
            [string]$ownershipArgument.Type -cne ("ComRef<"+$targetInterface+">") -or
            [int]$ownershipArgument.SymbolId -le 0 -or
-           [string]$ownershipArgument.OwnerFunctionId -cne $callFunctionId) {
-            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $ownershipArgument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 may borrow only a direct same-function ComRef<T> symbol; temporaries, aliases, and cross-function references are prohibited.'
-        }
-        $activeScopes=@($Argument.ActiveLexicalScopeIds | ForEach-Object { [int]$_ })
-        if($activeScopes.Count -lt 1 -or $activeScopes -notcontains [int]$ownershipArgument.OwnerScopeId) {
-            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $ownershipArgument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 borrowed ComRef<T> must remain inside its owner lexical scope for the complete COM call.'
+           [string]$ownershipArgument.OwnerFunctionId -cne $callFunctionId -or
+           [int]$ownershipArgument.OwnerScopeId -ne $ownerScopeId) {
+            Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $ownershipArgument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message 'C4M002 may borrow only a direct same-function, same-scope ComRef<T> symbol; temporaries, aliases and cross-scope references are prohibited.'
         }
     }
     $key=Get-SharnouC1ComSymbolKey -Node $ownershipArgument
     if([string]::IsNullOrEmpty($key)) {
         $argKind=if($null -ne $Argument.PSObject.Properties['Kind']){[string]$Argument.Kind}else{'<missing>'}
-        $argBuiltin=if($null -ne $Argument.PSObject.Properties['Builtin']){[string]$Argument.Builtin}else{'<missing>'}
         $argMaterializer=if($null -ne $Argument.PSObject.Properties['C4MaterializerId']){[string]$Argument.C4MaterializerId}else{'<missing>'}
         $argType=if($null -ne $Argument.PSObject.Properties['Type']){[string]$Argument.Type}else{'<missing>'}
-        $argFunction=if($null -ne $Argument.PSObject.Properties['FunctionId']){[string]$Argument.FunctionId}else{'<missing>'}
-        $callFunction=if($null -ne $Call.PSObject.Properties['FunctionId']){[string]$Call.FunctionId}else{'<missing>'}
-        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message ("Method '{0}' requires a direct compiler-owned COM symbol for ownership tracking. observed kind='{1}' builtin='{2}' materializer='{3}' type='{4}' argFunction='{5}' callFunction='{6}'." -f $MethodName,$argKind,$argBuiltin,$argMaterializer,$argType,$argFunction,$callFunction)
+        Throw-SharnouC1ComDiagnostic -Code 'COM-001' -Node $Argument -Method $MethodName -VTableSlot ([int]$Call.VTableSlot) -Message ("Method '{0}' requires a direct compiler-owned COM symbol for ownership tracking. observed kind='{1}' materializer='{2}' type='{3}'." -f $MethodName,$argKind,$argMaterializer,$argType)
     }
     return $key
 }
