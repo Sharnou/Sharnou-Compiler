@@ -34,6 +34,8 @@ let shader_fixture_8 = c4_probe_fixture_ptr(1);
 
 // ComOut backing storage is an eight-byte, writable, zero-initialized NativeBuffer
 // payload. C4 materializes only its address and forbids aliases or pointer escape.
+let query_buffer_out_storage = sh_native_buffer_u8_write_only(8);
+let get_buffer_out_storage = sh_native_buffer_u8_write_only(8);
 let buffer_out_storage = sh_native_buffer_u8_write_only(8);
 let texture_out_storage = sh_native_buffer_u8_write_only(8);
 let rtv_out_storage = sh_native_buffer_u8_write_only(8);
@@ -41,6 +43,8 @@ let layout_out_storage = sh_native_buffer_u8_write_only(8);
 let vertex_shader_out_storage = sh_native_buffer_u8_write_only(8);
 let pixel_shader_out_storage = sh_native_buffer_u8_write_only(8);
 
+let query_buffer_out = com_out<ID3D11Buffer>(query_buffer_out_storage);
+let get_buffer_out = com_out<ID3D11Texture2D>(get_buffer_out_storage);
 let buffer_out = com_out<ID3D11Buffer>(buffer_out_storage);
 let texture_out = com_out<ID3D11Texture2D>(texture_out_storage);
 let rtv_out = com_out<ID3D11RenderTargetView>(rtv_out_storage);
@@ -51,38 +55,53 @@ let pixel_shader_out = com_out<ID3D11PixelShader>(pixel_shader_out_storage);
 // Exercise the simulated HRESULT-success path and both frozen fixture payloads.
 c4_probe_set_hresult_mode<ID3D11Device>(view_device, 0);
 
-// 01-03: IUnknown QueryInterface/AddRef/Release.
+// 01-04: QueryInterface output ownership and the independent AddRef/Release pair.
 let hr_query_interface = view_buffer.QueryInterface(
     registered_iid<ID3D11Buffer>(),
-    com_out<ID3D11Buffer>(buffer_out)
+    com_out<ID3D11Buffer>(query_buffer_out)
 );
+if (hr_query_interface >= 0) {
+    query_buffer_out.Release();
+}
 let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
 
-// 04-05: IDXGISwapChain Present and GetBuffer(Texture2D).
+// 05-07: IDXGISwapChain Present and GetBuffer(Texture2D), including output release.
 let hr_present = view_swapchain.Present(1, 0);
 let hr_get_buffer = view_swapchain.GetBuffer(
     0,
     registered_iid<ID3D11Texture2D>(),
-    com_out<ID3D11Texture2D>(texture_out)
+    com_out<ID3D11Texture2D>(get_buffer_out)
 );
+if (hr_get_buffer >= 0) {
+    get_buffer_out.Release();
+}
 
-// 06-11: All six registered ID3D11Device creation contracts.
+// 08-19: All six registered ID3D11Device creation contracts and their owned outputs.
 let hr_create_buffer = view_device.CreateBuffer(
     buffer_desc,
     c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
     com_out<ID3D11Buffer>(buffer_out)
 );
+if (hr_create_buffer >= 0) {
+    buffer_out.Release();
+}
 let hr_create_texture2d = view_device.CreateTexture2D(
     texture_desc,
     c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
     com_out<ID3D11Texture2D>(texture_out)
 );
+if (hr_create_texture2d >= 0) {
+    texture_out.Release();
+}
 let hr_create_rtv = view_device.CreateRenderTargetView(
     view_resource,
     c4_null_ptr<D3D11_RENDER_TARGET_VIEW_DESC>(),
     com_out<ID3D11RenderTargetView>(rtv_out)
 );
+if (hr_create_rtv >= 0) {
+    rtv_out.Release();
+}
 let hr_create_input_layout = view_device.CreateInputLayout(
     c4_input_element_desc_1(),
     1,
@@ -90,18 +109,27 @@ let hr_create_input_layout = view_device.CreateInputLayout(
     16,
     com_out<ID3D11InputLayout>(layout_out)
 );
+if (hr_create_input_layout >= 0) {
+    layout_out.Release();
+}
 let hr_create_vertex_shader = view_device.CreateVertexShader(
     shader_fixture_8,
     8,
     c4_null_ptr<ID3D11ClassLinkage>(),
     com_out<ID3D11VertexShader>(vertex_shader_out)
 );
+if (hr_create_vertex_shader >= 0) {
+    vertex_shader_out.Release();
+}
 let hr_create_pixel_shader = view_device.CreatePixelShader(
     shader_fixture_16,
     16,
     c4_null_ptr<ID3D11ClassLinkage>(),
     com_out<ID3D11PixelShader>(pixel_shader_out)
 );
+if (hr_create_pixel_shader >= 0) {
+    pixel_shader_out.Release();
+}
 
 // 12-15: Constant-buffer/shader state and a deterministic indexed draw trace.
 view_context.VSSetConstantBuffers(0, 1, c4_com_array_1<ID3D11Buffer>(view_buffer));
