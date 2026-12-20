@@ -158,8 +158,9 @@ view_context.VSSetShader(
     c4_null_ptr<ID3D11ClassInstance>(),
     0
 );
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_vssetshader
+
 view_context.DrawIndexed(3, 0, 0);
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_drawindexed
 
 // 24-25: One valid Map/Unmap lease transition.
 // C.1 creates the Map lease only on the HRESULT-success edge; Unmap must
