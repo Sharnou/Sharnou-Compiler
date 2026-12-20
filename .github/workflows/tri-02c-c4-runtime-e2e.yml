@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tri-02c-c4-runtime-e2e-${ github.ref }
+  group: tri-02c-c4-runtime-e2e-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -33,11 +33,11 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 25
     env:
-      EXPECTED_HEAD_SHA: ${ github.event.pull_request.head.sha || github.sha }
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${ github.event.pull_request.head.sha || github.sha }
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Compile the exact-head runtime fixture
@@ -170,11 +170,11 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 25
     env:
-      EXPECTED_HEAD_SHA: ${ github.event.pull_request.head.sha || github.sha }
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${ github.event.pull_request.head.sha || github.sha }
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Download exact-head evidence for canonical comparison
