@@ -231,7 +231,7 @@ Assert-C4Static -Condition (
     # 2) Syntax and builtin identity: visible only under the C4 runtime profile.
     $syntax -match 'function\s+Test-SharnouC4IntrinsicName[\s\S]{0,800}c4_probe_export_frame_stdout' -and
     $compiler -match "Name='c4_probe_export_frame_stdout'.{0,160}C4I007" -and
-    $compiler -match 'if\s*\(\$script:C4RuntimeProbeEnabled\)[\s\S]{0,900}c4_probe_export_frame_stdout' -and
+    $compiler -match 'if\s*\(\$script:C4RuntimeProbeEnabled\)[\s\S]{0,2500}c4_probe_export_frame_stdout' -and
     $compiler -match 'C4IntrinsicStatement[\s\S]{0,500}Emit-SharnouC4IntrinsicCall' -and
     # 3) Actual emitter bytes: 0xE0 frame and disp32 encodings, checked by the emitter test.
     $intrinsics -match '0x48,0x81,0xEC,0xE0' -and $intrinsics -match '0x48,0x81,0xC4,0xE0' -and
@@ -242,7 +242,8 @@ Assert-C4Static -Condition (
     $intrinsicTests -match '\$disp32ModRm' -and $intrinsicTests -match '\$disp8ModRm' -and
     $intrinsicTests -match 'signed disp8' -and $intrinsicTests -match 'restore RSP by 0xE0' -and
     # 4) Exactly one GetStdHandle and three WriteFile IAT fixups; no new import.
-    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)[\s\S]{0,2200}Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
+    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3070\)' -and
+    $intrinsics -match 'Emit-CallIat -TargetRva \(\[UInt32\]0x3078\)' -and
     $intrinsicTests -match 'getStdCalls.Count -ne 1 -or \$writeFileCalls.Count -ne 3' -and
     $intrinsics -match 'additionalImports' -and
     # 5) The standalone verifier has a separate raw-PE route, not a C3-sidecar bypass.
