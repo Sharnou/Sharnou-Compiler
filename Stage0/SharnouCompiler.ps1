@@ -71,6 +71,7 @@ $script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:Tri02cComAstOnlyEnabled = [bool]$Tri02cComAstOnly
 $script:Tri02cComVtableLoweringEnabled = [bool]$EnableTri02cComVtableLowering
 $script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+$script:C4ComArgumentParseDepth = 0
 $script:AllowVoidC4IntrinsicExpression = $false
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw '-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.' }
 if ($script:C4RuntimeProbeEnabled) {
