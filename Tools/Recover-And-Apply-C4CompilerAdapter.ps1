@@ -391,7 +391,10 @@ foreach($relative in @($compilerRel,$syntaxRel)){
     if($LASTEXITCODE -ne 0){Stop-C4Recovery "Cannot resolve exact candidate-head blob for $relative."}
     $workingBlob=(& git -C $script:Root hash-object (Join-Path $script:Root $relative)).Trim()
     if($LASTEXITCODE -ne 0 -or $workingBlob -cne $headBlob){
-        Stop-C4Recovery "Baseline-to-candidate source reconstruction is not byte-identical to candidate HEAD: $relative"
+        $reconstructionDiff=@(& git -C $script:Root diff --no-ext-diff --unified=2 $script:Head -- $relative)
+        if($LASTEXITCODE -ne 0){$reconstructionDiff=@('git diff diagnostic failed')}
+        $diffPreview=(@($reconstructionDiff | Select-Object -First 40) -join ' | ')
+        Stop-C4Recovery ("Baseline-to-candidate source reconstruction is not byte-identical to candidate HEAD: {0}; headBlob={1}; reconstructedBlob={2}; diff={3}" -f $relative,$headBlob,$workingBlob,$diffPreview)
     }
 }
 Assert-C4ProtectedFilesUnchanged -Phase 'after baseline-to-candidate source reconstruction'
