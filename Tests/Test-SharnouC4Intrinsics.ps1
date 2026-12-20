@@ -32,6 +32,53 @@ $prefix = [byte[]]::new($codeBaseOffset)
 for ($i = 0; $i -lt 13; $i++) { $prefix[$i] = 0xCC }
 for ($i = 13; $i -lt 16; $i++) { $prefix[$i] = 0x90 }
 $unitBytes = [byte[]]$codeUnit.codeBytes
+
+# Map/Unmap trace fields live at offsets >= 0x80 in the 176-byte record.
+# A C7 43 disp8 encoding sign-extends disp8 (0x80 -> -0x80) and addresses
+# RBX, not the trace-record pointer in R11. Require REX.B + ModRM 83 + disp32.
+$requiredMapUnmapTraceStores = @(
+    [pscustomobject]@{Name='Map lease state at +0x80';Bytes=[byte[]]@(0x41,0xC7,0x83,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Map payload status at +0x84';Bytes=[byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x01,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Map row pitch at +0x90';Bytes=[byte[]]@(0x41,0xC7,0x83,0x90,0x00,0x00,0x00,0x10,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Map depth pitch at +0x94';Bytes=[byte[]]@(0x41,0xC7,0x83,0x94,0x00,0x00,0x00,0x10,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Map busy status at +0x84';Bytes=[byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x02,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Unmap success status at +0x84';Bytes=[byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x00,0x00,0x00,0x00)},
+    [pscustomobject]@{Name='Unmap mismatch status at +0x84';Bytes=[byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x01,0x00,0xAD,0xDE)}
+)
+foreach($expected in $requiredMapUnmapTraceStores){
+    $count=0
+    for($i=0;$i -le $unitBytes.Length-$expected.Bytes.Length;$i++){
+        $match=$true
+        for($j=0;$j -lt $expected.Bytes.Length;$j++){
+            if($unitBytes[$i+$j] -ne $expected.Bytes[$j]){$match=$false;break}
+        }
+        if($match){$count++}
+    }
+    if($count -ne 1){
+        throw "C4 Map/Unmap dispatcher must emit exactly one canonical R11 disp32 trace store '$($expected.Name)'; found $count."
+    }
+}
+
+# Explicitly reject the former signed-disp8 encodings that wrote via RBX-0x80
+# or RBX-0x7C instead of the R11 trace-record pointer.
+$forbiddenMapUnmapTraceStores = @(
+    [byte[]]@(0xC7,0x43,0x80,0x00,0x00,0x00,0x00),
+    [byte[]]@(0xC7,0x43,0x84,0x01,0x00,0x00,0x00),
+    [byte[]]@(0xC7,0x43,0x84,0x02,0x00,0x00,0x00),
+    [byte[]]@(0xC7,0x43,0x84,0x00,0x00,0x00,0x00),
+    [byte[]]@(0xC7,0x43,0x84,0x01,0x00,0xAD,0xDE),
+    [byte[]]@(0xC7,0x43,0x90,0x10,0x00,0x00,0x00),
+    [byte[]]@(0xC7,0x43,0x94,0x10,0x00,0x00,0x00)
+)
+foreach($forbidden in $forbiddenMapUnmapTraceStores){
+    for($i=0;$i -le $unitBytes.Length-$forbidden.Length;$i++){
+        $match=$true
+        for($j=0;$j -lt $forbidden.Length;$j++){
+            if($unitBytes[$i+$j] -ne $forbidden[$j]){$match=$false;break}
+        }
+        if($match){throw 'C4 Map/Unmap dispatcher contains a forbidden signed-disp8 trace store.'}
+    }
+}
 $workerTail = [byte[]]@(0x31,0xC0,0xC3)
 $finalText = [byte[]]::new($prefix.Length + $unitBytes.Length + $workerTail.Length)
 [Array]::Copy($prefix,0,$finalText,0,$prefix.Length)
