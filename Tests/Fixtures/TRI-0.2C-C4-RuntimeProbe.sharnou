@@ -63,9 +63,10 @@ let hr_query_interface = view_buffer.QueryInterface(
 if (hr_query_interface >= 0) {
     query_buffer_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_query_release
+
 let addref_count = view_device_child.AddRef();
 let release_count = view_device_child.Release();
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_addref_release_pair
 
 // 05-07: IDXGISwapChain Present and GetBuffer(Texture2D), including output release.
 let hr_present = view_swapchain.Present(1, 0);
