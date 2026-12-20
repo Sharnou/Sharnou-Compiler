@@ -118,11 +118,9 @@ let hr_create_input_layout = view_device.CreateInputLayout(
 );
 
 if (hr_create_input_layout >= 0) {
-    // Diagnostic: release through the canonical ID3D11InputLayout view to
-    // isolate C2 ComOut receiver/copy-back from the dispatcher Release path.
-    view_input_layout.Release();
+    layout_out.Release();
 }
-c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_inputlayout_canonical_release
+c4_probe_export_frame_stdout(); // DEBUG_CHECKPOINT: after_inputlayout_output_release
 let hr_create_vertex_shader = view_device.CreateVertexShader(
     shader_fixture_8,
     8,
