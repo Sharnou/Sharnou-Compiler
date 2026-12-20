@@ -598,8 +598,8 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     if($dispatcher.Count -ne 1) { Stop-Unwind 'C4 unwind inventory must contain exactly one dispatcher' }
     $expectedDispatcher=[byte[]]@(0x01,0x0B,0x03,0x05,0x0B,0xF2,0x04,0x03,0x01,0x50,0x00,0x00)
     $expectedLeaf=[byte[]]@(0x01,0x00,0x00,0x00)
+    $previousC4End=[int]$c4Manifest.codeBaseOffset
     foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {
-        $previousC4End=if($null -eq $previousC4End){[int]$c4Manifest.codeBaseOffset}else{[int]$previousC4End}
         $symbol=[string]$body.symbol; $start=[int]$body.startOffset; $end=[int]$body.endOffset
         if($start -lt [int]$c4Manifest.codeBaseOffset -or $end -le $start -or $end -gt ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -or $start -lt [int]$previousC4End) { Stop-Unwind "invalid, overlapping, or unordered C4 runtime function range: $symbol" }
         $previousC4End=$end

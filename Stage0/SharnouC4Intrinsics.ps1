@@ -331,14 +331,16 @@ function New-SharnouC4IntrinsicRegistry {
     Assert-SharnouC4Equal $CodeUnit.dispatcher.epilogueHex '48 81 C4 80 00 00 00 5D C3' 'C4 dispatcher epilogue'
 
     $intrinsics = @($Policy.intrinsics)
-    if ($intrinsics.Count -ne 6) { throw "C4 intrinsic policy must define six contracts; found $($intrinsics.Count)." }
+    Assert-SharnouC4Equal $Policy.intrinsicCount 7 'C4 intrinsic policy count'
+    if ($intrinsics.Count -ne 7) { throw "C4 intrinsic policy must define seven contracts; found $($intrinsics.Count)." }
     $expected = @(
         [pscustomobject]@{id='C4I001';name='c4_probe_init_frame';args=0;ret='void'},
         [pscustomobject]@{id='C4I002';name='c4_probe_view';args=0;ret='ComRef<T>'},
         [pscustomobject]@{id='C4I003';name='c4_probe_set_hresult_mode';args=2;ret='void'},
         [pscustomobject]@{id='C4I004';name='c4_probe_fixture_ptr';args=1;ret='NativeBufferDataRef<U8>'},
         [pscustomobject]@{id='C4I005';name='c4_probe_trace_header';args=0;ret='NativeStructRef<C4_TRACE_HEADER_V1>'},
-        [pscustomobject]@{id='C4I006';name='c4_probe_diag_counters';args=0;ret='NativeStructRef<C4_DIAG_COUNTERS_V1>'}
+        [pscustomobject]@{id='C4I006';name='c4_probe_diag_counters';args=0;ret='NativeStructRef<C4_DIAG_COUNTERS_V1>'},
+        [pscustomobject]@{id='C4I007';name='c4_probe_export_frame_stdout';args=0;ret='void'}
     )
     $byId = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($intrinsic in $intrinsics) {
@@ -354,6 +356,26 @@ function New-SharnouC4IntrinsicRegistry {
     }
     Assert-SharnouC4Equal $byId['C4I001'].initializerArgumentCount 9 'C4I001 initializer ABI argument count'
     Assert-SharnouC4Equal $byId['C4I004'].argumentMustBeCompileTimeConstant $true 'C4I004 constant-argument contract'
+    $exportPolicy = $byId['C4I007']
+    Assert-SharnouC4Equal $exportPolicy.c4ProfileOnly $true 'C4I007 profile gate'
+    Assert-SharnouC4Equal $exportPolicy.totalBytes 27040 'C4I007 total bytes'
+    Assert-SharnouC4Equal $exportPolicy.chunkBytes 64 'C4I007 chunk size'
+    Assert-SharnouC4Equal $exportPolicy.finalChunkBytes 32 'C4I007 final chunk size'
+    Assert-SharnouC4Equal $exportPolicy.fullChunkCount 422 'C4I007 full chunk count'
+    Assert-SharnouC4Equal $exportPolicy.stackAllocationBytes 224 'C4I007 stack allocation'
+    Assert-SharnouC4Equal $exportPolicy.stackBufferOffsetBytes 48 'C4I007 stack buffer offset'
+    Assert-SharnouC4Equal $exportPolicy.stackBufferCapacityBytes 129 'C4I007 stack buffer capacity'
+    Assert-SharnouC4Equal $exportPolicy.savedStdoutHandleOffsetBytes 184 'C4I007 HANDLE local'
+    Assert-SharnouC4Equal $exportPolicy.savedFrameOffsetBytes 192 'C4I007 frame cursor local'
+    Assert-SharnouC4Equal $exportPolicy.chunkBytesLocalOffsetBytes 200 'C4I007 chunk local'
+    Assert-SharnouC4Equal $exportPolicy.lineLengthLocalOffsetBytes 204 'C4I007 line length local'
+    Assert-SharnouC4Equal $exportPolicy.ioScratchOffsetBytes 26592 'C4I007 io_scratch offset'
+    Assert-SharnouC4Equal $exportPolicy.getStdHandleIatOffsetBytes 112 'C4I007 GetStdHandle IAT'
+    Assert-SharnouC4Equal $exportPolicy.writeFileIatOffsetBytes 120 'C4I007 WriteFile IAT'
+    Assert-SharnouC4Equal ([Text.Encoding]::ASCII.GetByteCount([string]$exportPolicy.headerText)) 26 'C4I007 header length'
+    Assert-SharnouC4Equal ([Text.Encoding]::ASCII.GetByteCount([string]$exportPolicy.footerText)) 24 'C4I007 footer length'
+    Assert-SharnouC4Equal $exportPolicy.outputPointerEscapes $false 'C4I007 pointer escape'
+    if (@($exportPolicy.additionalImports).Count -ne 0) { throw 'C4I007 cannot add imports.' }
     if ((@($Contracts.interfaces)).Count -ne 16) { throw 'C4 intrinsic registry requires the sixteen-interface COM contract.' }
 
     $contractByName = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -612,6 +634,136 @@ function Emit-SharnouC4InitFrame {
     Mark-CodeLabel -Label $done
 }
 
+
+function Emit-SharnouC4WriteFileCall {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$FailureLabel,[int]$FixedLength=0,[int]$LengthStackOffset=-1)
+    if (($FixedLength -le 0 -and $LengthStackOffset -lt 0) -or ($FixedLength -gt 0 -and $LengthStackOffset -ge 0)) { throw 'C4I007 requires exactly one WriteFile length source.' }
+    $script:Code.AddRange([byte[]]@(0x48,0x8B,0x4C,0x24,0xB8))
+    $script:Code.AddRange([byte[]]@(0x48,0x8D,0x54,0x24,0x30))
+    if ($FixedLength -gt 0) {
+        $script:Code.AddRange([byte[]]@(0x41,0xB8)); Emit-I32 -Value $FixedLength
+    } else {
+        $script:Code.AddRange([byte[]]@(0x44,0x8B,0x44,0x24,[byte]$LengthStackOffset))
+    }
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    $script:Code.AddRange([byte[]]@(0x4D,0x89,0xD9))
+    $script:Code.AddRange([byte[]]@(0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
+    Emit-CallIat -TargetRva ([UInt32]0x3078)
+    $failed=New-UniqueLabel -Prefix 'c4i007_write_failed'
+    $succeeded=New-UniqueLabel -Prefix 'c4i007_write_succeeded'
+    $script:Code.AddRange([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failed
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    if ($FixedLength -gt 0) {
+        $script:Code.AddRange([byte[]]@(0x41,0x81,0x3B)); Emit-I32 -Value $FixedLength
+    } else {
+        $script:Code.AddRange([byte[]]@(0x8B,0x44,0x24,[byte]$LengthStackOffset,0x41,0x39,0x03))
+    }
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failed
+    $script:Code.AddRange([byte[]]@(0x49,0xC7,0x03,0,0,0,0))
+    Emit-Jump -Label $succeeded
+    Mark-CodeLabel -Label $failed
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    $script:Code.AddRange([byte[]]@(0x49,0xC7,0x03,0,0,0,0))
+    Emit-Jump -Label $FailureLabel
+    Mark-CodeLabel -Label $succeeded
+}
+
+function Emit-SharnouC4ExportFrameStdout {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Registry)
+    if (-not $Registry.Intrinsics.ContainsKey('C4I007')) { throw 'C4I007 is not registered.' }
+    Emit-SharnouC4RequireReady
+    $failureCleanup=New-UniqueLabel -Prefix 'c4i007_failure_cleanup'
+    $successContinuation=New-UniqueLabel -Prefix 'c4i007_success_continuation'
+    $chunkLoop=New-UniqueLabel -Prefix 'c4i007_chunk_loop'
+    $fullChunk=New-UniqueLabel -Prefix 'c4i007_full_chunk'
+    $chunkReady=New-UniqueLabel -Prefix 'c4i007_chunk_ready'
+    $byteLoop=New-UniqueLabel -Prefix 'c4i007_byte_loop'
+    $bytesComplete=New-UniqueLabel -Prefix 'c4i007_bytes_complete'
+    $highDigit=New-UniqueLabel -Prefix 'c4i007_high_digit'
+    $highDone=New-UniqueLabel -Prefix 'c4i007_high_done'
+    $lowDigit=New-UniqueLabel -Prefix 'c4i007_low_digit'
+    $lowDone=New-UniqueLabel -Prefix 'c4i007_low_done'
+    $footer=New-UniqueLabel -Prefix 'c4i007_footer'
+
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xEC,0xE0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xB9,0xF5,0xFF,0xFF,0xFF))
+    Emit-CallIat -TargetRva ([UInt32]0x3070)
+    $script:Code.AddRange([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x83,0xF8,0xFF))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x89,0x44,0x24,0xB8))
+    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC0,0,0,0,0))
+
+    $header=[Text.Encoding]::ASCII.GetBytes([string]$Registry.Intrinsics['C4I007'].headerText)
+    if ($header.Length -ne 26) { throw 'C4I007 header length must be exactly 26.' }
+    for($i=0;$i -lt $header.Length;$i++) { $script:Code.AddRange([byte[]]@(0xC6,0x44,0x24,[byte](0x30+$i),$header[$i])) }
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -FixedLength 26
+
+    Mark-CodeLabel -Label $chunkLoop
+    $script:Code.AddRange([byte[]]@(0x8B,0x44,0x24,0xC0))
+    $script:Code.Add([byte]0x3D); Emit-I32 -Value 27040
+    Emit-JumpConditional -ConditionCode 0x84 -Label $footer
+    Emit-JumpConditional -ConditionCode 0x87 -Label $failureCleanup
+    $script:Code.Add([byte]0x3D); Emit-I32 -Value 27008
+    Emit-JumpConditional -ConditionCode 0x82 -Label $fullChunk
+    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC8,0x20,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xCC,0x41,0,0,0))
+    Emit-Jump -Label $chunkReady
+    Mark-CodeLabel -Label $fullChunk
+    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xC8,0x40,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x44,0x24,0xCC,0x81,0,0,0))
+    Mark-CodeLabel -Label $chunkReady
+
+    $script:Code.AddRange([byte[]]@(0x44,0x8B,0x54,0x24,0xC0))
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 0
+    $script:Code.AddRange([byte[]]@(0x8B,0x4C,0x24,0xC8))
+    $script:Code.AddRange([byte[]]@(0x31,0xD2))
+    Mark-CodeLabel -Label $byteLoop
+    $script:Code.AddRange([byte[]]@(0x39,0xCA))
+    Emit-JumpConditional -ConditionCode 0x83 -Label $bytesComplete
+    $script:Code.AddRange([byte[]]@(0x43,0x0F,0xB6,0x04,0x13))
+    $script:Code.AddRange([byte[]]@(0x41,0x89,0xC0))
+    $script:Code.AddRange([byte[]]@(0xC1,0xE8,0x04,0x83,0xE0,0x0F,0x83,0xF8,0x09))
+    Emit-JumpConditional -ConditionCode 0x86 -Label $highDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x37)); Emit-Jump -Label $highDone
+    Mark-CodeLabel -Label $highDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x30)); Mark-CodeLabel -Label $highDone
+    $script:Code.AddRange([byte[]]@(0x88,0x44,0x54,0x30))
+    $script:Code.AddRange([byte[]]@(0x44,0x89,0xC0,0x83,0xE0,0x0F,0x83,0xF8,0x09))
+    Emit-JumpConditional -ConditionCode 0x86 -Label $lowDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x37)); Emit-Jump -Label $lowDone
+    Mark-CodeLabel -Label $lowDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x30)); Mark-CodeLabel -Label $lowDone
+    $script:Code.AddRange([byte[]]@(0x88,0x44,0x54,0x31))
+    $script:Code.AddRange([byte[]]@(0x41,0xFF,0xC2))
+    $script:Code.AddRange([byte[]]@(0xFF,0xC2))
+    Emit-Jump -Label $byteLoop
+
+    Mark-CodeLabel -Label $bytesComplete
+    $script:Code.AddRange([byte[]]@(0xC6,0x44,0x54,0x30,0x0A))
+    $script:Code.AddRange([byte[]]@(0x44,0x89,0x54,0x24,0xC0))
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -LengthStackOffset 0xCC
+    Emit-Jump -Label $chunkLoop
+
+    Mark-CodeLabel -Label $footer
+    $footerBytes=[Text.Encoding]::ASCII.GetBytes([string]$Registry.Intrinsics['C4I007'].footerText)
+    if ($footerBytes.Length -ne 24) { throw 'C4I007 footer length must be 24.' }
+    for($i=0;$i -lt $footerBytes.Length;$i++) { $script:Code.AddRange([byte[]]@(0xC6,0x44,0x24,[byte](0x30+$i),$footerBytes[$i])) }
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -FixedLength 24
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $successContinuation
+    Mark-CodeLabel -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0))
+    Emit-Jump -Label (Get-ActiveFailureLabel)
+    Mark-CodeLabel -Label $successContinuation
+}
+
 function Emit-SharnouC4IntrinsicCall {
     [CmdletBinding()]
     param(
@@ -702,6 +854,11 @@ function Emit-SharnouC4IntrinsicCall {
             if (@($Node.Arguments).Count -ne 0) { throw 'C4I006 accepts no source arguments.' }
             Emit-SharnouC4RequireReady
             Add-SharnouC4RipLea ([byte[]]@(0x48,0x8D,0x05)) 'WritableData' '__c4_probe_frame' 26936
+            return
+        }
+        'C4I007' {
+            if (@($Node.Arguments).Count -ne 0 -or [string]$Node.Type -cne 'Void') { throw 'C4I007 source signature is exactly () -> void.' }
+            Emit-SharnouC4ExportFrameStdout -Registry $Registry
             return
         }
         default { throw "Unsupported C4 intrinsic ID '$id'." }

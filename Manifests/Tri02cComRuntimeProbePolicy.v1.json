@@ -112,6 +112,33 @@
       "returnType": "NativeStructRef<C4_DIAG_COUNTERS_V1>",
       "frameOffset": 26936,
       "allowedOnlyWithEnableSwitch": true
+    },
+    {
+      "id": "C4I007",
+      "name": "c4_probe_export_frame_stdout",
+      "args": [],
+      "returnType": "void",
+      "allowedOnlyWithEnableSwitch": true,
+      "c4ProfileOnly": true,
+      "totalBytes": 27040,
+      "chunkBytes": 64,
+      "finalChunkBytes": 32,
+      "fullChunkCount": 422,
+      "headerText": "SHC4FRAMEDUMP_BEGIN_27040\n",
+      "footerText": "SHC4FRAMEDUMP_END_27040\n",
+      "stackAllocationBytes": 224,
+      "stackBufferOffsetBytes": 48,
+      "stackBufferCapacityBytes": 129,
+      "savedStdoutHandleOffsetBytes": 184,
+      "savedFrameOffsetBytes": 192,
+      "chunkBytesLocalOffsetBytes": 200,
+      "lineLengthLocalOffsetBytes": 204,
+      "ioScratchOffsetBytes": 26592,
+      "getStdHandleIatOffsetBytes": 112,
+      "writeFileIatOffsetBytes": 120,
+      "outputEncoding": "uppercase_hex_two_chars_per_byte_lf_per_chunk",
+      "outputPointerEscapes": false,
+      "additionalImports": []
     }
   ],
   "frameStorage": {
@@ -913,5 +940,6 @@
     "concatenatedBundleSha256": "9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf",
     "totalDataLengthAfterBundle": 64,
     "ordinaryStringLiteralsMustFollowBundle": true
-  }
+  },
+  "intrinsicCount": 7
 }

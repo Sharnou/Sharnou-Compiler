@@ -426,7 +426,9 @@ if ($hasC4Profile) {
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
     if ($hasC4Profile) {
-        if ($c4Data.VirtualSize -lt 27044 -or ($c4Data.Flags -band [UInt32]0xC0000040) -ne [UInt32]0xC0000040 -or ($c4Data.Flags -band [UInt32]0x20000000) -ne 0) {
+        $requiredC4DataCharacteristics = [Convert]::ToUInt32('C0000040',16)
+        $dataCharacteristics = [UInt32]$c4Data.Flags
+        if ($c4Data.VirtualSize -lt 27044 -or (($dataCharacteristics -band $requiredC4DataCharacteristics) -ne $requiredC4DataCharacteristics) -or (($dataCharacteristics -band [UInt32]0x20000000) -ne 0)) {
             Fail-PE 'C4 .data must be at least 27,044 bytes, initialized/read/write, and non-executable.'
         }
         if ($rdata.VirtualSize -lt 64 -or $rdata.RawSize -lt 64) { Fail-PE 'C4 .rdata is too small for the reserved 48-byte fixture bundle at +16.' }

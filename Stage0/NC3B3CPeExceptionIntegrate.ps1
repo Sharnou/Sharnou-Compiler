@@ -129,7 +129,9 @@ if($c4Enabled) {
     $wdata=@($sections | Where-Object Name -ceq '.data')
     if($rdata.Count -ne 1 -or $wdata.Count -ne 1) { Stop-NC3B3C 'C4 image must contain exactly one .rdata and one .data section' }
     $rdata=$rdata[0]; $wdata=$wdata[0]
-    if($wdata.VirtualSize -lt 27044 -or ($wdata.Characteristics -band 0xC0000040) -ne 0xC0000040) { Stop-NC3B3C 'C4 .data must expose at least 27,044 bytes with read/write initialized-data characteristics' }
+    $requiredC4DataCharacteristics=[Convert]::ToUInt32('C0000040',16)
+    $dataCharacteristics=[UInt32]$wdata.Characteristics
+    if($wdata.VirtualSize -lt 27044 -or (($dataCharacteristics -band $requiredC4DataCharacteristics) -ne $requiredC4DataCharacteristics)) { Stop-NC3B3C 'C4 .data must expose at least 27,044 bytes with read/write initialized-data characteristics' }
     if($rdata.VirtualSize -lt 64 -or $rdata.RawSize -lt 64 -or ($rdata.RawPointer+64) -gt $image.Length) { Stop-NC3B3C 'C4 .rdata does not contain the fixture bundle at offset +16' }
     $fixture=[byte[]]::new(48)
     [Buffer]::BlockCopy($image,[int]$rdata.RawPointer+16,$fixture,0,48)
