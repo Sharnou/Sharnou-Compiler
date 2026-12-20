@@ -11,6 +11,8 @@ on:
       - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
       - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
       - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Stage0/SharnouC1ComOwnership.ps1'
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
@@ -60,6 +62,7 @@ jobs:
             'Stage0/SharnouC4Intrinsics.ps1',
             'Stage0/SharnouC4ComDispatcher.ps1',
             'Stage0/SharnouC1ComMethodSyntax.ps1',
+            'Stage0/SharnouC1ComOwnership.ps1',
             'Stage0/SharnouCompiler.ps1'
           )
           foreach ($relative in $paths) {
