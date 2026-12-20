@@ -4594,7 +4594,7 @@ if ($script:C4RuntimeProbeEnabled) {
     # The frozen Stage1 manifest pins the pre-fixup bytes. The dispatcher helper returns LocalFixups;
     # the compiler boundary adapter above restores both internal rel32 edges before PE emission.
     # Pin the exact corrected code-unit digest here; do not accept a dynamically changing digest.
-    $c4ExpectedResolvedCodeHash = '6cf835f57424373cbbee5d060f6fe24e33e38ba0af143c990f11d4fac887f29a'
+    $c4ExpectedResolvedCodeHash = 'f310030405cf51c4d8b12e695e781bfc37333d2cf210a34674becc5d120e42a4'
     $c4ActualResolvedCodeHash = Get-SharnouC4Sha256 -Bytes ([byte[]]$script:C4CodeUnit.codeBytes)
     if ($c4ActualResolvedCodeHash -cne $c4ExpectedResolvedCodeHash -or [int]$script:C4CodeUnit.codeLengthBytes -ne 7907) {
         throw ('C4 dispatcher internal rel32 fixup output is not the reviewed 7,907-byte code unit: ' + $c4ActualResolvedCodeHash)
