@@ -604,7 +604,10 @@ def _check_unwind(pe: PEImage, c4_manifest: dict[str, Any] | None = None
         require([row[0] for row in push_ops] == push_expected_offsets,
                 ".xdata: PUSH_NONVOL CodeOffset order does not match emitted PUSH sequence")
         require(frame_ops[0][0] == prolog_size and alloc_ops[0][0] == sub_end,
-                ".xdata: ALLOC_LARGE/SET_FPREG CodeOffset does not match decoded prologue")
+                (".xdata: ALLOC_LARGE/SET_FPREG CodeOffset does not match decoded prologue; "
+                 f"alloc_code_offset={alloc_ops[0][0]}, expected_sub_end={sub_end}, "
+                 f"set_fpreg_code_offset={frame_ops[0][0]}, prolog_size={prolog_size}, "
+                 f"push_regs={push_regs}, prologue_hex={prologue.hex()}"))
         unwind_rvas.append(unwind_rva)
         records.append({
             "begin_rva": begin, "end_rva": end, "unwind_rva": unwind_rva,
