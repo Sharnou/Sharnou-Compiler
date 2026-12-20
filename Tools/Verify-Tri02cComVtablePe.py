@@ -270,6 +270,7 @@ def _check_c4_manifest(pe: PEImage, manifest: dict[str, Any]) -> dict[str, Any]:
             "C4 manifest: final .text length/SHA-256 does not bind raw PE bytes")
     code_base = int(manifest.get("codeBaseOffset", -1))
     code_length = int(manifest.get("codeLengthBytes", -1))
+    # 28 additional bytes are the corrected R11+disp32 stores for Map/Unmap trace fields at record offsets 0x80..0x94.
     require(code_base > 0 and code_base % 16 == 0 and code_length == 7876 and
             code_base + code_length <= len(text_bytes),
             "C4 manifest: linked code-unit range is not positive/aligned/exactly 7,876 bytes")
