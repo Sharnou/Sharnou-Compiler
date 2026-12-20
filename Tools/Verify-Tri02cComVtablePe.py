@@ -1034,39 +1034,156 @@ def verify_artifacts(pe_bytes: bytes, sidecar_bytes: bytes, manifest_bytes: byte
     }
 
 
+
+def verify_c4_only_pe(pe_path: str, c4_manifest_path: str,
+                      expected_commit: str, expected_source_sha256: str,
+                      report_path: str | None = None) -> dict[str, Any]:
+    """Independently verify a C4-only PE without the C3 26-contract sidecar."""
+    try:
+        pe_bytes = Path(pe_path).read_bytes()
+        manifest_bytes = Path(c4_manifest_path).read_bytes()
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VerificationError("C4-only: cannot read PE or C4 linked-probe manifest") from exc
+
+    require(isinstance(manifest, dict), "C4-only: linked-probe manifest root must be an object")
+    require(len(expected_commit) == 40 and all(ch in "0123456789abcdef" for ch in expected_commit.lower()),
+            "C4-only: expected commit must be a full SHA-1")
+    require(len(expected_source_sha256) == 64 and all(ch in "0123456789abcdef" for ch in expected_source_sha256.lower()),
+            "C4-only: expected source fixture SHA-256 is malformed")
+    require(str(manifest.get("sourceCommit", "")).lower() == expected_commit.lower(),
+            "C4-only: linked manifest sourceCommit differs from the exact candidate head")
+
+    pe = PEImage(pe_bytes, require_c4_profile=True)
+    required_order = [".text", ".rdata", ".data", ".idata", ".reloc", ".pdata", ".xdata"]
+    require([section.name for section in pe.section_order] == required_order,
+            "C4-only: PE does not have the exact seven-section order")
+    c4_stats = _check_c4_manifest(pe, manifest)
+    pdata_stats, unwind_records = _check_unwind(pe, manifest)
+    require(c4_stats["body_count"] == 136 and c4_stats["frameless_body_count"] == 135,
+            "C4-only: expected 136 C4 bodies and 135 frameless bodies")
+    require(pdata_stats["c4_runtime_function_count"] == 136 and pdata_stats["c4_xdata_bytes"] == 552,
+            "C4-only: raw .pdata/.xdata coverage does not match 136 records / 552 C4 bytes")
+
+    c4_records = [row for row in unwind_records if row["is_c4"] == 1]
+    ordinary_records = [row for row in unwind_records if row["is_c4"] == 0]
+    require(len(c4_records) == 136 and sum(row["unwind_size_bytes"] for row in c4_records) == 552,
+            "C4-only: C4 unwind records do not total 552 bytes")
+    require(sum(row["unwind_size_bytes"] == 4 for row in c4_records) == 135 and
+            sum(row["unwind_size_bytes"] == 12 for row in c4_records) == 1,
+            "C4-only: expected 135 frameless 4-byte records and one 12-byte dispatcher record")
+    require(bool(ordinary_records) and all(row["frame_register"] == 5 and row["frame_offset_bytes"] == 0xF0
+                                           for row in ordinary_records),
+            "C4-only: ordinary compiler frames do not retain RBP + 0xF0 unwind metadata")
+
+    text_sec = pe.sections[".text"]
+    text_bytes = pe.section_bytes(".text", text_sec.virtual_size)
+    require(text_bytes[-3:] == bytes((0x31, 0xC0, 0xC3)),
+            "C4-only: final worker tail is not 31 C0 C3")
+
+    # Decode FF 15 rel32 call instructions to actual IAT RVAs from raw .text.
+    iat_targets: list[int] = []
+    for pos in range(0, max(0, len(text_bytes) - 5)):
+        if text_bytes[pos:pos + 2] == b"\\xFF\\x15":
+            displacement = struct.unpack_from("<i", text_bytes, pos + 2)[0]
+            iat_targets.append(text_sec.virtual_address + pos + 6 + displacement)
+    get_std_handle_calls = sum(target == 0x3070 for target in iat_targets)
+    write_file_calls = sum(target == 0x3078 for target in iat_targets)
+    c4i007_present = get_std_handle_calls != 0 or write_file_calls != 0
+    if c4i007_present:
+        require(get_std_handle_calls == 1 and write_file_calls == 3,
+                "C4-only: C4I007 must decode to one GetStdHandle IAT 0x70 and three WriteFile IAT 0x78 calls")
+        # For RSP displacements >= 0x80, ModR/M mod=10 plus SIB and disp32 are mandatory.
+        disp32_modrm = {0x84, 0x8C, 0x94, 0x9C, 0xA4, 0xAC, 0xB4, 0xBC}
+        disp8_modrm = {0x44, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C}
+        required_displacements = (0xB8, 0xC0, 0xC8, 0xCC)
+        for displacement in required_displacements:
+            encoded = struct.pack("<I", displacement)
+            found_disp32 = any(
+                text_bytes[pos] in disp32_modrm and text_bytes[pos + 1] == 0x24 and
+                text_bytes[pos + 2:pos + 6] == encoded
+                for pos in range(max(0, len(text_bytes) - 5))
+            )
+            require(found_disp32,
+                    f"C4-only: [RSP+0x{displacement:02X}] lacks SIB + disp32 encoding")
+            found_bad_disp8 = any(
+                text_bytes[pos] in disp8_modrm and text_bytes[pos + 1] == 0x24 and
+                text_bytes[pos + 2] == displacement
+                for pos in range(max(0, len(text_bytes) - 2))
+            )
+            require(not found_bad_disp8,
+                    f"C4-only: signed disp8 encoding found for [RSP+0x{displacement:02X}]")
+
+    report = {
+        "schema": "sharnou.compiler.tri-0-2c-c4-only-independent-pe-report.v1",
+        "result": "PASS_TRI_0_2C_C4_ONLY_INDEPENDENT_RAW_PE_VERIFICATION",
+        "candidate_commit": expected_commit.lower(),
+        "source_fixture_sha256": expected_source_sha256.lower(),
+        "pe_sha256": sha256(pe_bytes),
+        "c4_manifest_sha256": sha256(manifest_bytes),
+        "architecture": "AMD64",
+        "image_format": "PE32+",
+        "section_count": len(pe.sections),
+        "c4_probe_manifest_verified": True,
+        "c4_body_count": c4_stats["body_count"],
+        "c4_frameless_body_count": c4_stats["frameless_body_count"],
+        "c4_xdata_bytes": pdata_stats["c4_xdata_bytes"],
+        "c4_dir64_relocations_in_code_bodies": 0,
+        "c4i007_getstdhandle_callsites": get_std_handle_calls,
+        "c4i007_writefile_callsites": write_file_calls,
+        "c4_dispatcher_prologue_and_unwind_verified": True,
+        "ordinary_rbp_f0_frames_verified": len(ordinary_records),
+        "worker_tail_31_c0_c3_verified": True,
+        "rsp_disp32_offsets_verified": [0xB8, 0xC0, 0xC8, 0xCC] if c4i007_present else [],
+        "native_runtime_executed": False,
+    }
+    if report_path:
+        Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(report_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    return report
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pe", required=True, help="Raw generated AMD64 PE32+ image")
-    parser.add_argument("--sidecar", required=True, help="C.2 .tri02c-com-callsites.json")
-    parser.add_argument("--manifest", required=True, help="Frozen Win64 D3D11 COM manifest JSON")
+    parser.add_argument("--sidecar", help="C.2 .tri02c-com-callsites.json")
+    parser.add_argument("--manifest", help="Frozen Win64 D3D11 COM manifest JSON")
     parser.add_argument("--expected-commit", required=True, help="Exact source commit SHA")
     parser.add_argument("--expected-source-sha256", required=True,
                         help="SHA-256 of the original positive .sharnou fixture source")
     parser.add_argument("--schema", help="Frozen COM manifest JSON schema")
     parser.add_argument("--abi-module", help="Win64 ABI module whose source hash is recorded in the sidecar")
     parser.add_argument("--c4-probe-manifest", help="Independently checked C4 linked-probe manifest JSON")
+    parser.add_argument("--c4-only", action="store_true",
+                        help="Verify a C4-only PE without requiring the 26-contract C3 callsite set.")
     parser.add_argument("--report", help="Write the JSON verifier report to this path")
     args = parser.parse_args(argv)
     try:
-        pe_bytes = Path(args.pe).read_bytes()
-        sidecar_bytes = Path(args.sidecar).read_bytes()
-        manifest_bytes = Path(args.manifest).read_bytes()
-        schema_bytes = Path(args.schema).read_bytes() if args.schema else None
-        abi_module_bytes = Path(args.abi_module).read_bytes() if args.abi_module else None
-        c4_probe_manifest_bytes = Path(args.c4_probe_manifest).read_bytes() if args.c4_probe_manifest else None
-        report = verify_artifacts(pe_bytes, sidecar_bytes, manifest_bytes,
-                                  args.expected_commit, args.expected_source_sha256,
-                                  schema_bytes, abi_module_bytes, c4_probe_manifest_bytes)
-        rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
-        if args.report:
-            Path(args.report).parent.mkdir(parents=True, exist_ok=True)
-            Path(args.report).write_text(rendered, encoding="utf-8")
-        sys.stdout.write(rendered)
+        if args.c4_only:
+            if not args.c4_probe_manifest:
+                raise VerificationError("C4-only: --c4-probe-manifest is required")
+            report = verify_c4_only_pe(args.pe, args.c4_probe_manifest,
+                                       args.expected_commit, args.expected_source_sha256, args.report)
+        else:
+            if not args.sidecar or not args.manifest:
+                raise VerificationError("C3/C4 verification requires both --sidecar and --manifest")
+            pe_bytes = Path(args.pe).read_bytes()
+            sidecar_bytes = Path(args.sidecar).read_bytes()
+            manifest_bytes = Path(args.manifest).read_bytes()
+            schema_bytes = Path(args.schema).read_bytes() if args.schema else None
+            abi_module_bytes = Path(args.abi_module).read_bytes() if args.abi_module else None
+            c4_probe_manifest_bytes = Path(args.c4_probe_manifest).read_bytes() if args.c4_probe_manifest else None
+            report = verify_artifacts(pe_bytes, sidecar_bytes, manifest_bytes,
+                                      args.expected_commit, args.expected_source_sha256,
+                                      schema_bytes, abi_module_bytes, c4_probe_manifest_bytes)
+            if args.report:
+                Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+                Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\\n")
         return 0
     except (OSError, VerificationError, KeyError, TypeError, ValueError, struct.error) as exc:
-        sys.stderr.write("C3_VERIFY_REJECT: " + str(exc) + "\n")
+        prefix = "C4_VERIFY_REJECT" if args.c4_only else "C3_VERIFY_REJECT"
+        sys.stderr.write(prefix + ": " + str(exc) + "\\n")
         return 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
