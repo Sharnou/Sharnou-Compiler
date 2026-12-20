@@ -24,7 +24,7 @@ TRACE_HEADER_OFFSET = 0x0FC0
 TRACE_RING_OFFSET = 0x0FD0
 TRACE_HEADER_SIZE = 16
 RECORD_SIZE = 176
-RECORD_COUNT = 27
+RECORD_COUNT = 35
 RECORD_MAGIC = b"SHC4REC1"
 TRACE_MAGIC = b"SHC4TRAC"
 BEGIN_MARKER = b"SHC4FRAMEDUMP_BEGIN_27040\n"
@@ -32,20 +32,29 @@ END_MARKER = b"SHC4FRAMEDUMP_END_27040\n"
 ZERO_TAIL_START = 26948
 ZERO_TAIL_END = 27040
 
-# The first 26 calls map one-to-one to the frozen method contract ordinals.
-# The final record is a second ClearState to prove that ClearState is idempotent.
+# All 26 frozen method contracts are exercised. The eight successful COM out
+# calls are balanced by explicit Release dispatches, and ClearState is repeated
+# once to prove idempotence. The bounded ring capacity remains 128.
 EXPECTED_CONTRACTS = [
     "IUnknown.QueryInterface",
+    "IUnknown.Release",
     "IUnknown.AddRef",
     "IUnknown.Release",
     "IDXGISwapChain.Present",
     "IDXGISwapChain.GetBuffer.Texture2D",
+    "IUnknown.Release",
     "ID3D11Device.CreateBuffer",
+    "IUnknown.Release",
     "ID3D11Device.CreateTexture2D",
+    "IUnknown.Release",
     "ID3D11Device.CreateRenderTargetView",
+    "IUnknown.Release",
     "ID3D11Device.CreateInputLayout",
+    "IUnknown.Release",
     "ID3D11Device.CreateVertexShader",
+    "IUnknown.Release",
     "ID3D11Device.CreatePixelShader",
+    "IUnknown.Release",
     "ID3D11DeviceContext.VSSetConstantBuffers",
     "ID3D11DeviceContext.PSSetShader",
     "ID3D11DeviceContext.VSSetShader",
@@ -64,12 +73,11 @@ EXPECTED_CONTRACTS = [
     "ID3D11DeviceContext.ClearState",
 ]
 
-# Receiver view IDs from the v4.1 frame manifest. These are deliberately
-# distinct from the declaring interface in the method manifest: inherited
-# IUnknown calls are dispatched through the receiver view used by the fixture.
+# Receiver view IDs from the v4.1 frame manifest. ComOut receiver releases use
+# the returned interface view (not the address of the output cell itself).
 EXPECTED_VIEW_IDS = [
-    9, 6, 6, 4, 4, 5, 5, 5, 5, 5, 5, 16, 16, 16, 16, 16, 16,
-    16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+    9, 9, 6, 6, 4, 4, 10, 5, 9, 5, 10, 5, 11, 5, 13, 5, 14, 5, 15,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
 ]
 
 
@@ -129,7 +137,7 @@ def validate_binary_frame(frame: bytes) -> list[dict[str, int]]:
     expected_magic = int.from_bytes(TRACE_MAGIC, "little")
     require(magic == expected_magic, "trace header: SHC4TRAC magic mismatch")
     require(capacity == 128, f"trace header: capacity must be 128, got {capacity}")
-    require(cursor == RECORD_COUNT, f"trace header: cursor must be 27, got {cursor}")
+    require(cursor == RECORD_COUNT, f"trace header: cursor must be {RECORD_COUNT}, got {cursor}")
 
     records: list[dict[str, int]] = []
     for sequence in range(RECORD_COUNT):
@@ -270,7 +278,7 @@ def normalize_pointer(value: int, module_base: int, sections: dict[str, dict[str
 def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_manifest: dict[str, Any],
                              com_manifest: dict[str, Any], module_base: int,
                              sections: dict[str, dict[str, int]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    require(len(records) == RECORD_COUNT, "runtime trace: exact 27 records are required")
+    require(len(records) == RECORD_COUNT, f"runtime trace: exact {RECORD_COUNT} records are required")
     interfaces = frame_manifest["codeUnit"]["interfaces"]
     require(len(interfaces) == 16, "frame manifest must bind exactly 16 interface views")
     require(len(com_manifest["interfaces"]) == 16, "COM contract must define exactly 16 interfaces")
@@ -282,8 +290,10 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
 
     methods = {str(item["contractId"]): item for item in com_manifest["methods"]}
     require(len(methods) == 26, "COM contract must define exactly 26 frozen methods")
-    for ordinal, contract_id in enumerate(EXPECTED_CONTRACTS[:26], start=1):
-        require(contract_id in methods, f"frozen method ordinal {ordinal} is missing: {contract_id}")
+    require(len(EXPECTED_CONTRACTS) == RECORD_COUNT,
+            "verifier: expected method sequence length differs from RECORD_COUNT")
+    require(set(EXPECTED_CONTRACTS) == set(methods),
+            "runtime trace must exercise every one of the 26 frozen COM contracts")
 
     module_sections = sections
     data_rva = module_sections[".data"]["virtual_address"]
@@ -379,14 +389,14 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
 
     com_method_iids: dict[int, bytes] = {
         0: uuid.UUID(str(by_name["ID3D11Buffer"]["iid"])).bytes_le,
-        4: uuid.UUID(str(by_name["ID3D11Texture2D"]["iid"])).bytes_le,
+        5: uuid.UUID(str(by_name["ID3D11Texture2D"]["iid"])).bytes_le,
     }
     canonical_records: list[dict[str, Any]] = []
     pipeline_counts: list[int] = []
     for index, record in enumerate(records):
         ordinal = index + 1
         expected_view = EXPECTED_VIEW_IDS[index]
-        contract_id = EXPECTED_CONTRACTS[index] if index < 26 else EXPECTED_CONTRACTS[25]
+        contract_id = EXPECTED_CONTRACTS[index]
         method = methods[contract_id]
         require(int(record["interface_view_id"]) == expected_view,
                 f"record {index}: receiver view ID must be {expected_view} for {contract_id}")
@@ -403,7 +413,7 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
         require(0 <= pipeline <= 7, f"record {index}: pipeline occupancy outside 0..7")
         pipeline_counts.append(pipeline)
 
-        if index in (0, 4):
+        if index in com_method_iids:
             expected_iid = com_method_iids[index]
             raw_offset = TRACE_RING_OFFSET + index * RECORD_SIZE + 88
             actual_guid = frame[raw_offset:raw_offset + 16]
@@ -414,14 +424,19 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
             require(record["guid_snapshot_hex"] == bytes(16).hex(),
                     f"record {index}: unexpected nonzero GUID snapshot")
 
-        if ordinal in (1, 4, 5, 6, 7, 8, 9, 10, 11, 16):
-            require(int(record["return_i32"]) == 0, f"record {index}: expected successful HRESULT 0")
-        elif ordinal in (2, 3):
-            require(int(record["return_i32"]) >= 1, f"record {index}: AddRef/Release count is below host anchor")
+        if contract_id in ("IUnknown.AddRef", "IUnknown.Release"):
+            require(int(record["return_i32"]) >= 1,
+                    f"record {index}: AddRef/Release count is below host anchor")
+        elif str(method["return"]["type"]) == "HRESULT":
+            require(int(record["return_i32"]) == 0,
+                    f"record {index}: expected successful HRESULT 0")
         else:
-            require(int(record["return_i32"]) == 0, f"record {index}: void contract must return EAX zero")
+            require(int(record["return_i32"]) == 0,
+                    f"record {index}: void contract must return EAX zero")
 
-        if ordinal in (1, 5, 6, 7, 8, 9, 10, 11):
+        has_com_out = any(str(parameter.get("shape", "")) == "typed_com_out_cell"
+                          for parameter in method["parameters"])
+        if has_com_out:
             require(int(record["com_out_cell_ptr"]) != 0,
                     f"record {index}: COM output cell pointer was not captured")
             require(int(record["com_out_written_ptr"]) != 0,
@@ -430,7 +445,7 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
             require(int(record["com_out_cell_ptr"]) == 0 and int(record["com_out_written_ptr"]) == 0,
                     f"record {index}: unexpected COM output-cell trace on a non-output method")
 
-        if ordinal in (16, 17):
+        if contract_id in ("ID3D11DeviceContext.Map", "ID3D11DeviceContext.Unmap"):
             expected_resource = frame_base + (8 - 1) * header_size
             require(int(record["map_resource_ptr"]) == expected_resource,
                     f"record {index}: Map/Unmap resource pointer differs from ID3D11Resource view")
@@ -438,12 +453,12 @@ def validate_runtime_records(frame: bytes, records: list[dict[str, Any]], frame_
         else:
             require(int(record["map_resource_ptr"]) == 0 and int(record["map_subresource"]) == 0,
                     f"record {index}: unexpected Map/Unmap trace fields")
-        if ordinal == 16:
+        if contract_id == "ID3D11DeviceContext.Map":
             require(int(record["map_lease_status"]) == 1, "Map: successful lease must end active")
             require(int(record["mapped_pdata"]) == frame_base + 0x67E0, "Map: pData must bind the frozen map backing")
             require(int(record["mapped_row_pitch"]) == 16 and int(record["mapped_depth_pitch"]) == 16,
                     "Map: row/depth pitch must both be 16")
-        elif ordinal == 17:
+        elif contract_id == "ID3D11DeviceContext.Unmap":
             require(int(record["map_lease_status"]) == 0, "Unmap: successful lease must end idle")
         else:
             require(int(record["map_lease_status"]) == 0 and int(record["mapped_pdata"]) == 0 and
