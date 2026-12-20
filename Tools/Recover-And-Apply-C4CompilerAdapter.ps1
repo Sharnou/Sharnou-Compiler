@@ -145,14 +145,6 @@ $compilerPath=Join-Path $script:Root $compilerRel;$syntaxPath=Join-Path $script:
 if(Test-Path -LiteralPath (Join-Path $script:Root 'Stage0/SharnouComSyntax.ps1')){Stop-C4Recovery 'Legacy SharnouComSyntax.ps1 path is not tracked; use Stage0/SharnouC1ComMethodSyntax.ps1.'}
 [void](Invoke-GitChecked -Arguments @('cat-file','-e',($base+'^{commit}')))
 [void](Invoke-GitChecked -Arguments @('checkout',$base,'--',$compilerRel,$syntaxRel))
-# The frozen 0206987 baseline files are LF-only, while the candidate-head
-# source files are CRLF. Normalize restored inputs before exact-anchor replay
-# so reconstructed blobs can be byte-identical to candidate HEAD.
-foreach($path in @($compilerPath,$syntaxPath)){
-    $sourceText=[IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)
-    $sourceText=$sourceText.Replace("`r`n","`n").Replace("`r","`n").Replace("`n","`r`n")
-    [IO.File]::WriteAllText($path,$sourceText,[Text.UTF8Encoding]::new($false))
-}
 Assert-PowerShellAst -Path $compilerPath -EditName 'baseline-compiler-restore'
 Assert-PowerShellAst -Path $syntaxPath -EditName 'baseline-com-syntax-restore'
 $compilerBaseLines=@([IO.File]::ReadAllLines($compilerPath)).Count;$syntaxBaseLines=@([IO.File]::ReadAllLines($syntaxPath)).Count
