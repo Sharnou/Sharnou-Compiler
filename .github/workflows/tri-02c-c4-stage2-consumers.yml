@@ -51,6 +51,30 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1' -ExpectedHeadSha $env:EXPECTED_HEAD_SHA -OutputDirectory 'Build/TRI-02C-C4-stage2/stage1-exact-head'
           if ($LASTEXITCODE -ne 0) { throw 'Stage 1 C4 producer qualification failed.' }
+      - name: Parse Stage 1 C4 PowerShell inputs with precise diagnostics
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @(
+            'Tests/Test-SharnouC4Intrinsics.ps1',
+            'Stage0/SharnouC4Intrinsics.ps1',
+            'Stage0/SharnouC4ComDispatcher.ps1',
+            'Stage0/SharnouC1ComMethodSyntax.ps1',
+            'Stage0/SharnouCompiler.ps1'
+          )
+          foreach ($relative in $paths) {
+            $full = Join-Path $env:GITHUB_WORKSPACE $relative
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($full,[ref]$tokens,[ref]$errors)
+            if (@($errors).Count -ne 0) {
+              foreach ($errorItem in $errors) {
+                Write-Host ("PARSE_REJECT {0}:{1}:{2}: {3}" -f $relative,$errorItem.Extent.StartLineNumber,$errorItem.Extent.StartColumnNumber,$errorItem.Message)
+              }
+              throw "PowerShell AST parse failed for $relative."
+            }
+            Write-Host "AST_PARSE_PASS $relative"
+          }
       - name: Exercise C4I001-C4I006 and the Stage-1-to-Stage-2 linked-manifest bridge
         shell: pwsh
         run: |
