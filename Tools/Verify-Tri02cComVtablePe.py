@@ -270,9 +270,9 @@ def _check_c4_manifest(pe: PEImage, manifest: dict[str, Any]) -> dict[str, Any]:
             "C4 manifest: final .text length/SHA-256 does not bind raw PE bytes")
     code_base = int(manifest.get("codeBaseOffset", -1))
     code_length = int(manifest.get("codeLengthBytes", -1))
-    require(code_base > 0 and code_base % 16 == 0 and code_length == 7848 and
+    require(code_base > 0 and code_base % 16 == 0 and code_length == 7876 and
             code_base + code_length <= len(text_bytes),
-            "C4 manifest: linked code-unit range is not positive/aligned/exactly 7,848 bytes")
+            "C4 manifest: linked code-unit range is not positive/aligned/exactly 7,876 bytes")
     require(sha256(text_bytes[code_base:code_base + code_length]) == manifest.get("codeUnitSha256"),
             "C4 manifest: linked code-unit SHA-256 mismatch")
 
