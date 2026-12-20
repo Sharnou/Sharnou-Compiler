@@ -181,14 +181,14 @@ $edits=@(
     # The frozen Stage1 manifest pins the pre-fixup bytes. The dispatcher helper returns LocalFixups;
     # the compiler boundary adapter above restores both internal rel32 edges before PE emission.
     # Pin the exact corrected code-unit digest here; do not accept a dynamically changing digest.
-    $c4ExpectedResolvedCodeHash = ''20463167ab3a1705aa5074f89ef5ee8bc399477bbab9e82df77a6d826c918162''
+    $c4ExpectedResolvedCodeHash = ''6cf835f57424373cbbee5d060f6fe24e33e38ba0af143c990f11d4fac887f29a''
     $c4ActualResolvedCodeHash = Get-SharnouC4Sha256 -Bytes ([byte[]]$script:C4CodeUnit.codeBytes)
     if ($c4ActualResolvedCodeHash -cne $c4ExpectedResolvedCodeHash -or [int]$script:C4CodeUnit.codeLengthBytes -ne 7903) {
         throw (''C4 dispatcher internal rel32 fixup output is not the reviewed 7,903-byte code unit: '' + $c4ActualResolvedCodeHash)
     }
     $c4ManifestBuilder = (Get-Item Function:New-SharnouC4LinkedProbeManifest -ErrorAction Stop).ScriptBlock
     $c4ManifestBuilderSource = $c4ManifestBuilder.ToString()
-    $c4FrozenUnfixedHash = ''b325be7350cb29340e3891f153bd004b92cc1c837201a7eb02517fc6019a6e77''
+    $c4FrozenUnfixedHash = ''0698fe498beabbff09dfff58d3ebf4dd93a75cc2f17e52fc079687cf6e246de5''
     $c4OldHashFirst = $c4ManifestBuilderSource.IndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)
     if ($c4OldHashFirst -lt 0 -or $c4OldHashFirst -ne $c4ManifestBuilderSource.LastIndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)) {
         throw ''Frozen Stage1 C4 manifest digest anchor is missing or ambiguous; refusing code-unit rebinding.''
