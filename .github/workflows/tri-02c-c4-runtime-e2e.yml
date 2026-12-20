@@ -10,6 +10,8 @@ on:
       - 'Stage0/SharnouC4Intrinsics.ps1'
       - 'Stage0/SharnouC4ComDispatcher.ps1'
       - 'Stage0/SharnouC4ComProbe.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
       - 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
       - 'Manifests/Win64D3D11ComContracts.v1.json'
