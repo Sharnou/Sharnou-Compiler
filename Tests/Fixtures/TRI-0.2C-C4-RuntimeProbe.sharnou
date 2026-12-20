@@ -1,0 +1,152 @@
+// TRI-0.2C C4 native runtime qualification fixture.
+// All COM dispatch is the compiler-owned bounded C4 probe dispatcher; this is not
+// a real Direct3D device or GPU execution test.
+c4_probe_init_frame();
+
+// Bind every frozen interface view (view IDs are defined by the v4.1 frame manifest).
+let view_iunknown = c4_probe_view<IUnknown>();
+let view_dxgi_object = c4_probe_view<IDXGIObject>();
+let view_dxgi_device_subobject = c4_probe_view<IDXGIDeviceSubObject>();
+let view_swapchain = c4_probe_view<IDXGISwapChain>();
+let view_device = c4_probe_view<ID3D11Device>();
+let view_device_child = c4_probe_view<ID3D11DeviceChild>();
+let view_d3d_view = c4_probe_view<ID3D11View>();
+let view_resource = c4_probe_view<ID3D11Resource>();
+let view_buffer = c4_probe_view<ID3D11Buffer>();
+let view_texture2d = c4_probe_view<ID3D11Texture2D>();
+let view_rtv = c4_probe_view<ID3D11RenderTargetView>();
+let view_dsv = c4_probe_view<ID3D11DepthStencilView>();
+let view_input_layout = c4_probe_view<ID3D11InputLayout>();
+let view_vertex_shader = c4_probe_view<ID3D11VertexShader>();
+let view_pixel_shader = c4_probe_view<ID3D11PixelShader>();
+let view_context = c4_probe_view<ID3D11DeviceContext>();
+
+// Native structures are compiler-owned frame objects with frozen Win64 layouts.
+let buffer_desc = NativeStruct<D3D11_BUFFER_DESC>();
+let texture_desc = NativeStruct<D3D11_TEXTURE2D_DESC>();
+let mapped_subresource = NativeStruct<D3D11_MAPPED_SUBRESOURCE>();
+
+// ComOut backing storage is an eight-byte, writable, zero-initialized NativeBuffer
+// payload. C4 materializes only its address and forbids aliases or pointer escape.
+let buffer_out_storage = sh_native_buffer_u8_write_only(8);
+let texture_out_storage = sh_native_buffer_u8_write_only(8);
+let rtv_out_storage = sh_native_buffer_u8_write_only(8);
+let layout_out_storage = sh_native_buffer_u8_write_only(8);
+let vertex_shader_out_storage = sh_native_buffer_u8_write_only(8);
+let pixel_shader_out_storage = sh_native_buffer_u8_write_only(8);
+
+let buffer_out = com_out<ID3D11Buffer>(buffer_out_storage);
+let texture_out = com_out<ID3D11Texture2D>(texture_out_storage);
+let rtv_out = com_out<ID3D11RenderTargetView>(rtv_out_storage);
+let layout_out = com_out<ID3D11InputLayout>(layout_out_storage);
+let vertex_shader_out = com_out<ID3D11VertexShader>(vertex_shader_out_storage);
+let pixel_shader_out = com_out<ID3D11PixelShader>(pixel_shader_out_storage);
+
+// Exercise the simulated HRESULT-success path and both frozen fixture payloads.
+c4_probe_set_hresult_mode<ID3D11Device>(view_device, 0);
+
+// 01-03: IUnknown QueryInterface/AddRef/Release.
+let hr_query_interface = view_buffer.QueryInterface(
+    registered_iid<ID3D11Buffer>(),
+    com_out<ID3D11Buffer>(buffer_out)
+);
+let addref_count = view_iunknown.AddRef();
+let release_count = view_device_child.Release();
+
+// 04-05: IDXGISwapChain Present and GetBuffer(Texture2D).
+let hr_present = view_swapchain.Present(1, 0);
+let hr_get_buffer = view_swapchain.GetBuffer(
+    0,
+    registered_iid<ID3D11Texture2D>(),
+    com_out<ID3D11Texture2D>(texture_out)
+);
+
+// 06-11: All six registered ID3D11Device creation contracts.
+let hr_create_buffer = view_device.CreateBuffer(
+    buffer_desc,
+    c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
+    com_out<ID3D11Buffer>(buffer_out)
+);
+let hr_create_texture2d = view_device.CreateTexture2D(
+    texture_desc,
+    c4_null_ptr<D3D11_SUBRESOURCE_DATA>(),
+    com_out<ID3D11Texture2D>(texture_out)
+);
+let hr_create_rtv = view_device.CreateRenderTargetView(
+    view_resource,
+    c4_null_ptr<D3D11_RENDER_TARGET_VIEW_DESC>(),
+    com_out<ID3D11RenderTargetView>(rtv_out)
+);
+let hr_create_input_layout = view_device.CreateInputLayout(
+    c4_input_element_desc_1(),
+    1,
+    c4_probe_fixture_ptr(0),
+    16,
+    com_out<ID3D11InputLayout>(layout_out)
+);
+let hr_create_vertex_shader = view_device.CreateVertexShader(
+    c4_probe_fixture_ptr(1),
+    8,
+    c4_null_ptr<ID3D11ClassLinkage>(),
+    com_out<ID3D11VertexShader>(vertex_shader_out)
+);
+let hr_create_pixel_shader = view_device.CreatePixelShader(
+    c4_probe_fixture_ptr(0),
+    16,
+    c4_null_ptr<ID3D11ClassLinkage>(),
+    com_out<ID3D11PixelShader>(pixel_shader_out)
+);
+
+// 12-15: Constant-buffer/shader state and a deterministic indexed draw trace.
+view_context.VSSetConstantBuffers(0, 1, c4_com_array_1<ID3D11Buffer>(view_buffer));
+view_context.PSSetShader(
+    view_pixel_shader,
+    c4_null_ptr<ID3D11ClassInstance>(),
+    0
+);
+view_context.VSSetShader(
+    view_vertex_shader,
+    c4_null_ptr<ID3D11ClassInstance>(),
+    0
+);
+view_context.DrawIndexed(3, 0, 0);
+
+// 16-17: One valid Map/Unmap lease transition.
+let hr_map = view_context.Map(view_resource, 0, 1, 0, mapped_subresource);
+view_context.Unmap(view_resource, 0);
+
+// 18-25: Remaining frozen device-context contracts and C4 typed payloads.
+view_context.IASetInputLayout(view_input_layout);
+view_context.IASetVertexBuffers(
+    0,
+    1,
+    c4_com_array_1<ID3D11Buffer>(view_buffer),
+    c4_u32_array_1(16),
+    c4_u32_array_1(0)
+);
+view_context.IASetIndexBuffer(view_buffer, 0, 0);
+view_context.IASetPrimitiveTopology(4);
+view_context.OMSetRenderTargets(
+    1,
+    c4_com_array_1<ID3D11RenderTargetView>(view_rtv),
+    c4_null_ptr<ID3D11DepthStencilView>()
+);
+view_context.RSSetViewports(
+    1,
+    c4_viewport_1(0.0, 0.0, 1280.0, 720.0, 0.0, 1.0)
+);
+view_context.CopyResource(view_resource, view_resource);
+view_context.ClearRenderTargetView(
+    view_rtv,
+    c4_float4_from_fixture(c4_probe_fixture_ptr(2))
+);
+
+// 26: ClearState must atomically release all seven occupied pipeline slots.
+// 27: Repeat ClearState to make the expected trace cursor exactly 27.
+view_context.ClearState();
+view_context.ClearState();
+
+// Consume both frame-backed diagnostic views, then export the exact 27-record frame.
+let trace_header = c4_probe_trace_header();
+let diagnostic_counters = c4_probe_diag_counters();
+c4_probe_export_frame_stdout();
