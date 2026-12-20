@@ -83,7 +83,11 @@ function Invoke-C4PeChecks {
            [int]$result.c4_body_count -ne 136 -or [int]$result.c4_frameless_body_count -ne 135 -or
            [int]$result.c4_xdata_bytes -ne 552 -or [int]$result.c4i007_getstdhandle_callsites -ne 1 -or
            [int]$result.c4i007_writefile_callsites -ne 3 -or $result.native_runtime_executed -ne $false){
-            Stop-C4Recovery 'InitFrame C4-only report failed exact-head 136/135/552, IAT 1+3, or no-runtime criteria.'
+            Stop-C4Recovery ("InitFrame C4-only report mismatch: result={0}; candidate_commit={1}; manifest_verified={2}; body_count={3}; frameless={4}; xdata={5}; getstd_calls={6}; writefile_calls={7}; native_runtime_executed={8}; report={9}" -f
+                $result.result,$result.candidate_commit,$result.c4_probe_manifest_verified,
+                $result.c4_body_count,$result.c4_frameless_body_count,$result.c4_xdata_bytes,
+                $result.c4i007_getstdhandle_callsites,$result.c4i007_writefile_callsites,
+                $result.native_runtime_executed,$report)
         }
         return $result
     }
