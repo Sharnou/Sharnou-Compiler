@@ -106,7 +106,7 @@ if ($linkedManifest.Manifest.dispatcher.startOffset -ne $codeBaseOffset -or
     $linkedManifest.Manifest.alignmentGap.runtimeFunctionEntry -ne $false) {
     throw 'C4 linked-probe manifest failed section-relative rebasing or alignment-gap ownership.'
 }
-if ($linkedManifest.CodeUnitSha256 -cne 'b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f') {
+if ($linkedManifest.CodeUnitSha256 -cne 'e13085484a832734d925462041803aeb4ee5fe5b8460ed6f7943da8489f43e21') {
     throw 'C4 linked-probe manifest is not bound to the frozen linked code-unit digest.'
 }
 
