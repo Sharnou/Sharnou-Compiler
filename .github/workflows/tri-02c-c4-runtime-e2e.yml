@@ -16,6 +16,7 @@ on:
       - 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json'
       - 'Manifests/Win64D3D11ComContracts.v1.json'
       - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+      - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
       - 'Tools/Verify-Tri02cComVtablePe.py'
       - 'Tools/Verify-Tri02cComRuntimeProbe.py'
       - 'Tools/SharnouPEVerify.ps1'

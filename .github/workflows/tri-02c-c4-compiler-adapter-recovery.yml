@@ -19,6 +19,7 @@ on:
       - 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
       - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
       - 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou'
+      - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
       - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
       - '.github/workflows/tri-02c-c4-stage2-consumers.yml'
       - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
