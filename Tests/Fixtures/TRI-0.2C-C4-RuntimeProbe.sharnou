@@ -1,4 +1,5 @@
 // TRI-0.2C C4 native runtime qualification fixture.
+// Fixture bytecode references are bound once to compiler-owned C4I004 provenance locals.
 // All COM dispatch is the compiler-owned bounded C4 probe dispatcher; this is not
 // a real Direct3D device or GPU execution test.
 c4_probe_init_frame();
