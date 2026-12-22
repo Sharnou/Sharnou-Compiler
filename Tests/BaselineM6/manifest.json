@@ -1,0 +1,758 @@
+{
+  "schema_version": 2,
+  "baseline_id": "Sharnou Compiler Milestone 6 historical regression suite",
+  "source_archive": {
+    "filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+    "sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+    "size_bytes": 95939,
+    "archive_entries": 126,
+    "extracted_regular_members": 125
+  },
+  "source_sha256_manifest": {
+    "filename": "SHA256SUMS.txt",
+    "sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+    "size_bytes": 12820,
+    "entries": 125,
+    "result": "PASS",
+    "verification": {
+      "workflow_run_id": 46655599487,
+      "commit": "63e56aafc433e291a5432798a722f9e9263a0a1c",
+      "artifact_id": 15490724050,
+      "artifact_name": "h4-0-e2-windows-archive-evidence.zip",
+      "artifact_zip_sha256": "b731a1fa6a246e7b9b772d58425d4d0fddea1b5c0bdf7957fea88df04412a89b",
+      "runner": "windows-2025",
+      "method": "Sharnou Windows PowerShell 5.1 archive auditor; fail-closed sidecar parser",
+      "verified": 125,
+      "failed": 0,
+      "malformed_rows": 0,
+      "duplicate_rows": 0,
+      "missing_members": 0,
+      "unlisted_members": 0,
+      "hash_mismatches": 0
+    }
+  },
+  "bundle": {
+    "filename": "M6-83Cases.payload.json.gz",
+    "sha256": "3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748",
+    "compressed_size_bytes": 15129,
+    "base64_file": "M6-83Cases.payload.json.gz.b64",
+    "file_count": 88
+  },
+  "suites": [
+    {
+      "path": "Tests/Test-Stage2.ps1",
+      "cases": 25
+    },
+    {
+      "path": "Tests/Test-Stage4.ps1",
+      "cases": 20
+    },
+    {
+      "path": "Tests/Test-PEVerifier.ps1",
+      "cases": 4
+    },
+    {
+      "path": "Tests/Test-Stage5.ps1",
+      "cases": 25
+    },
+    {
+      "path": "Tests/Test-Stage6.ps1",
+      "cases": 9
+    }
+  ],
+  "total_cases": 83,
+  "members_verified_against_original_sha256_manifest": true,
+  "original_vs_fix1_digest_table": [
+    {
+      "path": "ARCHITECTURE.md",
+      "original_sha256": "6346dfa5966aba5cdaf64981b22df33036f61b7ecf0770ee871fb87647d626e2",
+      "fix1_sha256": "6346dfa5966aba5cdaf64981b22df33036f61b7ecf0770ee871fb87647d626e2"
+    },
+    {
+      "path": "Build.ps1",
+      "original_sha256": "ad49968ef7d73c962e8e5e9664c7ee49241ec54808887fa5d1c155eb326b7f5d",
+      "fix1_sha256": "ad49968ef7d73c962e8e5e9664c7ee49241ec54808887fa5d1c155eb326b7f5d"
+    },
+    {
+      "path": "Dev.ps1",
+      "original_sha256": "060a667837b81d788d4e69b109ac359d9c129add708e1c365bfa8842b4843ff2",
+      "fix1_sha256": "060a667837b81d788d4e69b109ac359d9c129add708e1c365bfa8842b4843ff2"
+    },
+    {
+      "path": "Engine/Assets/AssetSmoke.sharnou",
+      "original_sha256": "86fbad8942d978f5e584b751e2e4f474ee42171090421f576383d7a1ef75da72",
+      "fix1_sha256": "86fbad8942d978f5e584b751e2e4f474ee42171090421f576383d7a1ef75da72"
+    },
+    {
+      "path": "Engine/Foundation/MemorySmoke.sharnou",
+      "original_sha256": "18663b27187191b60bace3a9d961d3c87be8479caf3883f86c571fcb74a80f52",
+      "fix1_sha256": "18663b27187191b60bace3a9d961d3c87be8479caf3883f86c571fcb74a80f52"
+    },
+    {
+      "path": "Engine/Foundation/StringLogSmoke.sharnou",
+      "original_sha256": "dd93437738e6c403f241282193b0820d35cd2864301e0589ef590576137d41a1",
+      "fix1_sha256": "dd93437738e6c403f241282193b0820d35cd2864301e0589ef590576137d41a1"
+    },
+    {
+      "path": "Engine/Platform/ThreadingSmoke.sharnou",
+      "original_sha256": "f609cc23938ac3ff4bbb23ea9544b882baf4a7944159bb4ef470f73c5ecdc57b",
+      "fix1_sha256": "f609cc23938ac3ff4bbb23ea9544b882baf4a7944159bb4ef470f73c5ecdc57b"
+    },
+    {
+      "path": "Engine/Platform/WindowSmoke.sharnou",
+      "original_sha256": "0df3230f08a10af51fcff58ac1e8639d8275401b04954042e6a29598446f7c04",
+      "fix1_sha256": "0df3230f08a10af51fcff58ac1e8639d8275401b04954042e6a29598446f7c04"
+    },
+    {
+      "path": "Examples/Arithmetic.sharnou",
+      "original_sha256": "6719868942526040b4f68019630e196648a0038de39a1cb365855d5f3ee125fa",
+      "fix1_sha256": "6719868942526040b4f68019630e196648a0038de39a1cb365855d5f3ee125fa"
+    },
+    {
+      "path": "Examples/D3D11Clear.sharnou",
+      "original_sha256": "46d685003fcf2fc557c793a405ebcaa2e6ec5251b3eb3c7520fe0a98391be800",
+      "fix1_sha256": "46d685003fcf2fc557c793a405ebcaa2e6ec5251b3eb3c7520fe0a98391be800"
+    },
+    {
+      "path": "Examples/FourArguments.sharnou",
+      "original_sha256": "15eabfdaf3f9e1c64c54637fd336df8f99c446874eae072f846ca801c05fcda3",
+      "fix1_sha256": "15eabfdaf3f9e1c64c54637fd336df8f99c446874eae072f846ca801c05fcda3"
+    },
+    {
+      "path": "Examples/Functions.sharnou",
+      "original_sha256": "9452edae5a1f407129fddce1613ea5a3b373d321b556ec930ca98fd9c3f3d211",
+      "fix1_sha256": "9452edae5a1f407129fddce1613ea5a3b373d321b556ec930ca98fd9c3f3d211"
+    },
+    {
+      "path": "Examples/Hello.sharnou",
+      "original_sha256": "17c18d666842a2650cee78305d106bdcc8c37b736ccf0d2589b7a44f6c6220e7",
+      "fix1_sha256": "17c18d666842a2650cee78305d106bdcc8c37b736ccf0d2589b7a44f6c6220e7"
+    },
+    {
+      "path": "Examples/LexicalScopes.sharnou",
+      "original_sha256": "b07f33e1b4c9f443ac5970acb95adb27b832da23c1fb0e8b8fc4714cd84c6e88",
+      "fix1_sha256": "b07f33e1b4c9f443ac5970acb95adb27b832da23c1fb0e8b8fc4714cd84c6e88"
+    },
+    {
+      "path": "Examples/Modules.sharnou",
+      "original_sha256": "7341931c79d265fc81e8dbf405c54f9da1a06864b54ba5f76a80b56cf369321c",
+      "fix1_sha256": "7341931c79d265fc81e8dbf405c54f9da1a06864b54ba5f76a80b56cf369321c"
+    },
+    {
+      "path": "Examples/Modules/Math.sharnou",
+      "original_sha256": "bbc277b797d25c74b6021a43dae2c12b84a573a37763180021ea68c4b85618ee",
+      "fix1_sha256": "bbc277b797d25c74b6021a43dae2c12b84a573a37763180021ea68c4b85618ee"
+    },
+    {
+      "path": "Examples/Modules/Report.sharnou",
+      "original_sha256": "3b0c3dcf2e6b3b49c37ec2f3db1039dff8c92e07ade162e4d88ea2cf58aea111",
+      "fix1_sha256": "3b0c3dcf2e6b3b49c37ec2f3db1039dff8c92e07ade162e4d88ea2cf58aea111"
+    },
+    {
+      "path": "Examples/StandardLibrary.sharnou",
+      "original_sha256": "3dd7cb8dc1bb205da2523fd5bbfdd5d2ba34b6e3b1c7ab75da612bf45f390904",
+      "fix1_sha256": "3dd7cb8dc1bb205da2523fd5bbfdd5d2ba34b6e3b1c7ab75da612bf45f390904"
+    },
+    {
+      "path": "README.md",
+      "original_sha256": "7e2b05047f9581daca7dc8b5e90fd03ac3343ea0c63256f35854030021cc9a3a",
+      "fix1_sha256": "7e2b05047f9581daca7dc8b5e90fd03ac3343ea0c63256f35854030021cc9a3a"
+    },
+    {
+      "path": "Run.ps1",
+      "original_sha256": "ce8004689997753b805d51e08033b4d3df42627d3e26c2b7d284c4933a52400c",
+      "fix1_sha256": "ce8004689997753b805d51e08033b4d3df42627d3e26c2b7d284c4933a52400c"
+    },
+    {
+      "path": "Stage0/SharnouCompiler.ps1",
+      "original_sha256": "ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9",
+      "fix1_sha256": "3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13"
+    },
+    {
+      "path": "StdLib/Collections.sharnou",
+      "original_sha256": "46140cdd516f2d96fb93675af1bbacab79db4daf5e711881103ee27b2cd730e3",
+      "fix1_sha256": "46140cdd516f2d96fb93675af1bbacab79db4daf5e711881103ee27b2cd730e3"
+    },
+    {
+      "path": "StdLib/Files.sharnou",
+      "original_sha256": "45fa33f6c624abba25f24dccaf8794cf05a633dbade0fbc9dd5c86dfd11a4551",
+      "fix1_sha256": "45fa33f6c624abba25f24dccaf8794cf05a633dbade0fbc9dd5c86dfd11a4551"
+    },
+    {
+      "path": "StdLib/Graphics.sharnou",
+      "original_sha256": "91ade6ec15c081ba883f5167e4c667642c313d811a2a70f809bdbff9dd11c33f",
+      "fix1_sha256": "91ade6ec15c081ba883f5167e4c667642c313d811a2a70f809bdbff9dd11c33f"
+    },
+    {
+      "path": "StdLib/Logging.sharnou",
+      "original_sha256": "072bd55cc2c1966da095a7e47f34aaa5d82782c069aa4419caf43462f597c56c",
+      "fix1_sha256": "072bd55cc2c1966da095a7e47f34aaa5d82782c069aa4419caf43462f597c56c"
+    },
+    {
+      "path": "StdLib/Memory.sharnou",
+      "original_sha256": "3ebd068351abd29e3c9b7203a89494f3a8df87230f49adbb00204079d1546289",
+      "fix1_sha256": "3ebd068351abd29e3c9b7203a89494f3a8df87230f49adbb00204079d1546289"
+    },
+    {
+      "path": "StdLib/Strings.sharnou",
+      "original_sha256": "565144a91e731c42619d70a27cb6b92bb4c7163b3ad3fabfd6d632495da9ef9b",
+      "fix1_sha256": "565144a91e731c42619d70a27cb6b92bb4c7163b3ad3fabfd6d632495da9ef9b"
+    },
+    {
+      "path": "StdLib/Threading.sharnou",
+      "original_sha256": "a4e5a654bd710d517540ea527405a72d433f350fa4daece6f59d12cf73a0b4eb",
+      "fix1_sha256": "a4e5a654bd710d517540ea527405a72d433f350fa4daece6f59d12cf73a0b4eb"
+    },
+    {
+      "path": "StdLib/Windowing.sharnou",
+      "original_sha256": "b3d8b991f7b4a90d0ec4072d1bbd9a8a81b068040b776c603aa31ae7e5732752",
+      "fix1_sha256": "b3d8b991f7b4a90d0ec4072d1bbd9a8a81b068040b776c603aa31ae7e5732752"
+    },
+    {
+      "path": "TEST_PLAN.md",
+      "original_sha256": "93cf21185e4705ee5f54a582364dc89808779d02fca4637ac3e384189cd20781",
+      "fix1_sha256": "93cf21185e4705ee5f54a582364dc89808779d02fca4637ac3e384189cd20781"
+    },
+    {
+      "path": "Test.ps1",
+      "original_sha256": "a172d713230b4f7fd0956c193b545f27185fbba66556fc0f64d3d9a7c3b63c85",
+      "fix1_sha256": "a172d713230b4f7fd0956c193b545f27185fbba66556fc0f64d3d9a7c3b63c85"
+    },
+    {
+      "path": "Tests/Functions/FourArguments.expected",
+      "original_sha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "fix1_sha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5"
+    },
+    {
+      "path": "Tests/Functions/FourArguments.sharnou",
+      "original_sha256": "7e8612192dfec841f4a36ff454a40e5d0ff6b108cb41a7367625227246874f2b",
+      "fix1_sha256": "7e8612192dfec841f4a36ff454a40e5d0ff6b108cb41a7367625227246874f2b"
+    },
+    {
+      "path": "Tests/Functions/FunctionLocalStrings.expected",
+      "original_sha256": "77bba0ed7cfc04a8aadcdbd4f19e5e2df3ecb9dd42b44f3f50357ffbf6158f73",
+      "fix1_sha256": "77bba0ed7cfc04a8aadcdbd4f19e5e2df3ecb9dd42b44f3f50357ffbf6158f73"
+    },
+    {
+      "path": "Tests/Functions/FunctionLocalStrings.sharnou",
+      "original_sha256": "ac925c10b68bc282392266935eef916b23008b4bafa64a4a299f3a499a355b2b",
+      "fix1_sha256": "ac925c10b68bc282392266935eef916b23008b4bafa64a4a299f3a499a355b2b"
+    },
+    {
+      "path": "Tests/Functions/Functions.expected",
+      "original_sha256": "10b5f6eef55df46d68bb6d3c14d72c81e726b780428e59f8376c44c0e14e6e95",
+      "fix1_sha256": "10b5f6eef55df46d68bb6d3c14d72c81e726b780428e59f8376c44c0e14e6e95"
+    },
+    {
+      "path": "Tests/Functions/Functions.sharnou",
+      "original_sha256": "a4887b8ffc0e2ac06aa258d70cf71dc18433c803f8bdcbd7b50f91178561cd0a",
+      "fix1_sha256": "a4887b8ffc0e2ac06aa258d70cf71dc18433c803f8bdcbd7b50f91178561cd0a"
+    },
+    {
+      "path": "Tests/Functions/LexicalScopes.expected",
+      "original_sha256": "4a3b30ccf9ed38a25c54523dcae2795bf8ff9adcfd2d089ec144ed7387ec0f3b",
+      "fix1_sha256": "4a3b30ccf9ed38a25c54523dcae2795bf8ff9adcfd2d089ec144ed7387ec0f3b"
+    },
+    {
+      "path": "Tests/Functions/LexicalScopes.sharnou",
+      "original_sha256": "e8603aa78f501e2b52248edc6c61043fd181c21b8279d2e351e014dd6fcd5855",
+      "fix1_sha256": "e8603aa78f501e2b52248edc6c61043fd181c21b8279d2e351e014dd6fcd5855"
+    },
+    {
+      "path": "Tests/Functions/NestedCalls.expected",
+      "original_sha256": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+      "fix1_sha256": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61"
+    },
+    {
+      "path": "Tests/Functions/NestedCalls.sharnou",
+      "original_sha256": "2d7b2cd665ff6cd9ede9ae98e60a8ca91d1bd64a010db822af462a0363f33fed",
+      "fix1_sha256": "2d7b2cd665ff6cd9ede9ae98e60a8ca91d1bd64a010db822af462a0363f33fed"
+    },
+    {
+      "path": "Tests/Functions/ZeroArguments.expected",
+      "original_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "fix1_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049"
+    },
+    {
+      "path": "Tests/Functions/ZeroArguments.sharnou",
+      "original_sha256": "2178d2678c120168c8961ce92f70af4d2a5322584102cc78844b9756e24a41cc",
+      "fix1_sha256": "2178d2678c120168c8961ce92f70af4d2a5322584102cc78844b9756e24a41cc"
+    },
+    {
+      "path": "Tests/Modules/BadBody.sharnou",
+      "original_sha256": "daa33647bb7a209523a8b98b15ea8d8f38b9a10a2819be378903e4c31996d68c",
+      "fix1_sha256": "daa33647bb7a209523a8b98b15ea8d8f38b9a10a2819be378903e4c31996d68c"
+    },
+    {
+      "path": "Tests/Modules/CycleA.sharnou",
+      "original_sha256": "15b8afbffbca88a7e6fc76bf82783121a4b4c5601bf0bd608c8142c6fd1278e9",
+      "fix1_sha256": "15b8afbffbca88a7e6fc76bf82783121a4b4c5601bf0bd608c8142c6fd1278e9"
+    },
+    {
+      "path": "Tests/Modules/CycleB.sharnou",
+      "original_sha256": "3e4d7e9040732120870167eda578bcb5c0bcf15c1fdb9159ec5f42b6dfd963b5",
+      "fix1_sha256": "3e4d7e9040732120870167eda578bcb5c0bcf15c1fdb9159ec5f42b6dfd963b5"
+    },
+    {
+      "path": "Tests/Modules/Entry.sharnou",
+      "original_sha256": "4517954c969fda66e99b084d590761d485c88e02e9d719e598d76b482bc093d0",
+      "fix1_sha256": "4517954c969fda66e99b084d590761d485c88e02e9d719e598d76b482bc093d0"
+    },
+    {
+      "path": "Tests/Modules/Expected.txt",
+      "original_sha256": "054cf247c162b5fb0d31183bfe2bd725afb38e8f765f6aa6dc7c252ff7cbf5b9",
+      "fix1_sha256": "054cf247c162b5fb0d31183bfe2bd725afb38e8f765f6aa6dc7c252ff7cbf5b9"
+    },
+    {
+      "path": "Tests/Modules/Math.sharnou",
+      "original_sha256": "c27e13c0ec0f75b81172a38fa926cb308c3e9ca25b9453f8736f9068bebd995d",
+      "fix1_sha256": "c27e13c0ec0f75b81172a38fa926cb308c3e9ca25b9453f8736f9068bebd995d"
+    },
+    {
+      "path": "Tests/Modules/Report.sharnou",
+      "original_sha256": "9a514c9ddc2c4cb353c874b49c5103f1bfac6d1fd41318f3d09a2b4a7012bb79",
+      "fix1_sha256": "9a514c9ddc2c4cb353c874b49c5103f1bfac6d1fd41318f3d09a2b4a7012bb79"
+    },
+    {
+      "path": "Tests/Negative/BadArgumentType.sharnou",
+      "original_sha256": "cf0b901052e423862d81c6d9185b7fb827d3e6cd08d2bfd57c182854a3d0df40",
+      "fix1_sha256": "cf0b901052e423862d81c6d9185b7fb827d3e6cd08d2bfd57c182854a3d0df40"
+    },
+    {
+      "path": "Tests/Negative/BadImportedBody.sharnou",
+      "original_sha256": "c0226acdc815e277d990eb94d7f1861d73cff309fede2c79b2785d06b1cbdf98",
+      "fix1_sha256": "c0226acdc815e277d990eb94d7f1861d73cff309fede2c79b2785d06b1cbdf98"
+    },
+    {
+      "path": "Tests/Negative/DivisionByZero.sharnou",
+      "original_sha256": "e6103a2c17d6981ae4599a2027caddc9fdc06f4ce96195a4a06f6065ef1e082b",
+      "fix1_sha256": "e6103a2c17d6981ae4599a2027caddc9fdc06f4ce96195a4a06f6065ef1e082b"
+    },
+    {
+      "path": "Tests/Negative/DuplicateFunction.sharnou",
+      "original_sha256": "63102274d1c11460174a710bfdbbbb264f5c7e028a00ab915bfe28901fc17c90",
+      "fix1_sha256": "63102274d1c11460174a710bfdbbbb264f5c7e028a00ab915bfe28901fc17c90"
+    },
+    {
+      "path": "Tests/Negative/DuplicateParameter.sharnou",
+      "original_sha256": "24aa27ecf40ea67e669ba579d653d97c1550b7bddfa3280fc102bd60739af163",
+      "fix1_sha256": "24aa27ecf40ea67e669ba579d653d97c1550b7bddfa3280fc102bd60739af163"
+    },
+    {
+      "path": "Tests/Negative/DuplicateVariable.sharnou",
+      "original_sha256": "35533b39c1692ae91bd1f4b1bf2bd04a7ef06f6d817867a180d86e59fb58cdcd",
+      "fix1_sha256": "35533b39c1692ae91bd1f4b1bf2bd04a7ef06f6d817867a180d86e59fb58cdcd"
+    },
+    {
+      "path": "Tests/Negative/FiveParameters.sharnou",
+      "original_sha256": "9b54af0493cf5a4c1ec809a65ca324edeea9063ad6477e8ee6a4de782855c6be",
+      "fix1_sha256": "9b54af0493cf5a4c1ec809a65ca324edeea9063ad6477e8ee6a4de782855c6be"
+    },
+    {
+      "path": "Tests/Negative/ImportCycle.sharnou",
+      "original_sha256": "21c4456ce2f64bae876be085ed3f345aed4e98cc2b1fa94e1deb701e5451d84d",
+      "fix1_sha256": "21c4456ce2f64bae876be085ed3f345aed4e98cc2b1fa94e1deb701e5451d84d"
+    },
+    {
+      "path": "Tests/Negative/IntegerOverflow.sharnou",
+      "original_sha256": "7da202097a2c380218d0f650c6d8449a4d5c001afd92ea2635120a994bc1c995",
+      "fix1_sha256": "7da202097a2c380218d0f650c6d8449a4d5c001afd92ea2635120a994bc1c995"
+    },
+    {
+      "path": "Tests/Negative/MissingCloseParen.sharnou",
+      "original_sha256": "624ea0b9a6569c8af5fdbfaf5f0ec79a98de95493174cfce9b1847a32cf5a64f",
+      "fix1_sha256": "624ea0b9a6569c8af5fdbfaf5f0ec79a98de95493174cfce9b1847a32cf5a64f"
+    },
+    {
+      "path": "Tests/Negative/MissingModule.sharnou",
+      "original_sha256": "245ae7d2ea9f2f41d486424c3421d1ece41a1745ef04e9c9246e0a53bd5ac14f",
+      "fix1_sha256": "245ae7d2ea9f2f41d486424c3421d1ece41a1745ef04e9c9246e0a53bd5ac14f"
+    },
+    {
+      "path": "Tests/Negative/MissingReturn.sharnou",
+      "original_sha256": "e67cb676f71a8655b983785b78b60c56ee7d1f350397476a3b1b35d7891507d7",
+      "fix1_sha256": "e67cb676f71a8655b983785b78b60c56ee7d1f350397476a3b1b35d7891507d7"
+    },
+    {
+      "path": "Tests/Negative/MissingSemicolon.sharnou",
+      "original_sha256": "65a06e682077c507e004871495cbe750b26366f7cbcb82dc93ddf8cab51802cf",
+      "fix1_sha256": "65a06e682077c507e004871495cbe750b26366f7cbcb82dc93ddf8cab51802cf"
+    },
+    {
+      "path": "Tests/Negative/ReturnMustBeLast.sharnou",
+      "original_sha256": "e1705f8f5d9d4d59bcb326a26115703bcd19f2fa43f7ec76f259f6e2b1af7fd5",
+      "fix1_sha256": "e1705f8f5d9d4d59bcb326a26115703bcd19f2fa43f7ec76f259f6e2b1af7fd5"
+    },
+    {
+      "path": "Tests/Negative/ReturnOutsideFunction.sharnou",
+      "original_sha256": "692924ae628b331b7277df6c346679e586661a16eeda169d19873a6bdc542e4f",
+      "fix1_sha256": "692924ae628b331b7277df6c346679e586661a16eeda169d19873a6bdc542e4f"
+    },
+    {
+      "path": "Tests/Negative/ScopeLeak.sharnou",
+      "original_sha256": "992bc406ff089cb54d04485839dcb2f335298bffab8cc7316953c551ae65aeae",
+      "fix1_sha256": "992bc406ff089cb54d04485839dcb2f335298bffab8cc7316953c551ae65aeae"
+    },
+    {
+      "path": "Tests/Negative/StringArithmetic.sharnou",
+      "original_sha256": "dbc97d9d86d7c32b81c6073de3afef5e7b83a3de12f87de8e2658717b0c59beb",
+      "fix1_sha256": "dbc97d9d86d7c32b81c6073de3afef5e7b83a3de12f87de8e2658717b0c59beb"
+    },
+    {
+      "path": "Tests/Negative/TooManyArguments.sharnou",
+      "original_sha256": "0d6421a3b22d9b6eaa14a9f13207eeaaf217b670729ab613b6bda20ae0c0eae5",
+      "fix1_sha256": "0d6421a3b22d9b6eaa14a9f13207eeaaf217b670729ab613b6bda20ae0c0eae5"
+    },
+    {
+      "path": "Tests/Negative/TypeMismatch.sharnou",
+      "original_sha256": "0245eefd20b317277540770026a715086d9a49eecf137ad63569dfb0c121f8ce",
+      "fix1_sha256": "0245eefd20b317277540770026a715086d9a49eecf137ad63569dfb0c121f8ce"
+    },
+    {
+      "path": "Tests/Negative/UndefinedAssignment.sharnou",
+      "original_sha256": "21946a9350035a1fd48b3ca0791debc78bb079802fa7b987233e6521322e5126",
+      "fix1_sha256": "21946a9350035a1fd48b3ca0791debc78bb079802fa7b987233e6521322e5126"
+    },
+    {
+      "path": "Tests/Negative/UndefinedFunction.sharnou",
+      "original_sha256": "b1dc07b6e93819e2973899a64c855c9aa7c20ce4391d28f453b36ab0c7ae99d1",
+      "fix1_sha256": "b1dc07b6e93819e2973899a64c855c9aa7c20ce4391d28f453b36ab0c7ae99d1"
+    },
+    {
+      "path": "Tests/Negative/UndefinedVariable.sharnou",
+      "original_sha256": "ebf659031a7bfcefd418db90d2e8b67720bb77f1e86eaeb7f9a1071a0f874883",
+      "fix1_sha256": "ebf659031a7bfcefd418db90d2e8b67720bb77f1e86eaeb7f9a1071a0f874883"
+    },
+    {
+      "path": "Tests/Negative/UnsupportedStringEscape.sharnou",
+      "original_sha256": "c2e1bbad5a6802f1ed9c9163d87c14a0410dee73d45953418cfe7035a42ddc0a",
+      "fix1_sha256": "c2e1bbad5a6802f1ed9c9163d87c14a0410dee73d45953418cfe7035a42ddc0a"
+    },
+    {
+      "path": "Tests/Negative/UnsupportedSyntax.sharnou",
+      "original_sha256": "670c3bdeba92959e569a7ff4e7cd6a24e4ae63e7111c5a7826c2b846537a5524",
+      "fix1_sha256": "670c3bdeba92959e569a7ff4e7cd6a24e4ae63e7111c5a7826c2b846537a5524"
+    },
+    {
+      "path": "Tests/Negative/UnterminatedBlockComment.sharnou",
+      "original_sha256": "e60f6b91d512eb629d33724fbab72702f0e764791c802784c35fa301f2a57236",
+      "fix1_sha256": "e60f6b91d512eb629d33724fbab72702f0e764791c802784c35fa301f2a57236"
+    },
+    {
+      "path": "Tests/Negative/UnterminatedString.sharnou",
+      "original_sha256": "9661fd0534b3be7858f124b228b5beae6172ad5a7b1549f00c37082d1e71ea79",
+      "fix1_sha256": "9661fd0534b3be7858f124b228b5beae6172ad5a7b1549f00c37082d1e71ea79"
+    },
+    {
+      "path": "Tests/Positive/Arithmetic.sharnou",
+      "original_sha256": "2111c97c73075a2c9c34b2a4db724ca50a556e30a497bc8acc0f1927e59a3e64",
+      "fix1_sha256": "2111c97c73075a2c9c34b2a4db724ca50a556e30a497bc8acc0f1927e59a3e64"
+    },
+    {
+      "path": "Tests/Positive/Comments.sharnou",
+      "original_sha256": "79757920c97134a56652d4c288aca446c494a9d2912560806d27c5dd6e0c067f",
+      "fix1_sha256": "79757920c97134a56652d4c288aca446c494a9d2912560806d27c5dd6e0c067f"
+    },
+    {
+      "path": "Tests/Positive/MultipleStatements.sharnou",
+      "original_sha256": "415d18ecabc5f84395c779afbde3030ae6655a63a79975dd513c2977211983d2",
+      "fix1_sha256": "415d18ecabc5f84395c779afbde3030ae6655a63a79975dd513c2977211983d2"
+    },
+    {
+      "path": "Tests/Positive/RuntimeInstructionEmission.sharnou",
+      "original_sha256": "c33a53bf7719c510d389b3e774b9996b6455ebc57e07682205158639dc2741ca",
+      "fix1_sha256": "c33a53bf7719c510d389b3e774b9996b6455ebc57e07682205158639dc2741ca"
+    },
+    {
+      "path": "Tests/Positive/RuntimeMutation.sharnou",
+      "original_sha256": "061fab44e81a940d43cd35e2199ed4bc4e0d739348854c7f0be903f8830779fb",
+      "fix1_sha256": "061fab44e81a940d43cd35e2199ed4bc4e0d739348854c7f0be903f8830779fb"
+    },
+    {
+      "path": "Tests/Positive/RuntimeVariableDependency.sharnou",
+      "original_sha256": "8a76fa6c2b87bb2066558518d9be85444fe54a0a26339012a54a4746ab338988",
+      "fix1_sha256": "8a76fa6c2b87bb2066558518d9be85444fe54a0a26339012a54a4746ab338988"
+    },
+    {
+      "path": "Tests/Positive/StringAndIntegerLiterals.sharnou",
+      "original_sha256": "9171ff64661cbe798bc64ff464e48ae156f70425df51acb567faed04ae3645e3",
+      "fix1_sha256": "9171ff64661cbe798bc64ff464e48ae156f70425df51acb567faed04ae3645e3"
+    },
+    {
+      "path": "Tests/Positive/StringVariablesRuntimeBackend.sharnou",
+      "original_sha256": "6a2c2c80e98663f347dbefea532d9fddf3301c73223175c71dcef111ef4bf365",
+      "fix1_sha256": "6a2c2c80e98663f347dbefea532d9fddf3301c73223175c71dcef111ef4bf365"
+    },
+    {
+      "path": "Tests/Positive/VariablesAndAssignments.sharnou",
+      "original_sha256": "ce8a14323b55cae9f30e57d737114e49b67b168ef7cae0c7238c0a5d609d135f",
+      "fix1_sha256": "ce8a14323b55cae9f30e57d737114e49b67b168ef7cae0c7238c0a5d609d135f"
+    },
+    {
+      "path": "Tests/RuntimeFailure/RuntimeDivisionByZero.sharnou",
+      "original_sha256": "c07e202ae5eaea6bf25e6b3988275f00927b7e87050e6d617cf32fa9de2788f4",
+      "fix1_sha256": "c07e202ae5eaea6bf25e6b3988275f00927b7e87050e6d617cf32fa9de2788f4"
+    },
+    {
+      "path": "Tests/RuntimeFailure/RuntimeDivisionOverflow.sharnou",
+      "original_sha256": "1dea16a47d7683f36d496b3a0282d32aba1deb7aad9dfb0d185daa46ed881ddd",
+      "fix1_sha256": "1dea16a47d7683f36d496b3a0282d32aba1deb7aad9dfb0d185daa46ed881ddd"
+    },
+    {
+      "path": "Tests/RuntimeFailure/RuntimeIntegerOverflow.sharnou",
+      "original_sha256": "195daad8c5b0c18ca054466bfa1ea3839ad636ee6a12f497227ede9620b5b983",
+      "fix1_sha256": "195daad8c5b0c18ca054466bfa1ea3839ad636ee6a12f497227ede9620b5b983"
+    },
+    {
+      "path": "Tests/Stage5/Negative/UnknownIntrinsic.sharnou",
+      "original_sha256": "f8e350a258865675ecaf1b67471686dfc53740d1e19219f858556dba2bdee067",
+      "fix1_sha256": "f8e350a258865675ecaf1b67471686dfc53740d1e19219f858556dba2bdee067"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongAssetByteType.sharnou",
+      "original_sha256": "efaa741c99f401139886fbefde4960d580c9fdc83d05686b921f7c8b80db02ec",
+      "fix1_sha256": "efaa741c99f401139886fbefde4960d580c9fdc83d05686b921f7c8b80db02ec"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongFilePathType.sharnou",
+      "original_sha256": "4451c75f46767675f1d4bd6c737c993e919b4afd6fe0f97658ad0a0f0eaea331",
+      "fix1_sha256": "4451c75f46767675f1d4bd6c737c993e919b4afd6fe0f97658ad0a0f0eaea331"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongMemoryByteAtType.sharnou",
+      "original_sha256": "20103436de221577323025b0adb42e5381ee3264a2d42fccf4bb37e15911e619",
+      "fix1_sha256": "20103436de221577323025b0adb42e5381ee3264a2d42fccf4bb37e15911e619"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongMemoryFillType.sharnou",
+      "original_sha256": "a26ec27ae508e85fec8081f9e6b358428c5c67177cb4dea13413379b37ce3e08",
+      "fix1_sha256": "a26ec27ae508e85fec8081f9e6b358428c5c67177cb4dea13413379b37ce3e08"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongStringEqualType.sharnou",
+      "original_sha256": "12ad67d5df3f689c13b1d1b978769e07ebffda0ef1280858dedcd48d5e67394b",
+      "fix1_sha256": "12ad67d5df3f689c13b1d1b978769e07ebffda0ef1280858dedcd48d5e67394b"
+    },
+    {
+      "path": "Tests/Stage5/Negative/WrongStringLengthType.sharnou",
+      "original_sha256": "5b7c2f1c179edd621331f2ff1f2868a48959b4a92d19613f996fe10f67ab7191",
+      "fix1_sha256": "5b7c2f1c179edd621331f2ff1f2868a48959b4a92d19613f996fe10f67ab7191"
+    },
+    {
+      "path": "Tests/Stage5/Positive/AssetCapacityInvalid.sharnou",
+      "original_sha256": "95c6c4b46e7fb74fe4b83331b3b1747577d1177f6415a22efd68f1c9d134dc1d",
+      "fix1_sha256": "95c6c4b46e7fb74fe4b83331b3b1747577d1177f6415a22efd68f1c9d134dc1d"
+    },
+    {
+      "path": "Tests/Stage5/Positive/AssetReadByte.sharnou",
+      "original_sha256": "5fd88f0ab8516027260873d54ccf7aaa8965ff011c4f9fdade87915e8da34117",
+      "fix1_sha256": "5fd88f0ab8516027260873d54ccf7aaa8965ff011c4f9fdade87915e8da34117"
+    },
+    {
+      "path": "Tests/Stage5/Positive/AssetReadByteOutOfRange.sharnou",
+      "original_sha256": "200a0c698dde004a23832821e23b707cebf5081ffdbdeefd1f130bdbc81e1771",
+      "fix1_sha256": "200a0c698dde004a23832821e23b707cebf5081ffdbdeefd1f130bdbc81e1771"
+    },
+    {
+      "path": "Tests/Stage5/Positive/AssetReadSmall.sharnou",
+      "original_sha256": "6471d81d9defaa60213bf555d7c220638873f7be8f2be1e2a9cb7d0fc843d682",
+      "fix1_sha256": "6471d81d9defaa60213bf555d7c220638873f7be8f2be1e2a9cb7d0fc843d682"
+    },
+    {
+      "path": "Tests/Stage5/Positive/FileAssetAccess.sharnou",
+      "original_sha256": "073ee01225377b4a6513a873b26015e5004d53ca2ef4b990ddf2fa7bd32f8c73",
+      "fix1_sha256": "073ee01225377b4a6513a873b26015e5004d53ca2ef4b990ddf2fa7bd32f8c73"
+    },
+    {
+      "path": "Tests/Stage5/Positive/LoggingString.sharnou",
+      "original_sha256": "5358ebd30effcd6188e60c033820ab7faceb77e0b1542d30be1a488dda66ab28",
+      "fix1_sha256": "5358ebd30effcd6188e60c033820ab7faceb77e0b1542d30be1a488dda66ab28"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryByteAt.sharnou",
+      "original_sha256": "155887e1738dd8501eb2acc85dfbedb1d7d8a0c71a36338f3e739717614ae2b8",
+      "fix1_sha256": "155887e1738dd8501eb2acc85dfbedb1d7d8a0c71a36338f3e739717614ae2b8"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryByteBounds.sharnou",
+      "original_sha256": "7748a8708bd889d5c820279fb8c2351b68d01b2f5cb1127a5e0804b52a4d921b",
+      "fix1_sha256": "7748a8708bd889d5c820279fb8c2351b68d01b2f5cb1127a5e0804b52a4d921b"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryFillByteInvalid.sharnou",
+      "original_sha256": "36e8aca5defd1e0eca06819d7c5ddd536c2d018ac13282e818c4d3bf5e20a67d",
+      "fix1_sha256": "36e8aca5defd1e0eca06819d7c5ddd536c2d018ac13282e818c4d3bf5e20a67d"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryFillInvalid.sharnou",
+      "original_sha256": "20f39c99f1abaf348b99329a7dde1b8a32684e98573cf74b84a5f55c5da2385e",
+      "fix1_sha256": "20f39c99f1abaf348b99329a7dde1b8a32684e98573cf74b84a5f55c5da2385e"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryFillValid.sharnou",
+      "original_sha256": "c728d1e0d3ec111aac2c1b20be367c4e7dd4a38bc999ff9c4133a7abd0bfb7a4",
+      "fix1_sha256": "c728d1e0d3ec111aac2c1b20be367c4e7dd4a38bc999ff9c4133a7abd0bfb7a4"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MemoryFillZero.sharnou",
+      "original_sha256": "73a635eea4f570878a9556ee4fe0804056b5cf368e4b1f9d111e0373a4f0f84d",
+      "fix1_sha256": "73a635eea4f570878a9556ee4fe0804056b5cf368e4b1f9d111e0373a4f0f84d"
+    },
+    {
+      "path": "Tests/Stage5/Positive/MissingAsset.sharnou",
+      "original_sha256": "238307dc6da74a55c2181bcf066c4c0673140e8e057230b7d8cc4ee126aa86ac",
+      "fix1_sha256": "238307dc6da74a55c2181bcf066c4c0673140e8e057230b7d8cc4ee126aa86ac"
+    },
+    {
+      "path": "Tests/Stage5/Positive/StringEquality.sharnou",
+      "original_sha256": "6d6619629fe89a1625c28ebc425530d930848d3c5e608b5db8c9bdbf2f935a85",
+      "fix1_sha256": "6d6619629fe89a1625c28ebc425530d930848d3c5e608b5db8c9bdbf2f935a85"
+    },
+    {
+      "path": "Tests/Stage5/Positive/StringLengthVariable.sharnou",
+      "original_sha256": "f3e9cad24a8e87e0ad0d08dc77a3f2e6947e25db4cb98fcf9f90fb299e3bf36e",
+      "fix1_sha256": "f3e9cad24a8e87e0ad0d08dc77a3f2e6947e25db4cb98fcf9f90fb299e3bf36e"
+    },
+    {
+      "path": "Tests/Stage5/Positive/ThreadingProbe.sharnou",
+      "original_sha256": "d9879461c124942e6e996a5cc9ff50ed6e56fd64a8ffc6956aa9a80208c94a35",
+      "fix1_sha256": "d9879461c124942e6e996a5cc9ff50ed6e56fd64a8ffc6956aa9a80208c94a35"
+    },
+    {
+      "path": "Tests/Stage5/Positive/Vec4Collection.sharnou",
+      "original_sha256": "5b22df1f69db67d4ddc5b14d0bb4df7428d5564f0b2582549f07e1d841605c3b",
+      "fix1_sha256": "5b22df1f69db67d4ddc5b14d0bb4df7428d5564f0b2582549f07e1d841605c3b"
+    },
+    {
+      "path": "Tests/Stage5/Positive/WindowPoll.sharnou",
+      "original_sha256": "2ca8d93f9bc2a501b266faa34f6f68ad656b4f4ddd7f5643a7cea6175780c2ba",
+      "fix1_sha256": "2ca8d93f9bc2a501b266faa34f6f68ad656b4f4ddd7f5643a7cea6175780c2ba"
+    },
+    {
+      "path": "Tests/Stage6/InvalidFrameCountHigh.sharnou",
+      "original_sha256": "c1c0ce026b2c7138cceff6693612aac56dce7fac9f31a0fe3e19ac3f9e86ac36",
+      "fix1_sha256": "c1c0ce026b2c7138cceff6693612aac56dce7fac9f31a0fe3e19ac3f9e86ac36"
+    },
+    {
+      "path": "Tests/Stage6/InvalidFrameCountZero.sharnou",
+      "original_sha256": "c29dbec1b2fa0413ad059ab9ebf404ab569aec3b30efc8826d9ba4ad90ef85f3",
+      "fix1_sha256": "c29dbec1b2fa0413ad059ab9ebf404ab569aec3b30efc8826d9ba4ad90ef85f3"
+    },
+    {
+      "path": "Tests/Stage6/WrongArity.sharnou",
+      "original_sha256": "f4ab18f28ca78b7adc0292f0edab9689e77819bc03abf0fc39f8b83154d0fa92",
+      "fix1_sha256": "f4ab18f28ca78b7adc0292f0edab9689e77819bc03abf0fc39f8b83154d0fa92"
+    },
+    {
+      "path": "Tests/Stage6/WrongFrameType.sharnou",
+      "original_sha256": "443412b92bbeb260502de6d41875f40604233f5d066c26222b6943d33c424070",
+      "fix1_sha256": "443412b92bbeb260502de6d41875f40604233f5d066c26222b6943d33c424070"
+    },
+    {
+      "path": "Tests/Stage6/WrongTitleType.sharnou",
+      "original_sha256": "55175ce9526e511ae6a4712ac84c7d2ba0b2f1ce40a6bda785995dbe2b1a347a",
+      "fix1_sha256": "55175ce9526e511ae6a4712ac84c7d2ba0b2f1ce40a6bda785995dbe2b1a347a"
+    },
+    {
+      "path": "Tests/Test-EngineFoundations.ps1",
+      "original_sha256": "be8912aa30cae4c8520fe71c1965eb06ed69915bde9e8caca0076948ecfce4f7",
+      "fix1_sha256": "be8912aa30cae4c8520fe71c1965eb06ed69915bde9e8caca0076948ecfce4f7"
+    },
+    {
+      "path": "Tests/Test-PEVerifier.ps1",
+      "original_sha256": "9d198cffc664205a8755af0f9b487cf9678a3984b27b25db07febd9650bc2848",
+      "fix1_sha256": "9d198cffc664205a8755af0f9b487cf9678a3984b27b25db07febd9650bc2848"
+    },
+    {
+      "path": "Tests/Test-Stage2.ps1",
+      "original_sha256": "8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891",
+      "fix1_sha256": "8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891"
+    },
+    {
+      "path": "Tests/Test-Stage4.ps1",
+      "original_sha256": "f9ab791ed8fedb298f3cbff5ebd55f7904c1fa3cabb72fe1da368e91821b1eb5",
+      "fix1_sha256": "f9ab791ed8fedb298f3cbff5ebd55f7904c1fa3cabb72fe1da368e91821b1eb5"
+    },
+    {
+      "path": "Tests/Test-Stage5.ps1",
+      "original_sha256": "19ab99ec45d5f71527d5b8fc65b26430c89c1585cbe40487e8f92df7b4c71d6b",
+      "fix1_sha256": "19ab99ec45d5f71527d5b8fc65b26430c89c1585cbe40487e8f92df7b4c71d6b"
+    },
+    {
+      "path": "Tests/Test-Stage6.ps1",
+      "original_sha256": "5f7a0ab63f6947ae98d872682fb60302c60103770576a18f39de604000dd25f0",
+      "fix1_sha256": "5f7a0ab63f6947ae98d872682fb60302c60103770576a18f39de604000dd25f0"
+    },
+    {
+      "path": "Tools/SharnouPEVerify.ps1",
+      "original_sha256": "613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80",
+      "fix1_sha256": "613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80"
+    }
+  ],
+  "original_vs_fix1_digest_table_sha256": "aae5a311dc096e9f7ad65cb9a9a43dea6d19f164eeeacd67737ebf30b58c9858",
+  "fix1_reconciliation": {
+    "transform": "H4M1M6_IMPORT_LAYOUT_FIX1",
+    "source_path": "Stage0/SharnouCompiler.ps1",
+    "source_bytes": 126876,
+    "original_archive_compiler_sha256": "ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9",
+    "fix1_execution_compiler_sha256": "3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13",
+    "transform_module_sha256": "f3405c791f08881b0f59a342f097f58ae883c2c598ef14f435415b96a026304b",
+    "execution_artifact": {
+      "workflow_run_id": 46655599487,
+      "artifact_id": 15491759940,
+      "artifact_name": "h4-0-e3-2-fix1-m1-m6.zip",
+      "artifact_zip_sha256": "338b67c6c865699b157fa7131b2459398f946769a783699d88efe823e267723a"
+    },
+    "differences": [
+      {
+        "path": "Stage0/SharnouCompiler.ps1",
+        "original_sha256": "ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9",
+        "fix1_sha256": "3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13",
+        "scope": "Isolated Fix1 compiler transformation; not a restored baseline member and not applied to this stacked branch."
+      }
+    ],
+    "unchanged": {
+      "test_drivers_changed": false,
+      "verifier_changed": false,
+      "source_archive_changed": false,
+      "pristine_source_tree_changed": false,
+      "compatibility_adapter_used": false
+    },
+    "replay": {
+      "expected": 83,
+      "executed": 83,
+      "passed": 83,
+      "failed": 0,
+      "skipped": 0,
+      "disposition": "WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS",
+      "note": "Historical Fix1 replay evidence only; this stacked branch runs the current branch compiler independently."
+    },
+    "layout": {
+      "descriptor_count": 8,
+      "descriptor_directory_bytes": 180,
+      "iat_directory_offset": 184,
+      "iat_directory_bytes": 264,
+      "iat_directory_end": 448,
+      "direct_iat_call_sites_remapped_by_generated_fixup_map": true
+    }
+  },
+  "restored_member_policy": {
+    "member_roots": [
+      "Tests/",
+      "Examples/",
+      "StdLib/"
+    ],
+    "require_strict_utf8": true,
+    "forbid_utf8_bom": true,
+    "forbid_nul": true,
+    "require_ascii_for_manifests_schemas_hashes_base64": true,
+    "verify_payload_hash": true,
+    "verify_original_sidecar_digest": true,
+    "verify_fix1_digest": true
+  },
+  "current_tool_overrides": {
+    "graphics_module_path": "StdLib/Graphics.sharnou",
+    "graphics_module_sha256": "17872e2504b92f567c6f4d06da142acd8fa6e6c76d7aa385d4a51a1e655cc672",
+    "note": "PR #11 current-compiler intrinsic adapter; intentionally different from archived original StdLib/Graphics.sharnou. The archived 364-byte file remains covered by the original-vs-Fix1 table."
+  }
+}
