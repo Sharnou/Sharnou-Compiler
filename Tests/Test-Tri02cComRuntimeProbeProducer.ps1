@@ -26,10 +26,10 @@ foreach ($path in @($part1Path, $part2Path, $policyPath, $framePath, $contractsP
 $policy = Get-Content -LiteralPath $policyPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $close01Gate = $policy.qualificationEvidence.close01Gate
 if ([string]$policy.schema -cne 'sharnou.native.tri02c-com-runtime-probe-policy.v1' -or
-    [string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-    [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    [string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+    [string]$policy.qualificationDisposition -cne 'ACCEPTED' -or
     $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
-    $close01Gate.qualificationPromotionAuthorized -ne $false) {
+    $close01Gate.qualificationPromotionAuthorized -ne $true) {
     throw 'C4 producer requires the CLOSE-02 evidence-only two-axis policy.'
 }
 foreach ($path in @($part1Path, $part2Path)) {

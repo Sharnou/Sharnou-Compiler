@@ -369,10 +369,10 @@ function New-SharnouC4ComProbePart1 {
     if ($contracts.schema -cne 'sharnou.native.win64-d3d11-com-contracts.v1') { throw 'C4 Part-1 COM-contract schema mismatch.' }
     if ($policy.enableSwitch -cne '-EnableTri02cC4RuntimeProbe') { throw 'C4 Part-1 enable-switch binding differs from the committed policy.' }
     $close01Gate = $policy.qualificationEvidence.close01Gate
-    if ([string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-        [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    if ([string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+        [string]$policy.qualificationDisposition -cne 'ACCEPTED' -or
         $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
-        $close01Gate.qualificationPromotionAuthorized -ne $false) {
+        $close01Gate.qualificationPromotionAuthorized -ne $true) {
         throw 'C4 Part-1 rejected a policy that is not in the CLOSE-02 evidence-only authorization state.'
     }
     if ([int]$frame.frame.totalSizeBytes -ne 27040 -or [int]$frame.frame.alignmentBytes -ne 16) {

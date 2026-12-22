@@ -18,10 +18,10 @@ $policy = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolic
 $frame = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Raw | ConvertFrom-Json
 $contracts = Get-Content (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Raw | ConvertFrom-Json
 $close01Gate = $policy.qualificationEvidence.close01Gate
-if ([string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-    [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+if ([string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+    [string]$policy.qualificationDisposition -cne 'ACCEPTED' -or
     $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
-    $close01Gate.qualificationPromotionAuthorized -ne $false) {
+    $close01Gate.qualificationPromotionAuthorized -ne $true) {
     throw 'C4 intrinsics test requires the CLOSE-02 evidence-only two-axis policy.'
 }
 if ((Get-FileHash -LiteralPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -or

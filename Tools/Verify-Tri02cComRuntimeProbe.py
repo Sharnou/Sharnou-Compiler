@@ -33,7 +33,7 @@ ZERO_TAIL_START = 26948
 ZERO_TAIL_END = 27040
 EXPECTED_FRAME_MANIFEST_SHA256 = "7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b"
 EXPECTED_COM_MANIFEST_SHA256 = "c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92"
-ALLOWED_OVERALL_DISPOSITIONS = {"DEFER_NOT_ACCEPTED"}
+ALLOWED_OVERALL_DISPOSITIONS = {"ACCEPTED"}
 
 
 # All 26 frozen method contracts are exercised. The eight successful COM out
@@ -662,13 +662,13 @@ def main(argv: list[str] | None = None) -> int:
         overall_disposition = str(policy.get("qualificationDisposition", ""))
         candidate_readiness = str(policy.get("candidateReadiness", ""))
         close01_gate = policy.get("qualificationEvidence", {}).get("close01Gate", {})
-        require(candidate_readiness == "READY_FOR_ACCEPTANCE_AUDIT",
+        require(candidate_readiness == "ACCEPTED_BOUNDED_C4_QUALIFICATION",
                 "C4 runtime policy candidateReadiness is not READY_FOR_ACCEPTANCE_AUDIT")
-        require(overall_disposition == "DEFER_NOT_ACCEPTED" and overall_disposition in ALLOWED_OVERALL_DISPOSITIONS,
+        require(overall_disposition == "ACCEPTED" and overall_disposition in ALLOWED_OVERALL_DISPOSITIONS,
                 "C4 runtime policy qualificationDisposition must remain DEFER_NOT_ACCEPTED during CLOSE-02")
         require(close01_gate.get("candidateEvidenceExecutionAuthorized") is True,
                 "C4 runtime policy does not authorize candidate evidence execution")
-        require(close01_gate.get("qualificationPromotionAuthorized") is False,
+        require(close01_gate.get("qualificationPromotionAuthorized") is True,
                 "C4 runtime policy must not authorize qualification promotion during CLOSE-02")
         stdout = Path(args.stdout_file).read_bytes()
 

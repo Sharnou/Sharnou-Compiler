@@ -122,15 +122,15 @@ $contractsSha256 = Get-C4Sha256 -Bytes ([IO.File]::ReadAllBytes($contractsPath))
 $frozenInputsAndDispositionValid =
     $frameSha256 -ceq '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -and
     $contractsSha256 -ceq 'c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92' -and
-    [string]$policy.qualificationDisposition -ceq 'DEFER_NOT_ACCEPTED' -and
+    [string]$policy.qualificationDisposition -ceq 'ACCEPTED' -and
     $intrinsics -match 'StageDisposition\s*=\s*''PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY''' -and
     $intrinsics -match 'OverallQualificationDisposition\s*=\s*\[string\]\$Policy\.qualificationDisposition' -and
     $dispatcher -match 'stageDisposition=''PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY''' -and
     $dispatcher -match 'overallQualificationDisposition=\[string\]\$policy\.qualificationDisposition'
 Assert-C4Static -Condition $frozenInputsAndDispositionValid -Name 'overall-vs-stage-disposition-and-frozen-manifests' -Failure 'C4 overall qualification state is not distinct from producer-stage dispositions, or a frozen input manifest changed.'
 $close01Gate = $policy.qualificationEvidence.close01Gate
-Assert-C4Static -Condition ([string]$policy.candidateReadiness -ceq 'READY_FOR_ACCEPTANCE_AUDIT' -and [string]$policy.qualificationDisposition -ceq 'DEFER_NOT_ACCEPTED') -Name 'close02-two-axis-state' -Failure 'CLOSE-02 readiness and qualification disposition are not in the required independent states.'
-Assert-C4Static -Condition ($close01Gate.candidateEvidenceExecutionAuthorized -eq $true -and $close01Gate.qualificationPromotionAuthorized -eq $false -and [string]$close01Gate.auditedHead -ceq '4f1c0e1363604d08e7cf92567af4b1c7bc7caac9' -and [string]$close01Gate.rawArtifactAudit.consolidatedAuditSha256 -ceq 'b8336bd566430a89808633c8440aaec376262ed9324a12c3399c48e3b5b6ec74') -Name 'close02-authorization-and-close01-lineage' -Failure 'CLOSE-02 execution/promotion authorization or CLOSE-01 exact-head audit lineage is invalid.'
+Assert-C4Static -Condition ([string]$policy.candidateReadiness -ceq 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -and [string]$policy.qualificationDisposition -ceq 'ACCEPTED') -Name 'close02-two-axis-state' -Failure 'CLOSE-02 readiness and qualification disposition are not in the required independent states.'
+Assert-C4Static -Condition ($close01Gate.candidateEvidenceExecutionAuthorized -eq $true -and $close01Gate.qualificationPromotionAuthorized -eq $true -and [string]$close01Gate.auditedHead -ceq '4f1c0e1363604d08e7cf92567af4b1c7bc7caac9' -and [string]$close01Gate.rawArtifactAudit.consolidatedAuditSha256 -ceq 'b8336bd566430a89808633c8440aaec376262ed9324a12c3399c48e3b5b6ec74') -Name 'close02-authorization-and-close01-lineage' -Failure 'CLOSE-02 execution/promotion authorization or CLOSE-01 exact-head audit lineage is invalid.'
 $syntax = [IO.File]::ReadAllText((Join-Path $root 'Stage0/SharnouC1ComMethodSyntax.ps1'),[Text.Encoding]::UTF8)
 $syntaxTokens=$null;$syntaxParseErrors=$null
 [void][System.Management.Automation.Language.Parser]::ParseInput($syntax,[ref]$syntaxTokens,[ref]$syntaxParseErrors)

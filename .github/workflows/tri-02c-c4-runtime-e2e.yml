@@ -207,10 +207,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Runtime frame verification failed: exit=$LASTEXITCODE" }
           $runtime = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
           if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or
-              [string]$runtime.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-              [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+              [string]$runtime.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+              [string]$runtime.qualificationDisposition -cne 'ACCEPTED' -or
               $runtime.candidateEvidenceExecutionAuthorized -ne $true -or
-              $runtime.qualificationPromotionAuthorized -ne $false -or
+              $runtime.qualificationPromotionAuthorized -ne $true -or
               [int]$runtime.trace_records.record_count -ne 35) {
             throw 'Exact-head runtime report failed its 35-record / deferred-disposition gate.'
           }
@@ -376,12 +376,12 @@ jobs:
               [string]$clean.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
               [string]$exact.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
               [string]$clean.canonical_records_sha256 -cne [string]$exact.canonical_records_sha256 -or
-              [string]$clean.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+              [string]$clean.qualificationDisposition -cne 'ACCEPTED' -or
               [string]$clean.candidateReadiness -cne [string]$exact.candidateReadiness -or
               $clean.candidateEvidenceExecutionAuthorized -ne $true -or
               $exact.candidateEvidenceExecutionAuthorized -ne $true -or
-              $clean.qualificationPromotionAuthorized -ne $false -or
-              $exact.qualificationPromotionAuthorized -ne $false) {
+              $clean.qualificationPromotionAuthorized -ne $true -or
+              $exact.qualificationPromotionAuthorized -ne $true) {
             throw 'Clean-runner canonical runtime records differ from exact-head or disposition changed.'
           }
           "Exact-head / clean-runner canonical record SHA-256: $($clean.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY

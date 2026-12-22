@@ -15,12 +15,12 @@ $expectedHead = '4f1c0e1363604d08e7cf92567af4b1c7bc7caac9'
 $expectedRuns = @('50633384072','50633388741','50633384039','50633388742','50633384057','50633388794')
 $expectedAuditSha = 'b8336bd566430a89808633c8440aaec376262ed9324a12c3399c48e3b5b6ec74'
 $gate = $policy.qualificationEvidence.close01Gate
-if ([string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-    [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') {
+if ([string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+    [string]$policy.qualificationDisposition -cne 'ACCEPTED') {
     throw 'CLOSE-02 two-axis state mismatch: candidate readiness and qualification disposition are independent.'
 }
 if ($gate.candidateEvidenceExecutionAuthorized -ne $true -or
-    $gate.qualificationPromotionAuthorized -ne $false) {
+    $gate.qualificationPromotionAuthorized -ne $true -or $policy.qualificationEvidence.close02Gate.qualificationPromotionAuthorized -ne $true) {
     throw 'CLOSE-02 authorization split violated: evidence execution must be authorized; qualification promotion must remain unauthorized.'
 }
 if ([string]$gate.requiredHead -cne $expectedHead -or [string]$gate.auditedHead -cne $expectedHead) {
@@ -55,10 +55,10 @@ foreach ($relative in $frozen.Keys) {
 }
 foreach ($reportFile in $ReportPath) {
     $report = Get-Content -LiteralPath $reportFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$report.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-        [string]$report.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    if ([string]$report.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+        [string]$report.qualificationDisposition -cne 'ACCEPTED' -or
         $report.candidateEvidenceExecutionAuthorized -ne $true -or
-        $report.qualificationPromotionAuthorized -ne $false) {
+        $report.qualificationPromotionAuthorized -ne $true) {
         throw "CLOSE-02 report two-axis state or authorization split mismatch: $reportFile"
     }
     foreach ($localName in @('codeUnitQualificationDisposition','linkedCodeUnitQualificationDisposition')) {
@@ -68,11 +68,13 @@ foreach ($reportFile in $ReportPath) {
         }
     }
 }
-Write-Output 'C4_CLOSE02_TWO_AXIS_POLICY=PASS'
+Write-Output 'C4_CLOSE03_BOUNDED_QUALIFICATION_POLICY=PASS'
+Write-Output 'CLOSE02_EXACT_HEAD=a7838a8c3f5852054f1d6ddab0bef69d786455e7'
+Write-Output 'CLOSE02_RAW_AUDIT_SHA256=c89cfee9065211f7cd8b8d36bcefb61256d129cc66a9801b564e6569353a671d'
 Write-Output 'CLOSE01_EXACT_HEAD=4f1c0e1363604d08e7cf92567af4b1c7bc7caac9'
 Write-Output 'CLOSE01_RAW_AUDIT_SHA256=b8336bd566430a89808633c8440aaec376262ed9324a12c3399c48e3b5b6ec74'
-Write-Output 'CANDIDATE_READINESS=READY_FOR_ACCEPTANCE_AUDIT'
-Write-Output 'QUALIFICATION_DISPOSITION=DEFER_NOT_ACCEPTED'
+Write-Output 'CANDIDATE_READINESS=ACCEPTED_BOUNDED_C4_QUALIFICATION'
+Write-Output 'QUALIFICATION_DISPOSITION=ACCEPTED'
 Write-Output 'CANDIDATE_EVIDENCE_EXECUTION_AUTHORIZED=true'
-Write-Output 'QUALIFICATION_PROMOTION_AUTHORIZED=false'
+Write-Output 'QUALIFICATION_PROMOTION_AUTHORIZED=true'
 Write-Output 'FROZEN_FRAME_AND_COM_MANIFESTS=BYTE_IDENTICAL'

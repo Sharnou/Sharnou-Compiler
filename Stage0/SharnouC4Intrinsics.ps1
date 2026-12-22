@@ -320,10 +320,10 @@ function New-SharnouC4IntrinsicRegistry {
         throw 'C4 intrinsic registry schema binding mismatch.'
     }
     $close01Gate = $Policy.qualificationEvidence.close01Gate
-    if ([string]$Policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
-        [string]$Policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    if ([string]$Policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+        [string]$Policy.qualificationDisposition -cne 'ACCEPTED' -or
         $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
-        $close01Gate.qualificationPromotionAuthorized -ne $false) {
+        $close01Gate.qualificationPromotionAuthorized -ne $true) {
         throw 'C4 intrinsic registry requires CLOSE-02 candidate evidence execution without qualification promotion.'
     }
     Assert-SharnouC4Equal $Frame.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 frame disposition'
