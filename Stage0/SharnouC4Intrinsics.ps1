@@ -319,8 +319,12 @@ function New-SharnouC4IntrinsicRegistry {
         [string]$CodeUnit.schema -cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1') {
         throw 'C4 intrinsic registry schema binding mismatch.'
     }
-    if ([string]$Policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')) {
-        throw 'C4 policy qualificationDisposition must be DEFER_NOT_ACCEPTED or ACCEPTED.'
+    $close01Gate = $Policy.qualificationEvidence.close01Gate
+    if ([string]$Policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
+        [string]$Policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+        $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+        $close01Gate.qualificationPromotionAuthorized -ne $false) {
+        throw 'C4 intrinsic registry requires CLOSE-02 candidate evidence execution without qualification promotion.'
     }
     Assert-SharnouC4Equal $Frame.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 frame disposition'
     Assert-SharnouC4Equal $Policy.enableSwitch '-EnableTri02cC4RuntimeProbe' 'C4 enable switch'
@@ -460,6 +464,9 @@ function New-SharnouC4IntrinsicRegistry {
         RdataFixtureBundle=$fixtures
         WritableDataLayout=$dataLayout
         StageDisposition='PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY'
+        CandidateReadiness=[string]$Policy.candidateReadiness
+        CandidateEvidenceExecutionAuthorized=[bool]$close01Gate.candidateEvidenceExecutionAuthorized
+        QualificationPromotionAuthorized=[bool]$close01Gate.qualificationPromotionAuthorized
         OverallQualificationDisposition=[string]$Policy.qualificationDisposition
         RuntimeExecuted=$false
     }
@@ -1373,6 +1380,9 @@ function New-SharnouC4LinkedProbeManifest {
         schema = 'sharnou.native.tri02c-c4-linked-probe-manifest.v1'
         producerState = 'GENERATED_LINKED_CODE_NOT_PE_OR_RUNTIME_QUALIFIED'
         stageDisposition = 'PASS_LINKED_CODE_UNIT_BINDING_ONLY'
+        candidateReadiness = [string]$Registry.CandidateReadiness
+        candidateEvidenceExecutionAuthorized = [bool]$Registry.CandidateEvidenceExecutionAuthorized
+        qualificationPromotionAuthorized = [bool]$Registry.QualificationPromotionAuthorized
         qualificationDisposition = 'DEFER_NOT_ACCEPTED'
         overallQualificationDisposition = [string]$Registry.OverallQualificationDisposition
         sourceCommit = $SourceCommit.ToLowerInvariant()

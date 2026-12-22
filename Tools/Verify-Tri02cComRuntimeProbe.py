@@ -33,7 +33,7 @@ ZERO_TAIL_START = 26948
 ZERO_TAIL_END = 27040
 EXPECTED_FRAME_MANIFEST_SHA256 = "7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b"
 EXPECTED_COM_MANIFEST_SHA256 = "c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92"
-ALLOWED_OVERALL_DISPOSITIONS = {"DEFER_NOT_ACCEPTED", "ACCEPTED"}
+ALLOWED_OVERALL_DISPOSITIONS = {"DEFER_NOT_ACCEPTED"}
 
 
 # All 26 frozen method contracts are exercised. The eight successful COM out
@@ -660,8 +660,16 @@ def main(argv: list[str] | None = None) -> int:
         require(frozen_bindings.get("Manifests/Win64D3D11ComContracts.v1.json") == EXPECTED_COM_MANIFEST_SHA256,
                 "C4 runtime policy COM-manifest binding differs from the frozen SHA-256")
         overall_disposition = str(policy.get("qualificationDisposition", ""))
-        require(overall_disposition in ALLOWED_OVERALL_DISPOSITIONS,
-                "C4 runtime policy has an unknown overall qualificationDisposition")
+        candidate_readiness = str(policy.get("candidateReadiness", ""))
+        close01_gate = policy.get("qualificationEvidence", {}).get("close01Gate", {})
+        require(candidate_readiness == "READY_FOR_ACCEPTANCE_AUDIT",
+                "C4 runtime policy candidateReadiness is not READY_FOR_ACCEPTANCE_AUDIT")
+        require(overall_disposition == "DEFER_NOT_ACCEPTED" and overall_disposition in ALLOWED_OVERALL_DISPOSITIONS,
+                "C4 runtime policy qualificationDisposition must remain DEFER_NOT_ACCEPTED during CLOSE-02")
+        require(close01_gate.get("candidateEvidenceExecutionAuthorized") is True,
+                "C4 runtime policy does not authorize candidate evidence execution")
+        require(close01_gate.get("qualificationPromotionAuthorized") is False,
+                "C4 runtime policy must not authorize qualification promotion during CLOSE-02")
         stdout = Path(args.stdout_file).read_bytes()
 
         require(str(pe_report.get("candidate_commit", "")).lower() == args.expected_commit.lower(),
@@ -696,6 +704,9 @@ def main(argv: list[str] | None = None) -> int:
             "candidate_commit": args.expected_commit.lower(),
             "stageDisposition": "PASS_C4_RUNTIME_TRACE_AUDIT_ONLY",
             "qualificationScope": "BOUNDED_SIMULATED_COM_DISPATCH_AND_FRAME_TRACE_ONLY",
+            "candidateReadiness": candidate_readiness,
+            "candidateEvidenceExecutionAuthorized": close01_gate.get("candidateEvidenceExecutionAuthorized") is True,
+            "qualificationPromotionAuthorized": close01_gate.get("qualificationPromotionAuthorized") is True,
             "qualificationDisposition": overall_disposition,
             "nativeRuntimeExecuted": True,
             "realDirect3DExecution": False,
@@ -745,6 +756,9 @@ def main(argv: list[str] | None = None) -> int:
             "record_count": report["trace_records"]["record_count"],
             "stageDisposition": report["stageDisposition"],
             "canonical_records_sha256": report["canonical_records_sha256"],
+            "candidateReadiness": report["candidateReadiness"],
+            "candidateEvidenceExecutionAuthorized": report["candidateEvidenceExecutionAuthorized"],
+            "qualificationPromotionAuthorized": report["qualificationPromotionAuthorized"],
             "qualificationDisposition": report["qualificationDisposition"],
         }, sort_keys=True) + "\n")
         return 0

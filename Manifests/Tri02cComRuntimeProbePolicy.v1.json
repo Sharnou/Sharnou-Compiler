@@ -2,7 +2,8 @@
   "schema": "sharnou.native.tri02c-com-runtime-probe-policy.v1",
   "schemaVersion": "1.0.0",
   "artifactKind": "runtime-policy-and-producer-input-contract",
-  "specificationState": "C4_PRODUCER_PE_AND_BOUNDED_RUNTIME_IMPLEMENTED; CLOSE_01_EXACT_HEAD_CI_PENDING",
+  "specificationState": "C4_PRODUCER_PE_AND_BOUNDED_RUNTIME_IMPLEMENTED; CLOSE_01_RAW_ARTIFACT_AUDIT_VERIFIED; CLOSE_02_CANDIDATE_EVIDENCE_EXECUTION_ONLY",
+  "candidateReadiness": "READY_FOR_ACCEPTANCE_AUDIT",
   "qualificationDisposition": "DEFER_NOT_ACCEPTED",
   "qualificationEvidence": {
     "evidenceBasisCommit": "3a0239bd5063c09e391f2e75793806b4d2e9ae28",
@@ -60,12 +61,31 @@
       "Manifests/Win64D3D11ComContracts.v1.json": "c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92"
     },
     "close01Gate": {
-      "requiredHead": "C4-CLOSE-01",
+      "requiredHead": "4f1c0e1363604d08e7cf92567af4b1c7bc7caac9",
+      "auditedHead": "4f1c0e1363604d08e7cf92567af4b1c7bc7caac9",
       "requiredWindowsWorkflows": 3,
+      "requiredWindowsRuns": 6,
       "requiresExactHead": true,
       "requiresRawJsonArtifactInspection": true,
-      "promotionCommit": "C4-CLOSE-02",
-      "promotionAuthorized": false
+      "candidateEvidenceExecutionAuthorized": true,
+      "qualificationPromotionAuthorized": false,
+      "runs": [
+        {"workflow": "TRI-0.2C C4 Stage 2 consumers (Windows 2022)", "event": "push", "runId": "50633384072", "result": "SUCCESS"},
+        {"workflow": "TRI-0.2C C4 Stage 2 consumers (Windows 2022)", "event": "pull_request", "runId": "50633388741", "result": "SUCCESS"},
+        {"workflow": "TRI-0.2C C4 compiler adapter recovery and PE smoke", "event": "push", "runId": "50633384039", "result": "SUCCESS"},
+        {"workflow": "TRI-0.2C C4 compiler adapter recovery and PE smoke", "event": "pull_request", "runId": "50633388742", "result": "SUCCESS"},
+        {"workflow": "TRI-0.2C C4 native runtime qualification triad (Windows 2022)", "event": "push", "runId": "50633384057", "result": "SUCCESS"},
+        {"workflow": "TRI-0.2C C4 native runtime qualification triad (Windows 2022)", "event": "pull_request", "runId": "50633388794", "result": "SUCCESS"}
+      ],
+      "rawArtifactAudit": {
+        "result": "PASS",
+        "artifactJsonFiles": 118,
+        "qualificationAssertions": {"passed": 21, "total": 21},
+        "crossEventChecks": {"passed": 35, "total": 35},
+        "consolidatedAuditSha256": "b8336bd566430a89808633c8440aaec376262ed9324a12c3399c48e3b5b6ec74"
+      },
+      "candidateEvidenceCommit": "C4-CLOSE-02",
+      "finalPromotionCommit": "C4-CLOSE-03"
     }
   },
   "sourceBinding": {

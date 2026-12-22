@@ -24,9 +24,13 @@ foreach ($path in @($part1Path, $part2Path, $policyPath, $framePath, $contractsP
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Required C4 producer input missing: " + $path) }
 }
 $policy = Get-Content -LiteralPath $policyPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$close01Gate = $policy.qualificationEvidence.close01Gate
 if ([string]$policy.schema -cne 'sharnou.native.tri02c-com-runtime-probe-policy.v1' -or
-    [string]$policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')) {
-    throw 'C4 producer requires the versioned policy and a recognized overall qualificationDisposition.'
+    [string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
+    [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+    $close01Gate.qualificationPromotionAuthorized -ne $false) {
+    throw 'C4 producer requires the CLOSE-02 evidence-only two-axis policy.'
 }
 foreach ($path in @($part1Path, $part2Path)) {
     $tokens = $null
@@ -121,6 +125,9 @@ $report = [ordered]@{
     schema = 'sharnou.native.tri02c-com-runtime-probe-producer-evidence.v1'
     result = 'PASS_C4_PART2_136_BODY_LINK'
     candidateHeadSha = $actualHead
+    candidateReadiness = [string]$policy.candidateReadiness
+    candidateEvidenceExecutionAuthorized = [bool]$close01Gate.candidateEvidenceExecutionAuthorized
+    qualificationPromotionAuthorized = [bool]$close01Gate.qualificationPromotionAuthorized
     stageDisposition = 'PASS_C4_PART2_136_BODY_LINK_ONLY'
     qualificationScope = 'PART2_CODE_UNIT_GENERATION_AND_STATIC_INVARIANTS_ONLY'
     qualificationDisposition = [string]$policy.qualificationDisposition

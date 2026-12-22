@@ -13,6 +13,7 @@ on:
       - 'Tools/Verify-Tri02cComVtablePe.py'
       - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
       - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - 'Tools/Test-C4Close02TwoAxisPolicy.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tools/SharnouPEVerify.ps1'
@@ -49,7 +50,14 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 89 static checks and dual independent raw-PE smokes
+      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
+
+      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 91/91 static checks and dual independent raw-PE smokes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

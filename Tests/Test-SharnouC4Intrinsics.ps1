@@ -17,8 +17,12 @@ if ($LASTEXITCODE -ne 0 -or $actualHead -cne $ExpectedHeadSha) {
 $policy = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbePolicy.v1.json') -Raw | ConvertFrom-Json
 $frame = Get-Content (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Raw | ConvertFrom-Json
 $contracts = Get-Content (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Raw | ConvertFrom-Json
-if ([string]$policy.qualificationDisposition -cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')) {
-    throw 'C4 intrinsics test rejects an unknown overall policy qualificationDisposition.'
+$close01Gate = $policy.qualificationEvidence.close01Gate
+if ([string]$policy.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
+    [string]$policy.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+    $close01Gate.qualificationPromotionAuthorized -ne $false) {
+    throw 'C4 intrinsics test requires the CLOSE-02 evidence-only two-axis policy.'
 }
 if ((Get-FileHash -LiteralPath (Join-Path $repoRoot 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -or
     (Get-FileHash -LiteralPath (Join-Path $repoRoot 'Manifests/Win64D3D11ComContracts.v1.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92') {
@@ -679,6 +683,9 @@ $report = [pscustomobject][ordered]@{
     schema='sharnou.tri02c.c4-intrinsics-producer-report.v1'
     candidateHeadSha=$actualHead
     stageDisposition='PASS_C4_INTRINSICS_AND_LINKED_MANIFEST_AUDIT_ONLY'
+    candidateReadiness=[string]$policy.candidateReadiness
+    candidateEvidenceExecutionAuthorized=[bool]$close01Gate.candidateEvidenceExecutionAuthorized
+    qualificationPromotionAuthorized=[bool]$close01Gate.qualificationPromotionAuthorized
     qualificationScope='INTRINSIC_AND_LINKED_CODE_UNIT_STAGE_ONLY'
     qualificationDisposition=[string]$policy.qualificationDisposition
     linkedCodeUnitQualificationDisposition=$linkedManifest.QualificationDisposition

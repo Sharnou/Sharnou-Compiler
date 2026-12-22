@@ -19,6 +19,7 @@ on:
       - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
       - 'Tools/Verify-Tri02cComVtablePe.py'
       - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - 'Tools/Test-C4Close02TwoAxisPolicy.ps1'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
@@ -46,7 +47,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
 
       - name: Parse all C4 compiler PowerShell sources and report exact AST errors
         shell: pwsh
@@ -87,6 +93,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $policy = Get-Content -LiteralPath 'Manifests/Tri02cComRuntimeProbePolicy.v1.json' -Raw | ConvertFrom-Json
           $env:SHARNOU_EXACT_HEAD_SHA = $env:EXPECTED_HEAD_SHA
           $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
           New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -100,7 +107,10 @@ jobs:
             candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
             fixtureSha256=(Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
             compilerParameters=@('-Source','-Output','-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
-            qualificationDisposition='DEFER_NOT_ACCEPTED'
+            candidateReadiness=[string]$policy.candidateReadiness
+            candidateEvidenceExecutionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.candidateEvidenceExecutionAuthorized
+            qualificationPromotionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.qualificationPromotionAuthorized
+            qualificationDisposition=[string]$policy.qualificationDisposition
           } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'execution-input.json') -Encoding utf8
 
       - name: Independently verify exact-head raw PE before execution
@@ -126,6 +136,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $policy = Get-Content -LiteralPath 'Manifests/Tri02cComRuntimeProbePolicy.v1.json' -Raw | ConvertFrom-Json
           $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/exact-head'
           $exe = Join-Path $root 'C4RuntimeProbe.exe'
           $stdoutPath = Join-Path $root 'runtime-stdout.bin'
@@ -169,7 +180,10 @@ jobs:
               moduleBase=('0x{0:X}' -f $moduleBase)
               stdoutBytes=([IO.FileInfo]::new($stdoutPath)).Length
               stderrBytes=([IO.FileInfo]::new($stderrPath)).Length
-              qualificationDisposition='DEFER_NOT_ACCEPTED'
+              candidateReadiness=[string]$policy.candidateReadiness
+              candidateEvidenceExecutionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.candidateEvidenceExecutionAuthorized
+              qualificationPromotionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.qualificationPromotionAuthorized
+              qualificationDisposition=[string]$policy.qualificationDisposition
             } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Encoding utf8
             if ($process.ExitCode -ne 0) { throw "Runtime executable exit code $($process.ExitCode): $stderr" }
           } finally {
@@ -191,7 +205,12 @@ jobs:
           & $python -I -S 'Tools/Verify-Tri02cComRuntimeProbe.py' --stdout-file (Join-Path $root 'runtime-stdout.bin') --pe-file (Join-Path $root 'C4RuntimeProbe.exe') --pe-report (Join-Path $root 'c4-independent-pe-report.json') --frame-manifest 'Manifests/Tri02cComRuntimeProbeFrame.v4_1.json' --com-manifest 'Manifests/Win64D3D11ComContracts.v1.json' --expected-commit $env:EXPECTED_HEAD_SHA --module-base $metadata.moduleBase --report $report
           if ($LASTEXITCODE -ne 0) { throw "Runtime frame verification failed: exit=$LASTEXITCODE" }
           $runtime = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-          if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or [int]$runtime.trace_records.record_count -ne 35) {
+          if ([string]$runtime.result -cne 'PASS_C4_RUNTIME_TRACE_AUDIT_ONLY' -or
+              [string]$runtime.candidateReadiness -cne 'READY_FOR_ACCEPTANCE_AUDIT' -or
+              [string]$runtime.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+              $runtime.candidateEvidenceExecutionAuthorized -ne $true -or
+              $runtime.qualificationPromotionAuthorized -ne $false -or
+              [int]$runtime.trace_records.record_count -ne 35) {
             throw 'Exact-head runtime report failed its 35-record / deferred-disposition gate.'
           }
           "Exact-head C4 runtime canonical SHA-256: $($runtime.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY
@@ -218,7 +237,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
 
       - name: Download exact-head evidence for canonical comparison
         uses: actions/download-artifact@v4
@@ -230,6 +254,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $policy = Get-Content -LiteralPath 'Manifests/Tri02cComRuntimeProbePolicy.v1.json' -Raw | ConvertFrom-Json
           $env:SHARNOU_EXACT_HEAD_SHA = $env:EXPECTED_HEAD_SHA
           $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
           New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -243,7 +268,10 @@ jobs:
             candidateHeadSha=$env:EXPECTED_HEAD_SHA.ToLowerInvariant()
             fixtureSha256=(Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
             compilerParameters=@('-Source','-Output','-EnableTri02cComVtableLowering','-EnableTri02cC4RuntimeProbe')
-            qualificationDisposition='DEFER_NOT_ACCEPTED'
+            candidateReadiness=[string]$policy.candidateReadiness
+            candidateEvidenceExecutionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.candidateEvidenceExecutionAuthorized
+            qualificationPromotionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.qualificationPromotionAuthorized
+            qualificationDisposition=[string]$policy.qualificationDisposition
           } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'execution-input.json') -Encoding utf8
 
       - name: Independently verify clean-runner raw PE before process start
@@ -269,6 +297,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $policy = Get-Content -LiteralPath 'Manifests/Tri02cComRuntimeProbePolicy.v1.json' -Raw | ConvertFrom-Json
           $root = Join-Path $env:GITHUB_WORKSPACE 'Build/TRI-02C-C4-runtime/clean-replay'
           $exe = Join-Path $root 'C4RuntimeProbe.exe'
           $stdoutPath = Join-Path $root 'runtime-stdout.bin'
@@ -312,7 +341,10 @@ jobs:
               moduleBase=('0x{0:X}' -f $moduleBase)
               stdoutBytes=([IO.FileInfo]::new($stdoutPath)).Length
               stderrBytes=([IO.FileInfo]::new($stderrPath)).Length
-              qualificationDisposition='DEFER_NOT_ACCEPTED'
+              candidateReadiness=[string]$policy.candidateReadiness
+              candidateEvidenceExecutionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.candidateEvidenceExecutionAuthorized
+              qualificationPromotionAuthorized=[bool]$policy.qualificationEvidence.close01Gate.qualificationPromotionAuthorized
+              qualificationDisposition=[string]$policy.qualificationDisposition
             } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'runtime-process-metadata.json') -Encoding utf8
             if ($process.ExitCode -ne 0) { throw "Clean-runner process exited $($process.ExitCode): $stderr" }
           } finally {
@@ -342,7 +374,12 @@ jobs:
               [string]$clean.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
               [string]$exact.candidate_commit -cne [string]$env:EXPECTED_HEAD_SHA.ToLowerInvariant() -or
               [string]$clean.canonical_records_sha256 -cne [string]$exact.canonical_records_sha256 -or
-              [string]$clean.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') {
+              [string]$clean.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+              [string]$clean.candidateReadiness -cne [string]$exact.candidateReadiness -or
+              $clean.candidateEvidenceExecutionAuthorized -ne $true -or
+              $exact.candidateEvidenceExecutionAuthorized -ne $true -or
+              $clean.qualificationPromotionAuthorized -ne $false -or
+              $exact.qualificationPromotionAuthorized -ne $false) {
             throw 'Clean-runner canonical runtime records differ from exact-head or disposition changed.'
           }
           "Exact-head / clean-runner canonical record SHA-256: $($clean.canonical_records_sha256)" >> $env:GITHUB_STEP_SUMMARY

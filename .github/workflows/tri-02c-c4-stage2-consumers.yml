@@ -23,6 +23,7 @@ on:
       - 'Tests/Test-SharnouC4Intrinsics.ps1'
       - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
       - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - 'Tools/Test-C4Close02TwoAxisPolicy.ps1'
       - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
       - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
       - 'Docs/AI-SESSION-STATE.md'
@@ -50,7 +51,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
       - name: Verify exact-head Stage 1 producer output
         shell: pwsh
         run: |
@@ -107,7 +113,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
       - name: Parse and audit all Stage 2 consumers on the exact head
         shell: pwsh
         run: |
@@ -143,7 +154,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
       - uses: actions/download-artifact@v4
         with:
           name: c4-stage2-stage1-exact-head
@@ -169,6 +185,10 @@ jobs:
           $firstProducer = Get-Content 'downloaded-stage1-exact-head/c4-producer-report.json' -Raw | ConvertFrom-Json
           $secondProducer = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/c4-producer-report.json' -Raw | ConvertFrom-Json
           if ($firstProducer.candidateHeadSha -cne $secondProducer.candidateHeadSha -or
+              $firstProducer.candidateReadiness -cne $secondProducer.candidateReadiness -or
+              $firstProducer.qualificationDisposition -cne $secondProducer.qualificationDisposition -or
+              $firstProducer.candidateEvidenceExecutionAuthorized -ne $secondProducer.candidateEvidenceExecutionAuthorized -or
+              $firstProducer.qualificationPromotionAuthorized -ne $secondProducer.qualificationPromotionAuthorized -or
               $firstProducer.codeBytesSha256 -cne $secondProducer.codeBytesSha256 -or
               $firstProducer.codeLengthBytes -ne $secondProducer.codeLengthBytes -or
               $firstProducer.bodyCount -ne $secondProducer.bodyCount -or
@@ -178,6 +198,10 @@ jobs:
           $firstIntrinsic = Get-Content 'downloaded-stage1-exact-head/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
           $secondIntrinsic = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/intrinsics/c4-intrinsics-report.json' -Raw | ConvertFrom-Json
           if ($firstIntrinsic.candidateHeadSha -cne $secondIntrinsic.candidateHeadSha -or
+              $firstIntrinsic.candidateReadiness -cne $secondIntrinsic.candidateReadiness -or
+              $firstIntrinsic.qualificationDisposition -cne $secondIntrinsic.qualificationDisposition -or
+              $firstIntrinsic.candidateEvidenceExecutionAuthorized -ne $secondIntrinsic.candidateEvidenceExecutionAuthorized -or
+              $firstIntrinsic.qualificationPromotionAuthorized -ne $secondIntrinsic.qualificationPromotionAuthorized -or
               $firstIntrinsic.rdataFixtureBundleSha256 -cne $secondIntrinsic.rdataFixtureBundleSha256 -or
               $firstIntrinsic.c4i001.initializerCalls -ne $secondIntrinsic.c4i001.initializerCalls -or
               $firstIntrinsic.c4i001.codeAddressFixups -ne $secondIntrinsic.c4i001.codeAddressFixups -or
@@ -188,6 +212,10 @@ jobs:
           $firstStatic = Get-Content 'downloaded-stage2-static-exact-head/c4-stage2-static-report.json' -Raw | ConvertFrom-Json
           $secondStatic = Get-Content 'Build/TRI-02C-C4-stage2/clean-replay/static/c4-stage2-static-report.json' -Raw | ConvertFrom-Json
           if ($firstStatic.candidateHeadSha -cne $secondStatic.candidateHeadSha -or
+              $firstStatic.candidateReadiness -cne $secondStatic.candidateReadiness -or
+              $firstStatic.qualificationDisposition -cne $secondStatic.qualificationDisposition -or
+              $firstStatic.candidateEvidenceExecutionAuthorized -ne $secondStatic.candidateEvidenceExecutionAuthorized -or
+              $firstStatic.qualificationPromotionAuthorized -ne $secondStatic.qualificationPromotionAuthorized -or
               $firstStatic.checkCount -ne $secondStatic.checkCount -or
               (($firstStatic.sourceSha256 | ConvertTo-Json -Compress) -cne ($secondStatic.sourceSha256 | ConvertTo-Json -Compress)) -or
               (($firstStatic.checkNames | ConvertTo-Json -Compress) -cne ($secondStatic.checkNames | ConvertTo-Json -Compress))) {
@@ -195,7 +223,7 @@ jobs:
           }
           "Stage 1 code-unit SHA-256: $($secondProducer.codeBytesSha256)" >> $env:GITHUB_STEP_SUMMARY
           "Stage 1 linked manifest and C4I001-C4I007 bridge: deterministic PASS" >> $env:GITHUB_STEP_SUMMARY
-          "Stage 2 static checks: $($secondStatic.checkCount)/89 PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
+          "Stage 2 static checks: $($secondStatic.checkCount)/91 PASS; source hashes reproduced" >> $env:GITHUB_STEP_SUMMARY
           "Disposition remains DEFER_NOT_ACCEPTED; no PE compilation or native runtime execution was performed." >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
