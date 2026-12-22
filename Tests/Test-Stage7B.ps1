@@ -113,7 +113,8 @@ function Invoke-NegativeCase {
     $output = Join-Path $buildRoot ("negative-{0:D2}.exe" -f $Index)
     [IO.File]::WriteAllText($source, [string]$Case.Source + [Environment]::NewLine, $encoding)
     if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Force }
-    $selectedCompiler = if ($Case.MutateNativeReturn) { $BooleanReturnCompiler } else { $compilerPath }
+    $mutateNativeReturn = ($null -ne $Case.PSObject.Properties['MutateNativeReturn'] -and [bool]$Case.PSObject.Properties['MutateNativeReturn'].Value)
+    $selectedCompiler = if ($mutateNativeReturn) { $BooleanReturnCompiler } else { $compilerPath }
     if ([string]::IsNullOrWhiteSpace($selectedCompiler)) { throw 'Native Boolean return compiler clone was not prepared.' }
     $compiled = $false
     $diagnostic = ''
@@ -305,6 +306,10 @@ try {
             $destinationName = [IO.Path]::GetFileNameWithoutExtension($name) + '.exe'
             Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $evidenceDirectory $destinationName) -Force
         }
+        $evidenceExecutables = @()
+        foreach ($file in Get-ChildItem -LiteralPath $evidenceDirectory -Filter '*.exe' -File) {
+            $evidenceExecutables += [pscustomobject]@{ name=$file.Name; sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=$file.Length }
+        }
         $evidence = [ordered]@{
             schema = 'sharnou.stage7b.branch-evidence.v1'
             testCount = 39
@@ -317,10 +322,7 @@ try {
                 'continue JMP rel32 destination lands on innermost loop condition load',
                 'nested-return JMP rel32 destinations converge on one exact function epilogue'
             )
-            executables = @()
-        }
-        foreach ($file in Get-ChildItem -LiteralPath $evidenceDirectory -Filter '*.exe' -File) {
-            $evidence.executables += [pscustomobject]@{ name=$file.Name; sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=$file.Length }
+            executables = $evidenceExecutables
         }
         $json = ConvertTo-Json -InputObject $evidence -Depth 8
         [IO.File]::WriteAllText((Join-Path $evidenceDirectory 'Stage7B-BranchEvidence.json'), $json + [Environment]::NewLine, $encoding)
