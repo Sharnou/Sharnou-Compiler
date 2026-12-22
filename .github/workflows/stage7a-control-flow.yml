@@ -5,10 +5,12 @@ on:
     branches:
       - milestone-7a-control-flow
       - fix/stage7a-utf8-encoding-gate-20261222
+      - fix/m6-83case-baseline-reconcile-20261222
       - Sharnou-Compiler
   pull_request:
     branches:
       - Sharnou-Compiler
+      - fix/stage7a-utf8-encoding-gate-20261222
 
 permissions:
   contents: read

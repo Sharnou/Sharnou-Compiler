@@ -1,0 +1,34 @@
+name: Sharnou Compiler Milestone 6 Baseline
+
+on:
+  pull_request:
+    branches:
+      - Sharnou-Compiler
+      - fix/stage7a-utf8-encoding-gate-20261222
+  push:
+    branches:
+      - fix/m6-83case-baseline-reconcile-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: milestone6-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-m6-83:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify source encoding
+        shell: powershell
+        run: .\Tests\Test-SourceEncoding.ps1
+
+      - name: Reconcile provenance and execute M1-M6 baseline
+        shell: powershell
+        run: .\Tests\BaselineM6\Test-Milestone6Baseline.ps1
