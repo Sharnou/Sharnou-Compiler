@@ -1464,3 +1464,70 @@ Verified totals on the exact code-bearing head:
 
 ### Acceptance boundary
 This establishes candidate Windows CI evidence for stack probing, static PE unwind metadata, runtime nonvolatile-register preservation, stack alignment, bounded argument passing and the typed ABI planner. It does **not** establish OS exception-dispatch/unwind-walk execution via `RtlLookupFunctionEntry`/`RtlVirtualUnwind`, a complete declarative imported-API signature-to-codegen pipeline, independent owner/verifier approval, default-branch integration or final ABI acceptance. Keep Issue #1 and Issue #8 OPEN; keep PR #272 Draft and unmerged. Do not merge/promote or mark Milestone 7B accepted from CI alone.
+
+
+## 2026-12-22 - Milestone 7B: Boolean expressions and structured control flow
+
+**Disposition: WINDOWS CI PASS on the isolated candidate code-bearing head; owner review and integration remain outstanding.**
+
+### Candidate identity and branch lineage
+- Fresh branch: `milestone-7b-boolean-control-flow-20261223`.
+- Exact base: B2 branch `fix/win64-abi-unwind-stackprobe-20261222`, commit `b7838c649e867f8580b5b11f63af9d3828651be6`.
+- Code-bearing head qualified by Windows CI: `e40b0e053cd598ea72473f5bc90bd50ec9f71490`.
+- Draft PR [#273](https://github.com/Sharnou/Sharnou-Compiler/pull/273), targeting the B2 branch; OPEN / DRAFT / UNMERGED.
+- Stale PR #5 (`automation/milestone-7b-boolean-loop-return`, commit `0b8dee87b699eabcaaac37f111686231fb29a82c`) was inspected as historical reference only. No blind copy, merge, or transplant of its candidate implementation was performed.
+- Default branch and PRs #270, #271, and #272 were not modified.
+
+### Implementation
+- Added strict `Boolean` values with `true`/`false` literals. Integer and Boolean types are distinct. Comparisons and logical operators produce Boolean. Boolean values are represented internally as normalized 32-bit 0/1.
+- Added precedence-aware parsing for `!`, comparisons, `&&`, and `||`; AND and OR are runtime short-circuit operations. The positive tests verify both skipped and evaluated side-effecting RHS function calls.
+- `if` and `while` accept Integer or Boolean conditions for compatibility.
+- Added `break` and `continue` with an innermost-loop target stack; out-of-loop use is rejected with source locations.
+- Nested Integer returns inside if/else, while, and lexical blocks branch to a single shared function epilogue.
+- Boolean parameters and returns are rejected at the Windows x64 function/import ABI boundary pending an explicit ABI contract. Boolean values are not silently marshalled through Integer slots at a native boundary.
+- B2 stack-probe, nonvolatile-register, ABI-planner, and `.pdata`/`.xdata` logic is retained. No A4 C4/COM compiler or verifier subsystem was added.
+- The frozen M1-M6 runner sets `SHARNOU_BASELINE_M1_M6=1` only within its existing compatibility scope. In this mode the compiler preserves the archived four-argument and top-level/final-return expectations while the normal compiler accepts the expanded Milestone 7B language. The environment is restored by the runner's `finally` block; this does not alter archived test or fixture bytes.
+- First execution attempts exposed two candidate-gate mismatches: Stage 4's historic "return must be last top-level function statement" case became obsolete under nested returns, and one PowerShell branch-probe marker returned a scalar rather than an array. The bounded legacy-mode compatibility check and explicit array wrapping corrected these. Failed attempts remain visible in GitHub Actions history.
+
+### Exact-head Windows Server 2022 verification
+The following four workflows all completed SUCCESS on the same code-bearing head `e40b0e053cd598ea72473f5bc90bd50ec9f71490`:
+- Push full M1-M6 + B2 ABI + Stage 7A/7B workflow: [51197179830](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830).
+- Push Stage 7A/7B entry workflow: [51197179947](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179947).
+- PR full M1-M6 + B2 ABI + Stage 7A/7B workflow: [51197196627](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627).
+- PR Stage 7A/7B entry workflow: [51197196506](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196506).
+
+Results on the exact code-bearing head:
+- Source encoding: **6/6** self-tests; **62** tracked repository text/source files valid UTF-8 without BOM and without NUL.
+- M1-M6 frozen baseline: **83/83** (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9).
+- Stack probe / unwind metadata: **6/6**.
+- RBX and nonvolatile Win64 runtime ABI: **24/24**.
+- Typed Win64 ABI planner: **61/61**.
+- Stage 7A: **23/23**.
+- Stage 7B: **39/39** (20 positive runtime, 15 negative source-location/type/ABI, 4 decoded branch-destination tests).
+- Functional total: **236/236**. Encoding meta-tests are separately **6/6**.
+
+### Generated PE and branch-destination evidence
+Push artifacts:
+- [Win64 ABI evidence, artifact 17606222916](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17606222916): 59,003 bytes; ZIP SHA-256 `fef88462392a73dadfe9594188d1542accc17f232890c56680494e571f03151e`.
+- [Stage 7B branch evidence, artifact 17605148490](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17605148490): 6,748 bytes; ZIP SHA-256 `8cb2c76b89794984af6ed5a29d913859b7d051c4f004c52382fc9b2bedbad68b`.
+
+PR artifacts:
+- [Win64 ABI evidence, artifact 17606291552](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17606291552): 59,003 bytes; ZIP SHA-256 `aed849c7880751293b05da2c961bf9bb6f0633f70359ac5b0eef2a21cb4228b0`.
+- [Stage 7B branch evidence, artifact 17607205190](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17607205190): 6,748 bytes; ZIP SHA-256 `273f3247974c033cc2f6338b6e0a8232e30bb748bbc1ff784a33f3ca7cf887c3`.
+
+The push and PR ZIPs were downloaded and independently inspected. They contain byte-identical PE payloads across push and PR:
+- `05-AndSkipRight.exe`: 6,144 bytes; SHA-256 `5bb36f8915fc31113dad182b1a9c4f9aa9f63fd1f4885758b4defada11e49ef3`.
+- `07-OrSkipRight.exe`: 6,144 bytes; SHA-256 `295fb79d05667c86328539a2e2cc30f579db30ac162108be1d9724d87637d7ff`.
+- `12-BreakSingleLoop.exe`: 6,144 bytes; SHA-256 `317ca3bc84b4a8638cfda53b49757b1d568ecc04e69e32aa6bfb1e125c30f70b`.
+- `13-ContinueSingleLoop.exe`: 5,632 bytes; SHA-256 `67f82f53e37f6bba97fe2f6d51e4ad55c93462726ad6013fc17c755996aa3792`.
+- `19-ReturnInsideNestedBlock.exe`: 6,144 bytes; SHA-256 `d87b329cce09ddc719deecfec4c29965360f8a5ed8528c0145345c0b8bfeccdc`.
+
+The branch artifact's JSON manifest records `testCount=39`, `passed=39`, `failed=0`, and the five decoded target patterns. Each PE is AMD64 PE32+ and has exactly six sections including `.pdata` and `.xdata`; the images have populated exception directories. The B2 large-frame stack-probe and runtime-ABI evidence remains byte-identical in the push and PR workflows:
+- `StackProbeMultiPage.exe`: SHA-256 `0bd4b3aa37b9a360e82a9ffabec025004e96e77cac70767b20497adcdf63eda0`.
+- `RuntimeABICalls.exe`: SHA-256 `e47985a00eb2505ba689ed5301d072b85c124fa6fcc89ac31571296cf45d4de9`.
+
+Compiler SHA-256: `173b6d9de9cf0a99984a79101823f519e15d0edb23071d79bad5d319b830f3df`.
+PE verifier SHA-256: `048f7f102e796b5b52f8e7ce11cef88922e095a5dd34d2c75fe35f0b07f321b4`.
+
+### Acceptance boundary
+This is an exact-head Windows CI and generated-PE candidate PASS. It is **not** owner acceptance, default-branch integration, merge/promotion authorization, or authorization to advance to Milestone 7C. OS-level exception-dispatch/unwind-walk qualification using `RtlLookupFunctionEntry`/`RtlVirtualUnwind` remains outside B2/B7 scope. Boolean Win64 function parameters and returns remain intentionally unsupported and fail closed. Keep PR #273 OPEN / DRAFT / UNMERGED pending owner review.

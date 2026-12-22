@@ -1,0 +1,9 @@
+let index = 0;
+while (index < 10) {
+    index = index + 1;
+    if (index == 4) {
+        break;
+    }
+    print(index);
+}
+print(99);

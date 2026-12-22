@@ -6,10 +6,12 @@ on:
       - Sharnou-Compiler
       - fix/stage7a-utf8-encoding-gate-20261222
       - fix/m6-83case-baseline-reconcile-20261222
+      - fix/win64-abi-unwind-stackprobe-20261222
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
       - fix/win64-abi-unwind-stackprobe-20261222
+      - milestone-7b-boolean-control-flow-20261223
   workflow_dispatch:
 
 permissions:
@@ -45,6 +47,13 @@ jobs:
       - name: Verify typed Win64 ABI planner and call-frame boundaries
         shell: powershell
         run: .\Tests\Test-Win64AbiPlanner.ps1
+      - name: Verify Stage 7A control flow (23 cases)
+        shell: powershell
+        run: .\Tests\Test-Stage7A.ps1
+
+      - name: Verify Stage 7B Boolean and control flow (39 cases)
+        shell: powershell
+        run: .\Tests\Test-Stage7B.ps1
 
       - name: Upload Win64 ABI PE evidence
         if: always()
@@ -52,5 +61,13 @@ jobs:
         with:
           name: win64-abi-pe-evidence-${{ github.sha }}
           path: Build/Win64AbiEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Stage 7B branch-destination PE evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage7b-branch-evidence-${{ github.sha }}
+          path: Build/Stage7BEvidence/
           if-no-files-found: ignore
           retention-days: 14

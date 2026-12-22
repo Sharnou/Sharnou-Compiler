@@ -54,7 +54,7 @@ Example:
 
 Blocks use lexical scopes. Variables declared inside an if, else, or while body are not visible outside that body. Each declaration still receives a unique stack slot in the function's existing stack-frame allocation.
 
-The current subset deliberately rejects chained comparisons, string comparisons, else-if shorthand, logical AND/OR operators, and return nested inside a control-flow block. Use nested if statements to express nested conditions.
+The Stage 7A integer-control-flow subset did not include logical operators, loop-control statements, or nested returns. The isolated Milestone 7B candidate on this branch adds strict Boolean values and short-circuit logical operators, `break` / `continue`, and nested integer returns. Chained comparisons, string comparisons, else-if shorthand, and Boolean function parameters/returns at the Windows x64 ABI boundary remain unsupported and are rejected with source-located diagnostics.
 
 ## Native x64 lowering
 
@@ -68,6 +68,8 @@ The frontend emits comparison nodes. The backend evaluates the left operand, sav
 
 An if condition emits test eax,eax followed by a near JZ rel32 branch. An if/else also emits a near JMP rel32 around the else body. A while loop marks its condition label, emits the condition and JZ rel32 exit, emits the body, and branches back with JMP rel32. Label references use the existing code-fixup pass. The Windows x64 calling convention, 32-byte shadow store, frame pointer, and stack alignment are unchanged.
 
+Milestone 7B Boolean values are stored and passed internally as normalized 32-bit 0/1 values. `!` uses TEST/SETZ/MOVZX. `&&` and `||` use near conditional branches to skip the right operand at runtime and normalize the result to 0/1. `break` branches to the innermost active loop exit; `continue` branches to that loop's condition header. Nested `return` expressions branch to one shared function epilogue, preserving the frame-pointer-based unwind-described prologue/epilogue.
+
 ## Commands
 
 Run from the repository root in 64-bit Windows PowerShell 5.1:
@@ -77,7 +79,7 @@ Run from the repository root in 64-bit Windows PowerShell 5.1:
     .\Test.ps1
     .\Dev.ps1
 
-Test.ps1 executes Tests\Test-Stage7A.ps1, which compiles and runs eight positive programs, checks twelve invalid programs for line/column diagnostics and absence of output executables, and inspects generated code for all six SETcc forms and the branch/loop instructions.
+Test.ps1 executes `Tests\Test-Stage7A.ps1` and `Tests\Test-Stage7B.ps1`. Stage 7A has 23 checks (8 positive, 12 negative, 3 code-generation checks). Stage 7B has 39 checks (20 positive runtime, 15 negative diagnostic/ABI, 4 decoded rel32 branch-destination checks). Stage 7B's branch checks decode JZ/JNZ/JMP displacements from the actual emitted `.text` bytes and validate the instruction at each computed destination.
 
 The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, six-section layout including .pdata/.xdata unwind tables, exception-directory and runtime-function validation, import descriptors, required system imports, relocation block, and dynamic .text section size.
 
@@ -107,3 +109,8 @@ Run the candidate Windows PowerShell 5.1 suites from the repository root:
 The runtime suite checks 4/5/6/8/16 argument calls, rejects 17-parameter declarations, verifies RBX/RBP/RSI/RDI/R12-R15 preservation and live RSP alignment, and exercises higher-arity Windows API calls. The planner suite checks RCX/RDX/R8/R9, stack argument offsets, 32-byte shadow space, 16-byte call alignment, return classification and typed argument descriptors.
 
 These checks do not claim Windows RtlLookupFunctionEntry/RtlVirtualUnwind qualification or a complete declarative imported-API signature-to-codegen pipeline.
+
+
+## Milestone 7B candidate status
+
+The isolated branch `milestone-7b-boolean-control-flow-20261223` is stacked on the B2 candidate at `b7838c649e867f8580b5b11f63af9d3828651be6`. Its 39-case suite is integrated into the cumulative Windows workflow with M1-M6 (83), stack-probe/unwind (6), runtime Win64 ABI (24), typed ABI planner (61), and Stage 7A (23), for a requested same-head total of 236 functional checks. This is candidate branch documentation only; do not infer owner acceptance, merge, promotion, or default-branch integration from the presence of the implementation or a workflow trigger.
