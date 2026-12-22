@@ -3,12 +3,17 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$testScript = Join-Path $PSScriptRoot 'Tests\Test-Stage7A.ps1'
-if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) { throw "Test suite is missing: $testScript" }
+$testScripts = @(
+    (Join-Path $PSScriptRoot 'Tests\Test-Stage7A.ps1'),
+    (Join-Path $PSScriptRoot 'Tests\Test-Stage7B.ps1')
+)
 try {
-    & $testScript
-    Write-Host 'Combined result: PASS' -ForegroundColor Green
+    foreach ($testScript in $testScripts) {
+        if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) { throw "Test suite is missing: $testScript" }
+        & $testScript
+    }
+    Write-Host 'Combined Stage 7A + Stage 7B result: PASS' -ForegroundColor Green
 } catch {
-    Write-Host "Combined result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Combined Stage 7A + Stage 7B result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
     throw
 }
