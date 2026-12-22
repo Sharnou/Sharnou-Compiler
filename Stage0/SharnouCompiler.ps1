@@ -119,12 +119,12 @@ function Initialize-Tokens {
         }
         if (($i + 1) -lt $Text.Length) {
             $pair = $Text.Substring($i, 2)
-            if (@('<=', '>=', '==', '!=') -contains $pair) {
+            if (@('<=', '>=', '==', '!=', '&&', '||') -contains $pair) {
                 Add-Token -Kind 'Symbol' -Text $pair -Value $pair -Line $line -Column $column
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>'.Contains([string]$ch)) {
+        if ('+-*/=();{},<>!'.Contains([string]$ch)) {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -150,6 +150,7 @@ function New-Statement {
     return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
+function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
 function Push-Scope { $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)) }
 function Pop-Scope { if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }; $script:Scopes.RemoveAt($script:Scopes.Count - 1) }
@@ -179,6 +180,10 @@ function Parse-Primary {
         return (New-IntegerNode -Value $number -Line $token.Line -Column $token.Column)
     }
     if ($token.Kind -eq 'String') { Move-NextToken | Out-Null; return (New-StringNode -Value ([string]$token.Value) -Line $token.Line -Column $token.Column) }
+    if ($token.Kind -eq 'Identifier' -and ($token.Text -ceq 'true' -or $token.Text -ceq 'false')) {
+        Move-NextToken | Out-Null
+        return (New-BooleanNode -Value ([bool]($token.Text -ceq 'true')) -Line $token.Line -Column $token.Column)
+    }
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
