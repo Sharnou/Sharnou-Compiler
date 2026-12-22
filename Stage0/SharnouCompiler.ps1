@@ -223,6 +223,12 @@ function Parse-Primary {
 }
 function Parse-Unary {
     $token = Get-CurrentToken
+    if ($token.Text -ceq '!') {
+        $operator = Move-NextToken
+        $operand = Parse-Unary
+        if ($operand.Type -ne 'Boolean') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Logical NOT requires a Boolean operand.' }
+        return (New-AstNode -Kind 'Not' -Type 'Boolean' -Operator '!' -Operand $operand -Line $operator.Line -Column $operator.Column)
+    }
     if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
@@ -250,24 +256,44 @@ function Parse-AdditiveExpression {
     }
     return $value
 }
-function Parse-Expression {
+function Parse-ComparisonExpression {
     $left = Parse-AdditiveExpression
     $operatorToken = Get-CurrentToken
     $comparisonOperators = @('<', '>', '<=', '>=', '==', '!=')
-    if ($comparisonOperators -contains $operatorToken.Text) {
-        $operator = Move-NextToken
-        $right = Parse-AdditiveExpression
-        if ($left.Type -ne 'Integer' -or $right.Type -ne 'Integer') {
-            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires integer operands." -f $operator.Text)
-        }
-        $next = Get-CurrentToken
-        if ($comparisonOperators -contains $next.Text) {
-            Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Chained comparisons are not supported; use a nested if or while statement.'
-        }
-        return (New-AstNode -Kind 'Comparison' -Type 'Integer' -Operator ([string]$operator.Text) -Left $left -Right $right -Line $operator.Line -Column $operator.Column)
+    if ($comparisonOperators -notcontains $operatorToken.Text) { return $left }
+    $operator = Move-NextToken
+    $right = Parse-AdditiveExpression
+    if ($left.Type -ne $right.Type -or @('Integer', 'Boolean') -notcontains $left.Type) {
+        Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires matching Integer or Boolean operands." -f $operator.Text)
     }
-    return $left
+    if ($left.Type -eq 'Boolean' -and @('==', '!=') -notcontains $operator.Text) {
+        Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Boolean values support only == and != comparisons.'
+    }
+    $next = Get-CurrentToken
+    if ($comparisonOperators -contains $next.Text) {
+        Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Chained comparisons are not supported; use a nested condition.'
+    }
+    return (New-AstNode -Kind 'Comparison' -Type 'Boolean' -Operator ([string]$operator.Text) -Left $left -Right $right -Line $operator.Line -Column $operator.Column)
 }
+function Parse-LogicalAndExpression {
+    $value = Parse-ComparisonExpression
+    while (Test-CurrentText '&&') {
+        $operator = Move-NextToken; $right = Parse-ComparisonExpression
+        if ($value.Type -ne 'Boolean' -or $right.Type -ne 'Boolean') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Logical AND requires Boolean operands.' }
+        $value = New-AstNode -Kind 'Logical' -Type 'Boolean' -Operator '&&' -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+    }
+    return $value
+}
+function Parse-LogicalOrExpression {
+    $value = Parse-LogicalAndExpression
+    while (Test-CurrentText '||') {
+        $operator = Move-NextToken; $right = Parse-LogicalAndExpression
+        if ($value.Type -ne 'Boolean' -or $right.Type -ne 'Boolean') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Logical OR requires Boolean operands.' }
+        $value = New-AstNode -Kind 'Logical' -Type 'Boolean' -Operator '||' -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+    }
+    return $value
+}
+function Parse-Expression { return (Parse-LogicalOrExpression) }
 function Get-ConstantValue {
     param([object] $Node)
     if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
