@@ -1350,3 +1350,38 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Per the user's standing instruction, ChatGPT-based SharnouDevAgent development is permanently stopped unless the user explicitly reverses that instruction. No agent design, source, milestone, research, reverse-engineering or implementation work was performed. The recurring automations `Sharnou DevAgent Progress` and `Advance Sharnou Stack` were disabled successfully to prevent future ChatGPT-scheduled agent development. This is an automation-control change, not a claim about the agent's external implementation state.
 - Evidence classifications: REPOSITORY PRESENT / STATIC REVIEWED for current repository governance documents and PR/issue records; WINDOWS CI PASS only for the exact historical/candidate runs above; BLOCKED for the default-branch encoding gate; NOT RUN for compiler tests on current default HEAD and for native agent build/runtime in this run.
 - Next: no ChatGPT DevAgent task. Compiler-only activity must remain separate from the stopped agent track, must follow the actual-output qualification rule, and must not select or advance a milestone without inspected, exact-head evidence.
+
+
+## 2026-12-22 - Blocker B3: Stage 7A UTF-8 source-encoding gate repaired
+
+### Exact repository and branch identity
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Starting default branch: `Sharnou-Compiler`, exact HEAD `e36b93b0affd090a75eb70e1aa9c03e976895523`.
+- Fresh isolated branch: `fix/stage7a-utf8-encoding-gate-20261222`, created directly from that exact HEAD.
+- Implementation commit tested by Windows CI: `a0c62c15b14c778ccf55106c3ad512635a883620`; parent `e36b93b0affd090a75eb70e1aa9c03e976895523`; tree `faaced0f5ae5f2ddd9a79befe71473f911a004f6`.
+- Added `Tests/Test-SourceEncoding.ps1` (Git blob `b9e0a99ed45f73cd7a6449c512b5cc6c48afddf6`) because it was absent from the starting default tree.
+- Updated `.github/workflows/stage7a-control-flow.yml` (Git blob `d7f7c03ba85feae69eedb2116a8cad8262f76492`).
+- Preflight found no dedicated B3 branch/PR. PR #128 contained a related validator on a separate decoder workstream, but its branch was 589 commits ahead and 11 behind the exact starting default HEAD and included extensive unrelated changes; it was not a safe isolated B3 base. PRs #217/#218 were unrelated Codespaces-specific Stage 7A work.
+
+### Encoding validator contract and implementation
+- Scans Git-tracked repository text/source files selected by explicit text extensions and conventional text-file names.
+- Uses a strict UTF-8 decoder; rejects the UTF-8 BOM byte prefix `EF BB BF`, malformed UTF-8, and every embedded NUL byte.
+- Accepts valid multi-byte UTF-8 in Markdown/documentation and other files without an explicit ASCII-only requirement.
+- Retains strict ASCII enforcement for files under `Manifests/` or `Schemas/`, files named as manifests/schemas, `SHA256SUMS.txt`, and Base64/SHA-256 sidecars.
+- Includes six self-tests: ASCII accepted; multi-byte UTF-8 accepted; BOM rejected; invalid UTF-8 rejected; embedded NUL rejected; non-ASCII rejected under the strict-ASCII policy.
+- The compiler, PE verifier, existing Stage 7A test runner, and M1-M6 baseline files were not modified.
+
+### Exact-head Windows Server 2022 CI evidence
+- Workflow run [51179784373](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51179784373).
+- Exact workflow head: `a0c62c15b14c778ccf55106c3ad512635a883620`.
+- Runner: Microsoft Windows Server 2022, image `windows-2022`, OS build `10.0.20348`.
+- Job `windows-stage7a`: SUCCESS.
+- Step `Verify source encoding`: SUCCESS; self-tests 6 passed / 0 failed / 6 total; 31 tracked text/source files scanned; no BOM, malformed UTF-8 or NUL findings. The current starting-tree inventory had zero files in the strict-ASCII manifest/schema/hash/Base64 categories.
+- Step `Execute Stage 7A`: SUCCESS; Stage 7A 23 passed / 0 failed / 23 total (8 positive runtime cases, 12 negative diagnostic cases, 3 instruction checks); `Stage 7A test result: PASS`; `Combined result: PASS`.
+- The raw job log was retrieved and inspected. It confirms both requested steps succeeded and the 23/23 total was printed on the exact tested commit.
+
+### Pull request and disposition
+- Draft PR [#270](https://github.com/Sharnou/Sharnou-Compiler/pull/270), base `Sharnou-Compiler`, head `fix/stage7a-utf8-encoding-gate-20261222`.
+- PR remains OPEN / DRAFT / UNMERGED for owner review.
+- Blocker B3 technical repair and exact-head Windows CI gate: **WINDOWS CI PASS** on commit `a0c62c15b14c778ccf55106c3ad512635a883620`.
+- This does not close the separate Issue #10 user-local acceptance requirement, qualify the 83-case baseline, or authorize any merge/promotion.

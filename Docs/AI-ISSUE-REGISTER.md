@@ -540,3 +540,20 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Windows push run 46828885142 failed in the legacy inline source-encoding step before Stage 7A; native compiler tests were skipped. The check rejects all bytes above 0x7F and failed on Docs/AI-SESSION-STATE.md. This conflicts with AI_START_HERE.md, which permits valid UTF-8 without BOM.
 - Classification: BLOCKED / workflow-policy mismatch; not a compiler failure. Exit code 1; Stage 7A NOT RUN. Preserve the prior exact-head 23/23 run 46366900353 and PR #6 83/83 run 44700641397 as separate historical evidence.
 - Required bounded repair: isolated workflow change to invoke the strict UTF-8/no-BOM validator, reject malformed UTF-8/BOM/NUL, and keep compiler tests gated on validator success. No default-branch workflow write is authorized by the status-only exception.
+
+
+## 2026-12-22 - Blocker B3: Stage 7A UTF-8 source-encoding gate
+
+**Disposition: WINDOWS CI PASS on an isolated Draft PR; owner review pending.**
+
+- Starting default HEAD: `e36b93b0affd090a75eb70e1aa9c03e976895523`.
+- Fresh branch: `fix/stage7a-utf8-encoding-gate-20261222`.
+- Exact implementation/test commit: `a0c62c15b14c778ccf55106c3ad512635a883620`.
+- PR #270: OPEN / DRAFT / UNMERGED, targeting `Sharnou-Compiler`.
+- The preflight found an older validator on PR #128's decoder branch, but that branch is highly divergent (589 ahead / 11 behind this base) and includes extensive unrelated work. It was not used as the B3 implementation base. No dedicated B3 branch or PR existed.
+- Added `Tests/Test-SourceEncoding.ps1`. It checks Git-tracked text/source files with a strict UTF-8 decoder, rejects UTF-8 BOM, malformed UTF-8 and all NUL bytes, accepts valid multi-byte UTF-8, and preserves strict ASCII rules for manifest/schema/hash/Base64 paths.
+- Validator self-tests: **6/6 PASS**. Repository scan: **31 tracked text/source files**, zero encoding violations.
+- Workflow changed to `runs-on: windows-2022`; the required steps are explicitly named `Verify source encoding` and `Execute Stage 7A`.
+- Exact Windows Server 2022 run [51179784373](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51179784373), head `a0c62c15b14c778ccf55106c3ad512635a883620`: both required steps SUCCESS; Stage 7A **23 passed / 0 failed / 23 total** (8 positive, 12 negative, 3 instruction checks); workflow job SUCCESS. The raw job log was retrieved and inspected.
+- Changed paths only: `Tests/Test-SourceEncoding.ps1` and `.github/workflows/stage7a-control-flow.yml`. Compiler source and the existing 7A suite were left unchanged.
+- Keep PR #270 Draft and unmerged. Do not mark Issue #10 user-local acceptance, the 83-case baseline, or ABI acceptance complete from this result.
