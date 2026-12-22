@@ -342,7 +342,7 @@ function Parse-AdditiveExpression {
     while ((Test-CurrentText '+') -or (Test-CurrentText '-')) {
         $operator = Move-NextToken; $right = Parse-Term
         if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
-        $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
 }
@@ -1823,24 +1823,49 @@ function Emit-PrintString {
 }
 function Emit-PrintInteger {
     param([object] $Node)
-    Emit-IntegerExpression -Node $Node; $formatItem = Register-DataConstant -Value '%d'; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
-    Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x01, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x02, 0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x42, 0x01, 0x0A))
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
+    $info = Get-PrimitiveTypeInfo -Type $Node.Type
+    if ($null -eq $info) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'print expects a numeric primitive, Boolean, or String value.' }
+    Emit-IntegerExpression -Node $Node
+    if ($info.Size -eq 8) {
+        $formatText = if ($info.Signed) { '%I64d' } else { '%I64u' }
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) # R8 = RAX
+    } else {
+        $formatText = if ($info.Boolean -or $info.Signed) { '%d' } else { '%u' }
+        Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)) # R8D = EAX
+    }
+    $formatItem = Register-DataConstant -Value $formatText
+    Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
+    Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6,0x42,0x01,0x0A))
+    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
         @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    ); Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
 }
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if (@('Integer', 'Boolean') -contains $Statement.Type) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
+                Emit-IntegerExpression -Node $Statement.Expression
+                $info = Get-PrimitiveTypeInfo -Type $Statement.Type
+                if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
+            } else {
+                Emit-StringExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            }
             return
         }
         'Assign' {
-            if (@('Integer', 'Boolean') -contains $Statement.Type) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
+                Emit-IntegerExpression -Node $Statement.Expression
+                $info = Get-PrimitiveTypeInfo -Type $Statement.Type
+                if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
+            } else {
+                Emit-StringExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'String') { Emit-PrintString -Node $Statement.Expression } else { Emit-PrintInteger -Node $Statement.Expression }; return }
@@ -1936,11 +1961,21 @@ function Emit-Prologue {
         }
         for ($i = 0; $i -lt [Math]::Min(4, $Function.Parameters.Count); $i++) {
             $slotPosition = 0x80 + ($i * 16)
-            switch ($i) {
-                0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
-                1 { Emit-StoreEdxFrame -SlotPosition $slotPosition }
-                2 { Emit-StoreR8dFrame -SlotPosition $slotPosition }
-                3 { Emit-StoreR9dFrame -SlotPosition $slotPosition }
+            $parameterInfo = Get-PrimitiveTypeInfo -Type $Function.Parameters[$i].Type
+            if ($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) {
+                switch ($i) {
+                    0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
+                    1 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x95)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
+                    2 { Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
+                    3 { Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
+                }
+            } else {
+                switch ($i) {
+                    0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
+                    1 { Emit-StoreEdxFrame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8dFrame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9dFrame -SlotPosition $slotPosition }
+                }
             }
         }
         # Windows x64 arguments 5..16 are passed in 8-byte stack slots.
@@ -1948,9 +1983,16 @@ function Emit-Prologue {
         for ($i = 4; $i -lt $Function.Parameters.Count; $i++) {
             $slotPosition = 0x80 + ($i * 16)
             $incomingOffset = 0x30 + (($i - 4) * 8)
-            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)) # mov eax,dword ptr [rbp+disp32]
-            Emit-I32 -Value $incomingOffset
-            Emit-StoreEaxFrame -SlotPosition $slotPosition
+            $parameterInfo = Get-PrimitiveTypeInfo -Type $Function.Parameters[$i].Type
+            if ($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x85)) # mov rax,qword ptr [rbp+disp32]
+                Emit-I32 -Value $incomingOffset
+                Emit-StoreRaxFrame -SlotPosition $slotPosition
+            } else {
+                Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)) # mov eax,dword ptr [rbp+disp32]
+                Emit-I32 -Value $incomingOffset
+                Emit-StoreEaxFrame -SlotPosition $slotPosition
+            }
         }
     }
     Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
