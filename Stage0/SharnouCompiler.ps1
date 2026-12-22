@@ -71,6 +71,7 @@ $script:Tri02bStructAstOnlyEnabled = [bool]$Tri02bStructAstOnly
 $script:Tri02cComAstOnlyEnabled = [bool]$Tri02cComAstOnly
 $script:Tri02cComVtableLoweringEnabled = [bool]$EnableTri02cComVtableLowering
 $script:C4RuntimeProbeEnabled = [bool]$EnableTri02cC4RuntimeProbe
+$script:C4ComArgumentParseDepth = 0
 $script:AllowVoidC4IntrinsicExpression = $false
 if ($script:Tri02cComAstOnlyEnabled -and $script:Tri02cComVtableLoweringEnabled) { throw '-Tri02cComAstOnly and -EnableTri02cComVtableLowering are mutually exclusive.' }
 if ($script:C4RuntimeProbeEnabled) {
@@ -144,7 +145,12 @@ function Set-Bytes {
     if ($Bytes.Length -gt 0) { [System.Buffer]::BlockCopy($Bytes, 0, $Buffer, $Offset, $Bytes.Length) }
 }
 function Set-U16 { param([byte[]] $Buffer, [int] $Offset, [UInt16] $Value) Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes ([BitConverter]::GetBytes($Value)) }
-function Set-U32 { param([byte[]] $Buffer, [int] $Offset, [UInt32] $Value) Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes ([BitConverter]::GetBytes($Value)) }
+function Set-U32 {
+    param([byte[]] $Buffer, [int] $Offset, [Int64] $Value)
+    if ($Value -lt -2147483648 -or $Value -gt 4294967295) { throw "Set-U32 value is outside the 32-bit bit-pattern domain: $Value." }
+    $unsignedValue = if ($Value -lt 0) { [UInt32]([Int64]$Value + [Int64]4294967296) } else { [UInt32]$Value }
+    Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes ([BitConverter]::GetBytes($unsignedValue))
+}
 function Set-U64 { param([byte[]] $Buffer, [int] $Offset, [UInt64] $Value) Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes ([BitConverter]::GetBytes($Value)) }
 function Set-Ascii { param([byte[]] $Buffer, [int] $Offset, [string] $Value) Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes ([System.Text.Encoding]::ASCII.GetBytes($Value)) }
 function Set-AsciiZ {
@@ -479,20 +485,13 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
-        if($name -in @('com_out','registered_iid','com_call') -or (($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled) -and (Test-CurrentText '.'))) {
+        if($name -in @('com_out','registered_iid','com_call','c4_null_ptr','c4_com_array_1','c4_u32_array_1','c4_float4_from_fixture','c4_viewport_1','c4_input_element_desc_1') -or (($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled) -and (Test-CurrentText '.'))) {
             $comNode=Try-Parse-SharnouC1ComPrimary -Name $name -Token $token
             if($null -ne $comNode){return $comNode}
         }
         $c4TypeArgument = ''
         if ($script:C4RuntimeProbeEnabled -and $name -in @('c4_probe_view','c4_probe_set_hresult_mode')) {
-            $null = Expect-Text -Text '<' -Description "'<' before the C4 COM interface type argument"
-            $c4InterfaceToken = Get-CurrentToken
-            if ($c4InterfaceToken.Kind -ne 'Identifier' -or -not $script:ComInterfaceMap.ContainsKey([string]$c4InterfaceToken.Text)) {
-                Throw-SourceError -Line $c4InterfaceToken.Line -Column $c4InterfaceToken.Column -Message 'C4 generic type argument must name one of the sixteen registered COM interfaces.'
-            }
-            $c4TypeArgument = [string]$c4InterfaceToken.Text
-            Move-NextToken | Out-Null
-            $null = Expect-Text -Text '>' -Description "'>' after the C4 COM interface type argument"
+            $c4TypeArgument = Read-SharnouC4InterfaceTypeArgument -IntrinsicName $name -Token $token
         }
         if($name -ceq 'NativeStruct'){
             $null=Expect-Text -Text '<' -Description "'<' after NativeStruct"
@@ -562,6 +561,12 @@ function Parse-Primary {
             else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
             $isGuardTestIntrinsic = (-not $isNativeMemoryBorrow) -and $isBuiltin -and ([string]$target.Builtin -in @('NativeBufferGuardCorruptLeading','NativeBufferGuardCorruptTrailing'))
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
+            if ($script:C4RuntimeProbeEnabled -and $isBuiltin -and [string]$target.Builtin -ceq 'C4Intrinsic' -and [string]$target.C4IntrinsicId -ceq 'C4I004') {
+                $fixtureConstant = Get-ConstantValue -Node $callArguments[0]
+                if (-not $fixtureConstant.Known -or $fixtureConstant.Type -cne 'Integer' -or [long]$fixtureConstant.Value -lt 0 -or [long]$fixtureConstant.Value -gt 2) {
+                    Throw-SourceError -Line $callArguments[0].Line -Column $callArguments[0].Column -Message 'c4_probe_fixture_ptr fixture ID must be the compile-time constant 0, 1, or 2.'
+                }
+            }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 if ($isGuardTestIntrinsic) {
                     $arg = $callArguments[$argIndex]
@@ -688,6 +693,12 @@ function Parse-Primary {
         if ($null -ne $symbol.NativeStructLayoutDescriptor) {
             $node | Add-Member -NotePropertyName NativeStructLayoutDescriptor -NotePropertyValue $symbol.NativeStructLayoutDescriptor
             $node | Add-Member -NotePropertyName NativeStructTarget -NotePropertyValue ([string]$symbol.NativeStructLayoutDescriptor.Name)
+        }
+        if ($null -ne $symbol.PSObject.Properties['C4IntrinsicId']) {
+            $node | Add-Member -NotePropertyName C4IntrinsicId -NotePropertyValue ([string]$symbol.C4IntrinsicId)
+        }
+        if ($null -ne $symbol.PSObject.Properties['C4FixtureId']) {
+            $node | Add-Member -NotePropertyName C4FixtureId -NotePropertyValue ([int]$symbol.C4FixtureId)
         }
         if ($symbol.Type -in @('NativePointer<U8>','NativePointer<I32>')) {
             $node | Add-Member -NotePropertyName Provenance -NotePropertyValue ([string]$symbol.PointerProvenance)
@@ -958,7 +969,7 @@ function Read-FunctionParameterTypeFromTokenArray {
         }
         $cursor++
         $inBase = ($null -ne $script:NativeStructLayoutRegistry -and $script:NativeStructLayoutRegistry.Layouts.ContainsKey($structName))
-        $inC4 = ($script:C4RuntimeProbeEnabled -and $null -ne $script:C4Registry -and $script:C4Registry.StructOverlay.Layouts.ContainsKey($structName))
+        $inC4 = ((Test-SharnouC4OverlayStructName -Name $structName) -and $null -ne $script:C4Registry -and $script:C4Registry.StructOverlay.Layouts.ContainsKey($structName))
         if (-not $inBase -and -not $inC4) {
             Throw-SourceError -Line $structToken.Line -Column $structToken.Column -Message "NativeStructRef target '$structName' is not one of the compiler-owned Win64 layouts or enabled C4 pointer-only overlays."
         }
@@ -1018,17 +1029,15 @@ function Resolve-NativeStructSourceDescriptor {
 }
 function Resolve-NativeStructRefSourceDescriptor {
     param([string]$TypeName,[int]$Line,[int]$Column)
-    if (-not (Test-SharnouNativeStructRefSourceType -TypeName $TypeName)) {
-        Throw-SourceError -Line $Line -Column $Column -Message "Malformed NativeStructRef type '$TypeName'."
-    }
+    if (-not (Test-SharnouNativeStructRefSourceType -TypeName $TypeName)) { Throw-SourceError -Line $Line -Column $Column -Message "Malformed NativeStructRef type '$TypeName'." }
     $target = $TypeName.Substring('NativeStructRef<'.Length,$TypeName.Length-'NativeStructRef<'.Length-1)
-    if ($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($target)) {
-        Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not in the closed compiler-owned Win64 structure registry."
+    if (Test-SharnouC4OverlayStructName -Name $target) {
+        $descriptor = Resolve-SharnouC4StructRefLayout -BaseRegistry $script:NativeStructLayoutRegistry -C4Overlay $script:C4Registry.StructOverlay -Name $target
+    } else {
+        if ($null -eq $script:NativeStructLayoutRegistry -or -not $script:NativeStructLayoutRegistry.Layouts.ContainsKey($target)) { Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not in the closed compiler-owned Win64 structure registry." }
+        $descriptor = Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $target
     }
-    $descriptor = Resolve-SharnouWin64StructLayout -Registry $script:NativeStructLayoutRegistry -Name $target
-    if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) {
-        Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not pointer-only."
-    }
+    if (-not $descriptor.PointerOnlyAbi -or $descriptor.ByValueAllowed) { Throw-SourceError -Line $Line -Column $Column -Message "NativeStructRef target '$target' is not pointer-only." }
     return $descriptor
 }
 function Resolve-NativeStructFieldPath {
@@ -1149,10 +1158,7 @@ function Parse-Statement {
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
-    if ($script:C4RuntimeProbeEnabled -and $token.Text -in @(
-        'c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode',
-        'c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters'
-    )) {
+    if (Test-SharnouC4IntrinsicName -Name ([string]$token.Text)) {
         $script:AllowVoidC4IntrinsicExpression = $true
         try { $c4Expression = Parse-Expression }
         finally { $script:AllowVoidC4IntrinsicExpression = $false }
@@ -1240,8 +1246,32 @@ function Parse-Statement {
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
-        if (Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) {
-            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage.'
+        $isC4OverlayPointerResult = $false
+        if($script:C4RuntimeProbeEnabled -and $expression.Kind -ceq 'Call' -and
+           [string]$expression.Builtin -ceq 'C4Intrinsic' -and
+           [string]$expression.C4IntrinsicId -cin @('C4I005','C4I006')){
+            $expectedC4Struct = if([string]$expression.C4IntrinsicId -ceq 'C4I005'){'C4_TRACE_HEADER_V1'}else{'C4_DIAG_COUNTERS_V1'}
+            $expectedC4Type = "NativeStructRef<$expectedC4Struct>"
+            $hasC4Descriptor = ($null -ne $expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and
+                                [string]$expression.NativeStructLayoutDescriptor.Name -ceq $expectedC4Struct)
+            $hasC4Overlay = ($null -ne $script:C4Registry -and $null -ne $script:C4Registry.StructOverlay -and
+                             $null -ne $script:C4Registry.StructOverlay.Layouts -and
+                             $script:C4Registry.StructOverlay.Layouts.ContainsKey($expectedC4Struct))
+            $isC4OverlayPointerResult = ([string]$expression.Type -ceq $expectedC4Type -and $hasC4Descriptor -and $hasC4Overlay)
+        }
+        if ((Test-SharnouNativeStructRefSourceType -TypeName ([string]$expression.Type)) -and -not $isC4OverlayPointerResult) {
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'NativeStructRef is a borrowed parameter type and cannot be copied into local storage; only a matching compiler-owned C4I005/C4I006 overlay result may materialize a C4 overlay reference.'
+        }
+        if([string]$expression.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$'){
+            if($expression.Kind -cne 'ComOutExpression' -or
+               -not $script:C4RuntimeProbeEnabled -or
+               [string]$expression.CellStorageKind -cne 'NativeBufferPayload' -or
+               [string]$expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+               [int]$expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'ComOut<T> locals are restricted to direct C4-profile NativeBuffer-backed cells in the owning lexical scope; aliases and copies are forbidden.'
+            }
+        } elseif($expression.Kind -ceq 'ComOutExpression'){
+            Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'com_out<T>(cell) may initialize a local only for an approved C4 NativeBuffer payload cell; otherwise use it directly as the registered COM call argument.'
         }
         if (Test-SharnouNativeStructSourceType -TypeName ([string]$expression.Type)) {
             if ([string]$expression.Kind -cne 'NativeStructCreate') {
@@ -1251,6 +1281,16 @@ function Parse-Statement {
         }
         if ($expression.Type -ceq 'Void') { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Void COM methods are valid only as standalone COM call statements, not local initializers.' }
         $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if (Test-SharnouC4PointerResultExpression -Expression $expression) {
+            $symbol | Add-Member -NotePropertyName C4IntrinsicId -NotePropertyValue ([string]$expression.C4IntrinsicId) -Force
+            if([string]$expression.C4IntrinsicId -ceq 'C4I004'){
+                $fixtureValue=Get-ConstantValue -Node $expression.Arguments[0]
+                if(-not $fixtureValue.Known -or $fixtureValue.Type -cne 'Integer' -or [long]$fixtureValue.Value -lt 0 -or [long]$fixtureValue.Value -gt 2){
+                    Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'C4I004 fixture provenance must remain one compile-time fixture ID in the range 0..2.'
+                }
+                $symbol | Add-Member -NotePropertyName C4FixtureId -NotePropertyValue ([int]$fixtureValue.Value) -Force
+            }
+        }
         if(Test-SharnouNativeStructSourceType -TypeName ([string]$symbol.Type)){
             $descriptor=$symbol.NativeStructLayoutDescriptor
             if($null -eq $descriptor -or [string]$expression.NativeStructLayoutDescriptor.Name -cne [string]$descriptor.Name){
@@ -2787,16 +2827,36 @@ function Assert-Tri02cComBoundedArguments {
             }
             if($pointerIndex -lt 0){throw "No ABI-grouped buffer pointer for '$($Method.contractId).$($p.name)'."}
             $length=Get-ConstantValue -Node $Node.Arguments[$i]
-            $buffer=Get-Tri02cComNativeBufferObject -Node $Node.Arguments[$pointerIndex]
-            if(-not $length.Known -or $length.Type -cne 'Integer' -or [long]$length.Value -lt 1 -or [long]$length.Value -gt [long]$p.maximum -or $null -eq $buffer -or [long]$length.Value -gt [long]$buffer.capacity_bytes){
-                Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message 'C.2 byte length exceeds its compiler-owned NativeBuffer capacity or manifest maximum.'
+            $pointerNode=$Node.Arguments[$pointerIndex]
+            $availableBytes=0
+            $fixturePointer=($script:C4RuntimeProbeEnabled -and [string]$pointerNode.Type -ceq 'NativeBufferDataRef<U8>' -and
+                $pointerNode.Kind -ceq 'Variable' -and
+                $null -ne $pointerNode.PSObject.Properties['C4IntrinsicId'] -and [string]$pointerNode.C4IntrinsicId -ceq 'C4I004' -and
+                $null -ne $pointerNode.PSObject.Properties['C4FixtureId'] -and [int]$pointerNode.C4FixtureId -in @(0,1,2) -and
+                [string]$pointerNode.OwnerFunctionId -ceq [string]$script:ActiveContext.FunctionId)
+            if($fixturePointer){
+                $fixturePolicies=@($script:C4Policy.intrinsics | Where-Object { [string]$_.id -ceq 'C4I004' })
+                if($fixturePolicies.Count -ne 1){throw 'C4 bounded shader pointer has no unique frozen C4I004 fixture contract.'}
+                $lengthProperty=$fixturePolicies[0].fixtureLengthsBytes.PSObject.Properties[[string]$pointerNode.C4FixtureId]
+                if($null -eq $lengthProperty){throw 'C4 bounded shader pointer references an unknown frozen C4I004 fixture ID.'}
+                $availableBytes=[int]$lengthProperty.Value
+            }else{
+                $buffer=Get-Tri02cComNativeBufferObject -Node $pointerNode
+                if($null -ne $buffer){$availableBytes=[int]$buffer.capacity_bytes}
+            }
+            if(-not $length.Known -or $length.Type -cne 'Integer' -or [long]$length.Value -lt 1 -or
+               [long]$length.Value -gt [long]$p.maximum -or $availableBytes -lt 1 -or [long]$length.Value -gt $availableBytes){
+                Throw-SourceError -Line $Node.Arguments[$i].Line -Column $Node.Arguments[$i].Column -Message 'C.2 byte length exceeds its compiler-owned NativeBuffer/C4 fixture extent or manifest maximum.'
             }
         }
     }
 }
 function Emit-Tri02cComArgumentValue {
-    param([object]$Argument,[object]$Parameter,[string]$GenericInterfaceTarget='')
+    param([object]$Argument,[object]$Parameter,[string]$GenericInterfaceTarget='',[int]$ScratchSlotPosition=-1)
     $type=[string]$Parameter.type
+    if([string]$Argument.Kind -ceq 'C4Materializer'){
+        return (Emit-SharnouC4MaterializerArgument -Node $Argument -Parameter $Parameter -ScratchSlotPosition $ScratchSlotPosition)
+    }
     switch([string]$Parameter.shape){
         'scalar'{
             if([string]$Argument.Type -cne 'Integer'){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message "C.2 scalar '$($Parameter.name)' requires an integer expression."}
@@ -2863,8 +2923,12 @@ function Emit-Tri02cComArgumentValue {
             return 'CompilerValidatedNativeStructPointer'
         }
         'bounded_buffer_pointer'{
+            if ($script:C4RuntimeProbeEnabled -and $Argument.Kind -ceq 'Variable' -and [string]$Argument.Type -ceq 'NativeBufferDataRef<U8>' -and $null -ne $Argument.PSObject.Properties['C4IntrinsicId'] -and [string]$Argument.C4IntrinsicId -ceq 'C4I004') {
+                Emit-IntegerExpression -Node $Argument
+                return 'C4ReadonlyFixtureBundlePointer'
+            }
             $buffer=Get-Tri02cComNativeBufferObject -Node $Argument
-            if($null -eq $buffer){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message 'C.2 shader bytecode must be a compiler-owned NativeBuffer<U8> local.'}
+            if($null -eq $buffer){Throw-SourceError -Line $Argument.Line -Column $Argument.Column -Message 'C.2 shader bytecode must be a compiler-owned NativeBuffer<U8> local or a direct C4I004 fixture result.'}
             Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
             return 'CompilerOwnedNativeBufferPayloadPointer'
         }
@@ -2905,6 +2969,7 @@ function Emit-Tri02cComVtableCall {
     $base=[int]$script:TempDepth;$sequenceStart=[int]$script:Code.Count
     $staging=[Collections.Generic.List[object]]::new()
     $outCellCopies=[Collections.Generic.List[object]]::new()
+    $materializerScratchCursor=0
     $receiver=$Node.Left
     if($receiver.Kind -cne 'Variable' -or [string]$receiver.Type -notmatch '^(ComRef|ComOut)<[A-Za-z_][A-Za-z0-9_]*>$' -or
        [string]$receiver.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
@@ -2954,14 +3019,25 @@ function Emit-Tri02cComVtableCall {
                 local_cell_slot_position=[int]$temp;local_cell_displacement=[int](Get-FrameDisp -SlotPosition $temp)
             })
         }else{
-            $stagingKind=Emit-Tri02cComArgumentValue -Argument $argument -Parameter $parameter -GenericInterfaceTarget ([string]$Node.GenericInterfaceTarget)
+            $scratchSlotPosition=-1
+            $materializerScratchSlots=0
+            if([string]$argument.Kind -ceq 'C4Materializer'){
+                $materializerScratchSlots=Get-SharnouC4MaterializerScratchSlots -MaterializerId ([string]$argument.C4MaterializerId)
+                if($materializerScratchSlots -gt 0){
+                    $scratchDepth=$base+1+$Node.Arguments.Count+$materializerScratchCursor
+                    $scratchSlotPosition=Get-TempSlotPosition -Depth $scratchDepth
+                }
+            }
+            $stagingKind=Emit-Tri02cComArgumentValue -Argument $argument -Parameter $parameter -GenericInterfaceTarget ([string]$Node.GenericInterfaceTarget) -ScratchSlotPosition $scratchSlotPosition
             Emit-StoreRaxFrame -SlotPosition $temp
+            $materializerScratchCursor += $materializerScratchSlots
         }
         $place=$plan.Arguments[$i+1]
         $staging.Add([pscustomobject][ordered]@{
             ordinal=[int]$place.Ordinal;name=[string]$parameter.name;canonical_type=[string]$parameter.type
             source_symbol=$argumentName;source_type=[string]$argument.Type;staging_kind=$stagingKind
             shape=[string]$parameter.shape;staging_start_offset=$stageStart;staging_end_offset=[int]$script:Code.Count
+            materializer_scratch_slots=[int]$materializerScratchSlots;materializer_scratch_slot_position=[int]$scratchSlotPosition
             temporary_frame_displacement=[int](Get-FrameDisp -SlotPosition $temp)
             location=[string]$place.Location;register=[string]$place.Register;stack_offset=[int]$place.StackOffset
         })
@@ -3057,7 +3133,7 @@ function Emit-IntegerExpression {
             $slotPosition = 0x80 + ([int]$Node.Slot * 16)
             if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
             if ([string]$Node.Type -match '^(ComRef|RegisteredIID)<[A-Za-z_][A-Za-z0-9_]*>$') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
-            if ((Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type)) -or ([string]$Node.Type -eq 'Pointer') -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type))) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            if ((Test-SharnouNativePointerSourceType -TypeName ([string]$Node.Type)) -or ([string]$Node.Type -eq 'Pointer') -or (Test-SharnouNativeStructRefSourceType -TypeName ([string]$Node.Type)) -or ($script:C4RuntimeProbeEnabled -and [string]$Node.Type -ceq 'NativeBufferDataRef<U8>')) { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             if(Test-SharnouNativeStructSourceType -TypeName ([string]$Node.Type)){
                 $object=Get-NativeStructLocalObjectBySymbol -SymbolId ([int]$Node.SymbolId)
                 if([string]$object.target_struct -cne [string]$Node.NativeStructLayoutDescriptor.Name){throw 'NativeStruct local descriptor/object identity mismatch during address lowering.'}
@@ -3563,9 +3639,27 @@ function Emit-Statement {
             if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
             elseif ($Statement.Type -eq 'String') { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             elseif (Test-SharnouNativePointerSourceType -TypeName ([string]$Statement.Type)) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
-            elseif ([string]$Statement.Type -match '^RegisteredIID<[A-Za-z_][A-Za-z0-9_]*>$') {
+            elseif ($script:C4RuntimeProbeEnabled -and (Test-SharnouC4PointerResultExpression -Expression $Statement.Expression) -and [string]$Statement.Type -ceq [string]$Statement.Expression.Type) {
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+            }
+            elseif ($Statement.Type.StartsWith('RegisteredIID<',[StringComparison]::Ordinal) -and ([string]$Statement.Type).EndsWith('>',[StringComparison]::Ordinal)) {
                 if(-not $script:Tri02cComVtableLoweringEnabled){Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'RegisteredIID local storage is available only in explicit C.2 lowering mode.'}
                 Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+            }
+            elseif ($script:C4RuntimeProbeEnabled -and [string]$Statement.Type -match '^ComOut<[A-Za-z_][A-Za-z0-9_]*>$' -and
+                    $Statement.Expression.Kind -ceq 'ComOutExpression' -and
+                    [string]$Statement.Expression.CellStorageKind -ceq 'NativeBufferPayload') {
+                if([string]$Statement.Expression.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+                   [int]$Statement.Expression.OwnerScopeId -notin @($script:ScopeStack.ToArray())){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell escaped its owning function or lexical scope.'
+                }
+                $buffer=Get-Tri02cComNativeBufferObject -Node $Statement.Expression.Operand
+                if($null -eq $buffer -or [int]$buffer.capacity_bytes -lt 8 -or ([int]$buffer.payload_offset % 8) -ne 0){
+                    Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'C4 ComOut cell requires an aligned compiler-owned NativeBuffer payload with at least eight bytes.'
+                }
+                Emit-LeaRaxFrame -SlotPosition ([int]$buffer.payload_offset)
                 Emit-StoreRaxFrame -SlotPosition $slot
             }
             elseif (Test-SharnouNativeStructSourceType -TypeName ([string]$Statement.Type)) {
@@ -3665,7 +3759,9 @@ function Emit-Statement {
 function Add-ExpressionNonvolatileClobbers {
     param([object] $Node, [System.Collections.Generic.HashSet[string]] $Registers)
     if ($null -eq $Node) { return }
-    if ($Node.Kind -eq 'Call') {
+    if ($Node.Kind -eq 'C4Materializer') {
+        foreach($argument in @($Node.Arguments)){Add-ExpressionNonvolatileClobbers -Node $argument -Registers $Registers}
+    } elseif ($Node.Kind -eq 'Call') {
         switch ([string]$Node.Builtin) {
             'C4Intrinsic' { if ([string]$Node.C4IntrinsicId -ceq 'C4I001') { $null = $Registers.Add('RDI') } }
             'StringEqual' { $null = $Registers.Add('RSI'); $null = $Registers.Add('RDI') }
@@ -3793,6 +3889,13 @@ function Initialize-A4C4ScratchPlanningContracts {
   $tm.Add($id,$e);$ti.Add($id)
  }
  Assert-A4C4SortedSet $ti.ToArray() $si.ToArray() 'R1.2 temporary contract versus accepted R1.1 builtin set'
+  if($script:C4RuntimeProbeEnabled){
+   $c4Kinds=@($script:Builtins.Values|ForEach-Object{[string]$_.Builtin}|Where-Object{$_ -ceq 'C4Intrinsic'}|Sort-Object -Unique -CaseSensitive)
+   if($c4Kinds.Count -ne 1){throw 'C4 compiler profile requires exactly one registered C4Intrinsic builtin identity.'}
+   if($sm.ContainsKey('C4Intrinsic') -or $tm.ContainsKey('C4Intrinsic')){throw 'C4Intrinsic must remain outside the frozen R1.1 scratch/temp manifests.'}
+   $sm.Add('C4Intrinsic',[pscustomobject]@{builtin='C4Intrinsic';scratch_byte_extent=0;aligned_extent_bytes=0;regions=@()})
+   $tm.Add('C4Intrinsic',[pscustomobject]@{builtin='C4Intrinsic';evaluation_mode='direct';fixed_high_water_slots=2;a4b_probe_extra_slot=$false})
+  }
  foreach($id in @($script:Builtins.Values|ForEach-Object{[string]$_.Builtin}|Sort-Object -Unique -CaseSensitive)){if(-not $sm.ContainsKey($id)-or -not $tm.ContainsKey($id)){throw "Registered builtin '$id' has no scratch/temp contract."}}
  $script:A4C4ScratchContractByBuiltin=$sm;$script:A4C4TempContractByBuiltin=$tm
  $script:A4C4ScratchContractSha256=(Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -3808,7 +3911,7 @@ function Measure-A4C4AstExpressionTempSlots {
  param([object]$Node,[int]$BaseDepth,[object]$Context,[string]$Path,[Collections.Generic.List[object]]$CallSites)
  if($null -eq $Node){throw "Null AST expression at $Path."}
  switch -CaseSensitive ([string]$Node.Kind){
-  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate','ComOutExpression','RegisteredIIDExpression')}{return 0}
+  {$_ -in @('Integer','Float','String','Variable','AddressOf','NullPointer','NativeStructCreate','ComOutExpression','RegisteredIIDExpression','C4Materializer')}{return 0}
   'Unary'{return [int](Measure-A4C4AstExpressionTempSlots $Node.Operand $BaseDepth $Context ($Path+'.operand') $CallSites)}
   {$_ -in @('Binary','Comparison')}{
    $l=Measure-A4C4AstExpressionTempSlots $Node.Left $BaseDepth $Context ($Path+'.left') $CallSites
@@ -3816,12 +3919,17 @@ function Measure-A4C4AstExpressionTempSlots {
    return [int][Math]::Max([long]$l,[long](1+$r))
   }
   'ComMethodCall'{
-   $high=1
+   $high=1;$materializerScratchSlots=0
    for($i=0;$i -lt @($Node.Arguments).Count;$i++){
-    $n=Measure-A4C4AstExpressionTempSlots $Node.Arguments[$i] ($BaseDepth+$i+1) $Context ("$Path.arguments[$i]") $CallSites
-    $high=[Math]::Max([int]$high,[int]($i+2))
-    $high=[Math]::Max([int]$high,[int]($i+1+$n))
+    $argument=$Node.Arguments[$i]
+    if([string]$argument.Kind -ceq 'C4Materializer'){
+     $required=Get-SharnouC4MaterializerScratchSlots -MaterializerId ([string]$argument.C4MaterializerId)
+     if([int]$argument.C4MaterializerScratchSlots -ne [int]$required){throw "C4 materializer scratch plan mismatch at $Path.arguments[$i]."}
+     $materializerScratchSlots += [int]$required;$n=0
+    }else{$n=Measure-A4C4AstExpressionTempSlots $argument ($BaseDepth+$i+1) $Context ("$Path.arguments[$i]") $CallSites}
+    $high=[Math]::Max([int]$high,[int]($i+2));$high=[Math]::Max([int]$high,[int]($i+1+$n))
    }
+   $high=[Math]::Max([int]$high,[int](1+@($Node.Arguments).Count+$materializerScratchSlots))
    return [int]$high
   }
   'Call'{
@@ -3914,6 +4022,10 @@ function Measure-A4C4AstStatementsTempSlots {
     }
    }
    'NativeStructFieldStore'{$need=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.field_value') $CallSites}
+   'C4IntrinsicStatement'{
+    if(-not $script:C4RuntimeProbeEnabled -or $null -eq $s.Expression -or $s.Expression.Kind -cne 'Call' -or [string]$s.Expression.Builtin -cne 'C4Intrinsic'){throw 'C4IntrinsicStatement requires an enabled C4 intrinsic call AST.'}
+    $need=Measure-A4C4AstExpressionTempSlots $s.Expression 0 $Context ($p+'.expression') $CallSites
+   }
    'NativeStructDump'{$need=3}
    'Block'{$need=Measure-A4C4AstStatementsTempSlots @($s.Statements) $Context ($p+'.block') $CallSites}
    'If'{
@@ -4472,10 +4584,35 @@ if ($script:C4RuntimeProbeEnabled) {
     }
     . $c4DispatcherModule
     . $c4IntrinsicsModule
+    $c4FixupFactory=(Get-Item Function:New-SharnouC4ValidatedAddRefBlock).ScriptBlock
+    $c4FixupAdapter={ $b=& $c4FixupFactory; if($null -eq $b -or $null -eq $b.PSObject.Properties['LocalFixups']){throw 'C4 helper lacks LocalFixups.'}; $b|Add-Member -NotePropertyName LocalRel32Fixups -NotePropertyValue @($b.LocalFixups) -Force; return $b }.GetNewClosure()
+    Set-Item Function:New-SharnouC4ValidatedAddRefBlock $c4FixupAdapter
     $script:C4Policy = Get-Content -LiteralPath $script:C4PolicyPath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
     $script:C4Frame = Get-Content -LiteralPath $script:C4FramePath -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 64
     $script:C4CodeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath $script:C4PolicyPath -FrameManifestPath $script:C4FramePath -ComContractsPath $script:Win64ComManifestPath
     $script:C4Registry = New-SharnouC4IntrinsicRegistry -Policy $script:C4Policy -Frame $script:C4Frame -Contracts $script:Win64ComManifest -CodeUnit $script:C4CodeUnit
+    # The frozen Stage1 manifest pins the pre-fixup bytes. The dispatcher helper returns LocalFixups;
+    # the compiler boundary adapter above restores both internal rel32 edges before PE emission.
+    # Pin the exact corrected code-unit digest here; do not accept a dynamically changing digest.
+    $c4ExpectedResolvedCodeHash = '800dbcdff2602475b4ad39566db83eff4fd27b7f030dbb6d1fcac9d800aa9434'
+    $c4ActualResolvedCodeHash = Get-SharnouC4Sha256 -Bytes ([byte[]]$script:C4CodeUnit.codeBytes)
+    if ($c4ActualResolvedCodeHash -cne $c4ExpectedResolvedCodeHash -or [int]$script:C4CodeUnit.codeLengthBytes -ne 7939) {
+        throw ('C4 dispatcher internal rel32 fixup output is not the reviewed 7,939-byte code unit: ' + $c4ActualResolvedCodeHash)
+    }
+    $c4ManifestBuilder = (Get-Item Function:New-SharnouC4LinkedProbeManifest -ErrorAction Stop).ScriptBlock
+    $c4ManifestBuilderSource = $c4ManifestBuilder.ToString()
+    $c4FrozenUnfixedHash = '0df389f964eaf287652d4a57a4c33be0c01af117c40c0f52bed2f7a940e5f499'
+    $c4OldHashFirst = $c4ManifestBuilderSource.IndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)
+    if ($c4OldHashFirst -lt 0 -or $c4OldHashFirst -ne $c4ManifestBuilderSource.LastIndexOf($c4FrozenUnfixedHash,[StringComparison]::Ordinal)) {
+        throw 'Frozen Stage1 C4 manifest digest anchor is missing or ambiguous; refusing code-unit rebinding.'
+    }
+    $c4ManifestBuilderSource = $c4ManifestBuilderSource.Replace($c4FrozenUnfixedHash,$c4ExpectedResolvedCodeHash)
+    $c4ManifestTokens = $null
+    $c4ManifestParseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseInput($c4ManifestBuilderSource,[ref]$c4ManifestTokens,[ref]$c4ManifestParseErrors)
+    if (@($c4ManifestParseErrors).Count -ne 0) { throw 'Rebound C4 linked-manifest builder has PowerShell AST parse errors.' }
+    Set-Item -Path 'Function:New-SharnouC4LinkedProbeManifest' -Value ([scriptblock]::Create($c4ManifestBuilderSource))
+    Write-Host ('C4_RESOLVED_DISPATCHER_CODEUNIT_SHA256=' + $c4ActualResolvedCodeHash)
 }
 $script:NativeMemoryBorrowManifestPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeMemoryBorrowSignatures.v1.json'))
 $script:NativeMemoryBorrowRegistry = Read-SharnouNativeMemoryBorrowManifest -Path $script:NativeMemoryBorrowManifestPath
@@ -4581,7 +4718,8 @@ if ($script:C4RuntimeProbeEnabled) {
         [pscustomobject]@{ Name='c4_probe_set_hresult_mode'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I003'; ParameterTypes=@(); ReturnType='Void' },
         [pscustomobject]@{ Name='c4_probe_fixture_ptr'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I004'; ParameterTypes=@('Integer'); ReturnType='NativeBufferDataRef<U8>' },
         [pscustomobject]@{ Name='c4_probe_trace_header'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I005'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_TRACE_HEADER_V1>' },
-        [pscustomobject]@{ Name='c4_probe_diag_counters'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I006'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_DIAG_COUNTERS_V1>' }
+        [pscustomobject]@{ Name='c4_probe_diag_counters'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I006'; ParameterTypes=@(); ReturnType='NativeStructRef<C4_DIAG_COUNTERS_V1>' },
+        [pscustomobject]@{ Name='c4_probe_export_frame_stdout'; Builtin='C4Intrinsic'; C4IntrinsicId='C4I007'; ParameterTypes=@(); ReturnType='Void' }
     )
 }
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }

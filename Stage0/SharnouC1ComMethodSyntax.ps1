@@ -75,6 +75,7 @@ function Resolve-SharnouComMethodContract {
 function Test-SharnouComMethodArgument {
     param([object]$Argument,[object]$ParameterContract)
     $expected=[string]$ParameterContract.type
+    if(Test-SharnouC4MaterializerExpression -Expression $Argument){return (Test-SharnouC4MaterializerArgument -Argument $Argument -Parameter $ParameterContract)}
     $actual=[string]$Argument.Type
 
     if($expected -match '^ComRef<([A-Za-z_][A-Za-z0-9_]*)>$'){
@@ -101,7 +102,15 @@ function Test-SharnouComMethodArgument {
         return ($actual -ceq "NativeStruct<$target>" -and $Argument.Kind -ceq 'Variable' -and [int]$Argument.SymbolId -gt 0)
     }
     if($expected -ceq 'NativeBufferDataRef<U8>'){
-        return (($actual -ceq $expected -or $actual -ceq 'NativeBuffer<U8>') -and $Argument.Kind -ceq 'Variable')
+        if($Argument.Kind -cne 'Variable' -or [string]$actual -cne $expected){return ($actual -ceq 'NativeBuffer<U8>' -and $Argument.Kind -ceq 'Variable')}
+        if($script:C4RuntimeProbeEnabled){
+            return ($null -ne $Argument.PSObject.Properties['C4IntrinsicId'] -and
+                    [string]$Argument.C4IntrinsicId -ceq 'C4I004' -and
+                    $null -ne $Argument.PSObject.Properties['C4FixtureId'] -and
+                    [int]$Argument.C4FixtureId -in @(0,1,2) -and
+                    [string]$Argument.OwnerFunctionId -ceq [string]$script:ActiveContext.FunctionId)
+        }
+        return $true
     }
     if($expected -in @('NativeU32ArrayRef','NativeFloat4Ref')){
         return ($actual -ceq $expected -and $Argument.Kind -ceq 'Variable')
@@ -118,6 +127,11 @@ function New-SharnouComVariableNode {
     $node | Add-Member -NotePropertyName SymbolId -NotePropertyValue ([int]$Symbol.SymbolId)
     $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int]$Symbol.OwnerScopeId)
     $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$Symbol.OwnerFunctionId)
+    foreach($provenanceName in @('C4IntrinsicId','C4FixtureId')){
+        if($null -ne $Symbol.PSObject.Properties[$provenanceName]){
+            $node | Add-Member -NotePropertyName $provenanceName -NotePropertyValue $Symbol.PSObject.Properties[$provenanceName].Value
+        }
+    }
     return $node
 }
 
@@ -185,6 +199,34 @@ function Read-SharnouComGenericInterfaceArgument {
 
 function Try-Parse-SharnouC1ComPrimary {
     param([string]$Name,[object]$Token)
+    if($Name -cin @('c4_null_ptr','c4_com_array_1','c4_u32_array_1','c4_float4_from_fixture','c4_viewport_1','c4_input_element_desc_1')){
+        if(-not $script:C4RuntimeProbeEnabled -or [int]$script:C4ComArgumentParseDepth -le 0){
+            Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'C4M001-C4M006 are direct, non-escaping C.2 arguments only in the C4 profile.'
+        }
+        $map=@{c4_null_ptr='C4M001';c4_com_array_1='C4M002';c4_u32_array_1='C4M003';c4_float4_from_fixture='C4M004';c4_viewport_1='C4M005';c4_input_element_desc_1='C4M006'}
+        $id=[string]$map[$Name];$target=''
+        if($Name -in @('c4_null_ptr','c4_com_array_1')){$target=Read-SharnouC4MaterializerTypeArgument -MaterializerName $Name -Token $Token}
+        $null=Expect-Text -Text '(' -Description "'(' after $Name"
+        $argsList=[Collections.Generic.List[object]]::new()
+        if(-not (Test-CurrentText ')')){while($true){$argsList.Add((Parse-Expression));if(Test-CurrentText ','){Move-NextToken|Out-Null;continue};break}}
+        $null=Expect-Text -Text ')' -Description "')' after $Name arguments"
+        $ret=switch -CaseSensitive ($id){'C4M001'{"NativePtr<$target>"};'C4M002'{"ComRefArray<$target>"};'C4M003'{'NativeU32ArrayRef'};'C4M004'{'NativeFloat4Ref'};'C4M005'{'NativeStructArrayRef<D3D11_VIEWPORT>'};'C4M006'{'NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>'}}
+        $need=switch -CaseSensitive ($id){'C4M001'{0};'C4M002'{1};'C4M003'{1};'C4M004'{1};'C4M005'{6};'C4M006'{0}}
+        if($argsList.Count -ne $need){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "$Name expects exactly $need argument(s)."}
+        switch -CaseSensitive ($id){
+            'C4M002' {$v=$argsList[0];if($v.Kind -cne 'Variable' -or [string]$v.Type -cne ("ComRef<"+$target+">") -or [string]$v.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){Throw-SourceError -Line $v.Line -Column $v.Column -Message 'C4M002 requires a direct function-owned ComRef<T>; no AddRef/Release occurs.'}}
+            'C4M003' {$v=Get-ConstantValue -Node $argsList[0];if(-not $v.Known -or $v.Type -cne 'Integer' -or [long]$v.Value -lt 0 -or [long]$v.Value -gt [long][UInt32]::MaxValue){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'C4M003 requires a compile-time U32 value.'}}
+            'C4M004' {$fx=$argsList[0];$ok=$false;if($fx.Kind -ceq 'Call' -and [string]$fx.Builtin -ceq 'C4Intrinsic' -and [string]$fx.C4IntrinsicId -ceq 'C4I004' -and @($fx.Arguments).Count -eq 1){$v=Get-ConstantValue -Node $fx.Arguments[0];$ok=($v.Known -and $v.Type -ceq 'Integer' -and [long]$v.Value -eq 2)};if(-not $ok){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'C4M004 accepts only direct C4I004 fixture-2 (.rdata+48).'}}
+            'C4M005' {foreach($v in $argsList){if($v.Kind -cne 'Float' -or [single]::IsNaN([single]$v.Value) -or [single]::IsInfinity([single]$v.Value)){Throw-SourceError -Line $v.Line -Column $v.Column -Message 'C4M005 requires six finite binary32 constants.'}};$w=[single]$argsList[2].Value;$h=[single]$argsList[3].Value;$lo=[single]$argsList[4].Value;$hi=[single]$argsList[5].Value;if($w -le 0 -or $h -le 0 -or $lo -lt 0 -or $hi -gt 1 -or $lo -gt $hi){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'C4M005 requires positive dimensions and 0 <= MinDepth <= MaxDepth <= 1.'}}
+        }
+        $node=New-AstNode -Kind 'C4Materializer' -Type $ret -Name $Name -Arguments ($argsList.ToArray()) -Line $Token.Line -Column $Token.Column
+        $node|Add-Member -NotePropertyName C4MaterializerId -NotePropertyValue $id
+        $node|Add-Member -NotePropertyName C4MaterializerTarget -NotePropertyValue $target
+        $node|Add-Member -NotePropertyName C4MaterializerOwnerFunctionId -NotePropertyValue ([string]$script:ActiveContext.FunctionId)
+        $node|Add-Member -NotePropertyName C4MaterializerOwnerScopeId -NotePropertyValue ([int](Get-CurrentLexicalScopeId))
+        $node|Add-Member -NotePropertyName C4MaterializerScratchSlots -NotePropertyValue (Get-SharnouC4MaterializerScratchSlots -MaterializerId $id)
+        return $node
+    }
     if($Name -in @('com_out','registered_iid')){
         if(-not ($script:Tri02cComAstOnlyEnabled -or $script:Tri02cComVtableLoweringEnabled)){Throw-SourceError -Line $Token.Line -Column $Token.Column -Message "$Name<T> requires -Tri02cComAstOnly or -EnableTri02cComVtableLowering."}
         $target=Read-SharnouComGenericInterfaceArgument -IntrinsicName $Name -Line $Token.Line -Column $Token.Column
@@ -192,13 +234,31 @@ function Try-Parse-SharnouC1ComPrimary {
         $null=Expect-Text -Text '(' -Description "'(' after $Name type argument"
         if($Name -ceq 'com_out'){
             $cell=Parse-Expression;$null=Expect-Text -Text ')' -Description "')' after com_out cell"
-            if($cell.Type -cne $type -or $cell.Kind -cne 'Variable'){
-                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires a direct ComOut<$target> variable; received '$($cell.Type)'."
+            $cellStorageKind='ComOutLocal'
+            if($cell.Kind -cne 'Variable' -or [string]$cell.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires one direct, function-owned storage variable."
+            }
+            if([string]$cell.Type -cne $type){
+                if(-not $script:C4RuntimeProbeEnabled -or [string]$cell.Type -cne 'NativeBuffer<U8>'){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message "com_out<$target>(cell) requires ComOut<$target>; only C4-profile writable NativeBuffer<U8> backing cells are additionally permitted."
+                }
+                $requests=@($script:ActiveContext.NativeBufferRequests | Where-Object {
+                    [int]$_.symbol_id -eq [int]$cell.SymbolId -and
+                    [string]$_.owner_function_id -ceq [string]$script:ActiveContext.FunctionId
+                })
+                if($requests.Count -ne 1 -or [int]$requests[0].capacity_bytes -lt 8 -or
+                   [string]$requests[0].access -notin @('write_only','read_write')){
+                    Throw-SourceError -Line $cell.Line -Column $cell.Column -Message 'C4 ComOut backing must be one direct, writable, function-local NativeBuffer<U8> with at least eight payload bytes.'
+                }
+                $cellStorageKind='NativeBufferPayload'
             }
             $node=New-AstNode -Kind 'ComOutExpression' -Type $type -Operand $cell -Line $Token.Line -Column $Token.Column
             $node | Add-Member -NotePropertyName TargetInterface -NotePropertyValue $target
             $node | Add-Member -NotePropertyName CellSymbolId -NotePropertyValue ([int]$cell.SymbolId)
-            $script:ComExpressionRecords.Add([pscustomobject]@{kind='ComOut';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;line=[int]$Token.Line;column=[int]$Token.Column})
+            $node | Add-Member -NotePropertyName CellStorageKind -NotePropertyValue $cellStorageKind
+            $node | Add-Member -NotePropertyName OwnerFunctionId -NotePropertyValue ([string]$script:ActiveContext.FunctionId)
+            $node | Add-Member -NotePropertyName OwnerScopeId -NotePropertyValue ([int](Get-CurrentLexicalScopeId))
+            $script:ComExpressionRecords.Add([pscustomobject]@{kind='ComOut';target_interface=$target;cell_symbol_id=[int]$cell.SymbolId;cell_storage_kind=$cellStorageKind;line=[int]$Token.Line;column=[int]$Token.Column})
             return $node
         }
         $null=Expect-Text -Text ')' -Description "')' after registered_iid; no arguments are permitted"
@@ -215,7 +275,9 @@ function Try-Parse-SharnouC1ComPrimary {
         if($method.Kind -ne 'Identifier'){Throw-SourceError -Line $method.Line -Column $method.Column -Message 'com_call requires a registered method identifier; arbitrary vtable slots and function pointers are prohibited.'}
         $methodName=[string]$method.Text;Move-NextToken|Out-Null
         $arguments=[Collections.Generic.List[object]]::new()
-        while(Test-CurrentText ','){Move-NextToken|Out-Null;$arguments.Add((Parse-Expression))}
+        $script:C4ComArgumentParseDepth++
+        try { while(Test-CurrentText ','){Move-NextToken|Out-Null;$arguments.Add((Parse-Expression))} }
+        finally { $script:C4ComArgumentParseDepth-- }
         $null=Expect-Text -Text ')' -Description "')' after com_call arguments"
         return (New-SharnouComMethodCallNode -Receiver $receiver -MethodName $methodName -CallArguments ($arguments.ToArray()) -SyntaxForm 'com_call' -Line $Token.Line -Column $Token.Column)
     }
@@ -230,9 +292,12 @@ function Try-Parse-SharnouC1ComPrimary {
         $methodName=[string]$method.Text;Move-NextToken|Out-Null
         $null=Expect-Text -Text '(' -Description "'(' after COM method name"
         $arguments=[Collections.Generic.List[object]]::new()
-        if(-not (Test-CurrentText ')')){
-            while($true){$arguments.Add((Parse-Expression));if(Test-CurrentText ','){Move-NextToken|Out-Null;continue};break}
-        }
+        $script:C4ComArgumentParseDepth++
+        try {
+            if(-not (Test-CurrentText ')')){
+                while($true){$arguments.Add((Parse-Expression));if(Test-CurrentText ','){Move-NextToken|Out-Null;continue};break}
+            }
+        } finally { $script:C4ComArgumentParseDepth-- }
         $null=Expect-Text -Text ')' -Description "')' after COM method arguments"
         return (New-SharnouComMethodCallNode -Receiver $receiver -MethodName $methodName -CallArguments ($arguments.ToArray()) -SyntaxForm 'typed_member' -Line $Token.Line -Column $Token.Column)
     }
@@ -249,3 +314,129 @@ function Assert-SharnouComMethodContractRegistry {
     }
     return 26
 }
+
+# TRI-0.2C C4-only names and pointer-result adapters.
+
+if($null -eq $script:C4ComArgumentParseDepth){$script:C4ComArgumentParseDepth=0}
+
+function Read-SharnouC4MaterializerTypeArgument {
+    param([string]$MaterializerName,[object]$Token)
+    if(-not $script:C4RuntimeProbeEnabled -or $MaterializerName -cnotin @('c4_null_ptr','c4_com_array_1')){
+        Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'C4 materializer generic types require the C4 runtime-probe profile.'
+    }
+    $null=Expect-Text -Text '<' -Description "'<' before C4 materializer target"
+    $target=Get-CurrentToken
+    if($target.Kind -ne 'Identifier'){Throw-SourceError -Line $target.Line -Column $target.Column -Message "$MaterializerName<T> requires one named target."}
+    $targetName=[string]$target.Text
+    Move-NextToken | Out-Null
+    $null=Expect-Text -Text '>' -Description "'>' after C4 materializer target"
+    if($MaterializerName -ceq 'c4_com_array_1'){
+        if(-not $script:ComInterfaceMap.ContainsKey($targetName)){Throw-SourceError -Line $target.Line -Column $target.Column -Message "c4_com_array_1 target '$targetName' is not registered."}
+    }else{
+        $allowed=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach($method in @($script:Win64ComManifest.methods)){
+            foreach($parameter in @($method.parameters)){
+                $shape=[string]$parameter.shape
+                $nullable=($null -ne $parameter.PSObject.Properties['nullable'] -and [bool]$parameter.nullable)
+                if(-not $nullable -and $shape -notin @('null_only_interface_slot','null_only_array')){continue}
+                $match=[regex]::Match([string]$parameter.type,'^[A-Za-z0-9_]+<([A-Za-z_][A-Za-z0-9_]*)>$')
+                if($match.Success){[void]$allowed.Add([string]$match.Groups[1].Value)}
+            }
+        }
+        if(-not $allowed.Contains($targetName)){Throw-SourceError -Line $target.Line -Column $target.Column -Message "c4_null_ptr target '$targetName' is not nullable/null-only in the frozen COM contract."}
+    }
+    return $targetName
+}
+
+function Test-SharnouC4MaterializerExpression {
+    param([object]$Expression)
+    return ($script:C4RuntimeProbeEnabled -and $null -ne $Expression -and [string]$Expression.Kind -ceq 'C4Materializer')
+}
+
+function Test-SharnouC4MaterializerArgument {
+    param([object]$Argument,[object]$Parameter)
+    if(-not (Test-SharnouC4MaterializerExpression -Expression $Argument)){return $false}
+    if([string]$Argument.C4MaterializerOwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+       [int]$Argument.C4MaterializerOwnerScopeId -notin @($script:ScopeStack.ToArray())){return $false}
+    $type=[string]$Parameter.type
+    switch -CaseSensitive ([string]$Argument.C4MaterializerId){
+        'C4M001' {
+            $nullable=($null -ne $Parameter.PSObject.Properties['nullable'] -and [bool]$Parameter.nullable)
+            if(-not $nullable -and [string]$Parameter.shape -notin @('null_only_interface_slot','null_only_array')){return $false}
+            $m=[regex]::Match($type,'^[A-Za-z0-9_]+<([A-Za-z_][A-Za-z0-9_]*)>$')
+            return ($m.Success -and [string]$Argument.C4MaterializerTarget -ceq [string]$m.Groups[1].Value -and [string]$Argument.Type -ceq ('NativePtr<'+[string]$Argument.C4MaterializerTarget+'>'))
+        }
+        'C4M002' {
+            $m=[regex]::Match($type,'^ComRefArray<([A-Za-z_][A-Za-z0-9_]*)>$')
+            if(-not $m.Success -or [string]$Argument.Type -cne $type -or @($Argument.Arguments).Count -ne 1){return $false}
+            $v=$Argument.Arguments[0]
+            return ($v.Kind -ceq 'Variable' -and [string]$v.Type -ceq ('ComRef<'+[string]$m.Groups[1].Value+'>') -and [string]$v.OwnerFunctionId -ceq [string]$script:ActiveContext.FunctionId)
+        }
+        'C4M003' {
+            if($type -cne 'NativeU32ArrayRef' -or [string]$Argument.Type -cne $type -or @($Argument.Arguments).Count -ne 1){return $false}
+            $v=Get-ConstantValue -Node $Argument.Arguments[0]
+            return ($v.Known -and $v.Type -ceq 'Integer' -and [long]$v.Value -ge 0 -and [long]$v.Value -le [long][UInt32]::MaxValue)
+        }
+        'C4M004' {
+            if($type -cne 'NativeFloat4Ref' -or [string]$Argument.Type -cne $type -or @($Argument.Arguments).Count -ne 1){return $false}
+            $fixture=$Argument.Arguments[0]
+            if($fixture.Kind -cne 'Call' -or [string]$fixture.Builtin -cne 'C4Intrinsic' -or [string]$fixture.C4IntrinsicId -cne 'C4I004' -or @($fixture.Arguments).Count -ne 1){return $false}
+            $v=Get-ConstantValue -Node $fixture.Arguments[0]
+            return ($v.Known -and $v.Type -ceq 'Integer' -and [long]$v.Value -eq 2)
+        }
+        'C4M005' {
+            if($type -cne 'NativeStructArrayRef<D3D11_VIEWPORT>' -or [string]$Argument.Type -cne $type -or @($Argument.Arguments).Count -ne 6){return $false}
+            foreach($v in @($Argument.Arguments)){if($v.Kind -cne 'Float' -or [single]::IsNaN([single]$v.Value) -or [single]::IsInfinity([single]$v.Value)){return $false}}
+            $w=[single]$Argument.Arguments[2].Value
+            $h=[single]$Argument.Arguments[3].Value
+            $lo=[single]$Argument.Arguments[4].Value
+            $hi=[single]$Argument.Arguments[5].Value
+            return ($w -gt 0 -and $h -gt 0 -and $lo -ge 0 -and $hi -le 1 -and $lo -le $hi)
+        }
+        'C4M006' {
+            return ($type -ceq 'NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>' -and [string]$Argument.Type -ceq $type -and @($Argument.Arguments).Count -eq 0)
+        }
+        default {return $false}
+    }
+}
+
+function Test-SharnouC4IntrinsicName {
+    param([string]$Name)
+    if (-not $script:C4RuntimeProbeEnabled) { return $false }
+    return ($Name -cin @('c4_probe_init_frame','c4_probe_view','c4_probe_set_hresult_mode','c4_probe_fixture_ptr','c4_probe_trace_header','c4_probe_diag_counters','c4_probe_export_frame_stdout'))
+}
+function Test-SharnouC4OverlayStructName {
+    param([string]$Name)
+    return ($script:C4RuntimeProbeEnabled -and $Name -cin @('C4_TRACE_HEADER_V1','C4_DIAG_COUNTERS_V1'))
+}
+function Read-SharnouC4InterfaceTypeArgument {
+    param([string]$IntrinsicName,[object]$Token)
+    if (-not (Test-SharnouC4IntrinsicName -Name $IntrinsicName) -or $IntrinsicName -cnotin @('c4_probe_view','c4_probe_set_hresult_mode')) {
+        Throw-SourceError -Line $Token.Line -Column $Token.Column -Message 'Only c4_probe_view<T> and c4_probe_set_hresult_mode<T> accept a C4 COM interface type argument.'
+    }
+    $null=Expect-Text -Text '<' -Description "'<' before the C4 COM interface type argument"
+    $target=Get-CurrentToken
+    if ($target.Kind -ne 'Identifier' -or -not $script:ComInterfaceMap.ContainsKey([string]$target.Text)) {
+        Throw-SourceError -Line $target.Line -Column $target.Column -Message 'C4 generic type argument must name one of the sixteen registered COM interfaces.'
+    }
+    $targetName=[string]$target.Text
+    Move-NextToken | Out-Null
+    $null=Expect-Text -Text '>' -Description "'>' after the C4 COM interface type argument"
+    return $targetName
+}
+function Test-SharnouC4PointerResultExpression {
+    param([object]$Expression)
+    if (-not $script:C4RuntimeProbeEnabled -or $null -eq $Expression -or $Expression.Kind -cne 'Call' -or [string]$Expression.Builtin -cne 'C4Intrinsic' -or $null -eq $Expression.PSObject.Properties['C4IntrinsicId']) { return $false }
+    switch ([string]$Expression.C4IntrinsicId) {
+        'C4I002' {
+            if ($null -eq $Expression.PSObject.Properties['C4TypeArgument']) { return $false }
+            $interfaceName=[string]$Expression.C4TypeArgument
+            return ($script:ComInterfaceMap.ContainsKey($interfaceName) -and [string]$Expression.Type -ceq "ComRef<$interfaceName>")
+        }
+        'C4I004' { return ([string]$Expression.Type -ceq 'NativeBufferDataRef<U8>') }
+        'C4I005' { return ([string]$Expression.Type -ceq 'NativeStructRef<C4_TRACE_HEADER_V1>' -and (Test-SharnouC4OverlayStructName 'C4_TRACE_HEADER_V1') -and $null -ne $Expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and [string]$Expression.NativeStructLayoutDescriptor.Name -ceq 'C4_TRACE_HEADER_V1') }
+        'C4I006' { return ([string]$Expression.Type -ceq 'NativeStructRef<C4_DIAG_COUNTERS_V1>' -and (Test-SharnouC4OverlayStructName 'C4_DIAG_COUNTERS_V1') -and $null -ne $Expression.PSObject.Properties['NativeStructLayoutDescriptor'] -and [string]$Expression.NativeStructLayoutDescriptor.Name -ceq 'C4_DIAG_COUNTERS_V1') }
+        default { return $false }
+    }
+}
+

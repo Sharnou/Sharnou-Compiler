@@ -1,0 +1,76 @@
+name: TRI-0.2C C4 compiler adapter recovery and PE smoke
+
+on:
+  push:
+    branches:
+      - 'a4-d/c4-stage2-consumers-20261219'
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/SharnouC1ComMethodSyntax.ps1'
+      - 'Stage0/SharnouC4Intrinsics.ps1'
+      - 'Stage0/SharnouC4ComDispatcher.ps1'
+      - 'Manifests/Tri02cComRuntimeProbePolicy.v1.json'
+      - 'Tools/Verify-Tri02cComVtablePe.py'
+      - 'Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou'
+      - 'Tools/Verify-Tri02cComRuntimeProbe.py'
+      - 'Tools/Test-C4Close02TwoAxisPolicy.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
+      - 'Tests/Fixtures/TRI-0.2C-C4-InitFrameSmoke.sharnou'
+      - 'Tests/Fixtures/TRI-0.2C-C4-CompleteContractSmoke.sharnou'
+      - 'Tests/Test-Tri02cComRuntimeProbeProducer.ps1'
+      - '.github/workflows/tri-02c-c4-compiler-adapter-recovery.yml'
+      - '.github/workflows/tri-02c-c4-stage2-consumers.yml'
+      - '.github/workflows/tri-02c-c4-runtime-e2e.yml'
+  pull_request:
+    branches:
+      - 'a4-d/c4-runtime-probe-v4-1-20261219'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tri-02c-c4-adapter-recovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover-parse-regression-pe:
+    name: Restore baseline, surgical adapter patch, regression and Windows PE verification
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate with full history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -File 'Tools/Test-C4Close02TwoAxisPolicy.ps1' -RepositoryRoot $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'CLOSE-02 policy or CLOSE-01 lineage gate failed.' }
+
+      - name: Verify baseline restore, AST after each patch, C.1-C.3 regression, 91/91 static checks and dual independent raw-PE smokes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:GITHUB_WORKSPACE 'Tools/Recover-And-Apply-C4CompilerAdapter.ps1'
+          & (Get-Command pwsh.exe).Source -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script -ExpectedHeadSha $env:EXPECTED_HEAD_SHA
+          if ($LASTEXITCODE -ne 0) { throw "C4 compiler adapter recovery/gates failed with exit code $LASTEXITCODE." }
+
+      - name: Upload parse, regression, Stage 1, Stage 2 and PE verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c4-compiler-adapter-recovery-${{ github.run_id }}
+          path: Build/TRI-02C-C4-compiler-adapter/
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true

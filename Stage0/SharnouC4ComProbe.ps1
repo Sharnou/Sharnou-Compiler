@@ -368,6 +368,13 @@ function New-SharnouC4ComProbePart1 {
     if ($frame.schema -cne 'sharnou.native.tri02c-com-runtime-probe-frame.v4_1') { throw 'C4 Part-1 frame-manifest schema mismatch.' }
     if ($contracts.schema -cne 'sharnou.native.win64-d3d11-com-contracts.v1') { throw 'C4 Part-1 COM-contract schema mismatch.' }
     if ($policy.enableSwitch -cne '-EnableTri02cC4RuntimeProbe') { throw 'C4 Part-1 enable-switch binding differs from the committed policy.' }
+    $close01Gate = $policy.qualificationEvidence.close01Gate
+    if ([string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+        [string]$policy.qualificationDisposition -cne 'ACCEPTED' -or
+        $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+        $close01Gate.qualificationPromotionAuthorized -ne $true) {
+        throw 'C4 Part-1 rejected a policy that is not in the CLOSE-02 evidence-only authorization state.'
+    }
     if ([int]$frame.frame.totalSizeBytes -ne 27040 -or [int]$frame.frame.alignmentBytes -ne 16) {
         throw 'C4 Part-1 requires the exact v4.1 27,040-byte, 16-byte-aligned frame.'
     }
@@ -563,6 +570,10 @@ function New-SharnouC4ComProbePart1 {
         schema = 'sharnou.native.tri02c-com-runtime-probe-part1.v1'
         producerState = 'GENERATED_SOURCE_CANDIDATE_NOT_EXECUTED_OR_QUALIFIED'
         policySchema = [string]$policy.schema
+        candidateReadiness = [string]$policy.candidateReadiness
+        qualificationDisposition = [string]$policy.qualificationDisposition
+        candidateEvidenceExecutionAuthorized = [bool]$close01Gate.candidateEvidenceExecutionAuthorized
+        qualificationPromotionAuthorized = [bool]$close01Gate.qualificationPromotionAuthorized
         frameSchema = [string]$frame.schema
         comContractsSchema = [string]$contracts.schema
         codeBaseOffset = [int]$CodeBaseOffset
@@ -769,6 +780,11 @@ function Test-SharnouC4ComProbePart1 {
         vtableSummary = $Part1.vtableSummary
         helperBlockBytes = [int]$Part1.helperBlock.Bytes.Length
         helperBlockSha256 = [string]$Part1.helperBlock.Sha256
-        disposition = 'DEFER_NOT_ACCEPTED'
+        candidateReadiness = [string]$Part1.candidateReadiness
+        qualificationDisposition = [string]$Part1.qualificationDisposition
+        candidateEvidenceExecutionAuthorized = [bool]$Part1.candidateEvidenceExecutionAuthorized
+        qualificationPromotionAuthorized = [bool]$Part1.qualificationPromotionAuthorized
+        stageDisposition = 'PASS_STATIC_PART1_INVARIANTS_ONLY'
+        qualificationScope = 'PART1_PRODUCER_CONTRACT_ONLY'
     }
 }

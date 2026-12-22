@@ -23,6 +23,15 @@ $contractsPath = Join-Path $repositoryRoot 'Manifests/Win64D3D11ComContracts.v1.
 foreach ($path in @($part1Path, $part2Path, $policyPath, $framePath, $contractsPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Required C4 producer input missing: " + $path) }
 }
+$policy = Get-Content -LiteralPath $policyPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$close01Gate = $policy.qualificationEvidence.close01Gate
+if ([string]$policy.schema -cne 'sharnou.native.tri02c-com-runtime-probe-policy.v1' -or
+    [string]$policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+    [string]$policy.qualificationDisposition -cne 'ACCEPTED' -or
+    $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+    $close01Gate.qualificationPromotionAuthorized -ne $true) {
+    throw 'C4 producer requires the CLOSE-02 evidence-only two-axis policy.'
+}
 foreach ($path in @($part1Path, $part2Path)) {
     $tokens = $null
     $parseErrors = $null
@@ -39,6 +48,14 @@ foreach ($path in @($part1Path, $part2Path)) {
 
 $codeUnit = New-SharnouC4RuntimeProbeCodeUnit -PolicyPath $policyPath -FrameManifestPath $framePath -ComContractsPath $contractsPath
 $staticResult = Test-SharnouC4RuntimeProbeCodeUnit -CodeUnit $codeUnit
+if ([string]$codeUnit.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED' -or
+    [string]$codeUnit.stageDisposition -cne 'PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY' -or
+    [string]$codeUnit.overallQualificationDisposition -cne [string]$policy.qualificationDisposition -or
+    [string]$staticResult.stageDisposition -cne 'PASS_STATIC_CODE_UNIT_INVARIANTS_ONLY' -or
+    [string]$staticResult.qualificationDisposition -cne [string]$policy.qualificationDisposition -or
+    [string]$staticResult.codeUnitQualificationDisposition -cne 'DEFER_NOT_ACCEPTED') {
+    throw 'C4 producer stage, linked-code-unit local state, and overall policy disposition are not independently bound.'
+}
 
 $expectedPrologue = '55 48 89 E5 48 81 EC 80 00 00 00'
 $expectedEpilogue = '48 81 C4 80 00 00 00 5D C3'
@@ -99,11 +116,21 @@ foreach ($item in @(
 )) {
     $sourceHashes[$item.name] = (Get-FileHash -LiteralPath $item.path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+if ($sourceHashes.FrameManifest -cne '7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b' -or
+    $sourceHashes.ComContracts -cne 'c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92') {
+    throw 'C4 producer input manifests differ from the frozen v4.1 frame or COM contract SHA-256.'
+}
 
 $report = [ordered]@{
     schema = 'sharnou.native.tri02c-com-runtime-probe-producer-evidence.v1'
     result = 'PASS_C4_PART2_136_BODY_LINK'
     candidateHeadSha = $actualHead
+    candidateReadiness = [string]$policy.candidateReadiness
+    candidateEvidenceExecutionAuthorized = [bool]$close01Gate.candidateEvidenceExecutionAuthorized
+    qualificationPromotionAuthorized = [bool]$close01Gate.qualificationPromotionAuthorized
+    stageDisposition = 'PASS_C4_PART2_136_BODY_LINK_ONLY'
+    qualificationScope = 'PART2_CODE_UNIT_GENERATION_AND_STATIC_INVARIANTS_ONLY'
+    qualificationDisposition = [string]$policy.qualificationDisposition
     sourceHashes = $sourceHashes
     codeBytesSha256 = $codeSha256
     codeLengthBytes = [int]$bytes.Length
@@ -129,7 +156,7 @@ $report = [ordered]@{
     powerShellParsedOnWindows = $true
     runtimeExecuted = $false
     peImageGenerated = $false
-    qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+    codeUnitQualificationDisposition = 'DEFER_NOT_ACCEPTED'
 }
 $reportPath = Join-Path $outputRoot 'c4-producer-report.json'
 $reportJson = $report | ConvertTo-Json -Depth 24
@@ -139,4 +166,4 @@ Write-Output 'PASS: C4 Part-2 generated 136-body linked code unit.'
 Write-Output 'PASS: 26 external rel32 fixups resolved; 26 method handlers present.'
 Write-Output 'PASS: 128-byte dispatcher frame / exact UNWIND_INFO / trace publication contract.'
 Write-Output ("CODE_SHA256=" + $codeSha256)
-Write-Output 'DISPOSITION=DEFER_NOT_ACCEPTED (no PE or native runtime execution)'
+Write-Output ("STAGE_DISPOSITION=PASS_C4_PART2_136_BODY_LINK_ONLY; OVERALL_QUALIFICATION=" + $policy.qualificationDisposition + ' (no PE or native runtime execution)')

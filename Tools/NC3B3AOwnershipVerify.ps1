@@ -142,7 +142,7 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     Assert-True ([string]$c4Manifest.schema -ceq 'sharnou.native.tri02c-c4-linked-probe-manifest.v1') 'unsupported C4 linked-manifest schema'
     Assert-True ([string]$c4Manifest.qualificationDisposition -ceq 'DEFER_NOT_ACCEPTED') 'C4 manifest disposition is not DEFER_NOT_ACCEPTED'
     Assert-True ([int]$c4Manifest.bodyInventory.runtimeFunctions -eq 136 -and @($c4Manifest.bodies).Count -eq 136) 'C4 body inventory is not exactly 136'
-    Assert-True ([int]$c4Manifest.codeLengthBytes -eq 7848) 'C4 linked code-unit size is not 7,848 bytes'
+    Assert-True ([int]$c4Manifest.codeLengthBytes -eq 7939) 'C4 linked code-unit size is not the reviewed 7,939 bytes'
     Assert-True ([int]$c4Manifest.codeBaseOffset -gt 0 -and ([int]$c4Manifest.codeBaseOffset % 16) -eq 0) 'C4 code base is not a positive 16-byte-aligned .text offset'
     Assert-True ([int]$c4Manifest.codeBaseOffset + [int]$c4Manifest.codeLengthBytes -le $text.Length) 'C4 code-unit range escapes raw .text'
     $c4CodeBytes=Get-ByteSlice -Bytes $text -Start ([int]$c4Manifest.codeBaseOffset) -Length ([int]$c4Manifest.codeLengthBytes)

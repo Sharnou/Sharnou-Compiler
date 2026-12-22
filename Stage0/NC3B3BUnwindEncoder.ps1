@@ -580,7 +580,7 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     $c4CanonicalPayload=ConvertTo-Json -InputObject $c4PayloadForHash -Depth 100 -Compress
     if([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-UnwindSha256 -Bytes ([Text.Encoding]::UTF8.GetBytes($c4CanonicalPayload)))) { Stop-Unwind 'C4 linked manifest payload integrity digest mismatch' }
     if([string]$c4Manifest.schema -cne 'sharnou.native.tri02c-c4-linked-probe-manifest.v1' -or [string]$c4Manifest.qualificationDisposition -cne 'DEFER_NOT_ACCEPTED') { Stop-Unwind 'C4 linked manifest schema/disposition mismatch' }
-    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7848) { Stop-Unwind 'C4 manifest does not contain the exact 136-body/7,848-byte code unit' }
+    if([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7939) { Stop-Unwind 'C4 manifest does not contain the reviewed 136-body/7,939-byte code unit' }
     if([int]$c4Manifest.unwind.total_xdata_bytes -ne 552 -or [int]$c4Manifest.unwind.pdataRuntimeFunctionCount -ne 136) { Stop-Unwind 'C4 manifest xdata/pdata totals differ from the frozen 552/136 contract' }
     if([int]$c4Manifest.codeBaseOffset -le 0 -or ([int]$c4Manifest.codeBaseOffset % 16) -ne 0 -or ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -gt $text.Length) { Stop-Unwind 'C4 linked code unit escapes .text or is not positively 16-byte aligned' }
     $gapStart=[int]$c4Manifest.alignmentGap.startOffset; $gapLength=[int]$c4Manifest.alignmentGap.sizeBytes
@@ -598,8 +598,8 @@ if(-not [string]::IsNullOrWhiteSpace($C4ProbeManifestPath)) {
     if($dispatcher.Count -ne 1) { Stop-Unwind 'C4 unwind inventory must contain exactly one dispatcher' }
     $expectedDispatcher=[byte[]]@(0x01,0x0B,0x03,0x05,0x0B,0xF2,0x04,0x03,0x01,0x50,0x00,0x00)
     $expectedLeaf=[byte[]]@(0x01,0x00,0x00,0x00)
+    $previousC4End=[int]$c4Manifest.codeBaseOffset
     foreach($body in @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })) {
-        $previousC4End=if($null -eq $previousC4End){[int]$c4Manifest.codeBaseOffset}else{[int]$previousC4End}
         $symbol=[string]$body.symbol; $start=[int]$body.startOffset; $end=[int]$body.endOffset
         if($start -lt [int]$c4Manifest.codeBaseOffset -or $end -le $start -or $end -gt ([int]$c4Manifest.codeBaseOffset+[int]$c4Manifest.codeLengthBytes) -or $start -lt [int]$previousC4End) { Stop-Unwind "invalid, overlapping, or unordered C4 runtime function range: $symbol" }
         $previousC4End=$end

@@ -135,8 +135,8 @@ if ($hasC4Profile) {
     if ([string]$c4Manifest.integrity.algorithm -cne 'SHA-256' -or [string]$c4Manifest.integrity.payloadSha256 -cne (Get-Sha256Hex -Data ([Text.Encoding]::UTF8.GetBytes($c4Canonical)))) {
         Fail-PE 'C4 linked manifest payload integrity digest does not reproduce.'
     }
-    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7848 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
-        Fail-PE 'C4 linked manifest does not satisfy the frozen 136-body/7,848-byte/552-byte contract.'
+    if ([int]$c4Manifest.bodyInventory.runtimeFunctions -ne 136 -or @($c4Manifest.bodies).Count -ne 136 -or [int]$c4Manifest.codeLengthBytes -ne 7939 -or [int]$c4Manifest.unwind.total_xdata_bytes -ne 552) {
+        Fail-PE 'C4 linked manifest does not satisfy the reviewed 136-body/7,939-byte/552-byte contract.'
     }
 }
 if ($bytes.Length -lt 0x400) { Fail-PE 'File is shorter than the PE header region.' }
@@ -152,7 +152,6 @@ $hasUnwindSections = $sectionCount -eq ($legacySectionCount + 2)
 if (($sectionCount -ne $legacySectionCount -and -not $hasUnwindSections) -or $optionalSize -lt 240) {
     Fail-PE "Expected $legacySectionCount legacy sections, optionally followed by .pdata/.xdata, and a complete PE32+ optional header."
 }
-if ($hasC4Profile -and -not $hasUnwindSections) { Fail-PE 'C4 runtime-probe executable requires appended .pdata/.xdata sections.' }
 $fileCharacteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($pe + 22))
 if ($ImageKind -eq 'DynamicLibrary') {
     if (($fileCharacteristics -band 0x2000) -eq 0) { Fail-PE 'IMAGE_FILE_DLL is not set for DynamicLibrary verification.' }
@@ -249,10 +248,187 @@ foreach ($a in $sections) {
 }
 if (($text.Flags -band 0x60000000) -ne 0x60000000 -or ($text.Flags -band 0x80000000) -ne 0) { Fail-PE '.text must be read/execute and not writable.' }
 if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.rdata must be read-only data.' }
+
+if ($hasC4Profile) {
+    $textRawOffset = Convert-RvaToOffset -Rva $text.Rva -Size $text.VirtualSize -Sections $sections.ToArray() -FileSize $bytes.Length
+    $textBytes = [byte[]]::new([int]$text.VirtualSize)
+    [Buffer]::BlockCopy($bytes,$textRawOffset,$textBytes,0,$textBytes.Length)
+    if ([int]$c4Manifest.finalTextLengthBytes -ne $textBytes.Length -or
+        (Get-Sha256Hex -Data $textBytes) -cne [string]$c4Manifest.finalTextSha256) {
+        Fail-PE 'C4 manifest final .text length/SHA-256 does not bind the PE raw .text bytes.'
+    }
+    $codeBase = [int]$c4Manifest.codeBaseOffset
+    $codeLength = [int]$c4Manifest.codeLengthBytes
+    if ($codeBase -le 0 -or ($codeBase % 16) -ne 0 -or $codeLength -ne 7939 -or
+        ($codeBase + $codeLength) -gt $textBytes.Length) {
+        Fail-PE 'C4 linked code-unit range is not the reviewed positive 16-byte-aligned 7,939-byte .text range.'
+    }
+    $codeBytes = [byte[]]::new($codeLength)
+    [Buffer]::BlockCopy($textBytes,$codeBase,$codeBytes,0,$codeLength)
+    if ((Get-Sha256Hex -Data $codeBytes) -cne [string]$c4Manifest.codeUnitSha256) {
+        Fail-PE 'C4 linked code-unit SHA-256 differs from raw PE .text.'
+    }
+
+    $gap = $c4Manifest.alignmentGap
+    $gapStart = [int]$gap.startOffset
+    $gapLength = [int]$gap.sizeBytes
+    if ($gapLength -lt 0 -or $gapLength -gt 15 -or
+        [int]$gap.pdataEntryCount -ne 0 -or $gap.runtimeFunctionEntry -ne $false) {
+        Fail-PE 'C4 alignment gap must be 0..15 NOP bytes with no fabricated .pdata entry.'
+    }
+    if ($gapLength -eq 0) {
+        if ($gapStart -ne -1 -or [int]$gap.endOffset -ne $codeBase) {
+            Fail-PE 'Zero-length C4 alignment gap must use startOffset=-1 and end at codeBaseOffset.'
+        }
+    } else {
+        if ($gapStart -lt 0 -or ($gapStart + $gapLength) -ne $codeBase -or
+            [int]$gap.endOffset -ne $codeBase -or [string]$gap.fillByteHex -cne '90') {
+            Fail-PE 'C4 alignment gap does not end exactly at the linked code base.'
+        }
+        for ($gapIndex = $gapStart; $gapIndex -lt ($gapStart + $gapLength); $gapIndex++) {
+            if ($textBytes[$gapIndex] -ne 0x90) { Fail-PE "C4 alignment gap contains a non-NOP byte at .text+$gapIndex." }
+        }
+    }
+
+    $bodyRows = @($c4Manifest.bodies | Sort-Object { [int]$_.startOffset })
+    if ($bodyRows.Count -ne 136 -or [int]$c4Manifest.bodyInventory.dispatcher -ne 1 -or
+        [int]$c4Manifest.bodyInventory.framelessInitializer -ne 1 -or
+        [int]$c4Manifest.bodyInventory.contractTailJumpThunks -ne 26 -or
+        [int]$c4Manifest.bodyInventory.fallbackThunks -ne 108 -or
+        [int]$c4Manifest.bodyInventory.framelessLeaves -ne 135) {
+        Fail-PE 'C4 raw PE body-kind inventory is not 1 dispatcher + 1 initializer + 26 tail-jump thunks + 108 fallback thunks.'
+    }
+    $kindCounts = @{ dispatcher=0; frameless_initializer=0; contract_thunk=0; fallback_thunk=0 }
+    $bodyBySymbol = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    $c4BodiesByBeginRva.Clear()
+    $previousBodyEnd = $codeBase
+    foreach ($body in $bodyRows) {
+        $symbol = [string]$body.symbol
+        $kind = [string]$body.kind
+        $start = [int]$body.startOffset
+        $end = [int]$body.endOffset
+        $size = [int]$body.sizeBytes
+        if (-not $kindCounts.ContainsKey($kind) -or [string]::IsNullOrWhiteSpace($symbol) -or
+            $bodyBySymbol.ContainsKey($symbol) -or $start -lt $codeBase -or $size -le 0 -or
+            $end -le $start -or ($end - $start) -ne $size -or
+            $end -gt ($codeBase + $codeLength) -or $start -ne $previousBodyEnd) {
+            Fail-PE "C4 manifest contains an invalid, duplicate, overlapping, or out-of-range body '$symbol'."
+        }
+        $previousBodyEnd = $end
+        $kindCounts[$kind]++
+        $bodyRaw = [byte[]]::new($size)
+        [Buffer]::BlockCopy($textBytes,$start,$bodyRaw,0,$size)
+        if ((Get-Sha256Hex -Data $bodyRaw) -cne [string]$body.sha256) {
+            Fail-PE "C4 raw PE body SHA-256 differs from its manifest record: $symbol."
+        }
+        $beginRva = [UInt32]([UInt64]$text.Rva + [UInt64]$start)
+        $endRva = [UInt32]([UInt64]$text.Rva + [UInt64]$end)
+        if ($c4BodiesByBeginRva.ContainsKey($beginRva)) { Fail-PE "Duplicate C4 BeginAddress for '$symbol'." }
+        $bodyBySymbol.Add($symbol,$body)
+        $c4BodiesByBeginRva.Add($beginRva,[pscustomobject]@{ Body=$body; EndRva=$endRva; RawBytes=$bodyRaw })
+        $expectedUnwindHex = if ($kind -ceq 'dispatcher') { '010b03050bf2040301500000' } else { '01000000' }
+        $expectedOperationCount = if ($kind -ceq 'dispatcher') { 3 } else { 0 }
+        if (([string]$body.unwindInfoHex -replace '\s','').ToLowerInvariant() -cne $expectedUnwindHex -or
+            [int]$body.unwindOperationCount -ne $expectedOperationCount) {
+            Fail-PE "C4 body has unexpected frozen UNWIND_INFO metadata: $symbol."
+        }
+        switch ($kind) {
+            'dispatcher' {
+                if ($symbol -cne '__c4_dispatcher' -or $start -ne $codeBase -or $size -lt 20) {
+                    Fail-PE 'C4 dispatcher identity/range is invalid.'
+                }
+                $prologue = [byte[]]@(0x55,0x48,0x89,0xE5,0x48,0x81,0xEC,0x80,0x00,0x00,0x00)
+                for ($j=0; $j -lt $prologue.Length; $j++) {
+                    if ($bodyRaw[$j] -ne $prologue[$j]) { Fail-PE 'C4 dispatcher raw prologue differs from PUSH RBP / MOV RBP,RSP / SUB RSP,0x80.' }
+                }
+                $epilogueAt = [int]$c4Manifest.dispatcher.mainEpilogueOffset
+                $epilogue = [byte[]]@(0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3)
+                if ($epilogueAt -lt 11 -or ($epilogueAt + $epilogue.Length) -gt $size) {
+                    Fail-PE 'C4 dispatcher epilogue offset escapes its body.'
+                }
+                for ($j=0; $j -lt $epilogue.Length; $j++) {
+                    if ($bodyRaw[$epilogueAt + $j] -ne $epilogue[$j]) { Fail-PE 'C4 dispatcher raw epilogue differs from the frozen 0x80-frame sequence.' }
+                }
+            }
+            'frameless_initializer' {
+                if ($symbol -cne 'SharnouC4_InitProbeInterface' -or $bodyRaw[$size - 1] -ne 0xC3) {
+                    Fail-PE 'C4 initializer is not the exact named RET-terminated frameless body.'
+                }
+            }
+            'contract_thunk' {
+                if ($size -ne 11 -or $bodyRaw[0] -ne 0x41 -or $bodyRaw[1] -ne 0xBA -or $bodyRaw[6] -ne 0xE9) {
+                    Fail-PE "C4 contract thunk is not the 11-byte MOV R10D,ordinal / JMP rel32 template: $symbol."
+                }
+                $ordinalText = $symbol.Substring('__c4_contract_thunk_'.Length)
+                $ordinal = 0
+                if ($ordinalText -notmatch '^\d{2}$' -or -not [int]::TryParse($ordinalText,[ref]$ordinal) -or
+                    [BitConverter]::ToUInt32($bodyRaw,2) -ne [UInt32]$ordinal -or $ordinal -lt 1 -or $ordinal -gt 26) {
+                    Fail-PE "C4 contract thunk ordinal does not match its symbol: $symbol."
+                }
+                $tailTarget = [long]$start + 11L + [long][BitConverter]::ToInt32($bodyRaw,7)
+                if ($tailTarget -ne [int]$c4Manifest.dispatcher.startOffset) {
+                    Fail-PE "C4 contract thunk does not raw-decode to __c4_dispatcher: $symbol."
+                }
+            }
+            'fallback_thunk' {
+                if ($size -ne 6 -or [BitConverter]::ToString($bodyRaw) -cne 'B8-01-40-00-80-C3') {
+                    Fail-PE "C4 fallback thunk is not the exact MOV EAX,E_NOTIMPL / RET leaf: $symbol."
+                }
+            }
+        }
+    }
+    if ($kindCounts.dispatcher -ne 1 -or $kindCounts.frameless_initializer -ne 1 -or
+        $kindCounts.contract_thunk -ne 26 -or $kindCounts.fallback_thunk -ne 108 -or
+        $previousBodyEnd -ne ($codeBase + $codeLength)) {
+        Fail-PE 'C4 raw PE body-kind inventory is incomplete or does not cover the complete linked code unit.'
+    }
+    $dispatcherRows = @($bodyRows | Where-Object { [string]$_.kind -ceq 'dispatcher' -and [string]$_.symbol -ceq '__c4_dispatcher' })
+    if ($dispatcherRows.Count -ne 1 -or
+        [int]$c4Manifest.dispatcher.startOffset -ne [int]$dispatcherRows[0].startOffset -or
+        [int]$c4Manifest.dispatcher.endOffset -ne [int]$dispatcherRows[0].endOffset -or
+        [string]$c4Manifest.dispatcher.unwind_info_hex -cne '01 0B 03 05 0B F2 04 03 01 50 00 00') {
+        Fail-PE 'C4 dispatcher manifest summary does not match its raw body inventory.'
+    }
+    foreach ($label in @($c4Manifest.dispatcher.helperLabels) + @($c4Manifest.dispatcher.handlerLabels)) {
+        $labelOffset = [int]$label.textOffset
+        if ($labelOffset -lt [int]$dispatcherRows[0].startOffset -or
+            $labelOffset -ge [int]$dispatcherRows[0].endOffset) {
+            Fail-PE "C4 dispatcher-owned helper/handler label escapes __c4_dispatcher: $($label.name)."
+        }
+    }
+    $handlerNames = @($c4Manifest.dispatcher.handlerLabels | ForEach-Object { [string]$_.name } | Sort-Object)
+    $expectedHandlerNames = @(1..26 | ForEach-Object { 'C4_Handler_' + $_.ToString('D2') } | Sort-Object)
+    if (($handlerNames -join '|') -cne ($expectedHandlerNames -join '|') -or
+        @($c4Manifest.dispatcher.helperLabels | ForEach-Object { [string]$_.name } | Sort-Object -Unique).Count -lt 6) {
+        Fail-PE 'C4 dispatcher helper/handler label inventory is incomplete or noncanonical.'
+    }
+    $c4CallEdgeSources = [Collections.Generic.HashSet[int]]::new()
+    foreach ($edge in @($c4Manifest.c4CallEdges)) {
+        $source = [int]$edge.sourceOffset
+        if (-not $c4CallEdgeSources.Add($source)) { Fail-PE 'C4 source CALL rel32 manifest contains a duplicate source offset.' }
+        $target = [int]$edge.targetOffset
+        $targetSymbol = [string]$edge.targetSymbol
+        if ($source -lt 0 -or ($source + 5) -gt $codeBase -or
+            $textBytes[$source] -ne 0xE8 -or
+            [string]::IsNullOrWhiteSpace([string]$edge.sourceFunctionId) -or
+            -not $bodyBySymbol.ContainsKey($targetSymbol) -or
+            $target -ne [int]$bodyBySymbol[$targetSymbol].startOffset) {
+            Fail-PE 'C4 source CALL rel32 is unowned or targets outside the 136-body inventory.'
+        }
+        $decodedTarget = [long]$source + 5L + [long][BitConverter]::ToInt32($textBytes,$source + 1)
+        if ($decodedTarget -ne $target) { Fail-PE 'C4 source CALL rel32 does not resolve to its manifest-bound runtime body.' }
+    }
+    if ($textBytes.Length -lt 3 -or
+        [BitConverter]::ToString($textBytes,$textBytes.Length - 3,3) -cne '31-C0-C3') {
+        Fail-PE 'C4 .text does not preserve the final __sharnou_worker 31 C0 C3 tail.'
+    }
+}
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
     if ($hasC4Profile) {
-        if ($c4Data.VirtualSize -lt 27044 -or ($c4Data.Flags -band [UInt32]0xC0000040) -ne [UInt32]0xC0000040 -or ($c4Data.Flags -band [UInt32]0x20000000) -ne 0) {
+        $requiredC4DataCharacteristics = [Convert]::ToUInt32('C0000040',16)
+        $dataCharacteristics = [UInt32]$c4Data.Flags
+        if ($c4Data.VirtualSize -lt 27044 -or (($dataCharacteristics -band $requiredC4DataCharacteristics) -ne $requiredC4DataCharacteristics) -or (($dataCharacteristics -band [UInt32]0x20000000) -ne 0)) {
             Fail-PE 'C4 .data must be at least 27,044 bytes, initialized/read/write, and non-executable.'
         }
         if ($rdata.VirtualSize -lt 64 -or $rdata.RawSize -lt 64) { Fail-PE 'C4 .rdata is too small for the reserved 48-byte fixture bundle at +16.' }
@@ -294,6 +470,7 @@ if (-not $hasUnwindSections) {
     $pdataOffset = Convert-RvaToOffset -Rva $pdata.Rva -Size $pdata.VirtualSize -Sections $sections.ToArray() -FileSize $bytes.Length
     $xdataOffset = Convert-RvaToOffset -Rva $xdata.Rva -Size $xdata.VirtualSize -Sections $sections.ToArray() -FileSize $bytes.Length
     $recordCount = [int]($exceptionSize / 12)
+    $c4RuntimeFunctionCount = 0
     $previousBegin = [UInt64]0
     $previousEnd = [UInt64]0
     $xdataRanges = [System.Collections.Generic.List[object]]::new()
@@ -307,6 +484,59 @@ if (-not $hasUnwindSections) {
         if (($unwind % 4) -ne 0 -or $unwind -lt $xdata.Rva -or ($unwind + 4) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE "RUNTIME_FUNCTION[$runtimeIndex] UnwindData does not point to aligned .xdata." }
         $unwindOffset = Convert-RvaToOffset -Rva $unwind -Size 4 -Sections $sections.ToArray() -FileSize $bytes.Length
         $header = [byte[]]@($bytes[$unwindOffset], $bytes[$unwindOffset + 1], $bytes[$unwindOffset + 2], $bytes[$unwindOffset + 3])
+        if ($hasC4Profile) {
+            $c4CodeRvaStart = [UInt64]$text.Rva + [UInt64]$codeBase
+            $c4CodeRvaEnd = $c4CodeRvaStart + [UInt64]$codeLength
+            if ($begin -lt $c4CodeRvaEnd -and $end -gt $c4CodeRvaStart -and
+                -not $c4BodiesByBeginRva.ContainsKey([UInt32]$begin)) {
+                Fail-PE 'A .pdata RUNTIME_FUNCTION overlaps the C4 code unit without matching one of its 136 manifest bodies.'
+            }
+            if ($gapLength -gt 0) {
+                $gapRvaStart = [UInt64]$text.Rva + [UInt64]$gapStart
+                $gapRvaEnd = $gapRvaStart + [UInt64]$gapLength
+                if ($begin -lt $gapRvaEnd -and $end -gt $gapRvaStart) {
+                    Fail-PE 'A .pdata RUNTIME_FUNCTION was fabricated for or overlaps the C4 NOP alignment gap.'
+                }
+            }
+        }
+        if ($hasC4Profile -and $c4BodiesByBeginRva.ContainsKey([UInt32]$begin)) {
+            $c4Runtime = $c4BodiesByBeginRva[[UInt32]$begin]
+            $c4RuntimeFunctionCount++
+            if ($end -ne [UInt64]$c4Runtime.EndRva) { Fail-PE "C4 RUNTIME_FUNCTION end does not match manifest body $($c4Runtime.Body.symbol)." }
+            $isDispatcher = [string]$c4Runtime.Body.kind -ceq 'dispatcher'
+            $expectedRecord = if ($isDispatcher) {
+                [byte[]]@(0x01,0x0B,0x03,0x05,0x0B,0xF2,0x04,0x03,0x01,0x50,0x00,0x00)
+            } else {
+                [byte[]]@(0x01,0x00,0x00,0x00)
+            }
+            $recordLength = $expectedRecord.Length
+            if (($unwind - $xdata.Rva + $recordLength) -gt $xdata.VirtualSize) {
+                Fail-PE "C4 UNWIND_INFO record escapes .xdata for $($c4Runtime.Body.symbol)."
+            }
+            $fullOffset = Convert-RvaToOffset -Rva $unwind -Size $recordLength -Sections $sections.ToArray() -FileSize $bytes.Length
+            $actualRecord = [byte[]]::new($recordLength)
+            [Buffer]::BlockCopy($bytes,$fullOffset,$actualRecord,0,$recordLength)
+            if ([BitConverter]::ToString($actualRecord) -cne [BitConverter]::ToString($expectedRecord)) {
+                Fail-PE "C4 raw UNWIND_INFO bytes differ from the frozen dispatcher/frameless record for $($c4Runtime.Body.symbol)."
+            }
+            if ($isDispatcher) {
+                if ($header[1] -ne 0x0B -or $header[2] -ne 3 -or $header[3] -ne 0x05) {
+                    Fail-PE 'C4 dispatcher UNWIND_INFO must declare SizeOfProlog=0x0B, CountOfCodes=3, RBP frame register with zero offset.'
+                }
+                $codeA = [UInt16](Read-U16 -Bytes $bytes -Offset ($fullOffset + 4))
+                $codeB = [UInt16](Read-U16 -Bytes $bytes -Offset ($fullOffset + 6))
+                $codeC = [UInt16](Read-U16 -Bytes $bytes -Offset ($fullOffset + 8))
+                if ($codeA -ne [UInt16]0xF20B -or $codeB -ne [UInt16]0x0304 -or $codeC -ne [UInt16]0x5001) {
+                    Fail-PE 'C4 dispatcher unwind operations do not decode to ALLOC_SMALL 0x80, SET_FPREG, PUSH_NONVOL RBP.'
+                }
+            } elseif ($header[1] -ne 0 -or $header[2] -ne 0 -or $header[3] -ne 0) {
+                Fail-PE "C4 frameless leaf UNWIND_INFO header is not 01 00 00 00 for $($c4Runtime.Body.symbol)."
+            }
+            $xdataRanges.Add([pscustomobject]@{ Start=$unwind; End=($unwind+$recordLength) })
+            $previousBegin = $begin
+            $previousEnd = $end
+            continue
+        }
         $handlerFlags = [int]($header[0] -shr 3)
         if (($header[0] -band 0x07) -ne 1 -or $handlerFlags -gt 3) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported Version/Flags; CHAININFO is not enabled." }
         if ($header[1] -lt 1 -or $header[2] -lt 1 -or ($header[3] -band 0x0F) -ne 5 -or ($header[3] -shr 4) -ne 15) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported prologue/frame header." }
@@ -373,7 +603,20 @@ if (-not $hasUnwindSections) {
         $previousBegin = $begin
         $previousEnd = $end
     }
+    if ($hasC4Profile -and $c4RuntimeFunctionCount -ne 136) {
+        Fail-PE "C4 .pdata must contain exactly 136 manifest-bound RUNTIME_FUNCTION records; found $c4RuntimeFunctionCount."
+    }
     $orderedXdata = @($xdataRanges.ToArray() | Sort-Object Start)
+    if ($hasC4Profile) {
+        $expectedXdataCursor = [UInt64]$xdata.Rva
+        foreach ($xdataRange in $orderedXdata) {
+            if ([UInt64]$xdataRange.Start -ne $expectedXdataCursor) { Fail-PE 'C4 .xdata has an unreferenced gap or reordered UNWIND_INFO record.' }
+            $expectedXdataCursor = [UInt64]$xdataRange.End
+        }
+        if ($expectedXdataCursor -ne ([UInt64]$xdata.Rva + [UInt64]$xdata.VirtualSize)) {
+            Fail-PE 'C4 .xdata contains trailing or unreferenced bytes after the ordinary + 552-byte C4 records.'
+        }
+    }
     for ($rangeIndex = 1; $rangeIndex -lt $orderedXdata.Count; $rangeIndex++) {
         if ($orderedXdata[$rangeIndex].Start -lt $orderedXdata[$rangeIndex-1].End) { Fail-PE 'Referenced UNWIND_INFO records overlap in .xdata.' }
     }

@@ -1,5 +1,82 @@
 # AI Session State - Sharnou Compiler
 
+## 2026-12-22 — TRI-0.2C C4 CLOSE-02 verified and CLOSE-03 bounded qualification promotion
+
+Audited CLOSE-02 commit `a7838a8c3f5852054f1d6ddab0bef69d786455e7` passed all 10 local gates, all 6 Windows Server 2022 runs (`51130502646`, `51130519613`, `51130502640`, `51130519545`, `51130502653`, `51130519558`), and all 12 raw artifacts (118 JSON files, 0 failures, audit SHA-256 `c89cfee9065211f7cd8b8d36bcefb61256d129cc66a9801b564e6569353a671d`). CLOSE-03 sets bounded C4 qualification `ACCEPTED` (`realDirect3DExecution=false`; standalone code-unit `DEFER_NOT_ACCEPTED`; frozen manifests unchanged).
+
+## 2026-12-20 — TRI-0.2C C.4 evidence record and two-commit closure
+
+### Technical candidate evidence (not the CLOSE-01 qualification gate)
+
+The technical evidence base is commit `3a0239bd5063c09e391f2e75793806b4d2e9ae28` on `a4-d/c4-stage2-consumers-20261219`, PR #268. The three predecessor Windows Server 2022 workflows completed successfully on that exact candidate:
+
+- Stage 2 consumers: run `50585517530`, artifacts `17349477685` and `17349880344`.
+- Adapter recovery and dual independent PE verification: run `50585517534`, artifact `17349731704`.
+- Native runtime qualification triad: run `50585517533`, artifacts `17349072592` and `17349138768`.
+
+The downloaded raw artifacts were audited independently: 141/141 checks passed, 0 failed. Audit bundle SHA-256: `0c6515735ca02808fe9d45adb8b07be0cc11cf78d9789261b02394836e29cbf5`. This is an evidence-audit PASS, not an ACCEPTED qualification disposition. The audit itself left `qualificationDisposition=DEFER_NOT_ACCEPTED` and `qualificationPromotionAuthorized=false`.
+
+The native runtime evidence binds final PE SHA-256 `34cb02c469dfb898b9bbad42764971f1c69588e430ce8f45b0504c5aca9e35ca` and canonical normalized trace SHA-256 `a3df4f0eb0c00b21becece184281fa7909ee01f3ba7e5366a30cead3268c9c31`. The executable has 29 imports: `KERNEL32.dll` (18), `USER32.dll` (9), `D3D11.dll` (1), and `DXGI.dll` (1). The legacy imports `D3D11CreateDeviceAndSwapChain` and `CreateDXGIFactory` remain in the import table and are loader-resolved. The disassembly audit found no direct indirect CALL/JMP targets to those legacy IAT slots; this is not a claim that the loader avoids loading the imported DLLs. The tested runtime boundary is a bounded compiler-owned simulated COM dispatcher and frame/trace path: `realDirect3DExecution=false`; no live D3D11 device creation or GPU rendering is claimed.
+
+The frozen inputs remain byte-identical and are pinned by raw-file SHA-256:
+
+- `Manifests/Tri02cComRuntimeProbeFrame.v4_1.json`: `7904c1ce512d3f1d9e26b85ba7e28d0eea4dab596018f030370ff4184ae57d8b`.
+- `Manifests/Win64D3D11ComContracts.v1.json`: `c25b38b5933bb0597edee2b7a7743b6370ffef709c1dde762773be1a8b61ca92`.
+
+### Closure sequence and disposition controls
+
+`C4-CLOSE-01` records the predecessor evidence and makes stage-local producer/PE/runtime reports distinguish their own `stageDisposition` from the policy's overall `qualificationDisposition`. A producer-only report must never claim that its stage has independently qualified the final executable. The linked code-unit manifest therefore remains locally unqualified (`qualificationDisposition=DEFER_NOT_ACCEPTED`) while carrying a separate `overallQualificationDisposition` copied from the policy.
+
+The policy remains `DEFER_NOT_ACCEPTED` in CLOSE-01. Promotion is not authorized by the predecessor runs or the 141/141 raw-artifact audit. CLOSE-01 must pass all three Windows Server 2022 workflows on the exact CLOSE-01 commit, and the generated JSON reports and artifacts must be downloaded and inspected. Only then may `C4-CLOSE-02` change the policy-level `qualificationDisposition` to `ACCEPTED`. The three workflows must then pass again on the exact CLOSE-02 head; the final reports must bind `qualificationDisposition=ACCEPTED`, and both frozen-manifest SHA-256 values above must still match before PR #268 can be considered for review or merge.
+
+PR #268 remains OPEN / DRAFT / UNMERGED through the CLOSE-01 exact-head CI and raw-artifact review gate. After that gate passes, CLOSE-02 may promote the policy and mark the PR ready for review; the PR remains unmerged until the exact CLOSE-02 workflows and frozen-manifest hashes are reverified. No default-branch promotion, merge, release, or live Direct3D/GPU qualification is authorized by this evidence record.
+
+## Current status supplement — TRI-0.2C C4 Stage 1/Stage 2 consumer verification (2026-12-19)
+
+This supplement records the C4 Stage 2 implementation candidate and exact-head Windows evidence. It does not supersede any unrelated A4-C/A4-D or TRI-0.2C parent disposition.
+
+- **Working branch:** `a4-d/c4-stage2-consumers-20261219`.
+- **Implementation source commit:** `0f652a90f7f1b797e1c6216c22d937ef476f10d0`.
+- **Draft implementation PR:** [#268](https://github.com/Sharnou/Sharnou-Compiler/pull/268), OPEN / DRAFT / UNMERGED; target branch `a4-d/c4-runtime-probe-v4-1-20261219`.
+- **Target base head at PR creation:** `cdeb33ab58a6cc39f3c8d3bc605354ea9816a4da`.
+
+### Phase 1 — Stage 1 producer and linked-manifest bridge
+
+The Stage 1 producer files and `New-SharnouC4LinkedProbeManifest` bridge were already present on the target base and were not rewritten. The Windows exact-head workflow re-executed the producer and the intrinsic/manifest bridge tests:
+
+- `Test-Tri02cComRuntimeProbeProducer.ps1`: PASS; 136-body linked code unit, 26 resolved external rel32 fixups, 26 method handlers, exact 128-byte dispatcher frame/UNWIND_INFO and trace publication contract.
+- `Test-SharnouC4Intrinsics.ps1`: PASS; C4I001–C4I006 producer/lowering and linked-manifest bridge test completed.
+- Code unit: 7,848 bytes; SHA-256 `b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f`.
+- Linked manifest: 136 bodies; manifest file SHA-256 `355d8922eb6a8c4f19819712be0cde7b8171d6176e11ed33d85f0a15a19a1799`; disposition `DEFER_NOT_ACCEPTED`.
+- Fixture bundle: 48 bytes at `.rdata+16`, SHA-256 `9538022e7df7160e0b8a685237e944afa8ca0283ed32d04415e312b3024cc6bf`.
+- Writable data image: 27,044 bytes. C4 `.xdata` contribution: 552 bytes.
+
+### Phase 2 — Stage 2 consumers
+
+The candidate adds C4-aware raw PE validation to `Tools/SharnouPEVerify.ps1` and the independent Python decoder `Tools/Verify-Tri02cComVtablePe.py`. The checks cover the pre-exception five-section layout and final seven-section layout, raw .text/body hashes and boundaries, 0–15-byte NOP alignment-gap exclusion from .pdata, the exact .data and .rdata contracts, dispatcher/frameless C4 UNWIND_INFO, all 136 C4 runtime-function mappings, C4 CALL/JMP rel32 ownership, dispatcher-owned labels, relocation exclusion and the preserved `31 C0 C3` worker tail. The ordinary `Encode-UnwindInfoRecord` function is compared byte-for-byte with the parent implementation.
+
+### Exact-head Windows evidence
+
+Workflow [50528293185](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/50528293185) completed SUCCESS on exact source head `0f652a90f7f1b797e1c6216c22d937ef476f10d0`, Windows Server 2022:
+
+- Phase 1 producer/bridge job: SUCCESS.
+- Phase 2 Stage 2 static consumer audit: SUCCESS; 87 checks PASS; PowerShell AST parsing passed for all 11 included PowerShell sources; Python `py_compile` passed.
+- Independent clean-runner replay: SUCCESS; Stage 1 producer, intrinsic/manifest bridge and Stage 2 report were reproduced and compared against the uploaded exact-head artifacts.
+- Stage 2 static report SHA-256: `a777935340f0a45c9227c3430df47aa567a776872f74a557253e34b4387609a9`.
+- Exact-head Stage 1 artifact ZIP SHA-256: `fc99ccd66adf25dd49d6fd3757600660fe5785c2eec459f5d036f01edea80d72`.
+- Clean-runner replay artifact ZIP SHA-256: `7cd57f3ba33c2a4f9f771d0aaec18b05049ff7fadb4f770799cea1fe6aa9231d`.
+- Static artifact ZIP SHA-256: `2119e2738cb8bb99f0af5306f7e528f212e28048925224565c528c8fe3bc97ab`.
+
+The static report explicitly records `PASS_STATIC_CONTRACT_AUDIT_ONLY`, `ordinaryUnwindEncoderUnchanged=true`, `windowsPeCompilationExecuted=false`, `nativeRuntimeTraceExecuted=false` and `qualificationDisposition=DEFER_NOT_ACCEPTED`.
+
+### Qualification boundary and next gate
+
+**C4 remains DEFER_NOT_ACCEPTED / NOT ACCEPTED.** This workflow did not compile the final Windows PE and did not execute native COM calls or verify native `SHC4REC1` trace records. No C4 runtime fixture or native trace verifier was generated in this phase. The next authorized phase, after the Stage 2 consumer CI is green on the final PR head, is to add `Tests/Fixtures/TRI-0.2C-C4-RuntimeProbe.sharnou`, `Tools/Verify-Tri02cComRuntimeProbe.py` and the Windows PE/native-runtime workflow. Acceptance still requires actual Windows PE compilation plus native runtime evidence for all 26 COM contracts and 176-byte `SHC4REC1` records. No merge, branch promotion or release is performed.
+
+**Evidence category:** actual Windows Server 2022 CI for Stage 1 producer/bridge tests, Stage 2 static/PowerShell/Python checks and independent clean-runner replay; no PE compilation or native runtime evidence.
+
+---
+
 ## Current status supplement — A4-C accepted; TRI-0.2A started (2026-12-17)
 
 This supplement supersedes older status snapshots below where they conflict with the current A4-C and A4-D records.

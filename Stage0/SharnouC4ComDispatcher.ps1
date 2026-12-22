@@ -145,7 +145,8 @@ function Add-SharnouC4DReplacePipelineCall {
     param([Parameter(Mandatory)][object]$Assembler,[Parameter(Mandatory)][string]$Tag,[Parameter(Mandatory)][int]$PipelineSlot,[Parameter(Mandatory)][int]$ExpectedViewId)
     Add-SharnouC4DValidateIncoming $Assembler $Tag $ExpectedViewId
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x4D,0xC0,0xBA))
-    $Assembler.Code.Add([byte]$PipelineSlot)
+    # MOV EDX,imm32 is five bytes after the opcode; append the full little-endian DWORD.
+    $Assembler.Code.AddRange([BitConverter]::GetBytes([UInt32]$PipelineSlot))
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x45,0xF8))
     Add-SharnouC4DCall $Assembler 'C4Helper_ReplacePipelineSlot'
     Add-SharnouC4DReturnVoid $Assembler
@@ -507,13 +508,13 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0xC7,0x41,0x40,0x01,0x00,0x00,0x00))
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $Assembler 'C4_Map_NoTracePayload' 0x84
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x45,0xE8,0x49,0x89,0x43,0x78,0xC7,0x43,0x80,0x00,0x00,0x00,0x00,0xC7,0x43,0x84,0x01,0x00,0x00,0x00,0x4C,0x8B,0x55,0xB0,0x49,0x81,0xC2,0xE0,0x67,0x00,0x00,0x4D,0x89,0x53,0x88,0xC7,0x43,0x90,0x10,0x00,0x00,0x00,0xC7,0x43,0x94,0x10,0x00,0x00,0x00))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0x8B,0x45,0xE8,0x49,0x89,0x43,0x78,0x41,0xC7,0x83,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x4C,0x8B,0x55,0xB0,0x49,0x81,0xC2,0xE0,0x67,0x00,0x00,0x4D,0x89,0x93,0x88,0x00,0x00,0x00,0x41,0xC7,0x83,0x90,0x00,0x00,0x00,0x10,0x00,0x00,0x00,0x41,0xC7,0x83,0x94,0x00,0x00,0x00,0x10,0x00,0x00,0x00))
     Add-SharnouC4DLabel $Assembler 'C4_Map_NoTracePayload'
     Add-SharnouC4DReturnImmediate $Assembler ([UInt32]0)
     Add-SharnouC4DLabel $Assembler 'C4_Map_Busy'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $Assembler 'C4_Map_BusyNoTrace' 0x84
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0xC7,0x43,0x84,0x02,0x00,0x00,0x00))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x02,0x00,0x00,0x00))
     Add-SharnouC4DLabel $Assembler 'C4_Map_BusyNoTrace'
     Add-SharnouC4DReturnImmediate $Assembler ([Convert]::ToUInt32('887A000A',16))
     Add-SharnouC4DLabel $Assembler 'C4_Map_EPointer'
@@ -538,7 +539,8 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x48,0xC7,0x41,0x48,0x00,0x00,0x00,0x00,0xC7,0x41,0x44,0x00,0x00,0x00,0x00,0xC7,0x41,0x40,0x00,0x00,0x00,0x00))
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $Assembler 'C4_Unmap_SuccessNoTrace' 0x84
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0xC7,0x43,0x84,0x00,0x00,0x00,0x00))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x49,0x89,0x43,0x78)) # publish Unmap pResource in its trace record
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x00,0x00,0x00,0x00))
     Add-SharnouC4DLabel $Assembler 'C4_Unmap_SuccessNoTrace'
     Add-SharnouC4DReturnVoid $Assembler
     Add-SharnouC4DLabel $Assembler 'C4_Unmap_RestoreActive'
@@ -546,7 +548,7 @@ function Add-SharnouC4DispatcherHandlers {
     Add-SharnouC4DLabel $Assembler 'C4_Unmap_Mismatch'
     Add-SharnouC4DBytes $Assembler ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $Assembler 'C4_Unmap_MismatchNoTrace' 0x84
-    Add-SharnouC4DBytes $Assembler ([byte[]]@(0xC7,0x43,0x84,0x01,0x00,0xAD,0xDE))
+    Add-SharnouC4DBytes $Assembler ([byte[]]@(0x41,0xC7,0x83,0x84,0x00,0x00,0x00,0x01,0x00,0xAD,0xDE))
     Add-SharnouC4DLabel $Assembler 'C4_Unmap_MismatchNoTrace'
     Add-SharnouC4DReturnVoid $Assembler
 
@@ -725,6 +727,9 @@ function New-SharnouC4DispatcherImage {
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xD4,0x41,0x89,0x43,0x08,0x48,0x8B,0x4D,0xC0,0x8B,0x41,0x08,0x41,0x89,0x43,0x0C,0x49,0x89,0x4B,0x18,0x48,0x8B,0x45,0xE8,0x49,0x89,0x43,0x20,0x48,0x8B,0x45,0xF0,0x49,0x89,0x43,0x28,0x48,0x8B,0x45,0xF8,0x49,0x89,0x43,0x30))
     Add-SharnouC4DLabel $a 'C4_TracePrefix_Done'
     Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x55,0xC8)) # record pointer in R10 for handler entry
+    # Snapshot the shared host-owned count before the selected COM method mutates it.
+    # [RBP-0x50] is the validated frame base; its controlling ULONG is at +0x0C.
+    Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x5D,0xB0,0x41,0x8B,0x4B,0x0C,0x41,0x89,0x4A,0x6C))
 
     Add-SharnouC4DBytes $a ([byte[]]@(0x83,0x7D,0xA8,0x01))
     Add-SharnouC4DJcc $a 'C4_Handler_01' 0x84
@@ -745,6 +750,12 @@ function New-SharnouC4DispatcherImage {
     Add-SharnouC4DLabel $a 'C4_Dispatch_Return'
     Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x5D,0xC8,0x4D,0x85,0xDB))
     Add-SharnouC4DJcc $a 'C4_Dispatch_NoRecord' 0x84
+    # R11 still addresses this record; R10 temporarily holds the frame base.
+    # Publish the canonical post-call count before SFENCE + SHC4REC1 magic-last.
+    Add-SharnouC4DBytes $a ([byte[]]@(0x4C,0x8B,0x55,0xB0,0x41,0x8B,0x42,0x0C,0x41,0x89,0x43,0x70))
+    # The context is view 16 at frame+0x690; its occupancy ULONG is +0x10.
+    # Snapshot the authoritative seven-slot count before magic-last publication.
+    Add-SharnouC4DBytes $a ([byte[]]@(0x41,0x8B,0x82,0xA0,0x06,0x00,0x00,0x41,0x89,0x43,0x74))
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x41,0x89,0x43,0x14,0x0F,0xAE,0xF8,0x48,0xB8,0x53,0x48,0x43,0x34,0x52,0x45,0x43,0x31,0x49,0x89,0x03))
     Add-SharnouC4DLabel $a 'C4_Dispatch_NoRecord'
     Add-SharnouC4DBytes $a ([byte[]]@(0x8B,0x45,0xDC,0x48,0x81,0xC4,0x80,0x00,0x00,0x00,0x5D,0xC3))
@@ -970,6 +981,8 @@ function New-SharnouC4RuntimeProbeCodeUnit {
         schema='sharnou.native.tri02c-com-runtime-probe-code-unit.v1'
         producerState='GENERATED_SOURCE_CANDIDATE_NOT_EXECUTED_OR_QUALIFIED'
         qualificationDisposition='DEFER_NOT_ACCEPTED'
+        stageDisposition='PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY'
+        overallQualificationDisposition=[string]$policy.qualificationDisposition
         policySchema=[string]$policy.schema;frameSchema=[string]$frame.schema;comContractsSchema=[string]$contracts.schema
         codeBytes=$linkedBytes;codeLengthBytes=[int]$linkedBytes.Length;bodies=@($linked.bodies);bodyCount=[int]$linked.bodies.Count
         dispatcher=[pscustomobject]@{
@@ -1005,6 +1018,11 @@ function Test-SharnouC4RuntimeProbeCodeUnit {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object]$CodeUnit)
     if($CodeUnit.schema-cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1'){throw 'Not a C4 combined code unit.'}
+    if([string]$CodeUnit.qualificationDisposition-cne 'DEFER_NOT_ACCEPTED' -or
+       [string]$CodeUnit.stageDisposition-cne 'PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY' -or
+       [string]$CodeUnit.overallQualificationDisposition-cnotin @('DEFER_NOT_ACCEPTED','ACCEPTED')){
+        throw 'C4 code-unit local qualification, producer stage, or overall policy binding is invalid.'
+    }
     if([int]$CodeUnit.bodyCount-ne 136 -or
        @($CodeUnit.bodies|Where-Object{$_.kind-ceq 'dispatcher'}).Count-ne 1 -or
        @($CodeUnit.bodies|Where-Object{$_.kind-ceq 'frameless_initializer'}).Count-ne 1 -or
@@ -1030,6 +1048,9 @@ function Test-SharnouC4RuntimeProbeCodeUnit {
     return [pscustomobject]@{
         result='PASS_STATIC_CODE_UNIT_INVARIANTS';bodyCount=136;dispatcherHandlers=26
         contractThunks=26;fallbackThunks=108;rel32Resolved=$true;traceCapacity=128
-        runtimeExecuted=$false;disposition='DEFER_NOT_ACCEPTED'
+        runtimeExecuted=$false
+        stageDisposition='PASS_STATIC_CODE_UNIT_INVARIANTS_ONLY'
+        qualificationDisposition=[string]$CodeUnit.overallQualificationDisposition
+        codeUnitQualificationDisposition=[string]$CodeUnit.qualificationDisposition
     }
 }

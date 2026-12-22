@@ -15,10 +15,10 @@
       CodeAddress   -> .text symbol address (RIP-relative LEA)
       C4Call        -> .text runtime-function call (E8 rel32)
 
-    The compiler linker/PE consumers must implement the latter three C4-specific
-    fixup routes before -EnableTri02cC4RuntimeProbe can produce an executable.
-    Qualification remains DEFER_NOT_ACCEPTED until final PE and Windows runtime
-    evidence are inspected.
+    The compiler linker/PE consumers now implement the C4-specific fixup routes
+    required by -EnableTri02cC4RuntimeProbe. Producer-stage dispositions describe
+    only their emitted artifacts; policy qualificationDisposition is the
+    authoritative overall C4 state and remains DEFER_NOT_ACCEPTED until CLOSE-02.
 #>
 
 function Get-SharnouC4Property {
@@ -125,7 +125,7 @@ function Get-SharnouC4StructOverlay {
         LayoutCount=$layouts.Count
         Layouts=$layouts
         MutatesFrozenWin64D3D11Registry=$false
-        Disposition='DEFER_NOT_ACCEPTED'
+        StageDisposition='PASS_C4_STRUCT_OVERLAY_CONTRACT_ONLY'
     }
 }
 
@@ -319,10 +319,18 @@ function New-SharnouC4IntrinsicRegistry {
         [string]$CodeUnit.schema -cne 'sharnou.native.tri02c-com-runtime-probe-code-unit.v1') {
         throw 'C4 intrinsic registry schema binding mismatch.'
     }
-    Assert-SharnouC4Equal $Policy.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 policy disposition'
+    $close01Gate = $Policy.qualificationEvidence.close01Gate
+    if ([string]$Policy.candidateReadiness -cne 'ACCEPTED_BOUNDED_C4_QUALIFICATION' -or
+        [string]$Policy.qualificationDisposition -cne 'ACCEPTED' -or
+        $close01Gate.candidateEvidenceExecutionAuthorized -ne $true -or
+        $close01Gate.qualificationPromotionAuthorized -ne $true) {
+        throw 'C4 intrinsic registry requires CLOSE-02 candidate evidence execution without qualification promotion.'
+    }
     Assert-SharnouC4Equal $Frame.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 frame disposition'
     Assert-SharnouC4Equal $Policy.enableSwitch '-EnableTri02cC4RuntimeProbe' 'C4 enable switch'
     Assert-SharnouC4Equal $CodeUnit.qualificationDisposition 'DEFER_NOT_ACCEPTED' 'C4 code-unit disposition'
+    Assert-SharnouC4Equal $CodeUnit.stageDisposition 'PASS_C4_PART2_CODE_UNIT_GENERATION_ONLY' 'C4 code-unit stage disposition'
+    Assert-SharnouC4Equal $CodeUnit.overallQualificationDisposition $Policy.qualificationDisposition 'C4 code-unit overall policy binding'
     if ([int]$CodeUnit.bodyCount -ne 136 -or @($CodeUnit.bodies).Count -ne 136) {
         throw 'C4 intrinsic registry requires the validated 136-body producer result.'
     }
@@ -331,14 +339,16 @@ function New-SharnouC4IntrinsicRegistry {
     Assert-SharnouC4Equal $CodeUnit.dispatcher.epilogueHex '48 81 C4 80 00 00 00 5D C3' 'C4 dispatcher epilogue'
 
     $intrinsics = @($Policy.intrinsics)
-    if ($intrinsics.Count -ne 6) { throw "C4 intrinsic policy must define six contracts; found $($intrinsics.Count)." }
+    Assert-SharnouC4Equal $Policy.intrinsicCount 7 'C4 intrinsic policy count'
+    if ($intrinsics.Count -ne 7) { throw "C4 intrinsic policy must define seven contracts; found $($intrinsics.Count)." }
     $expected = @(
         [pscustomobject]@{id='C4I001';name='c4_probe_init_frame';args=0;ret='void'},
         [pscustomobject]@{id='C4I002';name='c4_probe_view';args=0;ret='ComRef<T>'},
         [pscustomobject]@{id='C4I003';name='c4_probe_set_hresult_mode';args=2;ret='void'},
         [pscustomobject]@{id='C4I004';name='c4_probe_fixture_ptr';args=1;ret='NativeBufferDataRef<U8>'},
         [pscustomobject]@{id='C4I005';name='c4_probe_trace_header';args=0;ret='NativeStructRef<C4_TRACE_HEADER_V1>'},
-        [pscustomobject]@{id='C4I006';name='c4_probe_diag_counters';args=0;ret='NativeStructRef<C4_DIAG_COUNTERS_V1>'}
+        [pscustomobject]@{id='C4I006';name='c4_probe_diag_counters';args=0;ret='NativeStructRef<C4_DIAG_COUNTERS_V1>'},
+        [pscustomobject]@{id='C4I007';name='c4_probe_export_frame_stdout';args=0;ret='void'}
     )
     $byId = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($intrinsic in $intrinsics) {
@@ -354,6 +364,26 @@ function New-SharnouC4IntrinsicRegistry {
     }
     Assert-SharnouC4Equal $byId['C4I001'].initializerArgumentCount 9 'C4I001 initializer ABI argument count'
     Assert-SharnouC4Equal $byId['C4I004'].argumentMustBeCompileTimeConstant $true 'C4I004 constant-argument contract'
+    $exportPolicy = $byId['C4I007']
+    Assert-SharnouC4Equal $exportPolicy.c4ProfileOnly $true 'C4I007 profile gate'
+    Assert-SharnouC4Equal $exportPolicy.totalBytes 27040 'C4I007 total bytes'
+    Assert-SharnouC4Equal $exportPolicy.chunkBytes 64 'C4I007 chunk size'
+    Assert-SharnouC4Equal $exportPolicy.finalChunkBytes 32 'C4I007 final chunk size'
+    Assert-SharnouC4Equal $exportPolicy.fullChunkCount 422 'C4I007 full chunk count'
+    Assert-SharnouC4Equal $exportPolicy.stackAllocationBytes 224 'C4I007 stack allocation'
+    Assert-SharnouC4Equal $exportPolicy.stackBufferOffsetBytes 48 'C4I007 stack buffer offset'
+    Assert-SharnouC4Equal $exportPolicy.stackBufferCapacityBytes 129 'C4I007 stack buffer capacity'
+    Assert-SharnouC4Equal $exportPolicy.savedStdoutHandleOffsetBytes 184 'C4I007 HANDLE local'
+    Assert-SharnouC4Equal $exportPolicy.savedFrameOffsetBytes 192 'C4I007 frame cursor local'
+    Assert-SharnouC4Equal $exportPolicy.chunkBytesLocalOffsetBytes 200 'C4I007 chunk local'
+    Assert-SharnouC4Equal $exportPolicy.lineLengthLocalOffsetBytes 204 'C4I007 line length local'
+    Assert-SharnouC4Equal $exportPolicy.ioScratchOffsetBytes 26592 'C4I007 io_scratch offset'
+    Assert-SharnouC4Equal $exportPolicy.getStdHandleIatOffsetBytes 112 'C4I007 GetStdHandle IAT'
+    Assert-SharnouC4Equal $exportPolicy.writeFileIatOffsetBytes 120 'C4I007 WriteFile IAT'
+    Assert-SharnouC4Equal ([Text.Encoding]::ASCII.GetByteCount([string]$exportPolicy.headerText)) 26 'C4I007 header length'
+    Assert-SharnouC4Equal ([Text.Encoding]::ASCII.GetByteCount([string]$exportPolicy.footerText)) 24 'C4I007 footer length'
+    Assert-SharnouC4Equal $exportPolicy.outputPointerEscapes $false 'C4I007 pointer escape'
+    if (@($exportPolicy.additionalImports).Count -ne 0) { throw 'C4I007 cannot add imports.' }
     if ((@($Contracts.interfaces)).Count -ne 16) { throw 'C4 intrinsic registry requires the sixteen-interface COM contract.' }
 
     $contractByName = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -408,6 +438,19 @@ function New-SharnouC4IntrinsicRegistry {
     $overlay = Get-SharnouC4StructOverlay -Policy $Policy
     $fixtures = Get-SharnouC4RdataFixtureBundle -Frame $Frame
     $dataLayout = Get-SharnouC4WritableDataLayout -Policy $Policy -Frame $Frame
+    $materializers = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach($row in @(
+        [pscustomobject]@{Id='C4M001';Name='c4_null_ptr';ReturnType='NativePtr<T>';ScratchSlots=0;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M002';Name='c4_com_array_1';ReturnType='ComRefArray<T>';ScratchSlots=1;AlignmentBytes=16;ExtentBytes=16;RefcountDelta=0;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M003';Name='c4_u32_array_1';ReturnType='NativeU32ArrayRef';ScratchSlots=1;AlignmentBytes=16;ExtentBytes=16;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M004';Name='c4_float4_from_fixture';ReturnType='NativeFloat4Ref';ScratchSlots=0;AlignmentBytes=16;ExtentBytes=16;FixtureSymbol='__c4i004_rgba_fixture';Escape='forbidden'}
+        [pscustomobject]@{Id='C4M005';Name='c4_viewport_1';ReturnType='NativeStructArrayRef<D3D11_VIEWPORT>';ScratchSlots=2;AlignmentBytes=16;ExtentBytes=24;Escape='forbidden'}
+        [pscustomobject]@{Id='C4M006';Name='c4_input_element_desc_1';ReturnType='NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>';ScratchSlots=2;AlignmentBytes=16;ExtentBytes=32;SemanticName='POSITION';Escape='forbidden'}
+    )){
+        if($materializers.ContainsKey([string]$row.Id)){throw "Duplicate C4 materializer contract '$($row.Id)'."}
+        $materializers.Add([string]$row.Id,$row)
+    }
+    if($materializers.Count -ne 6){throw 'C4M001-C4M006 materializer registry must contain exactly six entries.'}
     return [pscustomobject][ordered]@{
         Schema='sharnou.compiler.c4-intrinsic-registry.v1'
         Policy=$Policy
@@ -415,11 +458,16 @@ function New-SharnouC4IntrinsicRegistry {
         Contracts=$Contracts
         CodeUnit=$CodeUnit
         Intrinsics=$byId
+        Materializers=$materializers
         InterfaceByName=$interfaceByName
         StructOverlay=$overlay
         RdataFixtureBundle=$fixtures
         WritableDataLayout=$dataLayout
-        Disposition='DEFER_NOT_ACCEPTED'
+        StageDisposition='PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY'
+        CandidateReadiness=[string]$Policy.candidateReadiness
+        CandidateEvidenceExecutionAuthorized=[bool]$close01Gate.candidateEvidenceExecutionAuthorized
+        QualificationPromotionAuthorized=[bool]$close01Gate.qualificationPromotionAuthorized
+        OverallQualificationDisposition=[string]$Policy.qualificationDisposition
         RuntimeExecuted=$false
     }
 }
@@ -606,10 +654,287 @@ function Emit-SharnouC4InitFrame {
 
     # x86-64 store ordering is strong; SFENCE explicitly publishes all frame
     # writes before the state changes to READY=2.
-    $script:Code.AddRange([byte[]]@(0x0F,0xAE,0xF8,0xC7,0x05))
-    Add-SharnouC4Fixup -Kind WritableData -Target ([pscustomobject]@{Symbol='__c4_probe_init_state';Offset=0})
+    #
+    # Do not encode this as C7 05 disp32 imm32: RIP-relative addressing for
+    # that instruction is based on the end of the immediate, while the
+    # generic linker fixup intentionally uses disp32-end. Materialize the
+    # address with LEA (whose RIP base is disp32-end), then store through R10.
+    $script:Code.AddRange([byte[]]@(0x0F,0xAE,0xF8)) # SFENCE
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x15)) 'WritableData' '__c4_probe_init_state' 0 # LEA R10,[RIP+state]
+    $script:Code.AddRange([byte[]]@(0x41,0xC7,0x02)) # MOV DWORD PTR [R10],2
     Emit-I32 -Value 2
     Mark-CodeLabel -Label $done
+}
+
+
+function Emit-SharnouC4WriteFileCall {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$FailureLabel,[int]$FixedLength=0,[int]$LengthStackOffset=-1)
+    if (($FixedLength -le 0 -and $LengthStackOffset -lt 0) -or ($FixedLength -gt 0 -and $LengthStackOffset -ge 0)) { throw 'C4I007 requires exactly one WriteFile length source.' }
+    $script:Code.AddRange([byte[]]@(0x48,0x8B,0x8C,0x24,0xB8,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x48,0x8D,0x54,0x24,0x30))
+    if ($FixedLength -gt 0) {
+        $script:Code.AddRange([byte[]]@(0x41,0xB8)); Emit-I32 -Value $FixedLength
+    } else {
+        $script:Code.AddRange([byte[]]@(0x44,0x8B,0x84,0x24,[byte]$LengthStackOffset,0,0,0))
+    }
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    $script:Code.AddRange([byte[]]@(0x4D,0x89,0xD9))
+    $script:Code.AddRange([byte[]]@(0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
+    Emit-CallIat -TargetRva ([UInt32]0x3078)
+    $failed=New-UniqueLabel -Prefix 'c4i007_write_failed'
+    $succeeded=New-UniqueLabel -Prefix 'c4i007_write_succeeded'
+    $script:Code.AddRange([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failed
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    if ($FixedLength -gt 0) {
+        $script:Code.AddRange([byte[]]@(0x41,0x81,0x3B)); Emit-I32 -Value $FixedLength
+    } else {
+        $script:Code.AddRange([byte[]]@(0x8B,0x84,0x24,[byte]$LengthStackOffset,0,0,0,0x41,0x39,0x03))
+    }
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failed
+    $script:Code.AddRange([byte[]]@(0x49,0xC7,0x03,0,0,0,0))
+    Emit-Jump -Label $succeeded
+    Mark-CodeLabel -Label $failed
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 26592
+    $script:Code.AddRange([byte[]]@(0x49,0xC7,0x03,0,0,0,0))
+    Emit-Jump -Label $FailureLabel
+    Mark-CodeLabel -Label $succeeded
+}
+
+function Emit-SharnouC4ExportFrameStdout {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Registry)
+    if (-not $Registry.Intrinsics.ContainsKey('C4I007')) { throw 'C4I007 is not registered.' }
+    Emit-SharnouC4RequireReady
+    $failureCleanup=New-UniqueLabel -Prefix 'c4i007_failure_cleanup'
+    $successContinuation=New-UniqueLabel -Prefix 'c4i007_success_continuation'
+    $chunkLoop=New-UniqueLabel -Prefix 'c4i007_chunk_loop'
+    $fullChunk=New-UniqueLabel -Prefix 'c4i007_full_chunk'
+    $chunkReady=New-UniqueLabel -Prefix 'c4i007_chunk_ready'
+    $byteLoop=New-UniqueLabel -Prefix 'c4i007_byte_loop'
+    $bytesComplete=New-UniqueLabel -Prefix 'c4i007_bytes_complete'
+    $highDigit=New-UniqueLabel -Prefix 'c4i007_high_digit'
+    $highDone=New-UniqueLabel -Prefix 'c4i007_high_done'
+    $lowDigit=New-UniqueLabel -Prefix 'c4i007_low_digit'
+    $lowDone=New-UniqueLabel -Prefix 'c4i007_low_done'
+    $footer=New-UniqueLabel -Prefix 'c4i007_footer'
+
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xEC,0xE0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x48,0xC7,0x44,0x24,0x20,0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xB9,0xF5,0xFF,0xFF,0xFF))
+    Emit-CallIat -TargetRva ([UInt32]0x3070)
+    $script:Code.AddRange([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x83,0xF8,0xFF))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x89,0x84,0x24,0xB8,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC0,0,0,0,0,0,0,0))
+
+    $header=[Text.Encoding]::ASCII.GetBytes([string]$Registry.Intrinsics['C4I007'].headerText)
+    if ($header.Length -ne 26) { throw 'C4I007 header length must be exactly 26.' }
+    for($i=0;$i -lt $header.Length;$i++) { $script:Code.AddRange([byte[]]@(0xC6,0x44,0x24,[byte](0x30+$i),$header[$i])) }
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -FixedLength 26
+
+    Mark-CodeLabel -Label $chunkLoop
+    $script:Code.AddRange([byte[]]@(0x8B,0x84,0x24,0xC0,0,0,0))
+    $script:Code.Add([byte]0x3D); Emit-I32 -Value 27040
+    Emit-JumpConditional -ConditionCode 0x84 -Label $footer
+    Emit-JumpConditional -ConditionCode 0x87 -Label $failureCleanup
+    $script:Code.Add([byte]0x3D); Emit-I32 -Value 27008
+    Emit-JumpConditional -ConditionCode 0x82 -Label $fullChunk
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x20,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x41,0,0,0))
+    Emit-Jump -Label $chunkReady
+    Mark-CodeLabel -Label $fullChunk
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xC8,0,0,0,0x40,0,0,0))
+    $script:Code.AddRange([byte[]]@(0xC7,0x84,0x24,0xCC,0,0,0,0x81,0,0,0))
+    Mark-CodeLabel -Label $chunkReady
+
+    $script:Code.AddRange([byte[]]@(0x44,0x8B,0x94,0x24,0xC0,0,0,0))
+    Add-SharnouC4RipLea ([byte[]]@(0x4C,0x8D,0x1D)) 'WritableData' '__c4_probe_frame' 0
+    $script:Code.AddRange([byte[]]@(0x8B,0x8C,0x24,0xC8,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x31,0xD2))
+    Mark-CodeLabel -Label $byteLoop
+    $script:Code.AddRange([byte[]]@(0x39,0xCA))
+    Emit-JumpConditional -ConditionCode 0x83 -Label $bytesComplete
+    $script:Code.AddRange([byte[]]@(0x43,0x0F,0xB6,0x04,0x13))
+    $script:Code.AddRange([byte[]]@(0x41,0x89,0xC0))
+    $script:Code.AddRange([byte[]]@(0xC1,0xE8,0x04,0x83,0xE0,0x0F,0x83,0xF8,0x09))
+    Emit-JumpConditional -ConditionCode 0x86 -Label $highDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x37)); Emit-Jump -Label $highDone
+    Mark-CodeLabel -Label $highDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x30)); Mark-CodeLabel -Label $highDone
+    $script:Code.AddRange([byte[]]@(0x88,0x44,0x54,0x30))
+    $script:Code.AddRange([byte[]]@(0x44,0x89,0xC0,0x83,0xE0,0x0F,0x83,0xF8,0x09))
+    Emit-JumpConditional -ConditionCode 0x86 -Label $lowDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x37)); Emit-Jump -Label $lowDone
+    Mark-CodeLabel -Label $lowDigit
+    $script:Code.AddRange([byte[]]@(0x04,0x30)); Mark-CodeLabel -Label $lowDone
+    $script:Code.AddRange([byte[]]@(0x88,0x44,0x54,0x31))
+    $script:Code.AddRange([byte[]]@(0x41,0xFF,0xC2))
+    $script:Code.AddRange([byte[]]@(0xFF,0xC2))
+    Emit-Jump -Label $byteLoop
+
+    Mark-CodeLabel -Label $bytesComplete
+    $script:Code.AddRange([byte[]]@(0xC6,0x44,0x54,0x30,0x0A))
+    $script:Code.AddRange([byte[]]@(0x44,0x89,0x94,0x24,0xC0,0,0,0))
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -LengthStackOffset 0xCC
+    Emit-Jump -Label $chunkLoop
+
+    Mark-CodeLabel -Label $footer
+    $footerBytes=[Text.Encoding]::ASCII.GetBytes([string]$Registry.Intrinsics['C4I007'].footerText)
+    if ($footerBytes.Length -ne 24) { throw 'C4I007 footer length must be 24.' }
+    for($i=0;$i -lt $footerBytes.Length;$i++) { $script:Code.AddRange([byte[]]@(0xC6,0x44,0x24,[byte](0x30+$i),$footerBytes[$i])) }
+    Emit-SharnouC4WriteFileCall -FailureLabel $failureCleanup -FixedLength 24
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0))
+    $script:Code.AddRange([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $successContinuation
+    Mark-CodeLabel -Label $failureCleanup
+    $script:Code.AddRange([byte[]]@(0x48,0x81,0xC4,0xE0,0,0,0))
+    Emit-Jump -Label (Get-ActiveFailureLabel)
+    Mark-CodeLabel -Label $successContinuation
+}
+
+
+function Get-SharnouC4MaterializerScratchSlots {
+    param([string]$MaterializerId)
+    switch -CaseSensitive ($MaterializerId) {
+        'C4M002' { return 1 }
+        'C4M003' { return 1 }
+        'C4M005' { return 2 }
+        'C4M006' { return 2 }
+        default { return 0 }
+    }
+}
+
+function Emit-SharnouC4MaterializerArgument {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object]$Node,
+        [Parameter(Mandatory)][object]$Parameter,
+        [Parameter(Mandatory)][int]$ScratchSlotPosition
+    )
+    if(-not $script:C4RuntimeProbeEnabled -or $null -eq $script:C4Registry){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M materializers require the explicit C4 runtime-probe profile.'
+    }
+    $id=[string]$Node.C4MaterializerId
+    if(-not $script:C4Registry.Materializers.ContainsKey($id)){throw "Unregistered C4 materializer '$id'."}
+    $contract=$script:C4Registry.Materializers[$id]
+    if([string]$Node.Name -cne [string]$contract.Name){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer AST name differs from $id."
+    }
+    if([string]$Node.C4MaterializerOwnerFunctionId -cne [string]$script:ActiveContext.FunctionId -or
+       [int]$Node.C4MaterializerOwnerScopeId -notin @($script:ScopeStack.ToArray())){
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4 materializer escaped its lexical function/scope.'
+    }
+    $required=[int]$contract.ScratchSlots
+    if([int]$Node.C4MaterializerScratchSlots -ne $required){throw "C4 materializer $id scratch extent differs from registry."}
+    if($required -gt 0){
+        if($ScratchSlotPosition -lt 0 -or ($ScratchSlotPosition % [int]$contract.AlignmentBytes) -ne 0 -or
+           ($ScratchSlotPosition+$required*16) -gt [int]$script:ActiveContext.ScratchPosition -or
+           ($ScratchSlotPosition+$required*16) -gt [int]$script:ActiveContext.SubAllocationBytes){
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer $id lacks a bounded aligned frame extent."
+        }
+        if($ScratchSlotPosition -lt (0x80+([int]$script:ActiveContext.SlotCount*16))){
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "C4 materializer $id overlaps source locals."
+        }
+    }
+    switch -CaseSensitive ($id){
+        'C4M001' {
+            $nullable=($null -ne $Parameter.PSObject.Properties['nullable'] -and [bool]$Parameter.nullable)
+            if(-not $nullable -and [string]$Parameter.shape -notin @('null_only_interface_slot','null_only_array')){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M001 is restricted to nullable/null-only contracts.'
+            }
+            $m=[regex]::Match([string]$Parameter.type,'^[A-Za-z0-9_]+<([A-Za-z_][A-Za-z0-9_]*)>$')
+            if(-not $m.Success -or [string]$m.Groups[1].Value -cne [string]$Node.C4MaterializerTarget -or
+               [string]$Node.Type -cne ('NativePtr<'+[string]$Node.C4MaterializerTarget+'>')){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M001 target does not match frozen nullable/null-only parameter.'
+            }
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+            return 'C4M001_ContractBoundNullPointer'
+        }
+        'C4M002' {
+            $m=[regex]::Match([string]$Parameter.type,'^ComRefArray<([A-Za-z_][A-Za-z0-9_]*)>$')
+            $v=$Node.Arguments[0]
+            if(-not $m.Success -or [string]$Node.Type -cne [string]$Parameter.type -or
+               [string]$v.Type -cne ('ComRef<'+[string]$m.Groups[1].Value+'>') -or
+               $v.Kind -cne 'Variable' -or [string]$v.OwnerFunctionId -cne [string]$script:ActiveContext.FunctionId){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M002 requires one direct borrowed function-owned ComRef<T>; no AddRef/Release.'
+            }
+            Emit-StoreZero64Frame -SlotPosition $ScratchSlotPosition
+            Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+8)
+            Emit-LoadRaxFrame -SlotPosition (0x80+([int]$v.Slot*16))
+            Emit-StoreRaxFrame -SlotPosition $ScratchSlotPosition
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M002_BorrowedComRefSingleElementArray'
+        }
+        'C4M003' {
+            if([string]$Parameter.type -cne 'NativeU32ArrayRef' -or [string]$Node.Type -cne 'NativeU32ArrayRef'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M003 only binds NativeU32ArrayRef.'
+            }
+            $v=Get-ConstantValue -Node $Node.Arguments[0]
+            if(-not $v.Known -or $v.Type -cne 'Integer' -or [long]$v.Value -lt 0 -or [long]$v.Value -gt [long][UInt32]::MaxValue){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M003 requires compile-time U32.'
+            }
+            Emit-StoreZero64Frame -SlotPosition $ScratchSlotPosition
+            Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+8)
+            Emit-IntegerExpression -Node $Node.Arguments[0]
+            Emit-StoreEaxFrame -SlotPosition $ScratchSlotPosition
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M003_AlignedSingleU32Array'
+        }
+        'C4M004' {
+            if([string]$Parameter.type -cne 'NativeFloat4Ref' -or [string]$Node.Type -cne 'NativeFloat4Ref'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 only binds ColorRGBA.'
+            }
+            $fx=$Node.Arguments[0]
+            if($fx.Kind -cne 'Call' -or [string]$fx.Builtin -cne 'C4Intrinsic' -or [string]$fx.C4IntrinsicId -cne 'C4I004'){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 requires direct fixture-2 C4I004 provenance.'
+            }
+            $v=Get-ConstantValue -Node $fx.Arguments[0]
+            if(-not $v.Known -or [long]$v.Value -ne 2 -or [int]$script:C4Registry.RdataFixtureBundle.Symbols['__c4i004_rgba_fixture'].Offset -ne 48){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M004 binds only .rdata+48 fixture-2.'
+            }
+            Emit-IntegerExpression -Node $fx
+            return 'C4M004_ImmutableAlignedRgbaFixturePointer'
+        }
+        'C4M005' {
+            if([string]$Parameter.type -cne 'NativeStructArrayRef<D3D11_VIEWPORT>' -or [string]$Node.Type -cne [string]$Parameter.type -or @($Node.Arguments).Count -ne 6){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M005 materializes one D3D11_VIEWPORT.'
+            }
+            foreach($offset in @(0,8,16,24)){Emit-StoreZero64Frame -SlotPosition ($ScratchSlotPosition+$offset)}
+            for($i=0;$i -lt 6;$i++){
+                $v=$Node.Arguments[$i]
+                if($v.Kind -cne 'Float' -or [single]::IsNaN([single]$v.Value) -or [single]::IsInfinity([single]$v.Value)){
+                    Throw-SourceError -Line $v.Line -Column $v.Column -Message 'C4M005 requires finite binary32 values.'
+                }
+                $bits=[BitConverter]::ToUInt32([BitConverter]::GetBytes([single]$v.Value),0)
+                Emit-Bytes -Bytes ([byte[]]@(0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$bits))
+                Emit-StoreEaxFrame -SlotPosition ($ScratchSlotPosition+$i*4)
+            }
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M005_AlignedD3D11ViewportOneElementArray'
+        }
+        'C4M006' {
+            if([string]$Parameter.type -cne 'NativeStructArrayRef<D3D11_INPUT_ELEMENT_DESC>' -or [string]$Node.Type -cne [string]$Parameter.type -or @($Node.Arguments).Count -ne 0){
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'C4M006 materializes one D3D11_INPUT_ELEMENT_DESC.'
+            }
+            $semantic=Register-DataConstant -Value 'POSITION'
+            Emit-DataAddress -DataItem $semantic
+            Emit-StoreRaxFrame -SlotPosition $ScratchSlotPosition
+            $fields=[UInt32[]]@(0,6,0,0,0,0)
+            for($i=0;$i -lt $fields.Length;$i++){
+                Emit-Bytes -Bytes ([byte[]]@(0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt32]$fields[$i]))
+                Emit-StoreEaxFrame -SlotPosition ($ScratchSlotPosition+8+$i*4)
+            }
+            Emit-LeaRaxFrame -SlotPosition $ScratchSlotPosition
+            return 'C4M006_AlignedPositionInputElement'
+        }
+        default {Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Unsupported C4 materializer '$id'."}
+    }
 }
 
 function Emit-SharnouC4IntrinsicCall {
@@ -704,6 +1029,11 @@ function Emit-SharnouC4IntrinsicCall {
             Add-SharnouC4RipLea ([byte[]]@(0x48,0x8D,0x05)) 'WritableData' '__c4_probe_frame' 26936
             return
         }
+        'C4I007' {
+            if (@($Node.Arguments).Count -ne 0 -or [string]$Node.Type -cne 'Void') { throw 'C4I007 source signature is exactly () -> void.' }
+            Emit-SharnouC4ExportFrameStdout -Registry $Registry
+            return
+        }
         default { throw "Unsupported C4 intrinsic ID '$id'." }
     }
 }
@@ -735,9 +1065,9 @@ function New-SharnouC4LinkedProbeManifest {
     if ([string]$Registry.Schema -cne 'sharnou.compiler.c4-intrinsic-registry.v1') {
         throw 'C4 linked-manifest bridge requires the validated C4 intrinsic registry.'
     }
-    if ([string]$Registry.Disposition -cne 'DEFER_NOT_ACCEPTED' -or
+    if ([string]$Registry.StageDisposition -cne 'PASS_C4_INTRINSIC_REGISTRY_CONTRACT_ONLY' -or
         $Registry.RuntimeExecuted -ne $false) {
-        throw 'C4 linked-manifest bridge rejected a registry with an invalid qualification state.'
+        throw 'C4 linked-manifest bridge rejected a registry with an invalid producer-stage state.'
     }
     if ($CodeBaseOffset -le 0 -or ($CodeBaseOffset % 16) -ne 0) {
         throw 'C4 code-unit base must be a positive 16-byte-aligned .text section offset.'
@@ -773,11 +1103,13 @@ function New-SharnouC4LinkedProbeManifest {
     }
 
     $codeBytes = [byte[]]$codeUnit.codeBytes
-    if ($codeBytes.Length -ne 7848 -or [int]$codeUnit.codeLengthBytes -ne 7848) {
-        throw "C4 linked code-unit length must remain exactly 7,848 bytes; got $($codeBytes.Length)."
+    if ($codeBytes.Length -ne 7939 -or [int]$codeUnit.codeLengthBytes -ne 7939) {
+        throw "C4 linked code-unit length must remain exactly 7,939 bytes; got $($codeBytes.Length)."
     }
     $codeUnitSha256 = Get-SharnouC4Sha256 -Bytes $codeBytes
-    $expectedCodeUnitSha256 = 'b0200bc652d5a5dc41b40ebf1100b9dd361d36cbcce4f4fcd17d0af247042e3f'
+    # This digest binds the 7,939-byte dispatcher: the corrected Map/Unmap stores
+    # plus host-anchored pre/post refcount snapshots at trace offsets 0x6C/0x70.
+    $expectedCodeUnitSha256 = '0df389f964eaf287652d4a57a4c33be0c01af117c40c0f52bed2f7a940e5f499'
     if ($codeUnitSha256 -cne $expectedCodeUnitSha256) {
         throw "C4 linked code-unit digest differs from the frozen producer contract: $codeUnitSha256."
     }
@@ -1047,7 +1379,12 @@ function New-SharnouC4LinkedProbeManifest {
     $manifestPayload = [ordered]@{
         schema = 'sharnou.native.tri02c-c4-linked-probe-manifest.v1'
         producerState = 'GENERATED_LINKED_CODE_NOT_PE_OR_RUNTIME_QUALIFIED'
+        stageDisposition = 'PASS_LINKED_CODE_UNIT_BINDING_ONLY'
+        candidateReadiness = [string]$Registry.CandidateReadiness
+        candidateEvidenceExecutionAuthorized = [bool]$Registry.CandidateEvidenceExecutionAuthorized
+        qualificationPromotionAuthorized = [bool]$Registry.QualificationPromotionAuthorized
         qualificationDisposition = 'DEFER_NOT_ACCEPTED'
+        overallQualificationDisposition = [string]$Registry.OverallQualificationDisposition
         sourceCommit = $SourceCommit.ToLowerInvariant()
         codeSection = '.text'
         codeBaseOffset = $CodeBaseOffset
@@ -1143,6 +1480,8 @@ function New-SharnouC4LinkedProbeManifest {
         PayloadSha256 = $payloadSha256
         CodeUnitSha256 = $codeUnitSha256
         QualificationDisposition = 'DEFER_NOT_ACCEPTED'
+        StageDisposition = 'PASS_LINKED_CODE_UNIT_BINDING_ONLY'
+        OverallQualificationDisposition = [string]$Registry.OverallQualificationDisposition
     }
 }
 
