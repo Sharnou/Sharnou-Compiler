@@ -47,7 +47,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+          fetch-depth: 0
+      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -237,7 +238,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
+          fetch-depth: 0
+      - name: Enforce CLOSE-02 two-axis policy and CLOSE-01 evidence lineage
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

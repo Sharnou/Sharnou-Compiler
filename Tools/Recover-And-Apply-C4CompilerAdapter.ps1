@@ -838,6 +838,7 @@ $allowed=@(
     'Tools/SharnouPEVerify.ps1',
     'Tools/Verify-Tri02cComVtablePe.py',
     'Tools/Recover-And-Apply-C4CompilerAdapter.ps1',
+    'Tools/Test-C4Close02TwoAxisPolicy.ps1',
     'Manifests/Tri02cComRuntimeProbePolicy.v1.json',
     'Tests/Test-Tri02cComRuntimeProbeProducer.ps1',
     'Tests/Test-SharnouC4Intrinsics.ps1',
