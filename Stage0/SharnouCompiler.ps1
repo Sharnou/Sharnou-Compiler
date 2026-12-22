@@ -1924,22 +1924,87 @@ function Emit-PrintString {
 function Emit-PrintInteger {
     param([object] $Node)
     $info = Get-PrimitiveTypeInfo -Type $Node.Type
-    if ($null -eq $info) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'print expects a numeric primitive, Boolean, or String value.' }
+    if ($null -eq $info) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'print expects a numeric primitive or Boolean value.' }
     Emit-IntegerExpression -Node $Node
-    if ($info.Size -eq 8) {
-        $formatText = if ($info.Signed) { '%I64d' } else { '%I64u' }
-        Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) # R8 = RAX
+    $isSigned64 = ($info.Size -eq 8 -and $info.Signed)
+    if ($isSigned64) {
+        # wsprintfA's signed I64 format path is not consistently implemented across
+        # Windows versions. Convert a signed value to its unsigned magnitude and
+        # prepend the sign ourselves, including the Int64.MinValue bit pattern.
+        $positiveLabel = New-UniqueLabel -Prefix 'print_i64_positive'
+        $magnitudeReady = New-UniqueLabel -Prefix 'print_i64_magnitude'
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)) # test rax,rax
+        Emit-JumpConditional -ConditionCode 0x89 -Label $positiveLabel # jns
+        Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+        Emit-StoreEaxFrame -SlotPosition 0x68
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xF7,0xD8)) # neg rax; Int64.MinValue becomes unsigned magnitude 0x8000...
+        Emit-Jump -Label $magnitudeReady
+        Mark-CodeLabel -Label $positiveLabel
+        Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+        Emit-StoreEaxFrame -SlotPosition 0x68
+        Mark-CodeLabel -Label $magnitudeReady
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) # R8 = magnitude
+        $formatItem = Register-DataConstant -Value '%I64u'
+        Emit-LeaRcxFrame -SlotPosition 0x30
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC1,0x01)) # write digits at buffer + 1
+        Emit-DataAddress -DataItem $formatItem
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))
+        Emit-CallIat -TargetRva ([UInt32]0x3090)
+        Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+        Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
+        Emit-StoreEaxFrame -SlotPosition 0x74
+        $noSignLabel = New-UniqueLabel -Prefix 'print_i64_no_sign'
+        Emit-LoadEaxFrame -SlotPosition 0x68
+        Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+        Emit-JumpConditional -ConditionCode 0x84 -Label $noSignLabel
+        Emit-LeaRaxFrame -SlotPosition 0x30
+        Emit-Bytes -Bytes ([byte[]]@(0xC6,0x00,0x2D)) # buffer[0] = '-'
+        Emit-StoreRaxFrame -SlotPosition 0x60
+        Emit-LoadEaxFrame -SlotPosition 0x74
+        Emit-Bytes -Bytes ([byte[]]@(0xFF,0xC0))
+        Emit-StoreEaxFrame -SlotPosition 0x74
+        $signedDoneLabel = New-UniqueLabel -Prefix 'print_i64_sign_done'
+        Emit-Jump -Label $signedDoneLabel
+        Mark-CodeLabel -Label $noSignLabel
+        Emit-LeaRaxFrame -SlotPosition 0x30
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC0,0x01))
+        Emit-StoreRaxFrame -SlotPosition 0x60
+        Mark-CodeLabel -Label $signedDoneLabel
     } else {
-        $formatText = if ($info.Boolean -or $info.Signed) { '%d' } else { '%u' }
-        Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)) # R8D = EAX
+        if ($info.Size -eq 8) {
+            $formatText = '%I64u'
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) # R8 = RAX
+        } else {
+            $formatText = if ($info.Boolean -or $info.Signed) { '%d' } else { '%u' }
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)) # R8D = EAX
+        }
+        $formatItem = Register-DataConstant -Value $formatText
+        Emit-LeaRcxFrame -SlotPosition 0x30
+        Emit-DataAddress -DataItem $formatItem
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))
+        Emit-CallIat -TargetRva ([UInt32]0x3090)
+        Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+        Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
+        Emit-StoreEaxFrame -SlotPosition 0x74
+        Emit-LeaRaxFrame -SlotPosition 0x30
+        Emit-StoreRaxFrame -SlotPosition 0x60
     }
-    $formatItem = Register-DataConstant -Value $formatText
-    Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
-    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
-    Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6,0x42,0x01,0x0A))
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
+    # Append CR/LF to the rendered byte sequence and write exactly length + 2 bytes.
+    Emit-LoadRaxFrame -SlotPosition 0x60
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0x01,0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
+    Emit-LoadRcxFrame -SlotPosition 0x78
+    Emit-LoadRdxFrame -SlotPosition 0x60
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02,0x41,0x89,0xC0))
+    Emit-LeaR9Frame -SlotPosition 0x70
+    Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
         @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
 }
 function Emit-Statement {
     param([object] $Statement)
