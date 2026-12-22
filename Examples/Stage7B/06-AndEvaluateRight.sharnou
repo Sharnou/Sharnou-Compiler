@@ -1,0 +1,7 @@
+fn side_effect() {
+    print("RHS");
+    return 1;
+}
+let gate = true;
+let result = gate && (side_effect() == 1);
+print(result);
