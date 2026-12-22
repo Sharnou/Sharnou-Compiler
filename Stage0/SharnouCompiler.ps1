@@ -124,7 +124,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>!'.Contains([string]$ch)) {
+        if ('+-*/=();{},<>!:[]'.Contains([string]$ch)) {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -149,9 +149,76 @@ function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
     return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
-function New-IntegerNode { param([long] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Integer' -Type 'Integer' -Value $Value -Line $Line -Column $Column) }
+function New-IntegerNode { param([object] $Value, [int] $Line, [int] $Column, [string] $Type = 'Integer') return (New-AstNode -Kind 'Integer' -Type $Type -Value $Value -Line $Line -Column $Column) }
 function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
 function New-StringNode { param([string] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'String' -Type 'String' -Value $Value -Line $Line -Column $Column) }
+function Resolve-TypeName {
+    param([string] $Name, [int] $Line = 1, [int] $Column = 1)
+    switch -CaseSensitive ($Name) {
+        'Integer' { return 'Integer' }
+        'Boolean' { return 'Boolean' }
+        'String' { return 'String' }
+        'Int8' { return 'Int8' }
+        'UInt8' { return 'UInt8' }
+        'Byte' { return 'UInt8' }
+        'Int16' { return 'Int16' }
+        'UInt16' { return 'UInt16' }
+        'Int32' { return 'Int32' }
+        'UInt32' { return 'UInt32' }
+        'Int64' { return 'Int64' }
+        'UInt64' { return 'UInt64' }
+        default { Throw-SourceError -Line $Line -Column $Column -Message ("Unknown primitive type '{0}'." -f $Name) }
+    }
+}
+function Get-PrimitiveTypeInfo {
+    param([string] $Type)
+    switch -CaseSensitive ($Type) {
+        'Integer' { return [pscustomobject]@{ Numeric=$true; Size=4; Signed=$true; Boolean=$false } }
+        'Boolean' { return [pscustomobject]@{ Numeric=$false; Size=4; Signed=$false; Boolean=$true } }
+        'Int8' { return [pscustomobject]@{ Numeric=$true; Size=1; Signed=$true; Boolean=$false } }
+        'UInt8' { return [pscustomobject]@{ Numeric=$true; Size=1; Signed=$false; Boolean=$false } }
+        'Int16' { return [pscustomobject]@{ Numeric=$true; Size=2; Signed=$true; Boolean=$false } }
+        'UInt16' { return [pscustomobject]@{ Numeric=$true; Size=2; Signed=$false; Boolean=$false } }
+        'Int32' { return [pscustomobject]@{ Numeric=$true; Size=4; Signed=$true; Boolean=$false } }
+        'UInt32' { return [pscustomobject]@{ Numeric=$true; Size=4; Signed=$false; Boolean=$false } }
+        'Int64' { return [pscustomobject]@{ Numeric=$true; Size=8; Signed=$true; Boolean=$false } }
+        'UInt64' { return [pscustomobject]@{ Numeric=$true; Size=8; Signed=$false; Boolean=$false } }
+        default { return $null }
+    }
+}
+function Test-NumericType {
+    param([string] $Type)
+    $info = Get-PrimitiveTypeInfo -Type $Type
+    return ($null -ne $info -and [bool]$info.Numeric)
+}
+function Convert-ConstantToPrimitive {
+    param([object] $Value, [string] $TargetType, [bool] $Truncate, [int] $Line, [int] $Column)
+    $info = Get-PrimitiveTypeInfo -Type $TargetType
+    if ($null -eq $info -or -not $info.Numeric) { Throw-SourceError -Line $Line -Column $Column -Message ("Type '{0}' is not a numeric cast target." -f $TargetType) }
+    $n = [System.Numerics.BigInteger]::Parse([string]$Value, [System.Globalization.CultureInfo]::InvariantCulture)
+    $bits = [int]($info.Size * 8)
+    $modulus = [System.Numerics.BigInteger]::One -shl $bits
+    if ($Truncate) {
+        $n = (($n % $modulus) + $modulus) % $modulus
+        if ($info.Signed -and $n -ge ($modulus / 2)) { $n -= $modulus }
+    } else {
+        if ($info.Signed) {
+            $minimum = -([System.Numerics.BigInteger]::One -shl ($bits - 1))
+            $maximum = ([System.Numerics.BigInteger]::One -shl ($bits - 1)) - 1
+        } else {
+            $minimum = [System.Numerics.BigInteger]::Zero
+            $maximum = $modulus - 1
+        }
+        if ($n -lt $minimum -or $n -gt $maximum) { Throw-SourceError -Line $Line -Column $Column -Message ("Checked cast to {0} is out of range." -f $TargetType) }
+    }
+    if ($info.Size -eq 8 -and -not $info.Signed) { return [UInt64]$n }
+    if ($info.Size -eq 8) { return [Int64]$n }
+    return [Int64]$n
+}
+function Normalize-PrimitiveType {
+    param([string] $Type)
+    return (Resolve-TypeName -Name $Type)
+}
 function Push-Scope { $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)) }
 function Pop-Scope { if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }; $script:Scopes.RemoveAt($script:Scopes.Count - 1) }
 function Find-Variable {
@@ -174,10 +241,13 @@ function Parse-Primary {
     $token = Get-CurrentToken
     if ($token.Kind -eq 'Integer') {
         Move-NextToken | Out-Null
-        $number = [long]0
-        $parsed = [long]::TryParse([string]$token.Text, [System.Globalization.NumberStyles]::None, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$number)
-        if (-not $parsed -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported signed 32-bit range.' }
-        return (New-IntegerNode -Value $number -Line $token.Line -Column $token.Column)
+        $unsigned = [UInt64]0
+        $parsed = [UInt64]::TryParse([string]$token.Text, [System.Globalization.NumberStyles]::None, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$unsigned)
+        if (-not $parsed) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported UInt64 range.' }
+        if ($unsigned -le [UInt32]::MaxValue) { $literalType = 'Integer'; $literalValue = [Int64]$unsigned }
+        elseif ($unsigned -le [UInt64][Int64]::MaxValue) { $literalType = 'Int64'; $literalValue = [Int64]$unsigned }
+        else { $literalType = 'UInt64'; $literalValue = [UInt64]$unsigned }
+        return (New-IntegerNode -Value $literalValue -Type $literalType -Line $token.Line -Column $token.Column)
     }
     if ($token.Kind -eq 'String') { Move-NextToken | Out-Null; return (New-StringNode -Value ([string]$token.Value) -Line $token.Line -Column $token.Column) }
     if ($token.Kind -eq 'Identifier' -and ($token.Text -ceq 'true' -or $token.Text -ceq 'false')) {
@@ -204,15 +274,19 @@ function Parse-Primary {
             elseif ($script:Builtins.ContainsKey($name)) { $target = $script:Builtins[$name]; $isBuiltin = $true }
             else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
             if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
-            else { $expectedParameters = @($target.Parameters | ForEach-Object { 'Integer' }) }
+            else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
-                if ($callArguments[$argIndex].Type -eq 'Boolean') { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Boolean arguments are not supported at the Windows x64 ABI boundary for '{0}'." -f $name) }
+                $argumentInfo = Get-PrimitiveTypeInfo -Type $callArguments[$argIndex].Type
+                if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
+                    Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
+                }
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
             $returnType = 'Integer'
             if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
+            else { $returnType = [string]$target.ReturnType }
             if ($isBuiltin -and $returnType -eq 'Boolean') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Boolean return values are not supported at the native Win64 import ABI boundary.' }
             return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
@@ -235,16 +309,30 @@ function Parse-Unary {
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
         $operand = Parse-Unary
-        if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand." -f $operator.Text) }
-        return (New-AstNode -Kind 'Unary' -Type 'Integer' -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
+        if (-not (Test-NumericType -Type $operand.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires a numeric primitive operand." -f $operator.Text) }
+        return (New-AstNode -Kind 'Unary' -Type $operand.Type -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
     }
-    return (Parse-Primary)
+    $value = Parse-Primary
+    while (Test-CurrentText 'as') {
+        $operator = Move-NextToken
+        $truncate = $false
+        if ((Get-CurrentToken).Text -ceq 'trunc') { Move-NextToken | Out-Null; $truncate = $true }
+        $typeToken = Get-CurrentToken
+        if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message "Expected a primitive type after 'as'." }
+        Move-NextToken | Out-Null
+        $targetType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+        if (-not (Test-NumericType -Type $value.Type) -or -not (Test-NumericType -Type $targetType)) {
+            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message "'as' casts require numeric primitive source and target types."
+        }
+        $value = New-AstNode -Kind 'Cast' -Type $targetType -Operand $value -Value ([bool]$truncate) -Line $operator.Line -Column $operator.Column
+    }
+    return $value
 }
 function Parse-Term {
     $value = Parse-Unary
     while ((Test-CurrentText '*') -or (Test-CurrentText '/')) {
         $operator = Move-NextToken; $right = Parse-Unary
-        if ($value.Type -ne 'Integer' -or $right.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires integer operands." -f $operator.Text) }
+        if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
         $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
@@ -253,7 +341,7 @@ function Parse-AdditiveExpression {
     $value = Parse-Term
     while ((Test-CurrentText '+') -or (Test-CurrentText '-')) {
         $operator = Move-NextToken; $right = Parse-Term
-        if ($value.Type -ne 'Integer' -or $right.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires integer operands." -f $operator.Text) }
+        if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
         $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
@@ -265,7 +353,7 @@ function Parse-ComparisonExpression {
     if ($comparisonOperators -notcontains $operatorToken.Text) { return $left }
     $operator = Move-NextToken
     $right = Parse-AdditiveExpression
-    if ($left.Type -ne $right.Type -or @('Integer', 'Boolean') -notcontains $left.Type) {
+    if ($left.Type -ne $right.Type -or (-not (Test-NumericType -Type $left.Type) -and $left.Type -ne 'Boolean')) {
         Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires matching Integer or Boolean operands." -f $operator.Text)
     }
     if ($left.Type -eq 'Boolean' -and @('==', '!=') -notcontains $operator.Text) {
@@ -298,9 +386,15 @@ function Parse-LogicalOrExpression {
 function Parse-Expression { return (Parse-LogicalOrExpression) }
 function Get-ConstantValue {
     param([object] $Node)
-    if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
+    if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = [string]$Node.Type; Value = $Node.Value } }
     if ($Node.Kind -eq 'Boolean') { return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = [bool]$Node.Value } }
     if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
+    if ($Node.Kind -eq 'Cast') {
+        $child = Get-ConstantValue -Node $Node.Operand
+        if (-not $child.Known) { return [pscustomobject]@{ Known=$false; Type=$Node.Type; Value=$null } }
+        $converted = Convert-ConstantToPrimitive -Value $child.Value -TargetType $Node.Type -Truncate ([bool]$Node.Value) -Line $Node.Line -Column $Node.Column
+        return [pscustomobject]@{ Known=$true; Type=$Node.Type; Value=$converted }
+    }
     if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
     if ($Node.Kind -eq 'Not') {
         $child = Get-ConstantValue -Node $Node.Operand
@@ -321,15 +415,19 @@ function Get-ConstantValue {
     if ($Node.Kind -eq 'Unary') {
         $child = Get-ConstantValue -Node $Node.Operand
         if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
-        $number = [long]$child.Value; if ($Node.Operator -eq '-') { $number = -$number }
-        if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
+        $number = [System.Numerics.BigInteger]::Parse([string]$child.Value, [System.Globalization.CultureInfo]::InvariantCulture); if ($Node.Operator -eq '-') { $number = -$number }
+        if ($Node.Type -eq 'Integer') {
+            if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
+            return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [Int64]$number }
+        }
+        $converted = Convert-ConstantToPrimitive -Value $number -TargetType $Node.Type -Truncate $true -Line $Node.Line -Column $Node.Column
+        return [pscustomobject]@{ Known = $true; Type = $Node.Type; Value = $converted }
     }
     if ($Node.Kind -eq 'Comparison') {
         $left = Get-ConstantValue -Node $Node.Left
         $right = Get-ConstantValue -Node $Node.Right
         if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Boolean'; Value = $null } }
-        if ($Node.Left.Type -eq 'Boolean') { $a = [bool]$left.Value; $b = [bool]$right.Value } else { $a = [long]$left.Value; $b = [long]$right.Value }
+        if ($Node.Left.Type -eq 'Boolean') { $a = [bool]$left.Value; $b = [bool]$right.Value } else { $a = [System.Numerics.BigInteger]::Parse([string]$left.Value, [System.Globalization.CultureInfo]::InvariantCulture); $b = [System.Numerics.BigInteger]::Parse([string]$right.Value, [System.Globalization.CultureInfo]::InvariantCulture) }
         switch ($Node.Operator) {
             '<'  { $result = ($a -lt $b) }
             '>'  { $result = ($a -gt $b) }
@@ -344,7 +442,7 @@ function Get-ConstantValue {
     if ($Node.Kind -eq 'Binary') {
         $left = Get-ConstantValue -Node $Node.Left; $right = Get-ConstantValue -Node $Node.Right
         if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
-        $a = [long]$left.Value; $b = [long]$right.Value
+        $a = [System.Numerics.BigInteger]::Parse([string]$left.Value, [System.Globalization.CultureInfo]::InvariantCulture); $b = [System.Numerics.BigInteger]::Parse([string]$right.Value, [System.Globalization.CultureInfo]::InvariantCulture)
         switch ($Node.Operator) {
             '+' { $number = $a + $b }
             '-' { $number = $a - $b }
@@ -352,8 +450,12 @@ function Get-ConstantValue {
             '/' { if ($b -eq 0) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Division by zero is not allowed.' }; $number = [long][Math]::Truncate(([double]$a / [double]$b)) }
             default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported operator '{0}'." -f $Node.Operator) }
         }
-        if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
+        if ($Node.Type -eq 'Integer') {
+            if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
+            return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [Int64]$number }
+        }
+        $converted = Convert-ConstantToPrimitive -Value $number -TargetType $Node.Type -Truncate $true -Line $Node.Line -Column $Node.Column
+        return [pscustomobject]@{ Known = $true; Type = $Node.Type; Value = $converted }
     }
     return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null }
 }
