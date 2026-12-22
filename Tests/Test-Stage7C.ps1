@@ -73,13 +73,13 @@ $positiveCases=@(
     [pscustomobject]@{ Name='signed and unsigned comparisons'; File='09-SignedUnsignedComparisons.sharnou'; Expected=('1'+$nl+'1') }
 )
 $negativeCases=@(
-    [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=21; Fragment='numeric primitive' },
-    [pscustomobject]@{ Name='mixed-width arithmetic rejected'; Source='let invalid = 1 as Int8 + 1 as Int16;'; Line=29; Column=31; Fragment='matching numeric primitive' },
-    [pscustomobject]@{ Name='mixed signed and unsigned comparison rejected'; Source='let invalid = 1 as Int8 < 1 as UInt8;'; Line=29; Column=31; Fragment='matching Integer or Boolean' },
-    [pscustomobject]@{ Name='checked constant cast overflow rejected'; Source='let invalid = 128 as Int8;'; Line=1; Column=17; Fragment='out of range' },
-    [pscustomobject]@{ Name='negative to unsigned checked cast rejected'; Source='let invalid = -1 as UInt8;'; Line=1; Column=17; Fragment='out of range' },
+    [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
+    [pscustomobject]@{ Name='mixed-width arithmetic rejected'; Source='let invalid = 1 as Int8 + 1 as Int16;'; Line=1; Column=25; Fragment='matching numeric primitive' },
+    [pscustomobject]@{ Name='mixed signed and unsigned comparison rejected'; Source='let invalid = 1 as Int8 < 1 as UInt8;'; Line=1; Column=25; Fragment='matching Integer or Boolean' },
+    [pscustomobject]@{ Name='checked constant cast overflow rejected'; Source='let invalid = 128 as Int8;'; Line=1; Column=19; Fragment='out of range' },
+    [pscustomobject]@{ Name='negative to unsigned checked cast rejected'; Source='let invalid = (-1) as UInt8;'; Line=1; Column=20; Fragment='out of range' },
     [pscustomobject]@{ Name='unknown primitive name rejected'; Source='let invalid: Float64 = 1;'; Line=1; Column=14; Fragment='Unknown primitive type' },
-    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=19; Fragment='matching numeric primitive' }
+    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' }
 )
 $runtimeCases=@([pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'})
 Write-Host '=== Stage 7C explicit primitive and width-conversion runtime tests ==='

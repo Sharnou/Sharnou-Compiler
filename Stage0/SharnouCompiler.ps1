@@ -367,6 +367,7 @@ function Parse-Unary {
     if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
+        if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '9223372036854775808') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([Int64]::MinValue) -Type 'Int64' -Line $operator.Line -Column $operator.Column) }
         $operand = Parse-Unary
         if (-not (Test-NumericType -Type $operand.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires a numeric primitive operand." -f $operator.Text) }
         return (New-AstNode -Kind 'Unary' -Type $operand.Type -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
@@ -1647,6 +1648,29 @@ function Emit-IntegerExpression {
     param([object] $Node)
     $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
     if ($Node.Kind -eq 'Cast') { Emit-CastExpression -Node $Node; return }
+    if ($Node.Kind -eq 'Comparison' -and (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Size -eq 8) {
+        $leftSlot = Get-TempSlotPosition -Depth $script:TempDepth
+        Emit-IntegerExpression -Node $Node.Left
+        Emit-StoreRaxFrame -SlotPosition $leftSlot
+        $script:TempDepth++
+        Emit-IntegerExpression -Node $Node.Right
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))
+        $script:TempDepth--
+        Emit-LoadRaxFrame -SlotPosition $leftSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+        $unsigned = -not (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Signed
+        switch ($Node.Operator) {
+            '<'  { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x92,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9C,0xC0)) } }
+            '>'  { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x97,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9F,0xC0)) } }
+            '<=' { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x96,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9E,0xC0)) } }
+            '>=' { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x93,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9D,0xC0)) } }
+            '==' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x94,0xC0)) }
+            '!=' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x95,0xC0)) }
+            default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))
+        return
+    }
     if ($Node.Kind -eq 'Integer' -and $null -ne $nodeInfo -and $nodeInfo.Size -eq 8) {
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
         Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$Node.Value))
