@@ -207,11 +207,13 @@ function Parse-Primary {
             else { $expectedParameters = @($target.Parameters | ForEach-Object { 'Integer' }) }
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
+                if ($callArguments[$argIndex].Type -eq 'Boolean') { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Boolean arguments are not supported at the Windows x64 ABI boundary for '{0}'." -f $name) }
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
             $returnType = 'Integer'
             if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
+            if ($isBuiltin -and $returnType -eq 'Boolean') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Boolean return values are not supported at the native Win64 import ABI boundary.' }
             return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
@@ -1335,11 +1337,47 @@ function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
+        'Boolean' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([int]([bool]$Node.Value)); return }
         'Variable' {
-            if ($Node.Type -ne 'Integer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: integer expression expected.' }
+            if (@('Integer', 'Boolean') -notcontains $Node.Type) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: Integer or Boolean expression expected.' }
             Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
+        'Not' {
+            Emit-IntegerExpression -Node $Node.Operand
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0, 0x0F, 0x94, 0xC0, 0x0F, 0xB6, 0xC0))
+            return
+        }
+        'Logical' {
+            $trueLabel = New-UniqueLabel -Prefix 'logical_true'
+            $falseLabel = New-UniqueLabel -Prefix 'logical_false'
+            $doneLabel = New-UniqueLabel -Prefix 'logical_done'
+            Emit-IntegerExpression -Node $Node.Left
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+            if ($Node.Operator -eq '&&') {
+                Emit-JumpConditional -ConditionCode 0x84 -Label $falseLabel
+                Emit-IntegerExpression -Node $Node.Right
+                Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+                Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
+                Mark-CodeLabel -Label $falseLabel
+                Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+                Emit-Jump -Label $doneLabel
+                Mark-CodeLabel -Label $trueLabel
+                Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+            } elseif ($Node.Operator -eq '||') {
+                Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
+                Emit-IntegerExpression -Node $Node.Right
+                Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+                Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
+                Mark-CodeLabel -Label $falseLabel
+                Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+                Emit-Jump -Label $doneLabel
+                Mark-CodeLabel -Label $trueLabel
+                Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+            } else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported logical operator '{0}'." -f $Node.Operator) }
+            Mark-CodeLabel -Label $doneLabel
+            return
+        }
         'Comparison' {
             Emit-IntegerExpression -Node $Node.Left
             $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth
@@ -1458,16 +1496,32 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
+            if (@('Integer', 'Boolean') -contains $Statement.Type) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
             else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
+            if (@('Integer', 'Boolean') -contains $Statement.Type) { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
             else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
-        'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
+        'Print' { if ($Statement.Expression.Type -eq 'String') { Emit-PrintString -Node $Statement.Expression } else { Emit-PrintInteger -Node $Statement.Expression }; return }
+        'Return' {
+            Emit-IntegerExpression -Node $Statement.Expression
+            if ([string]::IsNullOrEmpty([string]$script:ActiveFunctionEpilogueLabel)) { throw 'Internal code-generation error: nested return has no active function epilogue.' }
+            Emit-Jump -Label $script:ActiveFunctionEpilogueLabel
+            return
+        }
+        'Break' {
+            if ($script:EmitLoopStack.Count -le 0) { throw 'Internal code-generation error: break has no active loop target.' }
+            Emit-Jump -Label $script:EmitLoopStack[$script:EmitLoopStack.Count - 1].Done
+            return
+        }
+        'Continue' {
+            if ($script:EmitLoopStack.Count -le 0) { throw 'Internal code-generation error: continue has no active loop target.' }
+            Emit-Jump -Label $script:EmitLoopStack[$script:EmitLoopStack.Count - 1].Start
+            return
+        }
         'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }; return }
         'If' {
             $elseLabel = New-UniqueLabel -Prefix 'if_else'
@@ -1489,13 +1543,15 @@ function Emit-Statement {
             return
         }
         'While' {
-            $loopStart = New-UniqueLabel -Prefix 'while_start'
-            $loopDone = New-UniqueLabel -Prefix 'while_done'
+            $loopStart = New-UniqueLabel -Prefix 'while_condition'
+            $loopDone = New-UniqueLabel -Prefix 'while_exit'
             Mark-CodeLabel -Label $loopStart
             Emit-IntegerExpression -Node $Statement.Expression
-            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)) # test eax,eax
-            Emit-JumpConditional -ConditionCode 0x84 -Label $loopDone # jz done
-            foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label $loopDone
+            $script:EmitLoopStack.Add([pscustomobject]@{ Start = $loopStart; Done = $loopDone })
+            try { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child } }
+            finally { $script:EmitLoopStack.RemoveAt($script:EmitLoopStack.Count - 1) }
             Emit-Jump -Label $loopStart
             Mark-CodeLabel -Label $loopDone
             return
@@ -1650,7 +1706,7 @@ foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Col
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
 $script:MainContext = [pscustomobject]@{ Name = '__entry'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
-$script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
+$script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0; $script:LoopDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
 Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
@@ -1666,6 +1722,8 @@ $script:DataItems = [System.Collections.Generic.List[object]]::new()
 $script:DataMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:DataLength = 8 # reserved absolute entry-point anchor, patched by the base-relocation directory
 $script:UniqueLabel = 0
+$script:EmitLoopStack = [System.Collections.Generic.List[object]]::new()
+$script:ActiveFunctionEpilogueLabel = ''
 
 # Entry point: main code owns a stack frame; every function gets its own frame.
 Mark-CodeLabel -Label '__entry'
