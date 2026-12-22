@@ -467,7 +467,7 @@ function Parse-Statement {
         Move-NextToken | Out-Null
         $null = Expect-Text -Text '(' -Description "'(' after if"
         $condition = Parse-Expression
-        if ($condition.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'if condition must be an integer expression or comparison.' }
+        if (@('Integer', 'Boolean') -notcontains $condition.Type) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'if condition must be an Integer or Boolean expression.' }
         Validate-ConstantArithmetic -Node $condition
         $null = Expect-Text -Text ')' -Description "')' after if condition"
         $thenBlock = Parse-BlockStatement
@@ -483,11 +483,19 @@ function Parse-Statement {
         Move-NextToken | Out-Null
         $null = Expect-Text -Text '(' -Description "'(' after while"
         $condition = Parse-Expression
-        if ($condition.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'while condition must be an integer expression or comparison.' }
+        if (@('Integer', 'Boolean') -notcontains $condition.Type) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'while condition must be an Integer or Boolean expression.' }
         Validate-ConstantArithmetic -Node $condition
         $null = Expect-Text -Text ')' -Description "')' after while condition"
-        $body = Parse-BlockStatement
+        $script:LoopDepth++
+        try { $body = Parse-BlockStatement } finally { $script:LoopDepth-- }
         return (New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column)
+    }
+    if ($token.Text -ceq 'break' -or $token.Text -ceq 'continue') {
+        if ($script:LoopDepth -le 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("'{0}' is only valid inside a while loop." -f $token.Text) }
+        Move-NextToken | Out-Null
+        $null = Expect-Text -Text ';' -Description ("';' after {0}" -f $token.Text)
+        if ($token.Text -ceq 'break') { return (New-Statement -Kind 'Break' -Line $token.Line -Column $token.Column) }
+        return (New-Statement -Kind 'Continue' -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
@@ -504,9 +512,8 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
-        if ($script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
-        if ($expression.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Function return values must be integers in the current language subset.' }
+        if ($expression.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Function return values must be Integer; Boolean return values are not yet supported at the Windows x64 function ABI boundary.' }
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
@@ -519,8 +526,20 @@ function Parse-Statement {
     if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
     return (New-Statement -Kind 'Assign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
 }
+function Test-StatementsAlwaysReturn {
+    param([object[]] $Statements)
+    foreach ($statement in $Statements) {
+        if ($statement.Kind -eq 'Return') { return $true }
+        if ($statement.Kind -eq 'Block' -and (Test-StatementsAlwaysReturn -Statements $statement.Statements)) { return $true }
+        if ($statement.Kind -eq 'If' -and $statement.ElseStatements.Count -gt 0 -and
+            (Test-StatementsAlwaysReturn -Statements $statement.Statements) -and
+            (Test-StatementsAlwaysReturn -Statements $statement.ElseStatements)) { return $true }
+    }
+    return $false
+}
 function Parse-FunctionDeclaration {
-    $oldScopes = $script:Scopes; $oldContext = $script:ActiveContext; $oldFunction = $script:CurrentFunction; $oldBlockDepth = $script:BlockDepth
+    $oldScopes = $script:Scopes; $oldContext = $script:ActiveContext; $oldFunction = $script:CurrentFunction
+    $oldBlockDepth = $script:BlockDepth; $oldLoopDepth = $script:LoopDepth
     $fnToken = Move-NextToken; $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not $script:Functions.ContainsKey($name)) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' was not registered during declaration scan." -f $name) }
     $func = $script:Functions[$name]
@@ -539,7 +558,7 @@ function Parse-FunctionDeclaration {
     if ($paramNames.Count -ne $func.Parameters.Count) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function header changed between declaration scan and parse.' }
     for ($i = 0; $i -lt $paramNames.Count; $i++) { if ($paramNames[$i] -cne $func.Parameters[$i].Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter list changed between declaration scan and parse.' } }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
-    $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
+    $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:LoopDepth = 0; $script:CurrentFunction = $func
     $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
@@ -547,22 +566,18 @@ function Parse-FunctionDeclaration {
         $symbol = Declare-Variable -Name $paramNames[$i] -Type 'Integer' -Line $pt.Line -Column $pt.Column
         if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
     }
-    $returnExpression = $null
     while (-not (Test-CurrentText '}')) {
         $current = Get-CurrentToken
         if ($current.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated function body; expected }.' }
-        $statement = Parse-Statement
-        if ($statement.Kind -eq 'Return') {
-            $returnExpression = $statement.Expression
-            if (-not (Test-CurrentText '}')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'return must be the final statement in a function in the current language subset.' }
-            break
-        }
-        $context.Statements.Add($statement)
+        $context.Statements.Add((Parse-Statement))
     }
     $null = Expect-Text -Text '}' -Description "'}' after function body"
-    if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
-    $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
-    $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
+    if (-not (Test-StatementsAlwaysReturn -Statements $context.Statements.ToArray())) {
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must return an Integer on every control-flow path." -f $name)
+    }
+    $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $null
+    $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction
+    $script:BlockDepth = $oldBlockDepth; $script:LoopDepth = $oldLoopDepth
 }
 function Parse-Module {
     param([object] $Module)
