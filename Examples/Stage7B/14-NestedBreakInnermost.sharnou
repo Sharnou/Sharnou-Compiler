@@ -1,0 +1,22 @@
+let outer = 0;
+let middle_total = 0;
+let inner_total = 0;
+while (outer < 2) {
+    let middle = 0;
+    while (middle < 2) {
+        let inner = 0;
+        while (inner < 3) {
+            inner = inner + 1;
+            if (inner == 2) {
+                break;
+            }
+            inner_total = inner_total + 1;
+        }
+        middle_total = middle_total + 1;
+        middle = middle + 1;
+    }
+    outer = outer + 1;
+}
+print(outer);
+print(middle_total);
+print(inner_total);
