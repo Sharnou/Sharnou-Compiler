@@ -1,0 +1,11 @@
+let active = true;
+let stopped = false;
+let count = 0;
+while (active && !stopped) {
+    count = count + 1;
+    if (count == 2) {
+        stopped = true;
+    }
+}
+print(count);
+print(active && !stopped);
