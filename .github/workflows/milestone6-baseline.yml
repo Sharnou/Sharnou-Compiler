@@ -5,9 +5,11 @@ on:
     branches:
       - Sharnou-Compiler
       - fix/stage7a-utf8-encoding-gate-20261222
+      - fix/m6-83case-baseline-reconcile-20261222
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
+      - fix/win64-abi-unwind-stackprobe-20261222
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ concurrency:
 jobs:
   windows-m6-83:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,3 +34,23 @@ jobs:
       - name: Reconcile provenance and execute M1-M6 baseline
         shell: powershell
         run: .\Tests\BaselineM6\Test-Milestone6Baseline.ps1
+      - name: Verify large-frame stack probing and PE unwind metadata
+        shell: powershell
+        run: .\Tests\Test-StackProbe.ps1
+
+      - name: Verify RBX and nonvolatile Win64 runtime ABI
+        shell: powershell
+        run: .\Tests\Test-RbxAbiPreservation.ps1
+
+      - name: Verify typed Win64 ABI planner and call-frame boundaries
+        shell: powershell
+        run: .\Tests\Test-Win64AbiPlanner.ps1
+
+      - name: Upload Win64 ABI PE evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win64-abi-pe-evidence-${{ github.sha }}
+          path: Build/Win64AbiEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
