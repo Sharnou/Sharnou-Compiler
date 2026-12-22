@@ -124,7 +124,7 @@ try {
 
     Write-Host ''
     Write-Host ("Win64 typed ABI planner: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
-    if($script:Failed -ne 0 -or $script:Passed -ne 61){ throw `Expected 61 planner assertions; passed=$($script:Passed), failed=$($script:Failed).` }
+    if ($script:Failed -ne 0 -or $script:Passed -ne 61) { throw ("Expected 61 planner assertions; passed={0}, failed={1}." -f $script:Passed, $script:Failed) }
 }
 catch {
     Write-Host "Win64 typed ABI planner: FAIL - $($_.Exception.Message)" -ForegroundColor Red
