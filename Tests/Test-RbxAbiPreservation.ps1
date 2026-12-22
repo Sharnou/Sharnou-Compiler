@@ -12,7 +12,7 @@ $buildRoot = Join-Path ([IO.Path]::GetTempPath()) ('Sharnou-RbxAbi-' + [Guid]::N
 $evidenceDirectory = Join-Path $repoRoot 'Build\Win64AbiEvidence'
 $outputPath = Join-Path $buildRoot 'RuntimeABICalls.exe'
 $nl = [string][char]10
-$expected = @('204', '120', '54321', '654321', '10', '1', '0', '32', '65', '1', '16', '102', '1', '1', '1', '1496') -join $nl
+$expected = @('204', '1496', '120', '54321', '654321', '10', '1', '0', '32', '65', '1', '16', '102', '1', '1', '1') -join $nl
 $utf8 = [Text.UTF8Encoding]::new($false)
 $script:passed = 0
 
