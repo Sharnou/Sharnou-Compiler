@@ -146,8 +146,8 @@ function New-AstNode {
     return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
 }
 function New-Statement {
-    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; ValueExpression = $ValueExpression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([object] $Value, [int] $Line, [int] $Column, [string] $Type = 'Integer') return (New-AstNode -Kind 'Integer' -Type $Type -Value $Value -Line $Line -Column $Column) }
 function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
@@ -190,6 +190,32 @@ function Test-NumericType {
     param([string] $Type)
     $info = Get-PrimitiveTypeInfo -Type $Type
     return ($null -ne $info -and [bool]$info.Numeric)
+}
+function Test-ArrayType {
+    param([string] $Type)
+    return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>')
+}
+function Get-ArrayElementType {
+    param([string] $Type)
+    switch -CaseSensitive ($Type) {
+        'Array<UInt8>' { return 'UInt8' }
+        'Array<Int64>' { return 'Int64' }
+        default { return $null }
+    }
+}
+function Resolve-DeclaredTypeFromCurrent {
+    $typeToken = Get-CurrentToken
+    if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive or array type name.' }
+    $baseType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+    Move-NextToken | Out-Null
+    if (Test-CurrentText '[') {
+        Move-NextToken | Out-Null
+        $null = Expect-Text -Text ']' -Description "']' after array type"
+        if ($baseType -eq 'UInt8') { return 'Array<UInt8>' }
+        if ($baseType -eq 'Int64') { return 'Array<Int64>' }
+        Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Only Byte[]/UInt8[] and Int64[] array element types are supported.'
+    }
+    return $baseType
 }
 function Convert-ConstantToPrimitive {
     param([object] $Value, [string] $TargetType, [bool] $Truncate, [int] $Line, [int] $Column)
@@ -254,6 +280,21 @@ function Parse-Primary {
         Move-NextToken | Out-Null
         return (New-BooleanNode -Value ([bool]($token.Text -ceq 'true')) -Line $token.Line -Column $token.Column)
     }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'new') {
+        Move-NextToken | Out-Null
+        $typeToken = Get-CurrentToken
+        if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected Byte or Int64 after new.' }
+        $elementType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+        if ($elementType -notin @('UInt8','Int64')) { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Heap arrays support only Byte[] and Int64[] element types.' }
+        Move-NextToken | Out-Null
+        $null = Expect-Text -Text '[' -Description "'[' before array length"
+        $lengthExpression = Parse-Expression
+        if (-not (Test-NumericType -Type $lengthExpression.Type) -or (Get-PrimitiveTypeInfo -Type $lengthExpression.Type).Size -eq 8) {
+            Throw-SourceError -Line $lengthExpression.Line -Column $lengthExpression.Column -Message 'Array length must be a 32-bit numeric expression.'
+        }
+        $null = Expect-Text -Text ']' -Description "']' after array length"
+        return (New-AstNode -Kind 'NewArray' -Type ("Array<{0}>" -f $elementType) -Operand $lengthExpression -Line $token.Line -Column $token.Column)
+    }
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
@@ -268,6 +309,24 @@ function Parse-Primary {
                 }
             }
             $null = Expect-Text -Text ')' -Description "')' after function arguments"
+            if ($name -ceq 'len') {
+                if ($callArguments.Count -ne 1 -or ($callArguments[0].Type -ne 'String' -and -not (Test-ArrayType -Type $callArguments[0].Type))) {
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'len expects exactly one String, Byte[], or Int64[] argument.'
+                }
+                return (New-AstNode -Kind 'Length' -Type 'Integer' -Operand $callArguments[0] -Line $token.Line -Column $token.Column)
+            }
+            if ($name -ceq 'char_at') {
+                if ($callArguments.Count -ne 2 -or $callArguments[0].Type -ne 'String' -or -not (Test-NumericType -Type $callArguments[1].Type) -or (Get-PrimitiveTypeInfo -Type $callArguments[1].Type).Size -eq 8) {
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'char_at expects a String and a 32-bit integer index.'
+                }
+                return (New-AstNode -Kind 'Index' -Type 'UInt8' -Left $callArguments[0] -Right $callArguments[1] -Line $token.Line -Column $token.Column)
+            }
+            if ($name -ceq 'substring') {
+                if ($callArguments.Count -ne 3 -or $callArguments[0].Type -ne 'String' -or -not (Test-NumericType -Type $callArguments[1].Type) -or -not (Test-NumericType -Type $callArguments[2].Type)) {
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'substring expects (String, startIndex, length).'
+                }
+                return (New-AstNode -Kind 'Substring' -Type 'String' -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
+            }
             $target = $null
             $isBuiltin = $false
             if ($script:Functions.ContainsKey($name)) { $target = $script:Functions[$name] }
@@ -313,7 +372,21 @@ function Parse-Unary {
         return (New-AstNode -Kind 'Unary' -Type $operand.Type -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
     }
     $value = Parse-Primary
-    while (Test-CurrentText 'as') {
+    while ($true) {
+        if (Test-CurrentText '[') {
+            $openIndex = Move-NextToken
+            $indexExpression = Parse-Expression
+            if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
+                Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Collection indices must be 32-bit numeric expressions.'
+            }
+            $null = Expect-Text -Text ']' -Description "']' after collection index"
+            if ($value.Type -eq 'String') { $elementType = 'UInt8' }
+            elseif (Test-ArrayType -Type $value.Type) { $elementType = Get-ArrayElementType -Type $value.Type }
+            else { Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
+            $value = New-AstNode -Kind 'Index' -Type $elementType -Left $value -Right $indexExpression -Line $openIndex.Line -Column $openIndex.Column
+            continue
+        }
+        if (-not (Test-CurrentText 'as')) { break }
         $operator = Move-NextToken
         $truncate = $false
         if ((Get-CurrentToken).Text -ceq 'trunc') { Move-NextToken | Out-Null; $truncate = $true }
@@ -332,8 +405,12 @@ function Parse-Term {
     $value = Parse-Unary
     while ((Test-CurrentText '*') -or (Test-CurrentText '/')) {
         $operator = Move-NextToken; $right = Parse-Unary
-        if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
-        $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        if ($operator.Text -eq '+' -and $value.Type -eq 'String' -and $right.Type -eq 'String') {
+            $value = New-AstNode -Kind 'Concat' -Type 'String' -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        } else {
+            if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands or two Strings for concatenation." -f $operator.Text) }
+            $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        }
     }
     return $value
 }
@@ -635,8 +712,7 @@ function Parse-Statement {
             Move-NextToken | Out-Null
             $typeToken = Get-CurrentToken
             if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive type after :.' }
-            $declaredType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-            Move-NextToken | Out-Null
+            $declaredType = Resolve-DeclaredTypeFromCurrent
         }
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
