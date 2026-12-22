@@ -618,3 +618,17 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Push Stage 7B artifact [17605148490](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17605148490), 6,748 bytes, ZIP SHA-256 `8cb2c76b89794984af6ed5a29d913859b7d051c4f004c52382fc9b2bedbad68b`. PR equivalent artifact [17607205190](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17607205190) has the same five executable payload hashes and JSON test manifest, ZIP SHA-256 `273f3247974c033cc2f6338b6e0a8232e30bb748bbc1ff784a33f3ca7cf887c3`. All five PE files were independently inspected as AMD64 PE32+ with six sections and populated exception directories.
 - Push Win64 artifact [17606222916](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17606222916): 59,003 bytes, SHA-256 `fef88462392a73dadfe9594188d1542accc17f232890c56680494e571f03151e`. PR artifact [17606291552](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17606291552): 59,003 bytes, SHA-256 `aed849c7880751293b05da2c961bf9bb6f0633f70359ac5b0eef2a21cb4228b0`. Both contain byte-identical StackProbeMultiPage and RuntimeABICalls executables.
 - Known boundary: no OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` qualification; Boolean ABI parameters/returns remain intentionally rejected; no owner acceptance or default integration. Keep issue open and PR #273 Draft/unmerged.
+
+
+## Owner-reported local Windows verification — Milestone 7B — 2026-12-23
+
+**Evidence classification: USER-REPORTED WINDOWS PASS (owner report; not independently executed by this session).**
+
+The owner reports a local Windows verification pass at exact branch head `milestone-7b-boolean-control-flow-20261223` / `e79f298db8a0782b608614a3faf6e61874ed6005`:
+
+- Stage 7A: **23/23 PASS**.
+- Stage 7B: **39/39 PASS**.
+- Combined Stage 7A + Stage 7B: **62/62 PASS**.
+- PE inspection: AMD64 PE32+ with six sections (`.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata`); x64 unwind metadata and stack probing verified.
+
+This report is retained separately from the exact-head Windows Server 2022 CI evidence. It is not an owner acceptance, merge, or promotion disposition. The source branch and PR #273 remain unchanged.

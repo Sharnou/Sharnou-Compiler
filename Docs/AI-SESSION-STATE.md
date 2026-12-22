@@ -1531,3 +1531,17 @@ PE verifier SHA-256: `048f7f102e796b5b52f8e7ce11cef88922e095a5dd34d2c75fe35f0b07
 
 ### Acceptance boundary
 This is an exact-head Windows CI and generated-PE candidate PASS. It is **not** owner acceptance, default-branch integration, merge/promotion authorization, or authorization to advance to Milestone 7C. OS-level exception-dispatch/unwind-walk qualification using `RtlLookupFunctionEntry`/`RtlVirtualUnwind` remains outside B2/B7 scope. Boolean Win64 function parameters and returns remain intentionally unsupported and fail closed. Keep PR #273 OPEN / DRAFT / UNMERGED pending owner review.
+
+
+## Owner-reported local Windows verification — Milestone 7B — 2026-12-23
+
+**Evidence classification: USER-REPORTED WINDOWS PASS (owner report; not independently executed by this session).**
+
+The owner reports a local Windows verification pass at exact branch head `milestone-7b-boolean-control-flow-20261223` / `e79f298db8a0782b608614a3faf6e61874ed6005`:
+
+- Stage 7A: **23/23 PASS**.
+- Stage 7B: **39/39 PASS**.
+- Combined Stage 7A + Stage 7B: **62/62 PASS**.
+- PE inspection: AMD64 PE32+ with six sections (`.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata`); x64 unwind metadata and stack probing verified.
+
+This report is retained separately from the exact-head Windows Server 2022 CI evidence. It is not an owner acceptance, merge, or promotion disposition. The source branch and PR #273 remain unchanged.
