@@ -172,6 +172,10 @@ try {
         }
     }
 
+    $null = New-Item -ItemType Directory -Path $evidenceDirectory -Force
+    Copy-Item -LiteralPath $outputPath -Destination (Join-Path $evidenceDirectory 'StackProbeMultiPage.exe') -Force
+    Write-Host ('Stack-probe PE evidence SHA-256: ' + (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash.ToLowerInvariant())
+
     Write-Host 'Stack probe and unwind tests: 6 passed, 0 failed, 6 total.' -ForegroundColor Green
     Write-Host 'Stack probe and unwind result: PASS' -ForegroundColor Green
 }
