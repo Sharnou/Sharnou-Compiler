@@ -1,0 +1,14 @@
+fn classify(value) {
+    if (value > 0) {
+        if (value > 10) {
+            return 30;
+        } else {
+            return 20;
+        }
+    } else {
+        return 10;
+    }
+}
+print(classify(11));
+print(classify(4));
+print(classify(-1));
