@@ -297,8 +297,25 @@ function Parse-Expression { return (Parse-LogicalOrExpression) }
 function Get-ConstantValue {
     param([object] $Node)
     if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
+    if ($Node.Kind -eq 'Boolean') { return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = [bool]$Node.Value } }
     if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
     if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
+    if ($Node.Kind -eq 'Not') {
+        $child = Get-ConstantValue -Node $Node.Operand
+        if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Boolean'; Value = $null } }
+        return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = (-not [bool]$child.Value) }
+    }
+    if ($Node.Kind -eq 'Logical') {
+        $left = Get-ConstantValue -Node $Node.Left
+        if (-not $left.Known) { return [pscustomobject]@{ Known = $false; Type = 'Boolean'; Value = $null } }
+        $leftBool = [bool]$left.Value
+        if ($Node.Operator -eq '&&' -and -not $leftBool) { return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = $false } }
+        if ($Node.Operator -eq '||' -and $leftBool) { return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = $true } }
+        $right = Get-ConstantValue -Node $Node.Right
+        if (-not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Boolean'; Value = $null } }
+        if ($Node.Operator -eq '&&') { $result = ($leftBool -and [bool]$right.Value) } else { $result = ($leftBool -or [bool]$right.Value) }
+        return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = [bool]$result }
+    }
     if ($Node.Kind -eq 'Unary') {
         $child = Get-ConstantValue -Node $Node.Operand
         if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
@@ -309,11 +326,8 @@ function Get-ConstantValue {
     if ($Node.Kind -eq 'Comparison') {
         $left = Get-ConstantValue -Node $Node.Left
         $right = Get-ConstantValue -Node $Node.Right
-        if (-not $left.Known -or -not $right.Known) {
-            return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null }
-        }
-        $a = [long]$left.Value
-        $b = [long]$right.Value
+        if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Boolean'; Value = $null } }
+        if ($Node.Left.Type -eq 'Boolean') { $a = [bool]$left.Value; $b = [bool]$right.Value } else { $a = [long]$left.Value; $b = [long]$right.Value }
         switch ($Node.Operator) {
             '<'  { $result = ($a -lt $b) }
             '>'  { $result = ($a -gt $b) }
@@ -323,7 +337,7 @@ function Get-ConstantValue {
             '!=' { $result = ($a -ne $b) }
             default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
         }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]([int]$result) }
+        return [pscustomobject]@{ Known = $true; Type = 'Boolean'; Value = [bool]$result }
     }
     if ($Node.Kind -eq 'Binary') {
         $left = Get-ConstantValue -Node $Node.Left; $right = Get-ConstantValue -Node $Node.Right
@@ -389,14 +403,14 @@ function Collect-FunctionHeaders {
             $functionStart = $i; $fnToken = $token; $i++
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
             $nameToken = $tokens[$i]; $name = [string]$nameToken.Text; $i++
-            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
+            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '(') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '(' after function name." }; $i++
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
                 while ($true) {
                     if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add($paramToken); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -481,7 +495,7 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'let') {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
-        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
+        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
@@ -496,7 +510,7 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
@@ -565,8 +579,8 @@ function Get-ExpressionNodeCount {
     param([object] $Node)
     if ($null -eq $Node) { return 0 }
     $count = 1
-    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
-    elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
+    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison' -or $Node.Kind -eq 'Logical') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
+    elseif ($Node.Kind -eq 'Unary' -or $Node.Kind -eq 'Not') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
     elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     return [int]$count
 }
