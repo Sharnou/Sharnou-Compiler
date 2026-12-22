@@ -514,6 +514,7 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
+        if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
         if ($expression.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Function return values must be Integer; Boolean return values are not yet supported at the Windows x64 function ABI boundary.' }
         $null = Expect-Text -Text ';' -Description "';' after return statement"
@@ -571,7 +572,12 @@ function Parse-FunctionDeclaration {
     while (-not (Test-CurrentText '}')) {
         $current = Get-CurrentToken
         if ($current.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated function body; expected }.' }
-        $context.Statements.Add((Parse-Statement))
+        $statement = Parse-Statement
+        if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $statement.Kind -eq 'Return' -and -not (Test-CurrentText '}')) {
+            $next = Get-CurrentToken
+            Throw-SourceError -Line $next.Line -Column $next.Column -Message 'return must be the final statement in a function in the current language subset.'
+        }
+        $context.Statements.Add($statement)
     }
     $null = Expect-Text -Text '}' -Description "'}' after function body"
     if (-not (Test-StatementsAlwaysReturn -Statements $context.Statements.ToArray())) {
