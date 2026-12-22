@@ -516,11 +516,32 @@ function Collect-FunctionHeaders {
                     $paramToken = $tokens[$i]
                     if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
-                    $params.Add($paramToken); $i++
+                    $i++
+                    $parameterType = 'Integer'
+                    if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
+                        $i++
+                        if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a primitive parameter type after :.' }
+                        $typeToken = $tokens[$i]
+                        $script:SourceDisplay = $Module.Path
+                        $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+                        if ($parameterType -eq 'String') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'String function parameters are not yet supported by the generated Win64 function ABI.' }
+                        $i++
+                    }
+                    $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
                 }
             }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne ')') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected ')' after function parameters." }; $i++
+            $functionReturnType = 'Integer'
+            if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
+                $i++
+                if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Expected a primitive return type after :.' }
+                $returnToken = $tokens[$i]
+                $script:SourceDisplay = $Module.Path
+                $functionReturnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
+                if ($functionReturnType -eq 'String') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'String function returns are not yet supported by the generated Win64 function ABI.' }
+                $i++
+            }
             $legacyBaselineMode = [string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal)
             if ($params.Count -gt 16 -or ($legacyBaselineMode -and $params.Count -gt 4)) {
                 $script:SourceDisplay = $Module.Path
@@ -540,7 +561,7 @@ function Collect-FunctionHeaders {
             $bodyClose = $i - 1
             if ($script:Builtins.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function name '{0}' is reserved for a Sharnou standard-library intrinsic." -f $name) }; if ($script:Functions.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' is already defined in another module or scope." -f $name) }
             $index = $script:FunctionIndex; $script:FunctionIndex++
-            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
+            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); ReturnType = $functionReturnType; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
             $script:Functions.Add($name, $functionObject)
             continue
         }
