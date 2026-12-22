@@ -1385,3 +1385,35 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - PR remains OPEN / DRAFT / UNMERGED for owner review.
 - Blocker B3 technical repair and exact-head Windows CI gate: **WINDOWS CI PASS** on commit `a0c62c15b14c778ccf55106c3ad512635a883620`.
 - This does not close the separate Issue #10 user-local acceptance requirement, qualify the 83-case baseline, or authorize any merge/promotion.
+
+
+## 2026-12-22 - Blocker B1: M1-M6 83-case provenance reconciliation (stacked on B3)
+
+**Disposition: WINDOWS CI PASS on isolated Draft PR #271; review and owner acceptance remain pending.**
+
+### Identity and provenance
+- Branch: `fix/m6-83case-baseline-reconcile-20261222`.
+- Exact B3 parent: `c2c17a1a459455d78e6784c365f9de904aa2a7c1`.
+- Initial implementation commit: `b9ced10f91b50bfcf3d40daaac22405e68f15414`.
+- Draft PR: [#271](https://github.com/Sharnou/Sharnou-Compiler/pull/271), targeting `fix/stage7a-utf8-encoding-gate-20261222`; OPEN / DRAFT / UNMERGED.
+- PR #6 and PR #11 each contain the same five original baseline blobs; those five Git blob SHAs were compared and found byte-identical. No change was made to either PR.
+- Original M1-M6 ZIP SHA-256: `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; 95,939 bytes, 126 archive entries and 125 regular members.
+- Original `SHA256SUMS.txt` SHA-256: `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`. The prior Windows archive audit [46655599487](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46655599487) verified 125/125 sidecar rows, with zero malformed, duplicate, missing, unlisted or mismatched files. Its audit ZIP SHA-256 is `b731a1fa6a246e7b9b772d58425d4d0fddea1b5c0bdf7957fea88df04412a89b`.
+- Frozen compressed payload SHA-256: `3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748`, compressed length 15,129 bytes, 88 restored member entries.
+- Manifest embeds the 125-row original-vs-Fix1 SHA-256 digest table. Its canonical TSV serialization hash is `aae5a311dc096e9f7ad65cb9a9a43dea6d19f164eeeacd67737ebf30b58c9858`. Exactly one of those 125 archive members differs in the Fix1 reconstruction: `Stage0/SharnouCompiler.ps1`, original SHA-256 `ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9`, Fix1 SHA-256 `3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13`. The transform module SHA-256 is `f3405c791f08881b0f59a342f097f58ae883c2c598ef14f435415b96a026304b`.
+- The 88 payload members do not include the transformed compiler. The runner checks every restored payload member against its embedded member hash, its original sidecar digest snapshot, and its Fix1 digest snapshot. The Fix1 compiler remains a separately evidenced candidate; it was not copied onto this branch and is not the compiler used by this current-branch replay.
+- E3.2 Fix1 replay artifact ID `15491759940`, ZIP SHA-256 `338b67c6c865699b157fa7131b2459398f946769a783699d88efe823e267723a`; that historical Fix1 replay also reported 83/83, but is separate from current-branch CI.
+- PR #11's current `StdLib/Graphics.sharnou` is a current intrinsic adapter, not the archived original file. The manifest records this override separately; runner logs its live hash.
+
+### Runner hardening and exact-head Windows execution
+- `Tests/BaselineM6/Test-Milestone6Baseline.ps1` now enforces strict UTF-8/no-BOM/NUL checks, strict ASCII for manifest and Base64 sidecar policy, validates all 125 digest-table rows and the table self-hash, rejects duplicate/case-colliding or unsafe paths, restores into a unique temporary directory with containment checks, and verifies all 88 payload members against both digest snapshots.
+- The archived Stage 2 script and fixture remain unchanged. Only the uniquely isolated temporary harness adapts the historical negative `if` expectation to the now-supported Stage 7A behavior.
+- Workflow `milestone6-baseline.yml` now uses `windows-2022` and runs the shared B3 encoding validator before the baseline runner. The Stage 7A workflow also listens to this stacked branch. No compiler source or PE verifier was changed.
+- Push baseline run [51182319570](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51182319570), exact head `b9ced10f91b50bfcf3d40daaac22405e68f15414`: Windows Server 2022 / `windows-2022`; source encoding 6/6; 36 tracked text/source files valid UTF-8 without BOM/NUL; 2 strict-ASCII files; original/Fix1 provenance 125/125; restored payload 88/88; Stage 2 25/25, Stage 4 20/20, PE verifier 4/4, Stage 5 25/25, Stage 6 9/9; aggregate **83/83 PASS**. Job `windows-m6-83` SUCCESS.
+- Push Stage 7A run [51182319746](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51182319746), same exact head: Windows Server 2022 / `windows-2022`; encoding 6/6; Stage 7A **23/23 PASS**. Job `windows-stage7a` SUCCESS.
+- Both same-head pull-request runs also completed successfully: baseline [51182410492](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51182410492), Stage 7A [51182410457](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51182410457). Both were Windows Server 2022 and report the same totals.
+- The aggregate functional regression coverage is **106/106** (83 M1-M6 + 23 Stage 7A); the encoding validator adds six independent meta-tests (6/6).
+- Live tool identities from the run: current Stage 0 compiler SHA-256 `f1cb1ea2920c62c781f317b52ba281c2a7df72f626638a4aab71ff8d2dd47ead`; PE verifier SHA-256 `8efec55da3a1614f30272227f8d8158710337cb06148fb7f98b8fa2ff013a3de`; current Graphics adapter SHA-256 `17872e2504b92f567c6f4d06da142acd8fa6e6c76d7aa385d4a51a1e655cc672`.
+- GitHub's artifact listing for the new baseline run has no separately uploaded run artifact; raw Actions job logs were retrieved and inspected. The provenance audit and Fix1 candidate artifact ZIPs above are retained by their listed artifact IDs and SHA-256 values.
+
+**Boundary:** this is exact-head Windows CI evidence for an isolated Draft PR, not owner acceptance, default integration, PR #271 merge, B3 PR #270 merge, user-local acceptance, ABI acceptance, or authorization to begin Milestone 7B implementation. Keep Issues #8 and #9 open.
