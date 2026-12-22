@@ -1,0 +1,8 @@
+let a: UInt8 = 255;
+let b: Byte = 255;
+let c: UInt16 = 65535;
+let d: UInt32 = 4294967295;
+print(a);
+print(b);
+print(c);
+print(d);

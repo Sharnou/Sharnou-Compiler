@@ -1,0 +1,129 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$compilerPath = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$verifierPath = Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+$exampleRoot = Join-Path $repoRoot 'Examples\Stage7C'
+$buildRoot = Join-Path $repoRoot 'Build\Stage7CEvidence'
+$encoding = [System.Text.UTF8Encoding]::new($false)
+$nl = [string][char]10
+if (Test-Path -LiteralPath $buildRoot) { Remove-Item -LiteralPath $buildRoot -Recurse -Force }
+$null = New-Item -ItemType Directory -Path $buildRoot -Force
+$script:Passed = 0
+$script:Failed = 0
+$script:Evidence = [System.Collections.Generic.List[object]]::new()
+
+function Record-Stage7C {
+    param([string] $Name, [bool] $Pass, [string] $Detail = '')
+    if ($Pass) { $script:Passed++; Write-Host "PASS: $Name" -ForegroundColor Green }
+    else { $script:Failed++; Write-Host "FAIL: $Name - $Detail" -ForegroundColor Red }
+}
+function Invoke-Compile {
+    param([string] $Source, [string] $Output)
+    & $compilerPath -Source $Source -Output $Output
+    if (-not (Test-Path -LiteralPath $Output -PathType Leaf)) { throw 'Compiler did not produce a PE executable.' }
+    & $verifierPath -Path $Output
+}
+function Invoke-Positive {
+    param([object] $Case, [int] $Index)
+    $source = Join-Path $exampleRoot $Case.File
+    $exe = Join-Path $buildRoot ("positive-{0:D2}.exe" -f $Index)
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing standalone example $source" }
+    Invoke-Compile -Source $source -Output $exe
+    $lines = @(& $exe 2>&1); $code = $LASTEXITCODE
+    $actual = (($lines | ForEach-Object { [string]$_ }) -join $nl).TrimEnd([char[]]@([char]13,[char]10))
+    if ($code -ne 0) { throw "Runtime exit=$code output=[$actual]." }
+    if (-not [string]::Equals($actual,[string]$Case.Expected,[StringComparison]::Ordinal)) { throw "Expected [$($Case.Expected)], received [$actual]." }
+    $script:Evidence.Add([pscustomobject]@{ name=$Case.File; path=$exe; sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash })
+}
+function Invoke-Negative {
+    param([object] $Case, [int] $Index)
+    $source = Join-Path $buildRoot ("negative-{0:D2}.sharnou" -f $Index)
+    $exe = Join-Path $buildRoot ("negative-{0:D2}.exe" -f $Index)
+    [IO.File]::WriteAllText($source,[string]$Case.Source + [Environment]::NewLine,$encoding)
+    $compiled=$false; $diagnostic=''
+    try { & $compilerPath -Source $source -Output $exe; $compiled=$true } catch { $diagnostic=[string]$_.Exception.Message }
+    if ($compiled) { throw 'Invalid source was accepted.' }
+    if (Test-Path -LiteralPath $exe) { throw 'Rejected source left an executable.' }
+    $location="(line $($Case.Line), column $($Case.Column))"
+    if ($diagnostic.IndexOf($location,[StringComparison]::Ordinal) -lt 0) { throw "Expected $location, received [$diagnostic]." }
+    if ($diagnostic.IndexOf([string]$Case.Fragment,[StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "Expected diagnostic fragment [$($Case.Fragment)], received [$diagnostic]." }
+}
+function Invoke-RuntimeFailure {
+    param([object] $Case, [int] $Index)
+    $source=Join-Path $exampleRoot $Case.File
+    $exe=Join-Path $buildRoot ("runtime-fail-{0:D2}.exe" -f $Index)
+    & $compilerPath -Source $source -Output $exe
+    & $verifierPath -Path $exe
+    $null=@(& $exe 2>&1); $code=$LASTEXITCODE
+    if ($code -ne 1) { throw "Checked runtime cast should exit 1; got $code." }
+}
+$positiveCases=@(
+    [pscustomobject]@{ Name='Int8/Int16/Int32 signed extrema'; File='01-SignedWidths.sharnou'; Expected=('-128'+$nl+'127'+$nl+'-32768'+$nl+'32767'+$nl+'-2147483648'+$nl+'2147483647') },
+    [pscustomobject]@{ Name='UInt8/Byte/UInt16/UInt32 unsigned maxima'; File='02-UnsignedWidths.sharnou'; Expected=('255'+$nl+'255'+$nl+'65535'+$nl+'4294967295') },
+    [pscustomobject]@{ Name='Int64 signed boundaries'; File='03-Int64Boundaries.sharnou'; Expected=('9223372036854775807'+$nl+'-9223372036854775808') },
+    [pscustomobject]@{ Name='UInt64 maximum'; File='04-UInt64Maximum.sharnou'; Expected='18446744073709551615' },
+    [pscustomobject]@{ Name='checked and truncating casts plus sign extension'; File='05-CheckedAndTruncatingCasts.sharnou'; Expected=('255'+$nl+'-1'+$nl+'-1') },
+    [pscustomobject]@{ Name='Int64 arithmetic'; File='06-Int64Arithmetic.sharnou'; Expected=('7000000000'+$nl+'6000000000') },
+    [pscustomobject]@{ Name='64-bit register argument and return'; File='07-Int64FunctionRegisterArgs.sharnou'; Expected='12000000000' },
+    [pscustomobject]@{ Name='64-bit fifth stack argument'; File='08-Int64FunctionStackArgs.sharnou'; Expected='9000000001' },
+    [pscustomobject]@{ Name='signed and unsigned comparisons'; File='09-SignedUnsignedComparisons.sharnou'; Expected=('1'+$nl+'1') }
+)
+$negativeCases=@(
+    [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=21; Fragment='numeric primitive' },
+    [pscustomobject]@{ Name='mixed-width arithmetic rejected'; Source='let invalid = 1 as Int8 + 1 as Int16;'; Line=29; Column=31; Fragment='matching numeric primitive' },
+    [pscustomobject]@{ Name='mixed signed and unsigned comparison rejected'; Source='let invalid = 1 as Int8 < 1 as UInt8;'; Line=29; Column=31; Fragment='matching Integer or Boolean' },
+    [pscustomobject]@{ Name='checked constant cast overflow rejected'; Source='let invalid = 128 as Int8;'; Line=1; Column=17; Fragment='out of range' },
+    [pscustomobject]@{ Name='negative to unsigned checked cast rejected'; Source='let invalid = -1 as UInt8;'; Line=1; Column=17; Fragment='out of range' },
+    [pscustomobject]@{ Name='unknown primitive name rejected'; Source='let invalid: Float64 = 1;'; Line=1; Column=14; Fragment='Unknown primitive type' },
+    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=19; Fragment='matching numeric primitive' }
+)
+$runtimeCases=@([pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'})
+Write-Host '=== Stage 7C explicit primitive and width-conversion runtime tests ==='
+for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
+Write-Host '=== Stage 7C source-located negative tests ==='
+for($i=0;$i -lt $negativeCases.Count;$i++){try{Invoke-Negative -Case $negativeCases[$i] -Index ($i+1);Record-Stage7C -Name $negativeCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $negativeCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
+Write-Host '=== Stage 7C runtime-fail-closed tests ==='
+for($i=0;$i -lt $runtimeCases.Count;$i++){try{Invoke-RuntimeFailure -Case $runtimeCases[$i] -Index ($i+1);Record-Stage7C -Name $runtimeCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $runtimeCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
+try{
+    $probe=Join-Path $exampleRoot '04-UInt64Maximum.sharnou'
+    $probeExe=Join-Path $buildRoot 'pe-machine-code-probe.exe'
+    & $compilerPath -Source $probe -Output $probeExe
+    $bytes=[IO.File]::ReadAllBytes($probeExe)
+    $pe=[BitConverter]::ToInt32($bytes,0x3C); $sections=[BitConverter]::ToUInt16($bytes,$pe+6)
+    if($sections -ne 6){throw "Expected six PE sections, got $sections."}
+    $names=for($i=0;$i -lt $sections;$i++){[Text.Encoding]::ASCII.GetString($bytes,$pe+24+[BitConverter]::ToUInt16($bytes,$pe+20)+($i*40),8).Trim([char]0)}
+    if(($names -join ',') -cne '.text,.rdata,.idata,.reloc,.pdata,.xdata'){throw "Unexpected section list: $($names -join ',')."}
+    Record-Stage7C -Name 'AMD64 PE32+ retains exact six-section image layout' -Pass $true
+}catch{Record-Stage7C -Name 'AMD64 PE32+ retains exact six-section image layout' -Pass $false -Detail $_.Exception.Message}
+try{
+    $probeExe=Join-Path $buildRoot 'pe-machine-code-probe.exe'
+    $bytes=[IO.File]::ReadAllBytes($probeExe)
+    $pe=[BitConverter]::ToInt32($bytes,0x3C);$opt=$pe+24
+    $exceptionRva=[BitConverter]::ToUInt32($bytes,$opt+136);$exceptionSize=[BitConverter]::ToUInt32($bytes,$opt+140)
+    if($exceptionRva -eq 0 -or $exceptionSize -lt 12 -or ($exceptionSize%12)-ne 0){throw 'Missing x64 RUNTIME_FUNCTION/unwind table.'}
+    $textOffset=$null
+    $table=$opt+[BitConverter]::ToUInt16($bytes,$pe+20)
+    for($i=0;$i -lt 6;$i++){ $h=$table+$i*40;$name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char]0);if($name -eq '.text'){$textOffset=[BitConverter]::ToUInt32($bytes,$h+20);break}}
+    if($null -eq $textOffset){throw 'Missing .text raw section.'}
+    $slice=$bytes[$textOffset..([Math]::Min($bytes.Length-1,$textOffset+2047))]
+    $movRaxImm64=$false;for($i=0;$i -lt ($slice.Length-9);$i++){if($slice[$i]-eq 0x48 -and $slice[$i+1]-eq 0xB8){$movRaxImm64=$true;break}}
+    if(-not $movRaxImm64){throw 'No 64-bit immediate load was emitted for the UInt64 boundary fixture.'}
+    Record-Stage7C -Name 'UInt64 machine code contains a qword immediate load' -Pass $true
+}catch{Record-Stage7C -Name 'UInt64 machine code contains a qword immediate load' -Pass $false -Detail $_.Exception.Message}
+try{
+    $probeExe=Join-Path $buildRoot 'pe-machine-code-probe.exe'
+    $bytes=[IO.File]::ReadAllBytes($probeExe)
+    if($bytes.Length -lt 0x400){throw 'PE image is truncated.'}
+    & $verifierPath -Path $probeExe
+    Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $true
+}catch{Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $false -Detail $_.Exception.Message}
+$manifest=[pscustomobject]@{schema='sharnou.stage7c.primitive-evidence.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
+$manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
+[IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 6),$encoding)
+Write-Host ("Stage 7C tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+if($script:Failed -ne 0){throw 'One or more Stage 7C tests failed.'}
+Write-Host 'Stage 7C primitive test result: PASS' -ForegroundColor Green

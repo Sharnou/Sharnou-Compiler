@@ -1,0 +1,6 @@
+let signed: Int8 = -1;
+let unsigned: UInt8 = 255;
+let signedLess: Boolean = signed < 0 as Int8;
+let unsignedGreater: Boolean = unsigned > 1 as UInt8;
+print(signedLess);
+print(unsignedGreater);

@@ -244,7 +244,7 @@ function Parse-Primary {
         $unsigned = [UInt64]0
         $parsed = [UInt64]::TryParse([string]$token.Text, [System.Globalization.NumberStyles]::None, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$unsigned)
         if (-not $parsed) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Integer literal is outside the supported UInt64 range.' }
-        if ($unsigned -le [UInt32]::MaxValue) { $literalType = 'Integer'; $literalValue = [Int64]$unsigned }
+        if ($unsigned -le [UInt64][Int32]::MaxValue) { $literalType = 'Integer'; $literalValue = [Int64]$unsigned }
         elseif ($unsigned -le [UInt64][Int64]::MaxValue) { $literalType = 'Int64'; $literalValue = [Int64]$unsigned }
         else { $literalType = 'UInt64'; $literalValue = [UInt64]$unsigned }
         return (New-IntegerNode -Value $literalValue -Type $literalType -Line $token.Line -Column $token.Column)

@@ -1,0 +1,4 @@
+let maximum: Int64 = 9223372036854775807;
+let minimum: Int64 = -9223372036854775807 - 1;
+print(maximum);
+print(minimum);
