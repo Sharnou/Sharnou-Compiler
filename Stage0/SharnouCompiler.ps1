@@ -1736,10 +1736,12 @@ Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x2
 foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $functionObject.Label
     Emit-Prologue -Context $functionObject.Context -Function $functionObject
+    $script:ActiveFunctionEpilogueLabel = New-UniqueLabel -Prefix 'function_epilogue'
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
+    Mark-CodeLabel -Label $script:ActiveFunctionEpilogueLabel
     $script:ActiveContext = $functionObject.Context; $script:TempDepth = 0
-    Emit-IntegerExpression -Node $functionObject.ReturnExpression
     Emit-Epilogue
+    $script:ActiveFunctionEpilogueLabel = ''
 }
 # Windows x64 stack-probe helper. This is a leaf routine using only R10/R11
 # and flags; RAX (the requested allocation size), argument registers, RSP, and
