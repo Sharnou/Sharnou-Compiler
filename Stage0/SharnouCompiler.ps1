@@ -333,7 +333,7 @@ function Parse-Term {
     while ((Test-CurrentText '*') -or (Test-CurrentText '/')) {
         $operator = Move-NextToken; $right = Parse-Unary
         if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
-        $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
 }
@@ -1500,19 +1500,157 @@ function Emit-ThreadSyncCore {
     Mark-CodeLabel -Label $mutexFail; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
     Mark-CodeLabel -Label $done
 }
+function Emit-ExtendPrimitiveToRax {
+    param([string] $Type)
+    $info = Get-PrimitiveTypeInfo -Type $Type
+    if ($null -eq $info -or $info.Boolean) { throw "Cannot extend non-numeric primitive type '$Type'." }
+    switch ($info.Size) {
+        1 { if ($info.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) } }
+        2 { if ($info.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) } }
+        4 { if ($info.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) } }
+        8 { }
+    }
+}
+function Emit-NormalizePrimitiveEax {
+    param([string] $Type)
+    $info = Get-PrimitiveTypeInfo -Type $Type
+    if ($null -eq $info -or $info.Size -eq 8 -or $info.Boolean) { return }
+    switch ($info.Size) {
+        1 { if ($info.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xBE,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) } }
+        2 { if ($info.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xBF,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) } }
+        4 { }
+    }
+}
+function Emit-CastExpression {
+    param([object] $Node)
+    $sourceType = [string]$Node.Operand.Type
+    $targetType = [string]$Node.Type
+    $sourceInfo = Get-PrimitiveTypeInfo -Type $sourceType
+    $targetInfo = Get-PrimitiveTypeInfo -Type $targetType
+    if ($null -eq $sourceInfo -or $null -eq $targetInfo -or -not $sourceInfo.Numeric -or -not $targetInfo.Numeric) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal cast lowering received a non-numeric type.'
+    }
+    Emit-IntegerExpression -Node $Node.Operand
+    Emit-ExtendPrimitiveToRax -Type $sourceType
+    if (-not [bool]$Node.Value) {
+        $bits = [int]($targetInfo.Size * 8)
+        if (-not $targetInfo.Signed) {
+            if ($sourceInfo.Signed) {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+                Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'
+            }
+            if ($bits -lt 64) {
+                $limit = [UInt64]([UInt64]1 -shl $bits)
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes($limit))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+                Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+            }
+        } elseif ($sourceInfo.Signed) {
+            $minimum = -([System.Numerics.BigInteger]::One -shl ($bits - 1))
+            $maximumExclusive = ([System.Numerics.BigInteger]::One -shl ($bits - 1))
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$minimum))
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+            Emit-JumpConditional -ConditionCode 0x8C -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$maximumExclusive))
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+            Emit-JumpConditional -ConditionCode 0x8D -Label '__runtime_fail'
+        } else {
+            $maximumExclusive = [UInt64]([UInt64]1 -shl ($bits - 1))
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes($maximumExclusive))
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+            Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+        }
+    }
+    Emit-ExtendPrimitiveToRax -Type $targetType
+}
 function Emit-IntegerExpression {
     param([object] $Node)
+    $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
+    if ($Node.Kind -eq 'Cast') { Emit-CastExpression -Node $Node; return }
+    if ($Node.Kind -eq 'Integer' -and $null -ne $nodeInfo -and $nodeInfo.Size -eq 8) {
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$Node.Value))
+        return
+    }
+    if ($nodeInfo -and $nodeInfo.Size -eq 8 -and $Node.Kind -eq 'Variable') {
+        Emit-LoadRaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
+        return
+    }
+    if ($nodeInfo -and $nodeInfo.Size -eq 8 -and $Node.Kind -eq 'Unary') {
+        Emit-IntegerExpression -Node $Node.Operand
+        if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0x48,0xF7,0xD8)) }
+        return
+    }
+    if ($nodeInfo -and $nodeInfo.Size -eq 8 -and $Node.Kind -eq 'Binary') {
+        $leftSlot = Get-TempSlotPosition -Depth $script:TempDepth
+        Emit-IntegerExpression -Node $Node.Left
+        Emit-StoreRaxFrame -SlotPosition $leftSlot
+        $script:TempDepth++
+        Emit-IntegerExpression -Node $Node.Right
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # RDX = right
+        $script:TempDepth--
+        Emit-LoadRaxFrame -SlotPosition $leftSlot
+        switch ($Node.Operator) {
+            '+' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0)) }
+            '-' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0)) }
+            '*' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2)) }
+            '/' {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1,0x48,0x85,0xC9))
+                Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                if ($nodeInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9)) }
+                else { Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1)) }
+            }
+            default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
+        }
+        return
+    }
+    if ($Node.Kind -eq 'Comparison' -and (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Size -eq 8) {
+        $leftSlot = Get-TempSlotPosition -Depth $script:TempDepth
+        Emit-IntegerExpression -Node $Node.Left
+        Emit-StoreRaxFrame -SlotPosition $leftSlot
+        $script:TempDepth++
+        Emit-IntegerExpression -Node $Node.Right
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # RDX = right
+        $script:TempDepth--
+        Emit-LoadRaxFrame -SlotPosition $leftSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0)) # CMP RAX,RDX
+        $unsigned = -not (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Signed
+        switch ($Node.Operator) {
+            '<'  { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x92,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9C,0xC0)) } }
+            '>'  { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x97,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9F,0xC0)) } }
+            '<=' { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x96,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9E,0xC0)) } }
+            '>=' { if ($unsigned) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x93,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9D,0xC0)) } }
+            '==' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x94,0xC0)) }
+            '!=' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x95,0xC0)) }
+            default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
+        }
+        Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))
+        return
+    }
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Boolean' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([int]([bool]$Node.Value)); return }
         'Variable' {
-            if (@('Integer', 'Boolean') -notcontains $Node.Type) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: Integer or Boolean expression expected.' }
-            Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
+            if (-not (Test-NumericType -Type $Node.Type) -and $Node.Type -ne 'Boolean') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: numeric primitive or Boolean expression expected.' }
+            Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
+            return
         }
-        'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
+        'Unary' {
+            Emit-IntegerExpression -Node $Node.Operand
+            if ($Node.Operator -eq '-') {
+                Emit-Bytes -Bytes ([byte[]]@(0xF7,0xD8))
+                if ($Node.Type -eq 'Integer') { Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
+                Emit-NormalizePrimitiveEax -Type $Node.Type
+            }
+            return
+        }
         'Not' {
             Emit-IntegerExpression -Node $Node.Operand
-            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0, 0x0F, 0x94, 0xC0, 0x0F, 0xB6, 0xC0))
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0,0x0F,0x94,0xC0,0x0F,0xB6,0xC0))
             return
         }
         'Logical' {
@@ -1520,27 +1658,27 @@ function Emit-IntegerExpression {
             $falseLabel = New-UniqueLabel -Prefix 'logical_false'
             $doneLabel = New-UniqueLabel -Prefix 'logical_done'
             Emit-IntegerExpression -Node $Node.Left
-            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
             if ($Node.Operator -eq '&&') {
                 Emit-JumpConditional -ConditionCode 0x84 -Label $falseLabel
                 Emit-IntegerExpression -Node $Node.Right
-                Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
                 Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
                 Mark-CodeLabel -Label $falseLabel
-                Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
                 Emit-Jump -Label $doneLabel
                 Mark-CodeLabel -Label $trueLabel
-                Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+                Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
             } elseif ($Node.Operator -eq '||') {
                 Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
                 Emit-IntegerExpression -Node $Node.Right
-                Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
                 Emit-JumpConditional -ConditionCode 0x85 -Label $trueLabel
                 Mark-CodeLabel -Label $falseLabel
-                Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
                 Emit-Jump -Label $doneLabel
                 Mark-CodeLabel -Label $trueLabel
-                Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+                Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
             } else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported logical operator '{0}'." -f $Node.Operator) }
             Mark-CodeLabel -Label $doneLabel
             return
@@ -1552,39 +1690,65 @@ function Emit-IntegerExpression {
             $script:TempDepth++
             Emit-IntegerExpression -Node $Node.Right
             $script:TempDepth--
-            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # mov ecx,eax
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1))
             Emit-LoadEaxFrame -SlotPosition $tempSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x39, 0xC8)) # cmp eax,ecx
+            Emit-Bytes -Bytes ([byte[]]@(0x39,0xC8))
+            $comparisonInfo = Get-PrimitiveTypeInfo -Type $Node.Left.Type
+            $unsignedComparison = ($null -ne $comparisonInfo -and -not $comparisonInfo.Signed)
             switch ($Node.Operator) {
-                '<'  { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x9C, 0xC0)) } # setl al
-                '>'  { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x9F, 0xC0)) } # setg al
-                '<=' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x9E, 0xC0)) } # setle al
-                '>=' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x9D, 0xC0)) } # setge al
-                '==' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x94, 0xC0)) } # sete al
-                '!=' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0x95, 0xC0)) } # setne al
+                '<'  { if ($unsignedComparison) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x92,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9C,0xC0)) } }
+                '>'  { if ($unsignedComparison) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x97,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9F,0xC0)) } }
+                '<=' { if ($unsignedComparison) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x96,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9E,0xC0)) } }
+                '>=' { if ($unsignedComparison) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x93,0xC0)) } else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x9D,0xC0)) } }
+                '==' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x94,0xC0)) }
+                '!=' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0x95,0xC0)) }
                 default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
             }
-            Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0xC0)) # movzx eax,al (normalize to 0 or 1)
+            Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))
             return
         }
         'Binary' {
+            $binaryInfo = Get-PrimitiveTypeInfo -Type $Node.Type
+            $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth
             Emit-IntegerExpression -Node $Node.Left
-            $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth; Emit-StoreEaxFrame -SlotPosition $tempSlot; $script:TempDepth++
-            Emit-IntegerExpression -Node $Node.Right; $script:TempDepth--
-            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)); Emit-LoadEaxFrame -SlotPosition $tempSlot
-            switch ($Node.Operator) {
-                '+' { Emit-Bytes -Bytes ([byte[]]@(0x01, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
-                '-' { Emit-Bytes -Bytes ([byte[]]@(0x29, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
-                '*' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xAF, 0xC1)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
-                '/' {
-                    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-                    Emit-Bytes -Bytes ([byte[]]@(0x3D, 0x00, 0x00, 0x00, 0x80))
-                    $continueLabel = '__divide_continue_' + [string]$script:UniqueLabel; $script:UniqueLabel++
-                    Emit-JumpConditional -ConditionCode 0x85 -Label $continueLabel
-                    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF9, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-                    Mark-CodeLabel -Label $continueLabel; Emit-Bytes -Bytes ([byte[]]@(0x99, 0xF7, 0xF9))
+            if ($null -ne $binaryInfo -and $binaryInfo.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $tempSlot } else { Emit-StoreEaxFrame -SlotPosition $tempSlot }
+            $script:TempDepth++
+            Emit-IntegerExpression -Node $Node.Right
+            $script:TempDepth--
+            if ($null -ne $binaryInfo -and $binaryInfo.Size -eq 8) {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))
+                Emit-LoadRaxFrame -SlotPosition $tempSlot
+                switch ($Node.Operator) {
+                    '+' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0)) }
+                    '-' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0)) }
+                    '*' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2)) }
+                    '/' {
+                        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1,0x48,0x85,0xC9))
+                        Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                        if ($binaryInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9)) }
+                        else { Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1)) }
+                    }
+                    default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
                 }
-                default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
+            } else {
+                Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1))
+                Emit-LoadEaxFrame -SlotPosition $tempSlot
+                switch ($Node.Operator) {
+                    '+' { Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8)); if ($Node.Type -eq 'Integer') { Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' } }
+                    '-' { Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8)); if ($Node.Type -eq 'Integer') { Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' } }
+                    '*' { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1)); if ($Node.Type -eq 'Integer') { Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' } }
+                    '/' {
+                        Emit-Bytes -Bytes ([byte[]]@(0x85,0xC9)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                        Emit-Bytes -Bytes ([byte[]]@(0x3D,0x00,0x00,0x00,0x80))
+                        $continueLabel = New-UniqueLabel -Prefix 'divide_continue'
+                        Emit-JumpConditional -ConditionCode 0x85 -Label $continueLabel
+                        Emit-Bytes -Bytes ([byte[]]@(0x83,0xF9,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                        Mark-CodeLabel -Label $continueLabel
+                        Emit-Bytes -Bytes ([byte[]]@(0x99,0xF7,0xF9))
+                    }
+                    default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
+                }
+                Emit-NormalizePrimitiveEax -Type $Node.Type
             }
             return
         }
@@ -1592,42 +1756,49 @@ function Emit-IntegerExpression {
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
             $baseDepth = [int]$script:TempDepth
             $argumentCount = [int]$Node.Arguments.Count
-            if ($argumentCount -gt 16) {
-                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 integer arguments under the current Windows x64 ABI subset."
-            }
-            # Evaluate every argument before touching ABI registers or outgoing stack slots.
+            if ($argumentCount -gt 16) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 primitive arguments under the current Windows x64 ABI subset." }
             for ($i = 0; $i -lt $argumentCount; $i++) {
                 Emit-IntegerExpression -Node $Node.Arguments[$i]
-                Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+                $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
+                if ($null -ne $argInfo -and $argInfo.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth) }
+                else { Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth) }
                 $script:TempDepth++
             }
-            # Every Windows x64 call reserves 32 bytes of shadow space. Additional
-            # arguments occupy 8-byte slots beginning at [RSP+0x20]. The total is
-            # rounded to 16 bytes so RSP remains call-site aligned.
             $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
             $callFrameSize = Align-Up -Value (0x20 + ($stackArgumentCount * 8)) -Alignment 0x10
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-            Emit-I32 -Value $callFrameSize
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC)); Emit-I32 -Value $callFrameSize
             for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                switch ($i) {
-                    0 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
-                    1 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
-                    2 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
-                    3 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
+                $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
+                if ($null -ne $argInfo -and $argInfo.Size -eq 8) {
+                    Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
+                    switch ($i) {
+                        0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
+                        1 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) }
+                        2 { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) }
+                        3 { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1)) }
+                    }
+                } else {
+                    Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
+                    switch ($i) {
+                        0 { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1)) }
+                        1 { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2)) }
+                        2 { Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0)) }
+                        3 { Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC1)) }
+                    }
                 }
             }
             for ($i = 4; $i -lt $argumentCount; $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
+                $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
+                if ($null -ne $argInfo -and $argInfo.Size -eq 8) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
+                else { Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
             }
             Emit-CallFunction -Name $Node.Name
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
-            Emit-I32 -Value $callFrameSize
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4)); Emit-I32 -Value $callFrameSize
             $script:TempDepth -= $argumentCount
             return
         }
-        default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported integer expression node.' }
+        default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Internal code-generation error: unsupported numeric expression node '{0}'." -f $Node.Kind) }
     }
 }
 function Emit-StringExpression {
