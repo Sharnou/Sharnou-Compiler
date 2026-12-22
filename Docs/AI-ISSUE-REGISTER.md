@@ -589,3 +589,16 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - GitHub's artifact listing for the new baseline run has no separately uploaded run artifact; raw Actions job logs were retrieved and inspected. The provenance audit and Fix1 candidate artifact ZIPs above are retained by their listed artifact IDs and SHA-256 values.
 
 **Boundary:** this is exact-head Windows CI evidence for an isolated Draft PR, not owner acceptance, default integration, PR #271 merge, B3 PR #270 merge, user-local acceptance, ABI acceptance, or authorization to begin Milestone 7B implementation. Keep Issues #8 and #9 open.
+
+
+## 2026-12-22 - Blocker B2: Windows x64 ABI / stack probe / unwind metadata
+
+**Candidate disposition: WINDOWS CI PASS on exact code-bearing head `060ab30102c70755db5ae1ed41716b407813a0a5`; PR #272 remains OPEN / DRAFT / UNMERGED.**
+
+- Stacked on B1 branch `fix/m6-83case-baseline-reconcile-20261222` at exact parent `00762d4eaa4d3754160ad9dc942d3e64dc00c87a`.
+- Integrated the private page-by-page stack-probe helper before fixed frame allocation, `.pdata` `RUNTIME_FUNCTION` records, `.xdata` Version 1 `UNWIND_INFO`, six-section PE verification, and runtime ABI/planner suites. No A4 C4/COM code was transplanted.
+- Exact-head push runs: [M1-M6 + ABI 51192496352](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496352), [Stage 7A 51192496308](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496308). Exact-head PR runs: [M1-M6 + ABI 51192503404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192503404), [Stage 7A 51192503449](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192503449). All four completed SUCCESS on Windows Server 2022.
+- Totals: source encoding 6/6; 41 tracked files UTF-8/no-BOM/NUL clean and 2 strict-ASCII files; M1-M6 83/83; stack probe/unwind 6/6; RBX/nonvolatile runtime ABI 24/24; typed Win64 planner 61/61; Stage 7A 23/23. Functional total **197/197**, plus encoding meta-tests **6/6**.
+- Push evidence artifact [17605070097](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496352/artifacts/17605070097): 58,985 bytes; ZIP SHA-256 `0159008721ec1e7926c23529e946b0a00ba277ec0ac1fa1a02cf86a21a04acb9`. It contains `StackProbeMultiPage.exe` SHA-256 `31bc6bb69c8aa34727dee49b55f63226ddc9d1e2d00f19ac1368ac528dc396b2` and `RuntimeABICalls.exe` SHA-256 `5632dc8b55d8fa467914d1b707e7002fe20fe11a93f110917770f28e9625bfda`. Both independently inspected as AMD64 PE32+ with six sections and populated exception directories.
+- Compiler SHA-256 `21b6ab67801e1fb2ea9fadac3337f88e13eac954694664aaf0642670cad2b8b6`; PE verifier SHA-256 `048f7f102e796b5b52f8e7ce11cef88922e095a5dd34d2c75fe35f0b07f321b4`.
+- Scope limits: no OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` unwind-walk runtime test; no complete declarative imported-API signature-to-codegen pipeline; no owner acceptance or default-branch integration. Keep Issue #1 OPEN and do not promote B2 from CI alone.

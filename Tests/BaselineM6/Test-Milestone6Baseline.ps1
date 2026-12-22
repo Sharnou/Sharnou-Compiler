@@ -287,18 +287,27 @@ try {
     }
 
     $caseTotal = 0
-    foreach ($suite in $manifest.suites) {
-        $suitePath = Join-Path $workRoot ([string]$suite.path.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
-        if ([string]$suite.path -eq 'Tests/Test-Stage2.ps1') { $suitePath = $stage2AdaptedPath }
-        if (-not (Test-Path -LiteralPath $suitePath -PathType Leaf)) { throw "Historical regression suite is missing: $suitePath" }
+    # Keep the archived M1-M6 four-parameter rejection behavior scoped to this
+    # frozen-suite replay; the normal compiler ABI supports up to 16 integer args.
+    $previousLegacyArityMode = [Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6')
+    [Environment]::SetEnvironmentVariable('SHARNOU_BASELINE_M1_M6', '1', 'Process')
+    try {
+        foreach ($suite in $manifest.suites) {
+            $suitePath = Join-Path $workRoot ([string]$suite.path.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+            if ([string]$suite.path -eq 'Tests/Test-Stage2.ps1') { $suitePath = $stage2AdaptedPath }
+            if (-not (Test-Path -LiteralPath $suitePath -PathType Leaf)) { throw "Historical regression suite is missing: $suitePath" }
 
-        Write-Host ''
-        Write-Host ('=== Historical baseline suite: ' + $suite.path + ' (' + $suite.cases + ' cases) ===')
-        & $suitePath
-        $suiteSucceeded = $?
-        $global:LASTEXITCODE = 0
-        if (-not $suiteSucceeded) { throw "Historical regression suite reported failure: $($suite.path)" }
-        $caseTotal += [int]$suite.cases
+            Write-Host ''
+            Write-Host ('=== Historical baseline suite: ' + $suite.path + ' (' + $suite.cases + ' cases) ===')
+            & $suitePath
+            $suiteSucceeded = $?
+            $global:LASTEXITCODE = 0
+            if (-not $suiteSucceeded) { throw "Historical regression suite reported failure: $($suite.path)" }
+            $caseTotal += [int]$suite.cases
+        }
+    }
+    finally {
+        [Environment]::SetEnvironmentVariable('SHARNOU_BASELINE_M1_M6', $previousLegacyArityMode, 'Process')
     }
     if ($caseTotal -ne 83) { throw "Historical regression accounting mismatch. Expected 83; recorded $caseTotal." }
     $global:LASTEXITCODE = 0

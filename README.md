@@ -79,11 +79,11 @@ Run from the repository root in 64-bit Windows PowerShell 5.1:
 
 Test.ps1 executes Tests\Test-Stage7A.ps1, which compiles and runs eight positive programs, checks twelve invalid programs for line/column diagnostics and absence of output executables, and inspects generated code for all six SETcc forms and the branch/loop instructions.
 
-The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, four-section layout, import descriptors, required system imports, relocation block, and dynamic .text section size.
+The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, six-section layout including .pdata/.xdata unwind tables, exception-directory and runtime-function validation, import descriptors, required system imports, relocation block, and dynamic .text section size.
 
 ## Baseline regression note
 
-The Milestone 6 branch imported for this work did not contain the 83-case regression-suite sources or their fixture directories. The previously reported local Milestone 6 pass is retained as project history, but this branch must not claim those 83 cases were rerun until that suite is checked into the repository and executed. The Stage 7A workflow runs the new control-flow suite on a Windows runner.
+The frozen M1-M6 83-case source and fixture payload is restored under Tests/BaselineM6 on the isolated baseline candidate branch. Its historical Stage 2 compatibility adjustment is applied only to a temporary test harness; archived scripts and fixtures remain unchanged. The default branch does not contain the candidate restoration until the B1/B2 review chain is integrated.
 
 ## Toolchain boundary
 
@@ -92,3 +92,18 @@ The bootstrap is PowerShell/.NET and emits PE32+ output itself. No MSVC, Clang, 
 ## Autonomous SharnouDevAgent roadmap
 
 The requested autonomous development-agent architecture is documented in [Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md](Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md) and tracked in [issue #14](https://github.com/Sharnou/Sharnou-Compiler/issues/14). The existing native DevAgent prototype on draft PR #7 is a test orchestrator, not an AI source-generating agent. The roadmap requires a safe typed tool broker, local in-process model inference, durable knowledge/task memory, validated agent profiles, bounded repair transactions, static reverse engineering, and optional external-provider adapters. No autonomous source execution is enabled by this documentation change.
+
+
+## Windows x64 ABI and unwind candidate checks
+
+The isolated ABI candidate uses a private leaf page-probe helper before the final fixed SUB RSP allocation and emits .pdata RUNTIME_FUNCTION records plus .xdata Version 1 UNWIND_INFO for frame-owning code ranges. The supported metadata describes UWOP_ALLOC_LARGE, UWOP_SET_FPREG and UWOP_PUSH_NONVOL RBP. The PE verifier checks the six-section layout, the complete exception directory, bounded non-overlapping function ranges, unwind opcodes, and stack-probe helper bytes.
+
+Run the candidate Windows PowerShell 5.1 suites from the repository root:
+
+    .\Tests\Test-StackProbe.ps1
+    .\Tests\Test-RbxAbiPreservation.ps1
+    .\Tests\Test-Win64AbiPlanner.ps1
+
+The runtime suite checks 4/5/6/8/16 argument calls, rejects 17-parameter declarations, verifies RBX/RBP/RSI/RDI/R12-R15 preservation and live RSP alignment, and exercises higher-arity Windows API calls. The planner suite checks RCX/RDX/R8/R9, stack argument offsets, 32-byte shadow space, 16-byte call alignment, return classification and typed argument descriptors.
+
+These checks do not claim Windows RtlLookupFunctionEntry/RtlVirtualUnwind qualification or a complete declarative imported-API signature-to-codegen pipeline.
