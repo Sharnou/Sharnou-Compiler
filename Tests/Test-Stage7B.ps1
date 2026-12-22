@@ -230,7 +230,7 @@ function Invoke-BranchDestinationChecks {
     $breakBytes = [IO.File]::ReadAllBytes($breakPath)
     $breakText = Get-TextSection -Bytes $breakBytes
     $breakBranches = Get-Rel32Branches -Bytes $breakBytes -Text $breakText
-    $breakMarker = Find-PatternOffsets -Bytes $breakBytes -Text $breakText -Pattern ([byte[]]@(0xB8,0x63,0x00,0x00,0x00))
+    $breakMarker = @(Find-PatternOffsets -Bytes $breakBytes -Text $breakText -Pattern ([byte[]]@(0xB8,0x63,0x00,0x00,0x00)))
     if ($breakMarker.Count -ne 1) { throw "Expected one unique post-loop MOV EAX,99 marker; found $($breakMarker.Count)." }
     $breakTargets = @($breakBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $breakMarker[0] })
     if ($breakTargets.Count -lt 1) { throw 'No decoded break JMP rel32 targets the exact post-loop instruction offset.' }
@@ -241,7 +241,7 @@ function Invoke-BranchDestinationChecks {
     $continueBytes = [IO.File]::ReadAllBytes($continuePath)
     $continueText = Get-TextSection -Bytes $continueBytes
     $continueBranches = Get-Rel32Branches -Bytes $continueBytes -Text $continueText
-    $headerCandidates = Find-PatternOffsets -Bytes $continueBytes -Text $continueText -Pattern ([byte[]]@(0x8B,0x85))
+    $headerCandidates = @(Find-PatternOffsets -Bytes $continueBytes -Text $continueText -Pattern ([byte[]]@(0x8B,0x85)))
     $headerTarget = -1
     foreach ($candidate in $headerCandidates) {
         $toHeader = @($continueBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate -and $_.SourceOffset -gt $candidate })
@@ -255,7 +255,7 @@ function Invoke-BranchDestinationChecks {
     $returnBytes = [IO.File]::ReadAllBytes($returnPath)
     $returnText = Get-TextSection -Bytes $returnBytes
     $returnBranches = Get-Rel32Branches -Bytes $returnBytes -Text $returnText
-    $epilogues = Find-PatternOffsets -Bytes $returnBytes -Text $returnText -Pattern ([byte[]]@(0x48,0x8D,0x65,0x00,0x5D,0xC3))
+    $epilogues = @(Find-PatternOffsets -Bytes $returnBytes -Text $returnText -Pattern ([byte[]]@(0x48,0x8D,0x65,0x00,0x5D,0xC3)))
     $sharedEpilogue = -1
     foreach ($candidate in $epilogues) {
         $toEpilogue = @($returnBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate })
