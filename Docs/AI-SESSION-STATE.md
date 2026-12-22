@@ -1417,3 +1417,50 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - GitHub's artifact listing for the new baseline run has no separately uploaded run artifact; raw Actions job logs were retrieved and inspected. The provenance audit and Fix1 candidate artifact ZIPs above are retained by their listed artifact IDs and SHA-256 values.
 
 **Boundary:** this is exact-head Windows CI evidence for an isolated Draft PR, not owner acceptance, default integration, PR #271 merge, B3 PR #270 merge, user-local acceptance, ABI acceptance, or authorization to begin Milestone 7B implementation. Keep Issues #8 and #9 open.
+
+
+## 2026-12-22 - Blocker B2: Windows x64 stack probing, unwind metadata and runtime ABI
+
+**Disposition: WINDOWS CI PASS on the isolated B2 Draft PR candidate; owner review and ABI acceptance remain pending.**
+
+### Branch and implementation identity
+- Branch: `fix/win64-abi-unwind-stackprobe-20261222`.
+- Exact B1 parent: `00762d4eaa4d3754160ad9dc942d3e64dc00c87a` on `fix/m6-83case-baseline-reconcile-20261222`.
+- Exact code-bearing commit qualified by Windows CI: `060ab30102c70755db5ae1ed41716b407813a0a5`.
+- Draft PR [#272](https://github.com/Sharnou/Sharnou-Compiler/pull/272), targeting the B1 branch; OPEN / DRAFT / UNMERGED. The branch and Draft PR already existed when this execution began; their parent/head relationship was verified before continuing.
+- No changes to the default branch, PR #270 or PR #271. B1 remains the base layer and is not modified by this candidate.
+
+### Bounded implementation and test corrections
+- Integrated the bounded Windows x64 stack-probe helper, page-by-page probing before fixed `sub rsp, imm32`, `.pdata` `RUNTIME_FUNCTION` records, `.xdata` Version 1 `UNWIND_INFO`, and six-section PE verifier checks. The stack probe is a private leaf helper (`__sharnou_chkstk`), not an imported CRT/MSVC `__chkstk` dependency.
+- Added/activated `Tests/Test-StackProbe.ps1`, `Tests/Test-RbxAbiPreservation.ps1`, and `Tests/Test-Win64AbiPlanner.ps1` in the Windows 2022 baseline workflow. The test runner keeps historical four-argument M1-M6 compatibility mode process-scoped and restores the previous environment value in `finally`.
+- Stack test builds and runs a 17,000-local multi-page frame, verifies both `UWOP_ALLOC_LARGE` encodings, validates prologue/epilogue unwind structure, and requires rejection of a truncated exception directory and unsupported unwind-info version.
+- Runtime ABI test verifies argument values/order for 4, 5, 6, 8 and 16 integer arguments; 17-parameter rejection; live RSP alignment; preservation of RBX, RBP, RSI, RDI and R12-R15; and higher-arity Windows API calls.
+- Planner suite checks type widths, register/stack placement, shadow space, alignment, return classification, supported descriptor types and fail-closed boundaries (including 16 accepted / 17 rejected arguments).
+- Two test-harness-only defects found on intermediate candidate heads were corrected before qualification: the RBX fixture expected-output array had the 8-argument result in the wrong position, and the planner's final throw expression had invalid PowerShell quoting. The corrected suites pass on the exact code-bearing head below.
+- The stack-probe PE is now retained in the CI evidence artifact instead of being deleted with its temporary build directory. The A4 C4/COM-specific `NC3B3*` chain was inspected but deliberately not transplanted; it is not part of this bounded ABI change.
+
+### Exact-head Windows Server 2022 evidence
+All four final runs identify the same code-bearing head `060ab30102c70755db5ae1ed41716b407813a0a5` and completed SUCCESS:
+- Push M1-M6 + ABI: [run 51192496352](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496352), job `windows-m6-83`.
+- Push Stage 7A: [run 51192496308](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496308), job `windows-stage7a`.
+- Pull-request M1-M6 + ABI: [run 51192503404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192503404), job `windows-m6-83`.
+- Pull-request Stage 7A: [run 51192503449](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192503449), job `windows-stage7a`.
+
+Verified totals on the exact code-bearing head:
+- Source encoding: **6/6** self-tests; 41 tracked text/source files valid UTF-8 without BOM/NUL; 2 manifest/schema/hash/base64 files satisfy strict ASCII.
+- Frozen M1-M6 baseline: **83/83** (Stage 2 25/25, Stage 4 20/20, PE verifier 4/4, Stage 5 25/25, Stage 6 9/9).
+- Stack probe and unwind: **6/6**.
+- RBX/nonvolatile Win64 runtime ABI: **24/24**.
+- Typed Win64 ABI planner: **61/61**.
+- Stage 7A: **23/23**.
+- Functional regression total: **197/197** (83 + 6 + 24 + 61 + 23); source-encoding meta-tests are separately **6/6**.
+
+### Generated PE evidence and integrity
+- Push artifact [17605070097](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192496352/artifacts/17605070097), 58,985 bytes, ZIP SHA-256 `0159008721ec1e7926c23529e946b0a00ba277ec0ac1fa1a02cf86a21a04acb9`.
+- The artifact contains `StackProbeMultiPage.exe` (193,024 bytes; SHA-256 `31bc6bb69c8aa34727dee49b55f63226ddc9d1e2d00f19ac1368ac528dc396b2`) and `RuntimeABICalls.exe` (14,336 bytes; SHA-256 `5632dc8b55d8fa467914d1b707e7002fe20fe11a93f110917770f28e9625bfda`). The PR run produced the same two binary hashes in artifact [17604945370](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51192503404/artifacts/17604945370).
+- Independent inspection of the downloaded push artifact confirmed both images are AMD64 PE32+ with exactly six sections: `.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata`. The large-frame image has a 24-byte exception directory with two `RUNTIME_FUNCTION` entries; the runtime ABI image has a 96-byte exception directory with eight entries. The test/verifier additionally checks unwind record bounds and encodings.
+- Compiler SHA-256: `21b6ab67801e1fb2ea9fadac3337f88e13eac954694664aaf0642670cad2b8b6`.
+- PE verifier SHA-256: `048f7f102e796b5b52f8e7ce11cef88922e095a5dd34d2c75fe35f0b07f321b4`.
+
+### Acceptance boundary
+This establishes candidate Windows CI evidence for stack probing, static PE unwind metadata, runtime nonvolatile-register preservation, stack alignment, bounded argument passing and the typed ABI planner. It does **not** establish OS exception-dispatch/unwind-walk execution via `RtlLookupFunctionEntry`/`RtlVirtualUnwind`, a complete declarative imported-API signature-to-codegen pipeline, independent owner/verifier approval, default-branch integration or final ABI acceptance. Keep Issue #1 and Issue #8 OPEN; keep PR #272 Draft and unmerged. Do not merge/promote or mark Milestone 7B accepted from CI alone.
