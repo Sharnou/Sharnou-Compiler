@@ -592,7 +592,7 @@ function Parse-Statement {
         Move-NextToken | Out-Null
         $null = Expect-Text -Text '(' -Description "'(' after if"
         $condition = Parse-Expression
-        if (@('Integer', 'Boolean') -notcontains $condition.Type) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'if condition must be an Integer or Boolean expression.' }
+        if (-not (Test-NumericType -Type $condition.Type) -and $condition.Type -ne 'Boolean') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'if condition must be a numeric primitive or Boolean expression.' }
         Validate-ConstantArithmetic -Node $condition
         $null = Expect-Text -Text ')' -Description "')' after if condition"
         $thenBlock = Parse-BlockStatement
@@ -608,7 +608,7 @@ function Parse-Statement {
         Move-NextToken | Out-Null
         $null = Expect-Text -Text '(' -Description "'(' after while"
         $condition = Parse-Expression
-        if (@('Integer', 'Boolean') -notcontains $condition.Type) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'while condition must be an Integer or Boolean expression.' }
+        if (-not (Test-NumericType -Type $condition.Type) -and $condition.Type -ne 'Boolean') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'while condition must be a numeric primitive or Boolean expression.' }
         Validate-ConstantArithmetic -Node $condition
         $null = Expect-Text -Text ')' -Description "')' after while condition"
         $script:LoopDepth++
@@ -630,16 +630,35 @@ function Parse-Statement {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
         if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
+        $declaredType = $null
+        if (Test-CurrentText ':') {
+            Move-NextToken | Out-Null
+            $typeToken = Get-CurrentToken
+            if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive type after :.' }
+            $declaredType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+            Move-NextToken | Out-Null
+        }
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
-        $symbol = Declare-Variable -Name $name -Type $expression.Type -Line $nameToken.Line -Column $nameToken.Column
+        if ($null -eq $declaredType) { $declaredType = [string]$expression.Type }
+        if ($expression.Type -ne $declaredType) {
+            if ((Test-NumericType -Type $expression.Type) -and (Test-NumericType -Type $declaredType)) {
+                $constant = Get-ConstantValue -Node $expression
+                if (-not $constant.Known) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Initializer type {0} does not match explicitly declared {1}; use 'as' or 'as trunc' for conversion." -f $expression.Type, $declaredType) }
+                $null = Convert-ConstantToPrimitive -Value $constant.Value -TargetType $declaredType -Truncate $false -Line $expression.Line -Column $expression.Column
+                $expression = New-AstNode -Kind 'Cast' -Type $declaredType -Operand $expression -Value $false -Line $expression.Line -Column $expression.Column
+            } else {
+                Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Initializer type {0} does not match explicitly declared {1}." -f $expression.Type, $declaredType)
+            }
+        }
+        $symbol = Declare-Variable -Name $name -Type $declaredType -Line $nameToken.Line -Column $nameToken.Column
         return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
         if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
-        if ($expression.Type -ne 'Integer') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Function return values must be Integer; Boolean return values are not yet supported at the Windows x64 function ABI boundary.' }
+        if ($expression.Type -ne $script:CurrentFunction.ReturnType) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Function '{0}' returns {1}, but this return expression has type {2}." -f $script:CurrentFunction.Name, $script:CurrentFunction.ReturnType, $expression.Type) }
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
@@ -671,25 +690,44 @@ function Parse-FunctionDeclaration {
     $func = $script:Functions[$name]
     if (-not [string]::Equals($func.ModulePath, $script:CurrentModule.Path, [System.StringComparison]::OrdinalIgnoreCase)) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Internal module/function ownership mismatch.' }
     $null = Expect-Text -Text '(' -Description "'(' after function name"
-    $paramNames = [System.Collections.Generic.List[string]]::new()
+    $paramNames = [System.Collections.Generic.List[object]]::new()
     if (-not (Test-CurrentText ')')) {
         while ($true) {
             $paramToken = Get-CurrentToken
             if ($paramToken.Kind -ne 'Identifier') { Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a parameter name.' }
-            $paramNames.Add([string]$paramToken.Text); Move-NextToken | Out-Null
+            Move-NextToken | Out-Null
+            $parameterType = 'Integer'
+            if (Test-CurrentText ':') {
+                Move-NextToken | Out-Null
+                $typeToken = Get-CurrentToken
+                if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive parameter type after :.' }
+                $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
+                Move-NextToken | Out-Null
+            }
+            $paramNames.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
             if (Test-CurrentText ',') { Move-NextToken | Out-Null; continue }; break
         }
     }
     $null = Expect-Text -Text ')' -Description "')' after parameters"
-    if ($paramNames.Count -ne $func.Parameters.Count) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function header changed between declaration scan and parse.' }
-    for ($i = 0; $i -lt $paramNames.Count; $i++) { if ($paramNames[$i] -cne $func.Parameters[$i].Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter list changed between declaration scan and parse.' } }
+    $returnType = 'Integer'
+    if (Test-CurrentText ':') {
+        Move-NextToken | Out-Null
+        $returnToken = Get-CurrentToken
+        if ($returnToken.Kind -ne 'Identifier') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'Expected a primitive return type after :.' }
+        $returnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
+        Move-NextToken | Out-Null
+    }
+    if ($paramNames.Count -ne $func.Parameters.Count -or $returnType -ne $func.ReturnType) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function signature changed between declaration scan and parse.' }
+    for ($i = 0; $i -lt $paramNames.Count; $i++) {
+        if ($paramNames[$i].Text -cne $func.Parameters[$i].Text -or $paramNames[$i].Type -cne $func.Parameters[$i].Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter list changed between declaration scan and parse.' }
+    }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:LoopDepth = 0; $script:CurrentFunction = $func
     $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $symbol = Declare-Variable -Name $paramNames[$i] -Type 'Integer' -Line $pt.Line -Column $pt.Column
+        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column
         if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
@@ -704,7 +742,7 @@ function Parse-FunctionDeclaration {
     }
     $null = Expect-Text -Text '}' -Description "'}' after function body"
     if (-not (Test-StatementsAlwaysReturn -Statements $context.Statements.ToArray())) {
-        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must return an Integer on every control-flow path." -f $name)
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must return a {1} on every control-flow path." -f $name, $func.ReturnType)
     }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $null
     $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction
