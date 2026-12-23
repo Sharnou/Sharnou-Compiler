@@ -240,7 +240,7 @@ function Parse-StructFieldSuffix {
   $field=$layout.Fields[[string]$ft.Text];$offset += [int]$field.Offset;$type=[string]$field.Type;$last=Move-NextToken
  }
  if($null -eq $last){return $BaseNode}
- return (New-AstNode -Kind 'StructField' -Type $type -Name $BaseNode.Name -Slot $BaseNode.Slot -Value $offset -ByReference ([bool]$BaseNode.ByReference) -Line $last.Line -Column $last.Column)
+ return (New-AstNode -Kind 'StructField' -Type $type -Name $BaseNode.Name -Slot $BaseNode.Slot -Value $offset -ByReference ([bool]$BaseNode.ByReference) -BorrowOrigin $BaseNode.BorrowOrigin -BorrowOwner $BaseNode.BorrowOwner -Left $BaseNode -Symbol $BaseNode.Symbol -Line $last.Line -Column $last.Column)
 }
 function Parse-StructLiteral {
  param([string] $TypeName,[object] $TypeToken)
@@ -344,8 +344,59 @@ function Normalize-PrimitiveType {
     param([string] $Type)
     return (Resolve-TypeName -Name $Type)
 }
-function Push-Scope { $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)) }
-function Pop-Scope { if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }; $script:Scopes.RemoveAt($script:Scopes.Count - 1) }
+function Push-Scope {
+    $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal))
+    if($null -eq $script:ScopeBorrowStack){$script:ScopeBorrowStack=[System.Collections.Generic.List[object]]::new()}
+    $script:ScopeBorrowStack.Add([System.Collections.Generic.List[object]]::new())
+}
+function Pop-Scope {
+    if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }
+    if($null -ne $script:ScopeBorrowStack -and $script:ScopeBorrowStack.Count -gt 0){
+        $registrations=$script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1]
+        foreach($borrowSymbol in $registrations){
+            if($null -ne $borrowSymbol.BorrowOwner -and [int]$borrowSymbol.BorrowOwner.BorrowCount -gt 0){$borrowSymbol.BorrowOwner.BorrowCount--}
+        }
+        $script:ScopeBorrowStack.RemoveAt($script:ScopeBorrowStack.Count-1)
+    }
+    $script:Scopes.RemoveAt($script:Scopes.Count - 1)
+}
+function Register-BorrowBinding {
+    param([object] $BorrowSymbol)
+    if($null -ne $BorrowSymbol.BorrowOwner){
+        $BorrowSymbol.BorrowOwner.BorrowCount=[int]$BorrowSymbol.BorrowOwner.BorrowCount+1
+        if($script:ScopeBorrowStack.Count -gt 0){$script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1].Add($BorrowSymbol)}
+    }
+}
+function Assert-VariableUsable {
+    param([object] $Symbol,[int] $Line,[int] $Column)
+    if($null -ne $Symbol -and [bool]$Symbol.Moved){Throw-SourceError -Line $Line -Column $Column -Message ("Owned buffer '{0}' was moved and cannot be used again." -f $Symbol.Name)}
+}
+function Assert-OwnerNotBorrowed {
+    param([object] $Symbol,[int] $Line,[int] $Column)
+    if($null -ne $Symbol -and [int]$Symbol.BorrowCount -gt 0){
+        Throw-SourceError -Line $Line -Column $Column -Message ("Owned buffer '{0}' cannot be mutated or moved while a Ptr<T> or Slice<T> borrow is live." -f $Symbol.Name)
+    }
+}
+function Get-ExpressionBorrowInfo {
+    param([object] $Node)
+    if($null -eq $Node){return [pscustomobject]@{Origin=$null;Owner=$null}}
+    if($null -ne $Node.BorrowOrigin -or $null -ne $Node.BorrowOwner){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+    if($Node.Kind -eq 'AddressOf'){
+        $target=$Node.Operand
+        if($target.Kind -eq 'Variable'){return [pscustomobject]@{Origin=$target.Symbol;Owner=$null}}
+        if($target.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $target.Left)}
+        if($target.Kind -eq 'Index'){return (Get-ExpressionBorrowInfo -Node $target.Left)}
+        if($target.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $target.Operand)}
+    }
+    if($Node.Kind -eq 'SliceRange'){
+        if($Node.Left.Kind -eq 'Variable' -and (Test-ArrayType -Type $Node.Left.Type)){return [pscustomobject]@{Origin=$null;Owner=$Node.Left.Symbol}}
+        return (Get-ExpressionBorrowInfo -Node $Node.Left)
+    }
+    if($Node.Kind -eq 'Variable'){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+    if($Node.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $Node.Left)}
+    if($Node.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $Node.Operand)}
+    return [pscustomobject]@{Origin=$null;Owner=$null}
+}
 function Find-Variable {
     param([string] $Name)
     for ($i = $script:Scopes.Count - 1; $i -ge 0; $i--) { if ($script:Scopes[$i].ContainsKey($Name)) { return $script:Scopes[$i][$Name] } }
@@ -359,7 +410,7 @@ function Declare-Variable {
     $slot = [int]$script:ActiveContext.SlotCount; $info=Get-LanguageTypeInfo -Type $Type
     if($null -eq $info){Throw-SourceError -Line $Line -Column $Column -Message ("Unknown variable type '{0}'." -f $Type)}
     $units=1;if($info.IsStruct -and -not $ByReference){$units=[Math]::Max(1,[int][Math]::Ceiling([double]$info.Size/16.0))}
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units }
+    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units; BorrowOrigin=$null; BorrowOwner=$null; BorrowCount=0; OwnedBuffer=$false; Moved=$false; IsParameter=$false; BlockDepth=[int]$script:BlockDepth; ScopeDepth=[int]$script:Scopes.Count }
     $scope.Add($Name, $symbol);$script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + $units);return $symbol
 }
 function Parse-Primary {
@@ -992,6 +1043,9 @@ function Get-ExpressionNodeCount {
     elseif ($Node.Kind -in @('Unary','Not','Cast','Length','NewArray')) { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
     elseif ($Node.Kind -in @('Call','Substring')) { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     elseif($Node.Kind -eq 'StructLiteral'){foreach($field in $Node.Arguments){$count += (Get-ExpressionNodeCount -Node $field.Expression)}}
+    elseif($Node.Kind -eq 'AddressOf'){$count += Get-ExpressionNodeCount -Node $Node.Operand}
+    elseif($Node.Kind -eq 'Dereference'){$count += Get-ExpressionNodeCount -Node $Node.Operand}
+    elseif($Node.Kind -eq 'SliceRange'){$count += (Get-ExpressionNodeCount -Node $Node.Left);foreach($arg in $Node.Arguments){$count += Get-ExpressionNodeCount -Node $arg}}
     return [int]$count
 }
 function Get-StatementsNodeCount {
@@ -2805,6 +2859,7 @@ $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetF
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
 if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
 
+$script:ScopeBorrowStack = [System.Collections.Generic.List[object]]::new()
 $script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
