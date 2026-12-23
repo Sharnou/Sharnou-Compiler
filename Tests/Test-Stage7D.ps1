@@ -55,7 +55,7 @@ function Assert-IRShape {
  if($Fixture -ceq '01-NestedControlFlow.sharnou'){
   $logicalPhis=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Phi' -and $_.Type -ceq 'Boolean'})
   $markCalls=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CallDirect' -and $_.Metadata.Callee -ceq 'mark'})
-  if($logicalPhis.Count -lt 2 -or $markCalls.Count -ne 2){throw 'Logical value expressions must lower to Phi CFG joins, and both side-effecting RHS call sites must remain explicit.'}
+  if($logicalPhis.Count -lt 2 -or $markCalls.Count -ne 3){throw 'Logical value expressions must lower to Phi CFG joins; two RHS calls and one direct control call must remain explicit.'}
  }
  if($Fixture -ceq '02-StructPointerCalls.sharnou'){
   $pairYFields=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'FieldAddr' -and $_.Metadata.StructType -ceq 'Pair' -and $_.Metadata.FieldName -ceq 'y'})
