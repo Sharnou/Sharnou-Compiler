@@ -754,3 +754,22 @@ This is the exact implementation-head Windows Server 2022 CI and PE-artifact qua
 All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sections and populated exception metadata; the archive manifest records 26/26 and 14 positive executables. Push/PR payloads compare byte-identical. The initial failing run 51204761187 on `c532f4f...` was traced to sign-flag setup clobbering RAX in `Emit-PrintInteger`; the fix preserves the Int64 magnitude. The checked-cast upper-bound bug was separately fixed using representability-aware guards and unsigned condition codes. The complete four-value signed Int64 assertion remains in place; no test was weakened.
 
 **Disposition:** exact-head candidate qualification PASS; owner acceptance remains PENDING. No merge, promotion, release, or default-branch change. PRs #270–#273 remain untouched; PR #274 remains Draft/unmerged; 7D–7F blocked pending owner acceptance.
+
+
+## Milestone 7C-2A — structs and deterministic field layout (2026-12-23)
+
+- Candidate branch: \`milestone-7c-structs-layout-20261223\`; exact parent/base \`0e30d19c3d11b969d878b93f1183c75b2a7ef0a7\`; code/test head \`01225521241a0aa935c894f6c7c9d3375c823d8a\`; Draft PR #275 targets the 7C explicit-primitives branch and remains OPEN / DRAFT / UNMERGED.
+- The implementation adds top-level struct type collection, deterministic natural alignment/field offsets/tail padding, \`sizeof\`/\`offsetof\`, zero-defaulted aggregate literals, local stack storage, nested field reads/writes/copy, by-reference internal parameters, and hidden-sret internal returns. External builtin struct-by-value parameters fail closed.
+- Exact source/test identities and five example blobs are captured in the corresponding 7C-2A session-state entry.
+- Exact-head Windows Server 2022 workflow results:
+  - push full cumulative qualification: run 51227125092 / job 158231182358 SUCCESS.
+  - push Stage 7A/B/C: run 51227125125 / job 158231160196 SUCCESS.
+  - PR full cumulative qualification: run 51227127716 / job 158231224686 SUCCESS.
+  - PR Stage 7A/B/C: run 51227127765 / job 158231169139 SUCCESS.
+- Exact counts: encoding 6/6; 86 tracked text/source files UTF-8/no-BOM/no-NUL; 2 strict-ASCII metadata files; M1-M6 83/83; ABI 91/91; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 36/36. Total functional checks 272/272 plus 6/6 encoding meta-tests.
+- Push artifact ZIP SHA-256: Stage 7C \`32bae44f62428a9467d1a292282db0ff3fdee21e490f090f7c3ce592f38c81b4\`; ABI \`52b1b1422e06b893af7f763c92d262b01cc41bfc67100f016bac44428ff627e3\`; Stage 7B \`d9946a262336fc4b2bfc510a396f453ec2fdc16cd8734faf409b1079468c4d30\`.
+- PR artifact ZIP SHA-256: Stage 7C \`2d3b784b0fbb2bfb10061dbafa4edb924d27680e736dd41d1b288107de4e8053\`; ABI \`f816f8758e629199b167a39fb0f4b4c8e3b5a2abd180a57d0539d640e663297d\`; Stage 7B \`12902dca6a1fb458b54c37a0c8f8825d500d3a82d4c2ce5ba3dfecad6acf168a\`. Push/PR ZIP members have matching names and byte-identical file payloads.
+- Independent raw PE audit: 22 Stage 7C + 2 ABI + 5 Stage 7B images; all AMD64 PE32+ with exact six sections; RUNTIME_FUNCTION ranges mapped into .text, unwind data into .xdata, exception directory in .pdata, and import descriptors present in .idata.
+- Stage 7C adds 5 positive examples/cases and 5 source-located negative cases (recursive struct, duplicate field, unknown field, field type mismatch, external/native ABI struct rejection). Stage 7C manifest reports 36/36.
+- **Disposition: 7C-2A technical CI/output qualification PASS on code/test head; owner acceptance pending.** PR #275 remains draft/unmerged. This does not close full Milestone 7C; pointers, slices and ownership/lifetime work remain outstanding. No 7D implementation is authorized by this candidate pass.
+- Final documentation-bearing HEAD requalification is a separate gate; final run IDs and final artifact digests are added to Issue #8 when known. Default branch and PRs #270–#274 remain untouched.
