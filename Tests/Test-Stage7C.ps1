@@ -84,7 +84,7 @@ $positiveCases=@(
     [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
     [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
     [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
-    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') }
+    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') },
     [pscustomobject]@{ Name='typed Ptr<Int32> read/write and address-of local'; File='21-TypedPointerPrimitive.sharnou'; Expected=('10'+$nl+'42'+$nl+'42') },
     [pscustomobject]@{ Name='typed Ptr<Struct> field read/write through arrow and dereference'; File='22-TypedPointerStruct.sharnou'; Expected=('35'+$nl+'47'+$nl+'35') },
     [pscustomobject]@{ Name='Slice<T> creation, sub-slicing, length, indexing and mutation'; File='23-BoundsCheckedSlices.sharnou'; Expected=('5'+$nl+'3'+$nl+'20'+$nl+'40'+$nl+'333') },
@@ -104,19 +104,19 @@ $negativeCases=@(
     [pscustomobject]@{ Name='duplicate struct field rejected'; Source=('struct Duplicate {'+$nl+'    value: Int32;'+$nl+'    value: Int64;'+$nl+'}'+$nl+'let done = 0;'); Line=3; Column=5; Fragment='Duplicate field' },
     [pscustomobject]@{ Name='unknown struct field rejected'; Source=('struct Point {'+$nl+'    x: Int32;'+$nl+'}'+$nl+'let point: Point = Point {};'+$nl+'print(point.missing);'); Line=5; Column=13; Fragment='Unknown field' },
     [pscustomobject]@{ Name='struct field type mismatch rejected'; Source=('struct Point { x: Int32; }'+$nl+'let point: Point = Point {};'+$nl+'point.x = true;'); Line=3; Column=11; Fragment='Struct field assignment requires Int32' },
-    [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' }
-    [pscustomobject]@{ Name='address-of rvalue rejected'; Source='let pointer: Ptr<Int32> = &(42 as Int32);'; Line=1; Column=28; Fragment='Address-of requires an addressable' },
-    [pscustomobject]@{ Name='mismatched typed pointer assignment rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let pointer: Ptr<Int32> = &value;'+$nl+'let wrong: Ptr<UInt8> = pointer;'); Line=3; Column=27; Fragment='Pointer type mismatch' },
+    [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' },
+    [pscustomobject]@{ Name='address-of rvalue rejected'; Source='let pointer: Ptr<Int32> = &(42 as Int32);'; Line=1; Column=27; Fragment='Address-of requires an addressable' },
+    [pscustomobject]@{ Name='mismatched typed pointer assignment rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let pointer: Ptr<Int32> = &value;'+$nl+'let wrong: Ptr<UInt8> = pointer;'); Line=3; Column=25; Fragment='Pointer type mismatch' },
     [pscustomobject]@{ Name='stack-local pointer return escape rejected'; Source=('fn escape(): Ptr<Int32> {'+$nl+'    let local: Int32 = 7 as Int32;'+$nl+'    let pointer: Ptr<Int32> = &local;'+$nl+'    return pointer;'+$nl+'}'); Line=4; Column=12; Fragment='escapes stack-local' },
     [pscustomobject]@{ Name='borrowed slice parameter return escape rejected'; Source=('fn escapeSlice(source: Slice<UInt8>): Slice<UInt8> {'+$nl+'    return source;'+$nl+'}'); Line=2; Column=12; Fragment='escapes stack-local' },
     [pscustomobject]@{ Name='inner lexical block pointer escape rejected'; Source=('let outer: Ptr<Int32> = null;'+$nl+'if true {'+$nl+'    let inner: Int32 = 8 as Int32;'+$nl+'    outer = &inner;'+$nl+'}'); Line=4; Column=13; Fragment='escapes stack-local' },
-    [pscustomobject]@{ Name='owned buffer use-after-move rejected'; Source=('let source: Byte[] = new Byte[2];'+$nl+'let moved: Byte[] = source;'+$nl+'print(len(source));'); Line=3; Column=15; Fragment='was moved' },
+    [pscustomobject]@{ Name='owned buffer use-after-move rejected'; Source=('let source: Byte[] = new Byte[2];'+$nl+'let moved: Byte[] = source;'+$nl+'print(len(source));'); Line=3; Column=11; Fragment='was moved' },
     [pscustomobject]@{ Name='owned array mutation while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
-    [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=22; Fragment='cannot be mutated or moved while' }
+    [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' }
 )
 $runtimeCases=@(
     [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
-    [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'}
+    [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'},
     [pscustomobject]@{File='27-NullPointerRuntimeFailure.sharnou';Name='null pointer dereference fails closed'},
     [pscustomobject]@{File='28-SliceCreationBoundsRuntimeFailure.sharnou';Name='slice creation rejects end greater than source length'},
     [pscustomobject]@{File='29-SliceIndexBoundsRuntimeFailure.sharnou';Name='slice indexing rejects index equal to length'}
