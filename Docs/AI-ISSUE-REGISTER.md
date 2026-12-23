@@ -812,3 +812,18 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Stage 7D push evidence artifact ID 17661170267, ZIP 44,052 bytes, SHA-256 `c3b616ba925ef6114869b4d8c46757d59f3ac965f0f3928223ad62d85d01b69f`. It contains 3 PEs, 3 IR dumps, 9 mutation JSONs, valid injection and manifest (15/15). All three PEs were independently inspected: AMD64 PE32+, exact six sections, populated 12-byte RUNTIME_FUNCTION rows, native runtime outputs and PE verifier pass; EXE hashes match manifest.
 - **Architectural boundary:** the current x64 backend still reuses preserved AST instruction-selection actions within IR blocks. CFG and terminators are IR-driven and verification is pre-codegen, but this is not yet per-op typed-IR-native code generation. Keep this limitation visible; it is not qualified by the current tests.
 - **Disposition: DEFER / NOT OWNER-ACCEPTED.** Automated technical checks pass on the implementation SHA, but owner acceptance remains pending. Keep PR #277 DRAFT / OPEN / UNMERGED. No merge, promotion, release or default-branch modification. The later explicit owner authorization of 7D-1 supersedes the pre-7D prohibition in the previous 7C-2B entry; it did not authorize acceptance or promotion. See the latest Issue #8 comment for the exact final documentation-bearing head and its own four Windows Server 2022 workflow results.
+
+
+
+## Increment 7D-1 — pointer-store null-guard verifier hardening (2026-12-23)
+
+- **Code-bearing head:** `895c49dcbc6062ab6c1d136fe00a76bc1ca097c2`; branch `milestone-7d-typed-ir-verifier-20261223`; parent/base `749fb7ab51dbc1f4352376cff3d8bb29c5650951`.
+- A source audit found the pointer `Store` verifier relied on guard metadata. The verifier now proves an actual matching `NullCheck` precedes a dereference-derived store address and recursively traces `FieldAddr` bases. A tenth adversarial mutation removes that `NullCheck` and verifies fail-closed rejection with no EXE.
+- Final code-bearing exact-head Windows Server 2022 workflows all passed:
+  - Stage 7A–7D push: 51333767533; PR: 51333779254.
+  - Cumulative M1–M6/ABI/Stage 7A–7D push: 51333767472; PR: 51333779462.
+- Cumulative counts: M1–M6 83/83; stack/unwind 6/6; RBX ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D **16/16**; source encoding 6/6 = 322 functional/regression assertions plus 6 encoding checks.
+- Push/PR Stage 7D artifacts each contain 18 members (3 PEs, 3 IR dumps, 10 mutations, valid injection, evidence manifest) and report 16/16. Cumulative push artifact ID 17662891983 (47,318 bytes; SHA-256 `121376f5a88f33cc7c39f463e3a8cbfc6f884750698a624ef3a3daf0ce06da52`); PR artifact ID 17661784135 (47,318 bytes; SHA-256 `8e2921d6f4d5eae1e9ec61410b2ad7d37bbc1b5788b8dadb9c068604078c7ec5`). Both archives have identical member names and byte-identical payloads.
+- Independently inspected all 3 raw AMD64 PE32+ executables: 6 sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, populated exception directory and valid .pdata/.xdata references; outputs and executable hashes match the manifest. Native outputs: `33`, `13 / 33 / 13`, and `30 / 2 / 20`.
+- **Architecture boundary:** x64 instruction selection still reuses AST actions within IR blocks. This increment qualifies typed CFG lowering and mandatory pre-codegen verification, not a fully instruction-by-instruction IR-native backend.
+- **Disposition:** automated technical qualification PASS; owner acceptance PENDING; DEFER / NOT OWNER-ACCEPTED. PR #277 remains OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification. Exact final documentation-bearing HEAD and its own four Windows Server 2022 runs are recorded in the latest Issue #8 update.
