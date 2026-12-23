@@ -2336,3 +2336,80 @@ The Stage 7D manifest is 57 passed / 0 failed / 57 total and binds 11 source-mod
 Technical qualification is **PASS for the declared Increment 7D-2B coverage and the final code/test head above**. This is not owner acceptance. PR #280 must remain OPEN / DRAFT / UNMERGED; do not merge, promote or release. Default `Sharnou-Compiler` and PRs #270–#278 remain outside scope and unchanged.
 
 This appended documentation creates a new documentation-bearing commit. The four exact-head Windows Server 2022 workflows must run again on that new HEAD; the results above do not qualify a later commit by inheritance. Keep Increment 7D-2B **IN PROGRESS / NOT ACCEPTED / OWNER REVIEW REQUIRED** until all four new-head runs and their artifact checks succeed and the owner explicitly accepts.
+
+
+
+## Milestone 7E — Win64 ABI & PE32+ hardening (2026-12-24)
+
+**Execution branch:** `milestone-7e-abi-pe-hardening-20261224`  
+**Required parent:** verified Increment 7D-2B exact HEAD `3048071eb61636656ffd90848f8b2890431ba193` on `milestone-7d-ir-complete-backend-20261223`.  
+**Code/test/workflow qualification HEAD:** `a6f4fdd5592135832586fd98687e01d328f99b91`.  
+**PR:** [#282](https://github.com/Sharnou/Sharnou-Compiler/pull/282), OPEN / DRAFT / UNMERGED, targeting the exact required 7D-2B branch.  
+The colliding branch `milestone-7e-abi-pe-hardening-20261223`, default `Sharnou-Compiler`, and PRs #270–#280 were not part of this change.
+
+### Implemented scope
+
+- The compiler now has a typed Win64 external-call signature descriptor for the reviewed system APIs, including 12-argument `CreateWindowExA`, five-argument `ReadFile` / `WriteFile`, and seven-argument `CreateFileA`. The generic call builder places positions 1–4 in RCX/RDX/R8/R9 and remaining 8-byte arguments at RSP+0x20 onward, reserves a 16-byte-rounded outgoing area containing the 32-byte home space, and restores it with caller cleanup.
+- IAT and direct-call emitters insert a live RSP alignment guard immediately before CALL. Invalid frame alignment, malformed ABI descriptors, unsupported by-value aggregate/slice parameter classes, incompatible argument descriptors and unreviewed signature mutations fail before PE emission.
+- Source-mode and source-free IR-mode `CreateWindowExA` now use the same signature-driven positional call builder. The source/IR runtime result was compared.
+- PE generation now sets `IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE | NX_COMPAT | TERMINAL_SERVER_AWARE = 0x8140` and the internal image validation checks the exact six ordered sections and exact header size.
+- `Tools/SharnouPEVerify.ps1` now checks exact PE32+ section order and raw layout, alignment and bounds; import descriptor/ILT/IAT/Hint-Name separation and bounds; IAT/ILT value parity; strict `.pdata` BeginAddress ordering and non-overlap; bounded Version 1 `.xdata` unwind records, prologue offsets, RBP frame setup, allocation and nonvolatile save codes; and the single aligned DIR64 relocation block.
+- Four standalone Stage 7E examples, a 24-case Stage 7E test suite, Test.ps1 integration, README updates, and both Windows workflow branch filters / evidence uploads were added.
+
+### Defects found during qualification and corrected
+
+Windows CI was used as the executable truth source rather than relying on static status labels. The first runs exposed: the relocation block's page target is `.rdata` (not `.text`); the generated comment initially consumed the CreateWindowExA HWND null-check/store in both source and IR emit paths; the 12-argument encoding test initially inspected the multi-function fixture rather than the 12-argument executable; and the malformed-relocation test used a PowerShell UInt32 literal form that was passed as a string. These were corrected in commits `dce5a68104301cc94deaf2a1074d0315749797da`, `166160c5afe4048df59982f24c9605acab39beb2`, `e5a0d16d9f67a75c977b6f8e453d7f5f3d9e3adf`, and `a6f4fdd5592135832586fd98687e01d328f99b91`. The final 7E suite verifies actual window creation and destruction, source/IR execution, call encodings, and all four PE corruption classes.
+
+### Exact-head Windows Server 2022 qualification
+
+All four required workflows checked out exact head `a6f4fdd5592135832586fd98687e01d328f99b91`, completed SUCCESS, and had zero failed steps:
+
+| Event | Workflow | Run / job | Result |
+|---|---|---|---|
+| push | Stage 7A–7E | 51457557220 / 159014338604 | SUCCESS |
+| pull_request | Stage 7A–7E | 51457565594 / 159014366686 | SUCCESS |
+| push | Cumulative M1–M6 / ABI / 7A–7E | 51457557061 / 159014338615 | SUCCESS |
+| pull_request | Cumulative M1–M6 / ABI / 7A–7E | 51457565543 / 159014366273 | SUCCESS |
+
+Exact cumulative counts, logged on both push and PR:
+- M1–M6: 83/83 (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9).
+- Stack-probe/unwind: 6/6.
+- RBX/nonvolatile runtime ABI: 24/24.
+- Typed Win64 ABI planner: 61/61.
+- Stage 7A: 23/23; Stage 7B: 39/39; Stage 7C: 70/70; Stage 7D: 57/57; Stage 7E: 24/24.
+- Total: **387 functional/regression assertions + 6 source-encoding checks = 393**, with zero failures.
+
+Stage 7E specifically: four examples compile, pass strict PE verification and execute with expected output; source-free IR compilation of the 12-argument call passes and produces the same executable bytes as source mode; ABI checks for four argument registers, eight stack arguments, 32-byte shadow space, 16-byte alignment and caller cleanup pass; three malformed IR ABI/frame/slice mutations are rejected pre-codegen with no EXE; tampered DLL flags, unsorted `.pdata`, out-of-range `.xdata` and broken relocation block each fail the verifier deterministically on two attempts. Stage 7E reports 24/24.
+
+### Raw artifact integrity and independent PE audit
+
+All 14 relevant ZIP artifacts from the four exact-head runs were downloaded, tested with ZIP CRC/integrity checks, and SHA-256 recomputed to match GitHub artifact digests. Push/PR member payload parity passed for all seven corresponding pairs: Stage 7E direct 6/6; Stage 7D direct 66/66; Stage 7E cumulative 6/6; Stage 7D cumulative 66/66; Stage 7B 6/6; Stage 7C 70/70; Win64 ABI 2/2.
+
+An independent raw PE parser separately parsed **206 executable payload entries** across these artifacts. All passed: AMD64 `0x8664`, PE32+ `0x20B`, exact six sections in required order, 0x1000/0x200 section/file alignment, 0x8140 DLL characteristics, accurate SizeOfHeaders/SizeOfImage, contiguous raw layout, bounded and non-overlapping import and IAT structures, 9 import descriptors, 4 unique system DLLs, 31 named APIs, 40 IAT slots, exact ILT/IAT parity and terminators, one aligned DIR64 relocation to the `.rdata` anchor, sorted/non-overlapping `.pdata` ranges bounded to `.text`, and Version 1 RBP unwind metadata bounded to `.xdata`. The independent parser found no malformed PE among the 206 parsed entries.
+
+For the Stage 7E fixture payloads, all 5 executable entries (4 distinct PE images) have the same bytes across push and pull_request artifacts. The 12-argument source-mode and IR-only images are byte-identical (6,144 bytes; SHA-256 `1b6fb012176d4c74e3035810424f03182384543051d0f4864626f035a914b2cc`). Multi-function `.pdata` includes four function records; the deep-frame fixture has a 37,152-byte frame and passes the verifier/runtime stack-probe case.
+
+### Artifact inventory
+
+| Workflow evidence | Event | Artifact ID | ZIP bytes | SHA-256 |
+|---|---|---:|---:|---|
+| Stage 7E direct | push | 17714829690 | 16,157 | `3d7a2294eb7b1f18b27f2d48a36c7dec7c58345778b8835cae332f61a6c9fe1f` |
+| Stage 7E direct | pull_request | 17713459468 | 16,157 | `cc82ce6cc89f2e94eddf148d33df4c0fcd06f4a701f6f47e6a4c59c81681cacd` |
+| Stage 7D direct | push | 17714304263 | 459,522 | `4024c312f7e21263c83e065cc0ad7f8a51f67dd0a9b28b5f021054362dba549b` |
+| Stage 7D direct | pull_request | 17714912239 | 459,522 | `67192edbc1b6369a648eb14f2aa906da775e406115a5ce98a0b865a021fd4e2d` |
+| Stage 7E cumulative | push | 17716136119 | 16,157 | `de84a9a5da29a97a910f21495bc4674d5c32dd496ff1e38720020c5f2aff5b02` |
+| Stage 7E cumulative | pull_request | 17714208688 | 16,157 | `4e45ea9c30837ee67e6593dad91917b6414a84e9e77b4e2efd9e0bb7e6383643` |
+| Stage 7D cumulative | push | 17714838623 | 459,522 | `fa2402ce0ff1090352443396609d36ab1b125a00ea961ab46d6b5511c3988c95` |
+| Stage 7D cumulative | pull_request | 17714842588 | 459,522 | `69bfea6d04e7f85146476a12ba156da8593df2235eb9bbf567e6b44151a8cb3a` |
+| Stage 7B cumulative | push | 17716660087 | 7,922 | `3024709b7e12f6f7b4c13670a53118c0ad605479c62ccd5b54a9d1ef40adc5f6` |
+| Stage 7B cumulative | pull_request | 17715356958 | 7,922 | `3f089326c1b7617159310a30eba219d60efc25d65cd59e4d8146f87319616d4b` |
+| Stage 7C cumulative | push | 17716117139 | 73,756 | `716b530af5f1efa386dcff164705ad402b6bd93d14b243c717242330be50d9a7` |
+| Stage 7C cumulative | pull_request | 17715047442 | 73,756 | `c51b96cc45e89fa96ff132e4ba399354d02b5062063db485a8afb2812cf463ea` |
+| Win64 ABI PE cumulative | push | 17715927835 | 136,580 | `15ba14d5ddf75a2498ab91389e26464be1cd11c786959c337a016683757ef282` |
+| Win64 ABI PE cumulative | pull_request | 17714258661 | 136,580 | `35b55ca0deb8aaaf03809c79ed8b4db606bdca026d8ddbdacaafbc909b8cc5ab` |
+
+### Disposition
+
+**Technical qualification PASS for the declared Milestone 7E test/fixture scope on code/test HEAD `a6f4fdd5592135832586fd98687e01d328f99b91`; owner acceptance remains PENDING.** No merge, promotion, default-branch integration or release is authorized. PR #282 must remain OPEN / DRAFT / UNMERGED pending owner review.
+
+This is the code/test-head evidence record. The documentation-bearing commit created by this append has not yet been qualified by inheritance; run the same four exact-head Windows Server 2022 lanes and inspect its newly generated artifacts before calling that later docs HEAD qualified. Record the documentation-head rerun IDs and results in Issue #8 and the PR #282 final evidence comment without creating a further source or documentation commit.

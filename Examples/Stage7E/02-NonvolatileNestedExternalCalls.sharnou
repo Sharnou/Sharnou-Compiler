@@ -1,0 +1,5 @@
+fn abi_nonvolatile_target() {
+    return sh_window_probe("Sharnou nonvolatile external-call stress");
+}
+
+print(sh_abi_nonvolatile_probe());

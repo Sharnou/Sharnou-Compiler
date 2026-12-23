@@ -1,0 +1,13 @@
+fn leaf(value) {
+    return value + 1;
+}
+
+fn middle(value) {
+    return leaf(value) + 2;
+}
+
+fn outer(value) {
+    return middle(value) + 3;
+}
+
+print(outer(10));

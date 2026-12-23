@@ -7,7 +7,8 @@ $testScripts = @(
     (Join-Path $PSScriptRoot 'Tests\Test-Stage7A.ps1'),
     (Join-Path $PSScriptRoot 'Tests\Test-Stage7B.ps1'),
     (Join-Path $PSScriptRoot 'Tests\Test-Stage7C.ps1'),
-    (Join-Path $PSScriptRoot 'Tests\Test-Stage7D.ps1')
+    (Join-Path $PSScriptRoot 'Tests\Test-Stage7D.ps1'),
+    (Join-Path $PSScriptRoot 'Tests\Test-Stage7E.ps1')
 )
 try {
     foreach ($testScript in $testScripts) {
@@ -15,8 +16,8 @@ try {
         & $testScript
     }
     $global:LASTEXITCODE = 0
-    Write-Host 'Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D result: PASS' -ForegroundColor Green
+    Write-Host 'Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E result: PASS' -ForegroundColor Green
 } catch {
-    Write-Host "Combined Stage 7A + Stage 7B + Stage 7C result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
     throw
 }

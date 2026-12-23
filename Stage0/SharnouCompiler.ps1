@@ -1596,7 +1596,7 @@ function Get-IRRuntimeImportTable {
   $result.Add([pscustomobject]@{
    Name=$item.Name;Dll=$item.Dll;IatOffset=[int]$item.IatOffset;CanonicalIatRva=[int](0x3000+[int]$item.IatOffset)
    CallingConvention='Microsoft-x64';ArgumentRegisters=@('RCX','RDX','R8','R9')
-   ShadowSpaceBytes=32;StackAlignment=16;CallerStackCleanup=$true
+   ShadowSpaceBytes=32;StackAlignment=16;CallerStackCleanup=$true;AbiSignature=(Get-Win64ExternalSignature -Name $item.Name)
   })
  }
  return $result.ToArray()
@@ -1761,8 +1761,44 @@ function Verify-SharnouIR { param([object]$Module)
   if([int]$matchingData[0].Bytes[$expectedBytes.Length] -ne 0){throw "SharnouIR verifier: string literal $($literal.PoolId) is not NUL terminated."}
  }
  $iatOffsets=[System.Collections.Generic.HashSet[int]]::new()
+ $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+ $canonicalImports=@{}
+ foreach($expectedImport in @(Get-IRRuntimeImportTable)){$canonicalImports[[string]$expectedImport.Name]=$expectedImport}
  foreach($import in @($Module.RuntimeImports)){
-  if(-not $iatOffsets.Add([int]$import.IatOffset) -or [int]$import.IatOffset -lt 0x70 -or ([int]$import.IatOffset%8) -ne 0 -or [string]::IsNullOrWhiteSpace([string]$import.Dll)){throw "SharnouIR verifier: overlapping or invalid IAT slot for $($import.Name)."}
+  $importName=[string]$import.Name
+  if([string]::IsNullOrWhiteSpace($importName) -or -not $importNames.Add($importName) -or -not $canonicalImports.ContainsKey($importName)){
+   throw "SharnouIR verifier: duplicate, empty, or non-canonical external import '$importName'."
+  }
+  $expectedImport=$canonicalImports[$importName]
+  if([string]$import.Dll -cne [string]$expectedImport.Dll -or [int]$import.IatOffset -ne [int]$expectedImport.IatOffset -or [int]$import.CanonicalIatRva -ne [int]$expectedImport.CanonicalIatRva){
+   throw "SharnouIR verifier: external import '$importName' has a malformed DLL/IAT descriptor."
+  }
+  if([string]$import.CallingConvention -cne 'Microsoft-x64' -or [int]$import.ShadowSpaceBytes -ne 32 -or [int]$import.StackAlignment -ne 16 -or -not [bool]$import.CallerStackCleanup -or (@($import.ArgumentRegisters) -join ',') -cne 'RCX,RDX,R8,R9'){
+   throw "SharnouIR verifier: external import '$importName' has an invalid Win64 call-frame descriptor."
+  }
+  if(-not $iatOffsets.Add([int]$import.IatOffset) -or [int]$import.IatOffset -lt 0x70 -or ([int]$import.IatOffset%8) -ne 0){
+   throw "SharnouIR verifier: overlapping or unaligned IAT slot for $importName."
+  }
+  $expectedSignature=$expectedImport.AbiSignature
+  $actualSignature=$import.AbiSignature
+  if($null -ne $expectedSignature){
+   if($null -eq $actualSignature -or [int]$actualSignature.Version -ne 1 -or [string]$actualSignature.Name -cne $importName -or [string]$actualSignature.Dll -cne [string]$expectedSignature.Dll -or [int]$actualSignature.CanonicalIatRva -ne [int]$expectedSignature.CanonicalIatRva -or [string]$actualSignature.Architecture -cne 'AMD64' -or [string]$actualSignature.CallingConvention -cne 'Microsoft-x64' -or [bool]$actualSignature.Variadic -or [int]$actualSignature.ParameterCount -ne @($actualSignature.ParameterTypes).Count -or [int]$actualSignature.ShadowSpaceBytes -ne 32 -or [int]$actualSignature.StackAlignment -ne 16 -or -not [bool]$actualSignature.CallerStackCleanup){
+    throw "SharnouIR verifier: external import '$importName' has a malformed ABI signature."
+   }
+   if((@($actualSignature.ParameterTypes) -join ',') -cne (@($expectedSignature.ParameterTypes) -join ',') -or [string]$actualSignature.ReturnType -cne [string]$expectedSignature.ReturnType){
+    throw "SharnouIR verifier: external import '$importName' has a mutated Win64 ABI signature."
+   }
+   foreach($abiType in @($actualSignature.ParameterTypes)){
+    if([string]$abiType -notin @('I8','U8','I16','U16','I32','U32','I64','U64','PVOID','HANDLE')){
+     throw "SharnouIR verifier: external import '$importName' cannot pass aggregate/slice/unsupported type '$abiType' by value."
+    }
+   }
+   if([string]$actualSignature.ReturnType -notin @('U32','I32','U64','I64','PVOID','HANDLE')){
+    throw "SharnouIR verifier: external import '$importName' has an unsupported return class."
+   }
+  }elseif($null -ne $actualSignature){
+   throw "SharnouIR verifier: external import '$importName' adds an unreviewed ABI signature."
+  }
  }
  $readOnlyIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($dataItem in @($Module.ReadOnlyData)){
@@ -1934,13 +1970,14 @@ function Emit-Bytes { param([byte[]] $Bytes) $script:Code.AddRange($Bytes) }
 function Emit-I32 { param([long] $Value) if ($Value -lt [int]::MinValue -or $Value -gt [int]::MaxValue) { throw "Internal signed 32-bit immediate or displacement is out of range: $Value" }; $script:Code.AddRange([BitConverter]::GetBytes([int32]$Value)) }
 function Emit-CallIat {
     param([UInt32] $TargetRva)
-    # Call sites pass the stable Milestone 4 import RVA (base 0x3000).
-    # Defer the displacement until the linker has selected the final .idata RVA.
+    # Call sites pass the stable canonical IAT RVA; the linker rebases it after
+    # the final .idata section position is known.
     if ($TargetRva -lt 0x3000 -or $TargetRva -ge 0x4000) { throw ("Invalid canonical IAT target RVA: 0x{0:X8}." -f $TargetRva) }
     if($script:IRCompileMode -and $null -ne $script:IRRuntimeImportByName){
      $matching=@($script:IRRuntimeImportByName.Values|Where-Object{[int]$_.CanonicalIatRva -eq [int]$TargetRva})
      if($matching.Count -ne 1){throw ("Native IR selector referenced unresolved Win64 import RVA 0x{0:X4}." -f $TargetRva)}
     }
+    Emit-CallSiteAlignmentCheck
     Emit-Bytes -Bytes ([byte[]]@(0xFF, 0x15))
     $dispOffset = $script:Code.Count
     Emit-I32 -Value 0
@@ -1977,31 +2014,179 @@ function Emit-StackArgumentRax {
     if ($Offset -lt 0x20 -or $Offset -gt 0x78 -or ($Offset % 8) -ne 0) { throw "Invalid Windows x64 stack argument offset: $Offset" }
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x44, 0x24, [byte]$Offset))
 }
-function Emit-Win64CallIat {
-    param([UInt32] $TargetRva, [object[]] $StackArguments = @())
-    if ($StackArguments.Count -gt 12) { throw "Windows x64 IAT calls support at most 12 stack arguments; received $($StackArguments.Count)." }
-    # Reserve shadow space plus all stack arguments, rounded to 16 bytes.
-    $callFrameSize = Align-Up -Value (0x20 + ($StackArguments.Count * 8)) -Alignment 0x10
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-    Emit-I32 -Value $callFrameSize
-    for ($i = 0; $i -lt $StackArguments.Count; $i++) {
-        $argument = $StackArguments[$i]
-        switch ([string]$argument.Kind) {
-            'Immediate' {
-                Emit-Bytes -Bytes ([byte[]]@(0x48, 0xB8))
-                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$argument.Value))
+function Get-Win64ExternalSignature {
+    param([Parameter(Mandatory=$true)][string] $Name)
+    switch -CaseSensitive ($Name) {
+        'CreateWindowExA' {
+            return [pscustomobject]@{
+                Version=1; Name='CreateWindowExA'; Dll='USER32.dll'; CanonicalIatRva=[UInt32]0x30F0
+                Architecture='AMD64'; CallingConvention='Microsoft-x64'; Variadic=$false
+                ParameterTypes=@('U32','PVOID','PVOID','U32','I32','I32','I32','I32','HANDLE','HANDLE','HANDLE','PVOID')
+                ParameterCount=12; ReturnType='HANDLE'; ShadowSpaceBytes=32; StackAlignment=16; CallerStackCleanup=$true
             }
-            'FrameAddress' { Emit-LeaRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameQword' { Emit-LoadRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'DataAddress' { Emit-DataAddress -DataItem $argument.DataItem }
-            'CodeAddress' { Emit-LeaRaxCodeLabel -Label ([string]$argument.Label) }
-            default { throw "Unsupported Windows x64 stack-argument descriptor kind: '$($argument.Kind)'." }
         }
-        Emit-StackArgumentRax -Offset (0x20 + ($i * 8))
+        'ReadFile' {
+            return [pscustomobject]@{
+                Version=1; Name='ReadFile'; Dll='KERNEL32.dll'; CanonicalIatRva=[UInt32]0x30B0
+                Architecture='AMD64'; CallingConvention='Microsoft-x64'; Variadic=$false
+                ParameterTypes=@('HANDLE','PVOID','U32','PVOID','PVOID')
+                ParameterCount=5; ReturnType='U32'; ShadowSpaceBytes=32; StackAlignment=16; CallerStackCleanup=$true
+            }
+        }
+        'WriteFile' {
+            return [pscustomobject]@{
+                Version=1; Name='WriteFile'; Dll='KERNEL32.dll'; CanonicalIatRva=[UInt32]0x3078
+                Architecture='AMD64'; CallingConvention='Microsoft-x64'; Variadic=$false
+                ParameterTypes=@('HANDLE','PVOID','U32','PVOID','PVOID')
+                ParameterCount=5; ReturnType='U32'; ShadowSpaceBytes=32; StackAlignment=16; CallerStackCleanup=$true
+            }
+        }
+        'CreateFileA' {
+            return [pscustomobject]@{
+                Version=1; Name='CreateFileA'; Dll='KERNEL32.dll'; CanonicalIatRva=[UInt32]0x30A0
+                Architecture='AMD64'; CallingConvention='Microsoft-x64'; Variadic=$false
+                ParameterTypes=@('PVOID','U32','U32','PVOID','U32','U32','HANDLE')
+                ParameterCount=7; ReturnType='HANDLE'; ShadowSpaceBytes=32; StackAlignment=16; CallerStackCleanup=$true
+            }
+        }
+        default { return $null }
+    }
+}
+function Assert-Win64CallArgument {
+    param([string] $TypeName, [object] $Descriptor, [int] $FrameSize)
+    $type=[string]$TypeName
+    $pointerTypes=@('PVOID','HANDLE')
+    $signedTypes=@('I8','I16','I32','I64')
+    $unsignedTypes=@('U8','U16','U32','U64')
+    $isPointer=$pointerTypes -ccontains $type
+    $isScalar=($signedTypes -ccontains $type -or $unsignedTypes -ccontains $type)
+    if(-not ($isPointer -or $isScalar)){throw "External Win64 ABI rejects unsupported aggregate, slice, floating-point, or unknown parameter type '$type'."}
+    if($null -eq $Descriptor -or $null -eq $Descriptor.Kind){throw 'External Win64 ABI argument descriptor is missing its Kind.'}
+    $kind=[string]$Descriptor.Kind
+    switch($kind){
+        'Immediate' {
+            if(-not $isScalar){throw "Immediate descriptor cannot be used for pointer parameter '$type'."}
+            $value=[Int64]$Descriptor.Value
+            switch($type){
+                'I8' {if($value -lt -128 -or $value -gt 127){throw 'I8 external argument immediate is out of range.'}}
+                'U8' {if($value -lt 0 -or $value -gt 255){throw 'U8 external argument immediate is out of range.'}}
+                'I16' {if($value -lt -32768 -or $value -gt 32767){throw 'I16 external argument immediate is out of range.'}}
+                'U16' {if($value -lt 0 -or $value -gt 65535){throw 'U16 external argument immediate is out of range.'}}
+                'I32' {if($value -lt [Int32]::MinValue -or $value -gt [Int32]::MaxValue){throw 'I32 external argument immediate is out of range.'}}
+                'U32' {if($value -lt 0 -or $value -gt [UInt32]::MaxValue){throw 'U32 external argument immediate is out of range.'}}
+                'I64' {}
+                'U64' {if($value -lt 0){throw 'U64 external argument immediate cannot be negative.'}}
+            }
+        }
+        'Null' {if(-not $isPointer){throw "Null descriptor is only valid for a pointer parameter, not '$type'."}}
+        'FrameAddress' {
+            if(-not $isPointer){throw "FrameAddress descriptor is only valid for pointer parameters, not '$type'."}
+            $slot=[int]$Descriptor.SlotPosition
+            if($slot -lt 0x80 -or $slot -ge $FrameSize -or ($slot%8)-ne 0){throw "Unaligned or out-of-frame pointer argument slot $slot."}
+        }
+        'FrameQword' {
+            if(-not $isPointer -and $type -notin @('I64','U64')){throw "FrameQword descriptor is incompatible with '$type'."}
+            $slot=[int]$Descriptor.SlotPosition
+            if($slot -lt 0x80 -or $slot -ge $FrameSize -or ($slot%8)-ne 0){throw "Unaligned or out-of-frame qword argument slot $slot."}
+        }
+        'FrameDword' {
+            if(-not $isScalar -or $type -in @('I64','U64')){throw "FrameDword descriptor is incompatible with '$type'."}
+            $slot=[int]$Descriptor.SlotPosition
+            if($slot -lt 0x80 -or $slot -ge $FrameSize -or ($slot%4)-ne 0){throw "Unaligned or out-of-frame dword argument slot $slot."}
+        }
+        'DataAddress' {
+            if(-not $isPointer){throw "DataAddress descriptor is only valid for pointer parameters, not '$type'."}
+            if($null -eq $Descriptor.DataItem -or $null -eq $Descriptor.DataItem.PSObject.Properties['Offset'] -or [int]$Descriptor.DataItem.Offset -lt 0 -or [int]$Descriptor.DataItem.Offset -ge [int]$script:DataLength){throw 'External pointer argument references an invalid read-only data object.'}
+        }
+        'CodeAddress' {
+            if(-not $isPointer -or [string]::IsNullOrWhiteSpace([string]$Descriptor.Label)){throw "CodeAddress descriptor is invalid for '$type'."}
+        }
+        default {throw "Unsupported external Win64 argument descriptor Kind '$kind'."}
+    }
+}
+function Emit-Win64ArgumentValueRax {
+    param([object] $Descriptor)
+    switch([string]$Descriptor.Kind){
+        'Immediate' {
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$Descriptor.Value))
+        }
+        'Null' {Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))}
+        'FrameAddress' {Emit-LeaRaxFrame -SlotPosition ([int]$Descriptor.SlotPosition)}
+        'FrameQword' {Emit-LoadRaxFrame -SlotPosition ([int]$Descriptor.SlotPosition)}
+        'FrameDword' {Emit-LoadEaxFrame -SlotPosition ([int]$Descriptor.SlotPosition)}
+        'DataAddress' {Emit-DataAddress -DataItem $Descriptor.DataItem}
+        'CodeAddress' {Emit-LeaRaxCodeLabel -Label ([string]$Descriptor.Label)}
+        default {throw "Unsupported external Win64 argument descriptor Kind '$($Descriptor.Kind)'."}
+    }
+}
+function Emit-CallSiteAlignmentCheck {
+    if($null -eq $script:ActiveContext -or [int]$script:ActiveContext.FrameSize -lt 0x1000 -or ([int]$script:ActiveContext.FrameSize%16)-ne 0){
+        throw 'Win64 CALL site has no valid 16-byte-aligned compiler frame descriptor.'
+    }
+    # Runtime guard: RSP must be 16-byte aligned immediately before every
+    # ordinary direct or IAT CALL. Only volatile RAX and flags are clobbered.
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x83,0xE0,0x0F))
+    Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
+}
+
+function Emit-Win64CallIat {
+    param(
+        [UInt32] $TargetRva,
+        [object[]] $StackArguments = @(),
+        [object[]] $RegisterArguments = @(),
+        [object] $Signature = $null
+    )
+    if($StackArguments.Count -gt 12){throw "Windows x64 IAT calls support at most 12 stack arguments; received $($StackArguments.Count)."}
+    if($RegisterArguments.Count -gt 4){throw 'Windows x64 IAT calls support exactly four positional integer/pointer argument registers.'}
+    if($null -ne $Signature){
+        if([int]$Signature.Version -ne 1 -or [string]$Signature.Architecture -cne 'AMD64' -or [string]$Signature.CallingConvention -cne 'Microsoft-x64' -or [bool]$Signature.Variadic -or [int]$Signature.ShadowSpaceBytes -ne 32 -or [int]$Signature.StackAlignment -ne 16 -or -not [bool]$Signature.CallerStackCleanup){
+            throw 'Malformed or unsupported external Win64 ABI signature descriptor.'
+        }
+        if([UInt32]$Signature.CanonicalIatRva -ne $TargetRva){throw "External ABI signature '$($Signature.Name)' does not match canonical IAT RVA 0x$('{0:X4}' -f $TargetRva)."}
+        $parameterTypes=@($Signature.ParameterTypes)
+        $totalArguments=[int]$Signature.ParameterCount
+        if($totalArguments -lt 0 -or $totalArguments -gt 16 -or $parameterTypes.Count -ne $totalArguments){throw 'External Win64 ABI signature has an invalid parameter count.'}
+        $expectedRegisters=[Math]::Min(4,$totalArguments)
+        $expectedStack=[Math]::Max(0,$totalArguments-4)
+        if($RegisterArguments.Count -ne $expectedRegisters -or $StackArguments.Count -ne $expectedStack){throw "External Win64 ABI argument descriptors do not match signature '$($Signature.Name)'."}
+        for($i=0;$i -lt $expectedRegisters;$i++){Assert-Win64CallArgument -TypeName ([string]$parameterTypes[$i]) -Descriptor $RegisterArguments[$i] -FrameSize ([int]$script:ActiveContext.FrameSize)}
+        for($i=0;$i -lt $expectedStack;$i++){Assert-Win64CallArgument -TypeName ([string]$parameterTypes[$i+4]) -Descriptor $StackArguments[$i] -FrameSize ([int]$script:ActiveContext.FrameSize)}
+    }elseif($RegisterArguments.Count -gt 0){
+        throw 'Typed register argument descriptors require a complete external Win64 ABI signature.'
+    }
+    if($null -eq $script:ActiveContext -or [int]$script:ActiveContext.FrameSize -lt 0x1000 -or ([int]$script:ActiveContext.FrameSize%16)-ne 0){
+        throw 'Win64 outgoing call received an unaligned or malformed caller frame descriptor.'
+    }
+    # Shadow space is mandatory; positional stack arguments occupy 8-byte
+    # slots starting at RSP+0x20. The allocation is itself a multiple of 16.
+    $callFrameBytes=[long]0x20+([long]$StackArguments.Count*8)
+    $callFrameSize=Align-Up -Value $callFrameBytes -Alignment 0x10
+    if($callFrameSize -lt 0x20 -or ($callFrameSize%16)-ne 0 -or $callFrameSize -gt 0x80){
+        throw "Invalid or unaligned Win64 outgoing shadow/argument frame size $callFrameSize."
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC))
+    Emit-I32 -Value $callFrameSize
+    if($null -ne $Signature){
+        $registerMoves=@(
+            [byte[]]@(0x48,0x89,0xC1), # RCX
+            [byte[]]@(0x48,0x89,0xC2), # RDX
+            [byte[]]@(0x49,0x89,0xC0), # R8
+            [byte[]]@(0x49,0x89,0xC1)  # R9
+        )
+        for($i=0;$i -lt $RegisterArguments.Count;$i++){
+            Emit-Win64ArgumentValueRax -Descriptor $RegisterArguments[$i]
+            Emit-Bytes -Bytes $registerMoves[$i]
+        }
+    }
+    for($i=0;$i -lt $StackArguments.Count;$i++){
+        Emit-Win64ArgumentValueRax -Descriptor $StackArguments[$i]
+        Emit-StackArgumentRax -Offset (0x20+($i*8))
     }
     Emit-CallIat -TargetRva $TargetRva
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
+    # Microsoft x64 uses caller cleanup for both the 32-byte home area and
+    # positional stack argument slots.
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4))
     Emit-I32 -Value $callFrameSize
 }
 function Emit-LoadRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
@@ -2024,6 +2209,7 @@ function Emit-LeaRaxCodeLabel {
 function Emit-CallFunction {
     param([string] $Name)
     if (-not $script:Functions.ContainsKey($Name)) { throw "Internal linker error: unresolved function symbol '$Name'." }
+    Emit-CallSiteAlignmentCheck
     Emit-Bytes -Bytes ([byte[]]@(0xE8)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
     $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Call'; DispOffset = $dispOffset; Target = $script:Functions[$Name].Label })
 }
@@ -2447,19 +2633,23 @@ function Emit-BuiltinCall {
             $failLabel = New-UniqueLabel -Prefix 'window_create_fail'; $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
             Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-CallIat -TargetRva ([UInt32]0x30C0) # GetModuleHandleA(NULL)
             Emit-StoreRaxFrame -SlotPosition $instanceSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # class name -> RDX
-            Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # title -> R8
-            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x00)) # hidden WS_OVERLAPPEDWINDOW
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = 320 },
-                @{ Kind = 'Immediate'; Value = 240 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'FrameQword'; SlotPosition = $instanceSlot },
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # CreateWindowExA; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            $windowSignature=Get-Win64ExternalSignature -Name 'CreateWindowExA'
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -Signature $windowSignature -RegisterArguments @(
+                @{Kind='Immediate';Value=0},
+                @{Kind='DataAddress';DataItem=(Register-DataConstant -Value 'STATIC')},
+                @{Kind='FrameQword';SlotPosition=$titleSlot},
+                @{Kind='Immediate';Value=0x00CF0000}
+            ) -StackArguments @(
+                @{Kind='Immediate';Value=-2147483648},
+                @{Kind='Immediate';Value=-2147483648},
+                @{Kind='Immediate';Value=320},
+                @{Kind='Immediate';Value=240},
+                @{Kind='Null'},
+                @{Kind='Null'},
+                @{Kind='FrameQword';SlotPosition=$instanceSlot},
+                @{Kind='Null'}
+            ) # Signature-driven 12-argument CreateWindowExA
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
             Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
@@ -2580,18 +2770,21 @@ function Emit-D3D11RenderDemo {
     # Make a visible, top-level window using the built-in STATIC window class.
     Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30C0); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # GetModuleHandleA(NULL)
     Emit-StoreRaxFrame -SlotPosition ($scratch + 0xD0) # hInstance
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
-    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x10)) # WS_OVERLAPPEDWINDOW | WS_VISIBLE
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = 960 },
-        @{ Kind = 'Immediate'; Value = 540 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'FrameQword'; SlotPosition = ($scratch + 0xD0) },
-        @{ Kind = 'Immediate'; Value = 0 }
+    $windowSignature=Get-Win64ExternalSignature -Name 'CreateWindowExA'
+    Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -Signature $windowSignature -RegisterArguments @(
+        @{Kind='Immediate';Value=0},
+        @{Kind='DataAddress';DataItem=(Register-DataConstant -Value 'STATIC')},
+        @{Kind='FrameQword';SlotPosition=$titleSlot},
+        @{Kind='Immediate';Value=0x10CF0000}
+    ) -StackArguments @(
+        @{Kind='Immediate';Value=-2147483648},
+        @{Kind='Immediate';Value=-2147483648},
+        @{Kind='Immediate';Value=960},
+        @{Kind='Immediate';Value=540},
+        @{Kind='Null'},
+        @{Kind='Null'},
+        @{Kind='FrameQword';SlotPosition=($scratch+0xD0)},
+        @{Kind='Null'}
     ); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $windowSlot
     Emit-LoadRaxFrame -SlotPosition $windowSlot; Emit-StoreRaxFrame -SlotPosition ($scratch + 48) # desc.OutputWindow
@@ -3932,16 +4125,21 @@ function Test-ImageBasic {
     if ([BitConverter]::ToUInt16($Image, $pe + 4) -ne 0x8664) { throw 'Internal linker validation: target machine is not AMD64.' }
     if ([BitConverter]::ToUInt16($Image, $pe + 24) -ne 0x020B) { throw 'Internal linker validation: optional header is not PE32+.' }
     $count = [BitConverter]::ToUInt16($Image, $pe + 6); if ($count -ne 6) { throw "Internal linker validation: expected six sections, found $count." }
+    $optionalSize = [BitConverter]::ToUInt16($Image, $pe + 20)
+    $optional = $pe + 24
+    if([BitConverter]::ToUInt16($Image,$optional+70) -ne 0x8140){throw 'Internal linker validation: DLL characteristics must include DYNAMIC_BASE, NX_COMPAT, and TERMINAL_SERVER_AWARE.'}
+    $expectedSectionNames=@('.text','.rdata','.idata','.reloc','.pdata','.xdata')
     $table = $pe + 24 + [BitConverter]::ToUInt16($Image, $pe + 20)
     if (($table + ($count * 40)) -gt [BitConverter]::ToUInt32($Image, $pe + 24 + 60)) { throw 'Internal linker validation: section headers exceed SizeOfHeaders.' }
-    $optional = $pe + 24
-    $optionalSize = [BitConverter]::ToUInt16($Image, $pe + 20)
     $sectionTable = $optional + $optionalSize
+    $headersSize=[UInt32](Align-Up -Value ([int]($sectionTable+($count*40))) -Alignment 0x200)
+    if([UInt32]([BitConverter]::ToUInt32($Image,$optional+60)) -ne $headersSize){throw 'Internal linker validation: SizeOfHeaders is not the exact file-aligned section-table end.'}
     $relocSectionRva = [UInt32]0
     for ($sectionIndex = 0; $sectionIndex -lt $count; $sectionIndex++) {
         $header = $sectionTable + ($sectionIndex * 40)
         $sectionName = [System.Text.Encoding]::ASCII.GetString($Image, $header, 8).Trim([char[]]@(0))
-        if ($sectionName -eq '.reloc') { $relocSectionRva = [BitConverter]::ToUInt32($Image, $header + 12); break }
+        if($sectionName -cne [string]$expectedSectionNames[$sectionIndex]){throw "Internal linker validation: section order mismatch at index $sectionIndex."}
+        if ($sectionName -eq '.reloc') { $relocSectionRva = [BitConverter]::ToUInt32($Image, $header + 12) }
     }
     $relocRva = [BitConverter]::ToUInt32($Image, $optional + 152); $relocSize = [BitConverter]::ToUInt32($Image, $optional + 156)
     if ($relocSectionRva -eq 0 -or $relocRva -ne $relocSectionRva -or $relocSize -ne 12) { throw 'Internal linker validation: base relocation directory is missing or malformed.' }
@@ -4767,19 +4965,23 @@ function Emit-IRBuiltinCall {
             $failLabel = New-UniqueLabel -Prefix 'window_create_fail'; $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
             Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-CallIat -TargetRva ([UInt32]0x30C0) # GetModuleHandleA(NULL)
             Emit-StoreRaxFrame -SlotPosition $instanceSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # class name -> RDX
-            Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # title -> R8
-            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x00)) # hidden WS_OVERLAPPEDWINDOW
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = 320 },
-                @{ Kind = 'Immediate'; Value = 240 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'FrameQword'; SlotPosition = $instanceSlot },
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # CreateWindowExA; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            $windowSignature=Get-Win64ExternalSignature -Name 'CreateWindowExA'
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -Signature $windowSignature -RegisterArguments @(
+                @{Kind='Immediate';Value=0},
+                @{Kind='DataAddress';DataItem=(Register-DataConstant -Value 'STATIC')},
+                @{Kind='FrameQword';SlotPosition=$titleSlot},
+                @{Kind='Immediate';Value=0x00CF0000}
+            ) -StackArguments @(
+                @{Kind='Immediate';Value=-2147483648},
+                @{Kind='Immediate';Value=-2147483648},
+                @{Kind='Immediate';Value=320},
+                @{Kind='Immediate';Value=240},
+                @{Kind='Null'},
+                @{Kind='Null'},
+                @{Kind='FrameQword';SlotPosition=$instanceSlot},
+                @{Kind='Null'}
+            ) # Signature-driven 12-argument CreateWindowExA
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
             Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
@@ -5432,7 +5634,7 @@ Set-U32 -Buffer $image -Offset ($opt + 16) -Value $textRva; Set-U32 -Buffer $ima
 Set-U32 -Buffer $image -Offset ($opt + 32) -Value 0x1000; Set-U32 -Buffer $image -Offset ($opt + 36) -Value 0x200
 Set-U16 -Buffer $image -Offset ($opt + 40) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 42) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 44) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 46) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 48) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 50) -Value 0
 Set-U32 -Buffer $image -Offset ($opt + 52) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 56) -Value $sizeOfImage; Set-U32 -Buffer $image -Offset ($opt + 60) -Value $headersSize; Set-U32 -Buffer $image -Offset ($opt + 64) -Value 0
-Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x0140
+Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x8140
 Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x1000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
