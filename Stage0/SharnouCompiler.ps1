@@ -1329,18 +1329,18 @@ function Lower-IRStmt { param([object]$B,[object]$S)
   'If' {
    $cond=Lower-IRExpr -B $B -N $S.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
    $tl=New-IRLabel -B $B -Prefix 'if.then';$el=New-IRLabel -B $B -Prefix 'if.else';$ml=New-IRLabel -B $B -Prefix 'if.merge'
-   if($S.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $S.Expression;$tb=New-IRBlock -B $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -B $B -Label $ml;$B.Current=$mb;return}
+   if($S.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $S.Expression;$tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return}
    Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $el -Condition $cond -AstCondition $S.Expression
-   $tb=New-IRBlock -B $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
-   $eb=New-IRBlock -B $B -Label $el;$B.Current=$eb;foreach($s in $S.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
-   if($null -ne $te -or $null -ne $ee){$mb=New-IRBlock -B $B -Label $ml;if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml};if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml};$B.Current=$mb}else{$B.Current=$null};return
+   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
+   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb;foreach($s in $S.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
+   if($null -ne $te -or $null -ne $ee){$mb=New-IRBlock -Builder $B -Label $ml;if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml};if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml};$B.Current=$mb}else{$B.Current=$null};return
   }
   'While' {
    $cl=New-IRLabel -B $B -Prefix 'while.cond';$bl=New-IRLabel -B $B -Prefix 'while.body';$xl=New-IRLabel -B $B -Prefix 'while.exit';Set-IRTerm -B $B -Op 'Br' -Target $cl
-   $cb=New-IRBlock -B $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $S.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
+   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $S.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
    Set-IRTerm -B $B -Op 'CondBr' -True $bl -False $xl -Condition $cond -AstCondition $S.Expression
-   $bb=New-IRBlock -B $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
-   if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl};$xb=New-IRBlock -B $B -Label $xl;$B.Current=$xb;return
+   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
+   if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl};$xb=New-IRBlock -Builder $B -Label $xl;$B.Current=$xb;return
   }
   'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
   'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
@@ -1356,7 +1356,7 @@ function Lower-IRStmt { param([object]$B,[object]$S)
 }
 function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[bool]$Entry=$false,[int]$Index=0)
  $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$Entry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new();Returns=[System.Collections.Generic.List[object]]::new()}
- $entry=New-IRBlock -B $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
+ $entry=New-IRBlock -Builder $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
  for($i=0;$i -lt $Params.Count;$i++){Add-IRLocal -Map $slots -Slot ($i+$shift) -Name $Params[$i].Text -Type $Params[$i].Type -Parameter $true}
  Scan-IRLocals -Statements $Statements -Map $slots;$locals=@($slots.Values|Sort-Object Slot)
  foreach($l in $locals){$B.Pointers[[string]$l.Slot]=New-IRValue -B $B -Op 'Alloca' -Type ("Ptr<{0}>" -f $l.Type) -Meta ([pscustomobject]@{StorageType=$l.Type;Slot=$l.Slot;Aggregate=$l.Aggregate})}
@@ -1364,7 +1364,7 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
  for($i=0;$i -lt $Params.Count;$i++){$p=$Params[$i];$v=New-IRValue -B $B -Op 'Param' -Type $p.Type -Meta ([pscustomobject]@{Index=$i;Name=$p.Text});$slot=$i+$shift;Add-IRVoid -B $B -Op 'Store' -Args @($B.Pointers[[string]$slot],$v) -Meta ([pscustomobject]@{ParameterSlot=$slot});$pr.Add([pscustomobject]@{Name=$p.Text;Type=$p.Type;Index=$i;Slot=$slot})}
  foreach($s in $Statements){Lower-IRStmt -B $B -S $s}
  if($null -ne $B.Current){if($Entry){Set-IRTerm -B $B -Op 'Br' -Target 'epilogue'}else{throw "IR function '$Name' has an unterminated return path."}}
- $epilogue=New-IRBlock -B $B -Label 'epilogue';$B.Current=$epilogue;$returnValue=$null
+ $epilogue=New-IRBlock -Builder $B -Label 'epilogue';$B.Current=$epilogue;$returnValue=$null
  if($ReturnType -cne 'Void'){
   if($B.Returns.Count -eq 0){throw "IR function '$Name' has no return value for $ReturnType."}
   $incomingValues=@($B.Returns|ForEach-Object{$_.Value});$incomingBlocks=@($B.Returns|ForEach-Object{$_.Block})
@@ -3542,8 +3542,13 @@ foreach ($functionObject in $script:Functions.Values) {
 }
 
 
-$script:SharnouIR=New-SharnouIR
-$null=Verify-SharnouIR -Module $script:SharnouIR
+try {
+ $script:SharnouIR=New-SharnouIR
+ $null=Verify-SharnouIR -Module $script:SharnouIR
+} catch {
+ Write-Host ("SharnouIR construction/verifier stack: " + [string]$_.ScriptStackTrace)
+ throw
+}
 if(-not [string]::IsNullOrWhiteSpace($EmitIRPath)){
  $irDir=[System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($EmitIRPath));if(-not [string]::IsNullOrEmpty($irDir)){[System.IO.Directory]::CreateDirectory($irDir)|Out-Null}
  $irJson=(Get-IRDump -Module $script:SharnouIR)|ConvertTo-Json -Depth 80
