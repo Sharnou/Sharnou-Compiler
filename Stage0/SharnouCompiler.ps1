@@ -1355,7 +1355,7 @@ function Lower-IRStmt { param([object]$B,[object]$S)
  }
 }
 function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[Alias('Entry')][bool]$IsEntry=$false,[int]$Index=0)
- $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$Entry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new();Returns=[System.Collections.Generic.List[object]]::new()}
+ $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$IsEntry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new();Returns=[System.Collections.Generic.List[object]]::new()}
  $entry=New-IRBlock -Builder $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
  for($i=0;$i -lt $Params.Count;$i++){Add-IRLocal -Map $slots -Slot ($i+$shift) -Name $Params[$i].Text -Type $Params[$i].Type -Parameter $true}
  Scan-IRLocals -Statements $Statements -Map $slots;$locals=@($slots.Values|Sort-Object Slot)
