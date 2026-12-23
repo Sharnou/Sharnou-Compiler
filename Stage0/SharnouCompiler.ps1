@@ -4199,16 +4199,29 @@ function Emit-IRBinary {
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $left}
  else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1));Emit-LoadEaxFrame -SlotPosition $left}
  switch([string]$Instruction.Op){
-  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8))}}
-  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8))}}
-  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1))}}
+  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
+  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
+  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
   'Divide' {
    if($info.Size -eq 8){
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1,0x48,0x85,0xC9));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-    if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9))}else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1))}
+    if($info.Signed){
+     $divideSafe=New-UniqueLabel -Prefix 'ir_div64_safe'
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]::MinValue))
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0));Emit-JumpConditional -ConditionCode 0x85 -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF9,0xFF));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+     Mark-CodeLabel -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9))
+    }else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1))}
    }else{
     Emit-Bytes -Bytes ([byte[]]@(0x85,0xC9));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-    if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x99,0xF7,0xF9))}else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0xF7,0xF1))}
+    if($info.Signed){
+     $divideSafe=New-UniqueLabel -Prefix 'ir_div32_safe'
+     Emit-Bytes -Bytes ([byte[]]@(0x3D,0x00,0x00,0x00,0x80));Emit-JumpConditional -ConditionCode 0x85 -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x83,0xF9,0xFF));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+     Mark-CodeLabel -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x99,0xF7,0xF9))
+    }else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0xF7,0xF1))}
    }
   }
  }
