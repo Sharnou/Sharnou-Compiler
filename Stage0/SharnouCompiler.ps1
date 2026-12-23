@@ -1987,7 +1987,11 @@ function Register-DataConstant {
 }
 function Get-TempSlotPosition {
     param([int] $Depth)
-    return [int](0x80 + ([int]$script:ActiveContext.SlotCount * 16) + ($Depth * 16))
+    $irSpillBytes=0
+    if($script:IRCompileMode -and $null -ne $script:IRCurrentFunction){
+        $irSpillBytes=[int]$script:IRTempSpillCount*16
+    }
+    return [int](0x80 + ([int]$script:ActiveContext.SlotCount * 16) + $irSpillBytes + ($Depth * 16))
 }
 function Emit-CreateFileForPath {
     param([int] $PathSlot)
@@ -4456,6 +4460,7 @@ function Emit-IRInstruction {
 function Emit-IRFunctionFromInstructions {
  param([object]$Function,[string]$Prefix,[bool]$Entry=$false)
  $script:IRCurrentFunction=$Function
+ $script:IRTempSpillCount=@($Function.RegisterSlots|Where-Object{$_.StorageClass -ceq 'Spill'}).Count
  $script:IRCurrentDefinitions=@{};$script:IRCurrentRegisterSlots=@{};$script:IRCurrentLocalSlots=@{};$script:IRCurrentBlockMap=@{}
  foreach($slot in @($Function.RegisterSlots)){$script:IRCurrentRegisterSlots[[string]$slot.Id]=$slot}
  foreach($local in @($Function.LocalSlots)){$script:IRCurrentLocalSlots[[string]$local.Slot]=$local}
