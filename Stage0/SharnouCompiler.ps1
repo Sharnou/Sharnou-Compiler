@@ -2303,7 +2303,7 @@ function Emit-StructFieldRead {
  param([object] $Node)
  $info=Get-PrimitiveTypeInfo -Type $Node.Type
  if($null -eq $info){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Struct field read requires a primitive leaf field.'}
- Emit-StructAddress -Node $Node;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LValueAddress -Node $Node;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02))}
  elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02))}
  elseif($info.Size -eq 2){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBF,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x02))}}
@@ -2313,7 +2313,7 @@ function Emit-StoreRaxAtStructAddress {
  param([object] $Target,[string] $Type,[int] $ValueTempPosition)
  $info=Get-PrimitiveTypeInfo -Type $Type
  if($null -eq $info){Throw-SourceError -Line $Target.Line -Column $Target.Column -Message 'Struct field assignment target must be primitive.'}
- Emit-StructAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $ValueTempPosition
+ Emit-LValueAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $ValueTempPosition
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))}
  elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x02))}
  elseif($info.Size -eq 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x02))}
@@ -2395,9 +2395,61 @@ function Emit-StructCallToDestination {
  Emit-CallFunction -Name $Node.Name;Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame;$script:TempDepth=$base
 }
 
+function Emit-SliceReturn {
+ param([object] $Source)
+ $base=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $base
+ $lenSlot=Get-TempSlotPosition -Depth ($base+1)
+ $script:TempDepth=$base+2
+ Emit-DescriptorExpression -Node $Source
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-LoadRaxFrame -SlotPosition 0x80
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))
+ Emit-LoadEaxFrame -SlotPosition $lenSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x42,0x08))
+ Emit-LoadRaxFrame -SlotPosition 0x80
+ $script:TempDepth=$base
+}
+function Emit-SliceCallToDestination {
+ param([object] $Node,[object] $Destination)
+ $fn=$script:Functions[$Node.Name]
+ if(-not (Test-SliceType -Type $fn.ReturnType)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a Slice<T>-returning internal function.'}
+ $base=[int]$script:TempDepth
+ Emit-DescriptorAddress -Node $Destination
+ Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
+ foreach($arg in $Node.Arguments){
+  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}
+  elseif(Test-DescriptorType -Type $arg.Type){Emit-DescriptorAddress -Node $arg}
+  else{Emit-IntegerExpression -Node $arg}
+  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+ }
+ $total=$Node.Arguments.Count+1
+ if($total -gt 16){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Slice-returning calls support at most 15 explicit arguments.'}
+ $stack=[Math]::Max(0,$total-4);$frame=Align-Up -Value (0x20+($stack*8)) -Alignment 0x10
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $frame
+ for($i=0;$i -lt $total;$i++){
+  Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+$i))
+  if($i -lt 4){switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}
+  }else{Emit-StackArgumentRax -Offset (0x20+(($i-4)*8))}
+ }
+ Emit-CallFunction -Name $Node.Name
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame
+ $script:TempDepth=$base
+}
 function Emit-IntegerExpression {
     param([object] $Node)
     $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
+    if($Node.Kind -eq 'AddressOf'){Emit-LValueAddress -Node $Node.Operand;return}
+    if($Node.Kind -eq 'Dereference'){
+        if(Test-StructType -Type $Node.Type){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'A dereferenced struct is an aggregate lvalue; use it as a struct value or select a field.'}
+        Emit-LValueAddress -Node $Node
+        Emit-LoadPrimitiveAtAddress -Type $Node.Type
+        return
+    }
+    if($Node.Kind -eq 'Null'){Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0));return}
+    if((Test-PointerType -Type $Node.Type) -and $Node.Kind -eq 'Variable'){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16));return}
     if ($Node.Kind -eq 'Cast') { Emit-CastExpression -Node $Node; return }
     if ($Node.Kind -eq 'Comparison' -and (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Size -eq 8) {
         $leftSlot = Get-TempSlotPosition -Depth $script:TempDepth
@@ -2490,16 +2542,15 @@ function Emit-IntegerExpression {
         'Index' { Emit-IndexExpression -Node $Node; return }
         'Length' {
             if ($Node.Operand.Type -eq 'String') { Emit-StringExpression -Node $Node.Operand }
-            elseif (Test-ArrayType -Type $Node.Operand.Type) {
-                if ($Node.Operand.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Operand }
-                else { $slot = 0x80 + ([int]$Node.Operand.Slot * 16); Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
-            } else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'len received an unsupported expression type.' }
+            elseif (Test-DescriptorType -Type $Node.Operand.Type) { Emit-DescriptorExpression -Node $Node.Operand }
+            else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'len received an unsupported expression type.' }
             Emit-Bytes -Bytes ([byte[]]@(0x89,0xD0))
             return
         }
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Boolean' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([int]([bool]$Node.Value)); return }
         'Variable' {
+            if(Test-PointerType -Type $Node.Type){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16));return}
             if (-not (Test-NumericType -Type $Node.Type) -and $Node.Type -ne 'Boolean') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: numeric primitive or Boolean expression expected.' }
             Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
             return
