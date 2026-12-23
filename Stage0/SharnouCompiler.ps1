@@ -1390,7 +1390,13 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
     $op=if((Test-StructType -Type $f.ReturnType) -or (Test-SliceType -Type $f.ReturnType)){'CallSRet'}else{'CallDirect'}
     return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ByRefParameterIndices=$byRef.ToArray();ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))
    }
-   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];$spec=Get-IRBuiltinSpec -Builtin ([string]$f.Builtin);if($null -eq $spec -or $spec.Name -cne $callee){throw "IR builtin registry mismatch for '$callee'."};return (New-IRValue -B $B -Op 'RuntimeBuiltin' -Type $spec.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;Builtin=$f.Builtin;ParameterTypes=@($spec.ParameterTypes);ReturnType=$spec.ReturnType;RuntimeImports=@($spec.RuntimeImports);Intrinsic=$true;CallingConvention='Win64RuntimeBuiltin'}))}
+   if($script:Builtins.ContainsKey($callee)){
+    $f=$script:Builtins[$callee];$spec=Get-IRBuiltinSpec -Builtin ([string]$f.Builtin)
+    if($null -eq $spec -or $spec.Name -cne $callee){throw "IR builtin registry mismatch for '$callee'."}
+    $argValues=[System.Collections.Generic.List[object]]::new()
+    foreach($builtinArg in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $builtinArg))}
+    return (New-IRValue -B $B -Op 'RuntimeBuiltin' -Type $spec.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;Builtin=$f.Builtin;ParameterTypes=@($spec.ParameterTypes);ReturnType=$spec.ReturnType;RuntimeImports=@($spec.RuntimeImports);Intrinsic=$true;CallingConvention='Win64RuntimeBuiltin'}))
+   }
    throw "IR call target $callee is not declared."
   }
   'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $Node.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $Node.Type)}))}
@@ -4921,9 +4927,15 @@ function Emit-IRSubstring {
 function Emit-IRStringIndex {
  param([object]$Instruction)
  $ops=@($Instruction.Operands);if($ops.Count -ne 2){throw 'IR StringIndex requires string and index.'}
- $base=[int]$script:TempDepth;$ptr=Get-TempSlotPosition -Depth $base;$script:TempDepth=$base+1
- Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $ptr
- Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+ $base=[int]$script:TempDepth
+ $ptr=Get-TempSlotPosition -Depth $base;$length=Get-TempSlotPosition -Depth ($base+1);$index=Get-TempSlotPosition -Depth ($base+2)
+ $script:TempDepth=$base+3
+ Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $ptr;Emit-StoreEdxFrame -SlotPosition $length
+ Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $index
+ Emit-LoadEaxFrame -SlotPosition $index
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $length)
+ Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+ Emit-LoadEaxFrame -SlotPosition $index;Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
  Emit-LoadRdxFrame -SlotPosition $ptr;Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0,0x0F,0xB6,0x00))
  Emit-IRSaveResult -Instruction $Instruction
  $script:TempDepth=$base
