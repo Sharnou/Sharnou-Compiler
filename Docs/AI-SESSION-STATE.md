@@ -2139,3 +2139,16 @@ No default-branch files and no PRs #270–#277 were modified. No successor branc
 - **Qualification state at this documentation edit:** the four exact-head Windows Server 2022 workflows for implementation/test HEAD `31ac1de...` had not yet been observed. Do not treat this expansion as qualified until push and pull_request Stage 7A–7D and cumulative M1–M6/ABI/7A–7D all report SUCCESS on an exact final checkout, and the new IR executables / raw PE artifacts are inspected.
 - Prior 7D-2A qualification at `c9c52b9...` (34/34 Stage 7D; 340 cumulative functional checks plus 6 encoding checks) remains valid for its earlier five-fixture content, not a substitute for requalification of this extension.
 - PR #278 remains OPEN / DRAFT / UNMERGED; no default-branch or PR #270–#277 changes. No successor milestone is created.
+
+
+## Increment 7D-2A — Alloca pointer materialization fix and runtime regression (2026-12-23)
+
+- **Current implementation fix:** `6b76bd87f1877349c71800b53a989e78a34ec543`, parent `5224db198223abfae37e118198851599516ee762`.
+- Expanded Stage 7D test evidence identified a real AST-free emitter defect: `Emit-IRLoadValueRax` treated an `Alloca` pointer result as the bytes stored in its local slot. An `Alloca` is an address-valued `Ptr<T>`; this produced an invalid pointer for `&local` values passed through the internal call ABI and for `Ptr<Struct>` bases.
+- Corrected the selector so `Emit-IRLoadValueRax` detects `Alloca` definitions and delegates to `Emit-IRAddressRax`, which returns the local address (or loads the caller-provided address for `IndirectParameter` storage). Normal `Load` instructions continue to read stored pointer values from their spill slots.
+- The nested-control fixture now also performs a real, non-short-circuited `mark(&sentinel)` call after the `false && mark(...)` and `true || mark(...)` checks. Its exact output is now `1\n33`: the sentinel increments once, proving both skipped RHS calls are suppressed and the direct typed-pointer call receives a valid local address.
+- The expanded struct/pointer fixture exercises direct struct field assignment plus `Ptr<Pair>` `pairPointer->y` read/write. Its exact output is `13\n22\n35\n13`.
+- Test harness hardening: the optional `PointeeStore` metadata probe is now property-safe under PowerShell strict mode. The earlier `if.else` family failure was downstream from the struct fixture failing shape validation before being added to the positive-module set.
+- **Prior failing evidence retained:** at head `d7250fa84c9d838679fa5364c8de116b5df51486`, push and pull_request Stage workflows failed. The first attempt exposed the optional metadata-property test bug; the subsequent run reached JSON-only runtime and exposed access violation `-1073741819` after the first struct/pointer output line. These runs are not acceptance evidence.
+- **Qualification state:** exact four-workflow Windows Server 2022 rerun and raw artifact inspection for the fixed implementation are PENDING. The next final documentation-bearing head must have Stage 7A–7D push/PR and cumulative M1–M6/ABI/7A–7D push/PR all SUCCESS, including successful direct pointer calls and Ptr<Struct> arrow read/write from IR-only executables.
+- PR #278 remains OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#277 remain untouched. No successor milestone is generated.
