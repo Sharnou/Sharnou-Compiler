@@ -365,9 +365,34 @@ function Pop-Scope {
 }
 function Register-BorrowBinding {
     param([object] $BorrowSymbol)
-    if($null -ne $BorrowSymbol.BorrowOwner){
+    if($null -ne $BorrowSymbol.BorrowOwner -and -not [bool]$BorrowSymbol.BorrowRegistered){
         $BorrowSymbol.BorrowOwner.BorrowCount=[int]$BorrowSymbol.BorrowOwner.BorrowCount+1
-        if($script:ScopeBorrowStack.Count -gt 0){$script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1].Add($BorrowSymbol)}
+        if($script:ScopeBorrowStack.Count -gt 0){
+            $script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1].Add($BorrowSymbol)
+            $BorrowSymbol.BorrowRegistrationDepth=$script:ScopeBorrowStack.Count-1
+        }
+        $BorrowSymbol.BorrowRegistered=$true
+    }
+}
+function Unregister-BorrowBinding {
+    param([object] $BorrowSymbol)
+    if($null -ne $BorrowSymbol -and [bool]$BorrowSymbol.BorrowRegistered){
+        if($null -ne $BorrowSymbol.BorrowOwner -and [int]$BorrowSymbol.BorrowOwner.BorrowCount -gt 0){$BorrowSymbol.BorrowOwner.BorrowCount--}
+        $depth=[int]$BorrowSymbol.BorrowRegistrationDepth
+        if($depth -ge 0 -and $depth -lt $script:ScopeBorrowStack.Count){$null=$script:ScopeBorrowStack[$depth].Remove($BorrowSymbol)}
+        $BorrowSymbol.BorrowRegistered=$false;$BorrowSymbol.BorrowOwner=$null
+    }
+}
+function Assert-BorrowScope {
+    param([object] $BorrowInfo,[int] $DestinationScopeDepth,[int] $Line,[int] $Column,[bool] $Returning = $false)
+    if($null -ne $BorrowInfo.Origin){
+        $origin=$BorrowInfo.Origin
+        if($Returning -or [int]$origin.ScopeDepth -gt $DestinationScopeDepth){
+            Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes stack-local '{0}' lifetime." -f $origin.Name)
+        }
+    }
+    if($null -ne $BorrowInfo.Owner -and [int]$BorrowInfo.Owner.ScopeDepth -gt $DestinationScopeDepth){
+        Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes owned buffer '{0}' lexical lifetime." -f $BorrowInfo.Owner.Name)
     }
 }
 function Assert-VariableUsable {
@@ -388,14 +413,20 @@ function Get-ExpressionBorrowInfo {
         $target=$Node.Operand
         if($target.Kind -eq 'Variable'){return [pscustomobject]@{Origin=$target.Symbol;Owner=$null}}
         if($target.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $target.Left)}
-        if($target.Kind -eq 'Index'){return (Get-ExpressionBorrowInfo -Node $target.Left)}
+        if($target.Kind -eq 'Index'){
+            if($target.Left.Kind -eq 'Variable' -and (Test-ArrayType -Type $target.Left.Type)){return [pscustomobject]@{Origin=$null;Owner=$target.Left.Symbol}}
+            return (Get-ExpressionBorrowInfo -Node $target.Left)
+        }
         if($target.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $target.Operand)}
     }
     if($Node.Kind -eq 'SliceRange'){
         if($Node.Left.Kind -eq 'Variable' -and (Test-ArrayType -Type $Node.Left.Type)){return [pscustomobject]@{Origin=$null;Owner=$Node.Left.Symbol}}
         return (Get-ExpressionBorrowInfo -Node $Node.Left)
     }
-    if($Node.Kind -eq 'Variable'){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+    if($Node.Kind -eq 'Variable'){
+        if(Test-ArrayType -Type $Node.Type){return [pscustomobject]@{Origin=$null;Owner=$Node.Symbol}}
+        return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}
+    }
     if($Node.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $Node.Left)}
     if($Node.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $Node.Operand)}
     return [pscustomobject]@{Origin=$null;Owner=$null}
