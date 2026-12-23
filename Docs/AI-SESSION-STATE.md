@@ -2152,3 +2152,18 @@ No default-branch files and no PRs #270–#277 were modified. No successor branc
 - **Prior failing evidence retained:** at head `d7250fa84c9d838679fa5364c8de116b5df51486`, push and pull_request Stage workflows failed. The first attempt exposed the optional metadata-property test bug; the subsequent run reached JSON-only runtime and exposed access violation `-1073741819` after the first struct/pointer output line. These runs are not acceptance evidence.
 - **Qualification state:** exact four-workflow Windows Server 2022 rerun and raw artifact inspection for the fixed implementation are PENDING. The next final documentation-bearing head must have Stage 7A–7D push/PR and cumulative M1–M6/ABI/7A–7D push/PR all SUCCESS, including successful direct pointer calls and Ptr<Struct> arrow read/write from IR-only executables.
 - PR #278 remains OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#277 remain untouched. No successor milestone is generated.
+
+
+## Increment 7D-2A — final pointer materialization correction before requalification (2026-12-23)
+
+- **Current implementation/test head:** `226c32aa59d3f3fdfb37212ae79966f397346021`, on the existing branch; PR #278 remains OPEN / DRAFT / UNMERGED.
+- Expanded fixture tests uncovered a second pointer-value emission defect after the first `Alloca` load correction. `Alloca` results represent the address of local storage. The IR emitter must preserve that meaning both when reading an Alloca-backed pointer as an expression and when copying an Alloca-backed pointer into a pointer local.
+- The selector now has both paths:
+  - `Emit-IRLoadValueRax` recognizes an `Alloca` definition and obtains its local/indirect-parameter address through `Emit-IRAddressRax`.
+  - `Emit-IRCopyValueToAddress` recognizes a pointer value defined by `Alloca` and writes the address itself into the destination pointer local. Non-Alloca pointer values continue to copy from their virtual-register spill slot.
+- Expanded source fixtures/tests: the nested fixture evaluates `false && mark(&sentinel)` and `true || mark(&sentinel)`, then one direct `mark(&sentinel)`; expected output `1\n33` proves short-circuit suppression plus successful direct pointer argument passing. The struct fixture covers direct `Pair.y` mutation and `Ptr<Pair>` arrow field read/write; expected output `13\n22\n35\n13`.
+- Strict-mode test predicate now checks optional `PointeeStore` metadata property presence before reading it.
+- **Prior failing runs, explicitly not qualification:** head `d7250fa...` failed due unsafe optional metadata property access; head `5224db...` passed source fixtures but the JSON-only Pair pointer fixture exited `-1073741819` after printing `13`, identifying the remaining Alloca-pointer copy defect. The current fix is intended to correct that exact fault.
+- **Qualification state:** final exact-head four-workflow Windows rerun and raw artifact inspection are PENDING. The runs must verify checkout `226c32...` or a later final documentation-bearing descendant and demonstrate both expanded outputs from IR-only executables. No new technical PASS is claimed until those outputs are observed.
+- The original 7D-2A 34/34 qualification at `3e903818...` and its documentation descendant `c9c52b9...` remains valid for the original fixture versions only. The expanded fixture scope is not yet qualified.
+- Keep PR #278 OPEN / DRAFT / UNMERGED. No default-branch or PR #270–#277 changes. No successor milestone generated.
