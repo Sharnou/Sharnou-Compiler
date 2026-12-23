@@ -284,19 +284,33 @@ function Invoke-BranchDestinationChecks {
     if ($headerTarget -lt 0) { throw 'Could not prove the loop preheader, continue, and loop-back JMP rel32 edges converge on one innermost condition-header block.' }
     Record-Result -Name 'Decoded continue and natural loop-back JMP rel32 destinations converge on the exact IR condition-header block' -Passed $true
 
-    # Check 4: a nested return and the function's fallback return must target
-    # the same exact LEA RSP,[RBP+0]; POP RBP; RET epilogue instruction.
+    # Check 4: IR return predecessors converge on one epilogue block. The
+    # block first restores the shared return-value Phi into RAX, then falls
+    # through to LEA RSP,[RBP+0]; POP RBP; RET. Branches therefore target the
+    # first instruction of the return block, not the later epilogue opcode.
     $returnBytes = [IO.File]::ReadAllBytes($returnPath)
     $returnText = Get-TextSection -Bytes $returnBytes
     $returnBranches = Get-Rel32Branches -Bytes $returnBytes -Text $returnText
     $epilogues = @(Find-PatternOffsets -Bytes $returnBytes -Text $returnText -Pattern ([byte[]]@(0x48,0x8D,0x65,0x00,0x5D,0xC3)))
-    $sharedEpilogue = -1
-    foreach ($candidate in $epilogues) {
-        $toEpilogue = @($returnBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate })
-        if ($toEpilogue.Count -ge 2) { $sharedEpilogue = $candidate; break }
+    $sharedReturnBlocks = @()
+    $returnTargets = @(
+        $returnBranches |
+            Where-Object { $_.Kind -eq 'JMP' } |
+            Group-Object TargetOffset |
+            Where-Object { $_.Count -eq 2 }
+    )
+    foreach ($epilogue in $epilogues) {
+        foreach ($candidate in $returnTargets) {
+            $target = [int]$candidate.Name
+            $distance = [int]$epilogue - $target
+            if ($distance -gt 0 -and $distance -le 32 -and
+                (Test-PatternAt -Bytes $returnBytes -Text $returnText -TargetOffset $target -Pattern ([byte[]]@(0x48,0x8B,0x85)))) {
+                $sharedReturnBlocks += [pscustomobject]@{Target=$target;Epilogue=$epilogue;Edges=$candidate.Count;Distance=$distance}
+            }
+        }
     }
-    if ($sharedEpilogue -lt 0) { throw 'Nested returns do not both branch to the exact shared function epilogue offset.' }
-    Record-Result -Name 'Decoded nested-return JMP rel32 destinations converge on the exact function epilogue' -Passed $true
+    if ($sharedReturnBlocks.Count -ne 1) { throw "Expected one shared return-value/epilogue block with two decoded incoming JMP rel32 edges; found $($sharedReturnBlocks.Count)." }
+    Record-Result -Name 'Decoded nested-return JMP rel32 destinations converge on the shared return-value block and its exact epilogue' -Passed $true
 }
 
 try {
@@ -354,7 +368,7 @@ try {
                 'OR JNZ rel32 destination lands on MOV EAX,1 true normalization',
                 'break JMP rel32 destination lands on exact post-loop MOV EAX,99',
                 'preheader, continue, and loop-back JMP rel32 edges converge on innermost IR condition block',
-                'nested-return JMP rel32 destinations converge on one exact function epilogue'
+                'nested-return JMP rel32 destinations converge on shared return-value block before exact epilogue'
             )
             executables = $evidenceExecutables
         }
