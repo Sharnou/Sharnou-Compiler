@@ -12,6 +12,7 @@ on:
       - milestone-7c-structs-layout-20261223
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
+      - milestone-7d-ir-native-codegen-20261223
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -24,6 +25,7 @@ on:
       - milestone-7c-structs-layout-20261223
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
+      - milestone-7d-ir-native-codegen-20261223
 
 permissions:
   contents: read
