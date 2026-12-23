@@ -12,8 +12,8 @@ fn adjusted(source: Dimensions, amount: Int32): Dimensions {
     return result;
 }
 
-let original: Dimensions = Dimensions { width: 2, height: 3, depth: 4 };
-let output: Dimensions = adjusted(original, 5);
+let original: Dimensions = Dimensions { width: 2 as Int32, height: 3 as Int32, depth: 4 as Int32 };
+let output: Dimensions = adjusted(original, 5 as Int32);
 print(output.width);
 print(output.height);
 print(output.depth);
