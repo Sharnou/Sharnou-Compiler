@@ -79,9 +79,9 @@ Run from the repository root in 64-bit Windows PowerShell 5.1:
     .\Test.ps1
     .\Dev.ps1
 
-Test.ps1 executes `Tests\Test-Stage7A.ps1` and `Tests\Test-Stage7B.ps1`. Stage 7A has 23 checks (8 positive, 12 negative, 3 code-generation checks). Stage 7B has 39 checks (20 positive runtime, 15 negative diagnostic/ABI, 4 decoded rel32 branch-destination checks). Stage 7B's branch checks decode JZ/JNZ/JMP displacements from the actual emitted `.text` bytes and validate the instruction at each computed destination.
+Test.ps1 executes the Stage 7A through Stage 7E suites. Stage 7A has 23 checks; Stage 7B has 39 checks; Stage 7C covers typed primitive widths and casts; Stage 7D covers the typed, AST-free IR backend; Stage 7E covers signature-driven Win64 external calls and PE32+ hardening. Stage 7B's branch checks decode JZ/JNZ/JMP displacements from the actual emitted `.text` bytes and validate the instruction at each computed destination.
 
-The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, six-section layout including .pdata/.xdata unwind tables, exception-directory and runtime-function validation, import descriptors, required system imports, relocation block, and dynamic .text section size.
+The PE verifier is Tools\SharnouPEVerify.ps1. It checks the exact six-section AMD64 PE32+ layout and file/image bounds, DynamicBase/NX/TerminalServerAware characteristics, disjoint and aligned ILT/IAT/Hint-Name structures, relocation blocks, strictly sorted .pdata records, and Version 1 unwind operations including ALLOC_SMALL, ALLOC_LARGE, PUSH_NONVOL and SET_FPREG. Stage 7E adds signature-checked positional external arguments, per-CALL RSP alignment guards, and fail-closed JSON ABI descriptors.
 
 ## Baseline regression note
 
