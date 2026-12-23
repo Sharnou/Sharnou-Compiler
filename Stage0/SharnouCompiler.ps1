@@ -1416,6 +1416,17 @@ function Set-IRFunctionLayout {
   $parameter | Add-Member -NotePropertyName FrameOffset -NotePropertyValue ([int]($position-$frameSize)) -Force
   $parameter | Add-Member -NotePropertyName Indirect -NotePropertyValue ([bool]((Test-StructType -Type ([string]$parameter.Type)) -or (Test-DescriptorType -Type ([string]$parameter.Type)))) -Force
  }
+ $hiddenResultSlot=$null
+ if($hasHiddenResult){
+  $hiddenInfo=Get-LanguageTypeInfo -Type ([string]$Function.ReturnType)
+  if($null -eq $hiddenInfo){throw "IR function $($Function.Name) has unsupported hidden return type $($Function.ReturnType)."}
+  $hiddenResultSlot=[pscustomobject]@{
+   Kind=$(if($hasSret){'Sret'}else{'SliceResult'});Type=[string]$Function.ReturnType
+   Size=[int]$hiddenInfo.Size;Alignment=[int]$hiddenInfo.Alignment
+   Slot=0;SlotPosition=0x80;FrameOffset=[int](0x80-$frameSize)
+   Passing='CallerProvidedPointer';AbiRegister='RCX'
+  }
+ }
  $registerSlots=[System.Collections.Generic.List[object]]::new()
  $spillIndex=0
  foreach($block in $Function.Blocks){
@@ -1439,6 +1450,7 @@ function Set-IRFunctionLayout {
  $Function | Add-Member -NotePropertyName FrameSize -NotePropertyValue $frameSize -Force
  $Function | Add-Member -NotePropertyName HasSret -NotePropertyValue $hasSret -Force
  $Function | Add-Member -NotePropertyName HasHiddenResultSlot -NotePropertyValue $hasHiddenResult -Force
+ $Function | Add-Member -NotePropertyName HiddenResultSlot -NotePropertyValue $hiddenResultSlot -Force
  $Function | Add-Member -NotePropertyName RegisterSlots -NotePropertyValue $registerSlots.ToArray() -Force
 }
 function Get-IRRuntimeImportTable {
@@ -1556,7 +1568,7 @@ function Get-IRDump { param([object]$Module)
   $f.Add([pscustomobject]@{
    IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock
    Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);RegisterSlots=@($fn.RegisterSlots)
-   FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot
+   FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot;HiddenResultSlot=$fn.HiddenResultSlot
    BasicBlocks=$bs.ToArray();Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index
   })
  }
@@ -1629,6 +1641,14 @@ function Verify-SharnouIR { param([object]$Module)
  $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
  foreach($fn in $fns){
   if([int]$fn.FrameSize -lt 0x1000 -or ([int]$fn.FrameSize%16) -ne 0 -or $null -eq $fn.RegisterSlots -or $null -eq $fn.LocalSlots -or $null -eq $fn.Parameters){throw "SharnouIR verifier: function $($fn.Name) is missing frame/register/parameter layout metadata."}
+  $isStructReturn=(@($Module.StructLayouts|Where-Object{$_.Name -ceq [string]$fn.ReturnType}).Count -eq 1)
+  $isSliceReturn=([string]$fn.ReturnType -match '^Slice<.+>$')
+  $expectsHidden=[bool]($isStructReturn -or $isSliceReturn)
+  if([bool]$fn.HasSret -ne [bool]$isStructReturn -or [bool]$fn.HasHiddenResultSlot -ne $expectsHidden){throw "SharnouIR verifier: return ABI flags disagree with $($fn.ReturnType) in $($fn.Name)."}
+  if($expectsHidden){
+   if($null -eq $fn.HiddenResultSlot -or [int]$fn.HiddenResultSlot.Slot -ne 0 -or [int]$fn.HiddenResultSlot.SlotPosition -ne 0x80 -or [int]$fn.HiddenResultSlot.FrameOffset -ne (0x80-[int]$fn.FrameSize) -or [string]$fn.HiddenResultSlot.Type -cne [string]$fn.ReturnType -or [string]$fn.HiddenResultSlot.Passing -cne 'CallerProvidedPointer' -or [string]$fn.HiddenResultSlot.AbiRegister -cne 'RCX'){throw "SharnouIR verifier: invalid hidden return slot in $($fn.Name)."}
+  }elseif($null -ne $fn.HiddenResultSlot){throw "SharnouIR verifier: unexpected hidden result slot in $($fn.Name)."}
+
   $registerLayout=@{};foreach($slot in @($fn.RegisterSlots)){if([string]::IsNullOrWhiteSpace([string]$slot.Id) -or $registerLayout.ContainsKey([string]$slot.Id) -or [string]$slot.Type -eq '' -or [int]$slot.SlotPosition -lt 0x80 -or [int]$slot.FrameOffset -ge 0 -or ([int]$slot.SlotPosition-[int]$fn.FrameSize) -ne [int]$slot.FrameOffset){throw "SharnouIR verifier: invalid or duplicate register frame slot in $($fn.Name)."};$registerLayout[[string]$slot.Id]=$slot}
   foreach($local in @($fn.LocalSlots)){if([int]$local.Size -lt 1 -or [int]$local.Alignment -lt 1 -or [int]$local.Units -lt 1 -or [int]$local.SlotPosition -lt 0x80 -or [int]$local.FrameOffset -ge 0 -or ([int]$local.SlotPosition-[int]$fn.FrameSize) -ne [int]$local.FrameOffset){throw "SharnouIR verifier: invalid local frame layout for $($local.Name)."}}
   foreach($parameter in @($fn.Parameters)){if($null -eq $parameter.Register -and $null -eq $parameter.StackOffset){throw "SharnouIR verifier: parameter $($parameter.Name) has no Win64 incoming location."};if($null -ne $parameter.Register -and $parameter.Register -notin @('RCX','RDX','R8','R9')){throw 'SharnouIR verifier: invalid Win64 parameter register.'};if($null -ne $parameter.StackOffset -and [int]$parameter.StackOffset -lt 0x30){throw 'SharnouIR verifier: invalid Win64 stack parameter offset.'}}
