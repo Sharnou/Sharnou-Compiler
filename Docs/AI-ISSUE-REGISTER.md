@@ -854,3 +854,15 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - The 7D-2 work therefore qualifies a verified IR metadata foundation and the source-mode tests only. It does not qualify lossless semantic lowering or the AST-free x64 backend.
 - Disposition: DEFER / PHASE A METADATA FOUNDATION ONLY / PHASE A SEMANTIC LOWERING INCOMPLETE / PHASE B NOT IMPLEMENTED / NOT OWNER-ACCEPTED. Do not merge, promote or release. Keep PR #278 draft and open; no default-branch or PR #270–#277 modifications.
 - The session-state record contains the detailed artifact hashes, exact job IDs, PE audit and source/backend boundary. The latest Issue #8 comment will record the final documentation-bearing head and its exact-head four-workflow rerun results.
+
+
+## Increment 7D-2 — exact-head branch and artifact revalidation (2026-12-23)
+
+- Live branch `milestone-7d-ir-native-codegen-20261223` is at `b6bc8bb69392f359f5088f0d90875f471e036ca5`, not the user-supplied earlier SHA `658d201be30c17cbc50d2d6d082d7ea5ce02199a`. No force update/reset was made.
+- PR #278 remains OPEN / DRAFT / UNMERGED on the exact 7D-1 base.
+- Four Windows Server 2022 runs checked out and explicitly verified `b6bc8bb69392f359f5088f0d90875f471e036ca5`, all SUCCESS: Stage 7A–7D push 51352420366 (job 158651200337); PR 51352451013 (job 158651300171); cumulative M1–M6/stack-unwind/Win64 ABI/7A–7D push 51352420250 (job 158651200853); PR 51352450930 (job 158651300662).
+- Cumulative totals: M1–M6 83/83; stack/unwind 6/6; RBX ABI 24/24; typed ABI planner 61/61; 7A 23/23; 7B 39/39; 7C 70/70; 7D 28/28; encoding 6/6 — 334 functional/regression checks plus six encoding checks.
+- Stage 7D push artifact 17671850325: 199,606 B, ZIP SHA-256 `21be009a09824103a8efb36e7e9ee49afba9a4d25f760e73c5511e4a370d310c`. PR artifact 17670604840: 199,606 B, ZIP SHA-256 `930401ef5c2666d6ef3b2a814d48a47ecb580224a1ff96fbd282e8c508bd367e`. Both archives contain 32 members with byte-identical contents. Manifest 28/28; five PE hashes and five IR JSON hashes match.
+- Independently parsed all five raw PEs: AMD64 PE32+, exact six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`; imports, relocations and exception directory map to their intended sections; .pdata code ranges and .xdata unwind records are structurally mapped. Repository PE verifier passes. Outputs were `33`, `13\n33\n13`, `30\n2\n20`, `IR-native`, and `17\n29`.
+- **Not qualified:** these PEs were built from source, not serialized IR. The negative mutations run via verifier-only `-VerifyIRJsonPath`; no JSON-only PE is emitted. The current emitter still replays `Actions` and `AstCondition`; eager logical op lowering remains; the compiler has no `-CompileIRJsonPath`.
+- **Disposition: DEFER / NOT OWNER-ACCEPTED.** Current output evidence qualifies only the source compiler and SharnouIR.v2 metadata/verifier foundation. Phase A semantic lowering and Phase B are incomplete. Keep PR #278 OPEN / DRAFT / UNMERGED; no successor milestone, merge, promotion or release.
