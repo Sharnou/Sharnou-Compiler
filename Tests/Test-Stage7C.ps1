@@ -204,7 +204,6 @@ try{
     Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $true
 }catch{Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $false -Detail $_.Exception.Message}
 
-try{
 $manifest=[pscustomobject]@{schema='sharnou.stage7c.pointer-slice-ownership.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
 $manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
 [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 6),$encoding)
