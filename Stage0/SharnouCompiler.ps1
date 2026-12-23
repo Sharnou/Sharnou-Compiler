@@ -548,7 +548,14 @@ function Parse-Primary {
                 if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
                 if($isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type)){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Struct type '{0}' cannot cross the external/native Win64 ABI boundary for '{1}' by value." -f $callArguments[$argIndex].Type,$name)}
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
+                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or (Test-DescriptorType -Type $callArguments[$argIndex].Type))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
+                if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
+                    $owner=$callArguments[$argIndex].Symbol
+                    if($null -eq $owner -or -not [bool]$owner.OwnedBuffer){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array arguments transfer ownership and require a named owned heap buffer.'}
+                    Assert-OwnerNotBorrowed -Symbol $owner -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column
+                    $owner.Moved=$true
+                }
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
@@ -1156,6 +1163,8 @@ function Parse-FunctionDeclaration {
         $returnShift=if((Test-StructType -Type $func.ReturnType) -or (Test-SliceType -Type $func.ReturnType)){1}else{0}
         $byReference=([bool](Test-StructType -Type $pt.Type) -or [bool](Test-DescriptorType -Type $pt.Type))
         $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference $byReference
+        $symbol.IsParameter=$true
+        if(Test-ArrayType -Type $pt.Type){$symbol.OwnedBuffer=$true}
         if ($symbol.Slot -ne ($i+$returnShift)) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
@@ -1173,6 +1182,7 @@ function Parse-FunctionDeclaration {
         Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must return a {1} on every control-flow path." -f $name, $func.ReturnType)
     }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $null
+    Pop-Scope
     $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction
     $script:BlockDepth = $oldBlockDepth; $script:LoopDepth = $oldLoopDepth
 }
