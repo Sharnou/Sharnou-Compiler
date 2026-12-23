@@ -142,7 +142,8 @@ function Invoke-Mutation {
 $cases=@(
  [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected='33';Name='nested while/if/break/continue CFG'},
  [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'33'+$nl+'13');Name='struct field addressing, typed pointer mutation and calls'},
- [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'}
+ [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'},
+ [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'}
 )
 $modules=@()
 for($i=0;$i -lt $cases.Count;$i++){try{$modules+=(Invoke-Positive -Case $cases[$i] -Index ($i+1));Record-Stage7D -Name $cases[$i].Name -Pass $true}catch{Record-Stage7D -Name $cases[$i].Name -Pass $false -Detail $_.Exception.Message}}
