@@ -2226,3 +2226,59 @@ The immediately preceding documentation-bearing head `86e95223331fb56f6b60be4017
 The exact-head logs repeat Stage 7A 23/23, 7B 39/39, 7C 70/70 and 7D 34/34, and the cumulative suite confirms M1–M6 83/83, stack/unwind 6/6, RBX ABI 24/24 and ABI planner 61/61, plus source encoding 6/6. Final-head raw Stage 7D artifacts (direct and cumulative, push and PR) were downloaded; all 37 payloads match byte-for-byte across the four archives and the five raw IR-only PE files were independently parsed.
 
 This correction is a documentation-only descendant and creates a new branch head that must receive its own exact-head four-workflow qualification before being called final. It does not change compiler, tests, fixtures or emitted binary semantics.
+
+ 
+## Increment 7D-2A — canonical selector-input verifier hardening and exact-head requalification (2026-12-23)
+
+Code/test head: b601c40af0a9d0b3c9a83fd71ad914621ecf03bf. PR #278 remains OPEN / DRAFT / UNMERGED.
+
+### Independent audit finding and correction
+
+- A post-implementation audit found a verifier/codegen input split: Verify-SharnouIR had validated the compatibility FunctionIR.Blocks view, while the IR-native emitter consumed FunctionIR.BasicBlocks. A crafted JSON mutation could alter BasicBlocks only and leave the verified Blocks view unchanged. This was a pre-codegen verification bypass and was treated as a blocker.
+- In Stage0/SharnouCompiler.ps1, New-IRFunction now materializes both BasicBlocks and the compatibility Blocks view. The mandatory verifier requires both tables, verifies non-empty/count agreement and equivalent canonical JSON projections, then validates BasicBlocks — the exact stream passed to instruction selection.
+- In Tests/Test-Stage7D.ps1, the shape audit and test traversal now select BasicBlocks. The semantic mutation harness synchronizes the compatibility view for the existing malformed cases, and adds a dedicated 21st mutation that alters only BasicBlocks. CompileIRJsonPath must reject this selector-view divergence with a diagnostic and no output EXE.
+- This fix does not route source mode through the IR-native emitter and does not replace the source-mode instruction selector.
+
+### Exact-head Windows Server 2022 qualification
+
+All four required jobs checked out and logged the exact code/test SHA b601c40af0a9d0b3c9a83fd71ad914621ecf03bf; each run completed SUCCESS:
+
+| Event | Workflow | Run / job | Result |
+|---|---|---|---|
+| push | Stage 7A–7D | [51391140298](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51391140298) / 158785785297 | SUCCESS |
+| pull_request | Stage 7A–7D | [51391156991](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51391156991) / 158785842471 | SUCCESS |
+| push | cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D | [51391140229](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51391140229) / 158785785120 | SUCCESS |
+| pull_request | cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D | [51391156583](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51391156583) / 158785842142 | SUCCESS |
+
+Cumulative results: M1–M6 83/83; stack-probe/unwind 6/6; RBX/nonvolatile Win64 runtime ABI 24/24; Win64 typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 35/35; source encoding 6/6. Total: 341 functional/regression assertions plus 6 encoding checks. Each job explicitly logged the exact source commit.
+
+Stage 7D is 35/35 in the Stage and cumulative push/PR lanes. The new BasicBlocks selector-view divergence mutation is logged as rejected before EXE emission. The five source-mode reference executions and five separate-process source-free JSON child-process compile/run executions pass exact stdout/exit comparisons; every emitted executable passes the strict PE verifier in CI. All 21 malformed JSON mutations are rejected through CompileIRJsonPath with nonzero status, a diagnostic and no EXE.
+
+### Four-lane raw artifact and executable audit
+
+All four Stage 7D artifacts were downloaded:
+
+| Lane | Artifact ID | ZIP bytes | ZIP SHA-256 |
+|---|---:|---:|---|
+| Stage push | 17687581233 | 308,528 | 2ff1044adb3bf7a33363431924f3c4f1d422d528e9b2c29eff598e522497e703 |
+| Stage pull_request | 17687307120 | 308,528 | 8593f57554cae8e19b4fe284cf52976c01e5a50eca2959de61cb5970a759643a |
+| Cumulative push | 17687412348 | 308,528 | 9ac7418a6fc7281570895e6594526a922187247b41bf7d9128da2db1aecf3293 |
+| Cumulative pull_request | 17688386637 | 308,528 | c9ad040a7329c3c61fd1821b3590f2843b3b280fe6a8a59f3363e88590c4bdbf |
+
+Each archive contains 38 entries: five source-mode PEs, five IR-only PEs, five IR JSON dumps, 21 malformed JSON mutations, a valid injection and the manifest. All four archives have identical member names and 38/38 byte-identical payloads. Each manifest is 35 passed / 0 failed; the five source PE hashes, five IR PE hashes and five IR JSON hashes all recompute to their manifest bindings.
+
+Independent raw parsing of all ten PEs confirmed AMD64 PE32+, exactly .text/.rdata/.idata/.reloc/.pdata/.xdata, nine import DLL descriptors / 31 named imports, the DIR64 relocation targeting the .rdata entry anchor at RVA 0x2000, populated exception-directory mapping, valid .pdata ranges into .text and Version 1 .xdata unwind references. The repository Windows PE verifier also passed for every source and IR-only image.
+
+The five JSON files were independently inspected: no serialized Actions or AstCondition keys; every CondBr condition is a typed Boolean %vN register; no eager LogicalAnd / LogicalOr opcodes. The nested short-circuit fixture contains nine conditional edges and Boolean Phi joins. The five JSON-only executable payloads are byte-identical across all four lane archives:
+
+- positive-01-ir.exe: 9,216 bytes; SHA-256 c42bbdd36e919c75ad225ef87e1d0cbb321a5630151a173623a2f3fbbf81488d.
+- positive-02-ir.exe: 8,704 bytes; SHA-256 3adae49ec40d2f439464c16f381ee9721d2ca451b60bdf861acec41af73a2a96.
+- positive-03-ir.exe: 8,192 bytes; SHA-256 595f4c8b26dbc24a147b96c37a3e1cdcde9ba651d1ab29d35741c6c55c7c0df3.
+- positive-04-ir.exe: 6,144 bytes; SHA-256 fd3dbfe84ac9780e55c18ab0a1ab322ea31ce092a986e34ac1376522ca05dc04.
+- positive-05-ir.exe: 6,656 bytes; SHA-256 d59301145fefc88d681d863de13f8e7a4a45423fd05f391887d234e43e5c854a.
+
+Exact fixture outputs: nested/short-circuit/pointer calls 1\n33; struct/pointer-arrow 13\n22\n35\n13; slice 30\n2\n20; string IR-native; sret struct 17\n29.
+
+### Disposition
+
+Technical qualification PASS for the five-fixture 7D-2A scope on exact code/test head b601c40af0a9d0b3c9a83fd71ad914621ecf03bf; owner acceptance remains PENDING. The selector-view mismatch bypass is closed by verification of the actual canonical selector input and a negative compile-path mutation. This is not a claim of universal IR-native coverage for every builtin/intrinsic or arbitrary Win64 runtime call; explicitly unsupported or unexercised operations remain follow-on scope. Keep PR #278 OPEN / DRAFT / UNMERGED. No successor milestone, merge, promotion, release, default-branch change or PR #270–#277 modification is authorized.
