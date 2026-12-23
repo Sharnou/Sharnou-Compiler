@@ -937,3 +937,12 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Raw PE audit: all five IR-only PEs parse as AMD64 PE32+, the expected six sections, 9 import descriptors / 31 names, DIR64 relocation and mapped .pdata/.xdata Version 1 unwind structures. All five pass strict PE verification on Windows. Raw semantic audit: serialized JSON has no `Actions` / `AstCondition`; CondBr conditions are typed Boolean registers; logical control uses Boolean Phi CFG joins.
 - **Disposition: technical qualification PASS for five-fixture 7D-2A scope; owner acceptance PENDING.** No universal selector coverage beyond tested opcodes/builtins is claimed. No successor milestone until owner review. Default branch and PRs #270–#277 untouched.
 - This entry is part of the documentation-only follow-up after the above code/test-head runs. The final documentation-bearing branch head created by this register update requires its own four exact-head workflow rerun; do not claim that rerun in this entry until the runs complete.
+
+
+## Documentation-head qualification correction — 2026-12-23
+
+The preceding documentation-bearing HEAD `86e95223331fb56f6b60be4017017ba5081af25d` did complete all four exact-head Windows Server 2022 workflows with SUCCESS. The exact runs and jobs are Stage push 51385247446 / 158765225239; Stage PR 51385265513 / 158765288200; cumulative push 51385247558 / 158765224475; and cumulative PR 51385265673 / 158765288799. Every job verified its checkout SHA. Stage 7D 34/34; M1–M6 83/83; stack/unwind 6/6; RBX runtime ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; 7B 39/39; 7C 70/70; encoding 6/6.
+
+The 86e final-head Stage 7D artifacts were downloaded from all four workflow lanes. Each contains 37 entries; corresponding payloads are byte-identical across all four archives. Manifest 34/34; file bindings 15/15. All five IR-only PEs were independently raw-parsed as AMD64 PE32+ with the six expected sections, imports/relocations, .pdata/.xdata unwind metadata, and DIR64 relocations. Their serialized IR inputs contain no AST/action properties and use typed Boolean CondBr registers.
+
+**Correction to the immediately preceding pending note:** the requalification described above is complete for `86e95223331fb56f6b60be4017017ba5081af25d`. This register update itself creates a new documentation-only branch head, which must receive the same four exact-head workflow rerun before that newer head can be called qualified. No compiler or test code is changed by this documentation update.
