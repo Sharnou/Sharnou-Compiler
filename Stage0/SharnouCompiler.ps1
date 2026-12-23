@@ -763,11 +763,11 @@ function Collect-FunctionHeaders {
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
                         $i++
                         if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a primitive parameter type after :.' }
-                        $typeToken = $tokens[$i]
                         $script:SourceDisplay = $Module.Path
-                        $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-                        if ($parameterType -eq 'String') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'String function parameters are not yet supported by the generated Win64 function ABI.' }
-                        $i++
+                        $typeInfo = Resolve-TypeFromTokenArray -Tokens $tokens -Index $i -Path $Module.Path
+                        $parameterType = [string]$typeInfo.Type
+                        if ($parameterType -eq 'String') { Throw-SourceError -Line $tokens[$i].Line -Column $tokens[$i].Column -Message 'String function parameters are not yet supported by the generated Win64 function ABI.' }
+                        $i = [int]$typeInfo.NextIndex
                     }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -778,14 +778,14 @@ function Collect-FunctionHeaders {
             if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
                 $i++
                 if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Expected a primitive return type after :.' }
-                $returnToken = $tokens[$i]
                 $script:SourceDisplay = $Module.Path
-                $functionReturnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
-                if ($functionReturnType -eq 'String') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'String function returns are not yet supported by the generated Win64 function ABI.' }
-                $i++
+                $returnInfo = Resolve-TypeFromTokenArray -Tokens $tokens -Index $i -Path $Module.Path
+                $functionReturnType = [string]$returnInfo.Type
+                if ($functionReturnType -eq 'String') { Throw-SourceError -Line $tokens[$i].Line -Column $tokens[$i].Column -Message 'String function returns are not yet supported by the generated Win64 function ABI.' }
+                $i = [int]$returnInfo.NextIndex
             }
             $legacyBaselineMode = [string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal)
-            $returnShift=if(Test-StructType -Type $functionReturnType){1}else{0}
+            $returnShift=if((Test-StructType -Type $functionReturnType) -or (Test-SliceType -Type $functionReturnType)){1}else{0}
             if (($params.Count+$returnShift) -gt 16 -or ($legacyBaselineMode -and $params.Count -gt 4)) {
                 $script:SourceDisplay = $Module.Path
                 if ($legacyBaselineMode) {
@@ -970,9 +970,8 @@ function Parse-FunctionDeclaration {
             if (Test-CurrentText ':') {
                 Move-NextToken | Out-Null
                 $typeToken = Get-CurrentToken
-                if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive parameter type after :.' }
-                $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-                Move-NextToken | Out-Null
+                if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive, pointer, slice, array, or struct parameter type after :.' }
+                $parameterType = Resolve-DeclaredTypeFromCurrent
             }
             $paramNames.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
             if (Test-CurrentText ',') { Move-NextToken | Out-Null; continue }; break
@@ -983,9 +982,8 @@ function Parse-FunctionDeclaration {
     if (Test-CurrentText ':') {
         Move-NextToken | Out-Null
         $returnToken = Get-CurrentToken
-        if ($returnToken.Kind -ne 'Identifier') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'Expected a primitive return type after :.' }
-        $returnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
-        Move-NextToken | Out-Null
+        if ($returnToken.Kind -ne 'Identifier') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'Expected a primitive, pointer, slice, array, or struct return type after :.' }
+        $returnType = Resolve-DeclaredTypeFromCurrent
     }
     if ($paramNames.Count -ne $func.Parameters.Count -or $returnType -ne $func.ReturnType) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function signature changed between declaration scan and parse.' }
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
@@ -993,12 +991,13 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:LoopDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; SlotCount = $(if(Test-StructType -Type $func.ReturnType){1}else{0}); TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; SlotCount = $(if((Test-StructType -Type $func.ReturnType) -or (Test-SliceType -Type $func.ReturnType)){1}else{0}); TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $returnShift=if(Test-StructType -Type $func.ReturnType){1}else{0}
-        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference ([bool](Test-StructType -Type $pt.Type))
+        $returnShift=if((Test-StructType -Type $func.ReturnType) -or (Test-SliceType -Type $func.ReturnType)){1}else{0}
+        $byReference=([bool](Test-StructType -Type $pt.Type) -or [bool](Test-DescriptorType -Type $pt.Type))
+        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference $byReference
         if ($symbol.Slot -ne ($i+$returnShift)) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
@@ -2766,14 +2765,14 @@ function Emit-Prologue {
             throw "Function '$($Function.Name)' exceeds the supported Windows x64 integer-argument limit of 16."
         }
 
-        $abiShift=if(Test-StructType -Type $Function.ReturnType){1}else{0}
+        $abiShift=if((Test-StructType -Type $Function.ReturnType) -or (Test-SliceType -Type $Function.ReturnType)){1}else{0}
         if($abiShift -eq 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition 0x80)}
         for($i=0;$i -lt $Function.Parameters.Count;$i++){
             $abiIndex=$i+$abiShift
             $slotPosition=0x80+(($i+$abiShift)*16)
             $parameterType=[string]$Function.Parameters[$i].Type
             $parameterInfo=Get-PrimitiveTypeInfo -Type $parameterType
-            $isQword=($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) -or (Test-StructType -Type $parameterType)
+            $isQword=($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) -or (Test-StructType -Type $parameterType) -or (Test-PointerType -Type $parameterType) -or (Test-DescriptorType -Type $parameterType)
             if($abiIndex -lt 4){
                 if($isQword){
                     switch($abiIndex){
