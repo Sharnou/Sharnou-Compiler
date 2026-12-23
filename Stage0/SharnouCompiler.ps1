@@ -124,7 +124,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>!:[]'.Contains([string]$ch)) {
+        if ('+-*/=();{},<>!:[] .'.Contains([string]$ch) -and $ch -ne ' ') {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -142,8 +142,8 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1, [bool] $ByReference = $false)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -167,7 +167,7 @@ function Resolve-TypeName {
         'UInt32' { return 'UInt32' }
         'Int64' { return 'Int64' }
         'UInt64' { return 'UInt64' }
-        default { Throw-SourceError -Line $Line -Column $Column -Message ("Unknown primitive type '{0}'." -f $Name) }
+        default { if($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Name) -and $script:StructTypes[$Name].State -eq 'Complete'){return $Name}; Throw-SourceError -Line $Line -Column $Column -Message ("Unknown primitive or previously defined struct type '{0}'." -f $Name) }
     }
 }
 function Get-PrimitiveTypeInfo {
@@ -191,6 +191,75 @@ function Test-NumericType {
     $info = Get-PrimitiveTypeInfo -Type $Type
     return ($null -ne $info -and [bool]$info.Numeric)
 }
+
+function Test-StructType { param([string] $Type) return ($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Type) -and $script:StructTypes[$Type].State -eq 'Complete') }
+function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
+function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField') -and (Test-StructType -Type $Node.Type)) }
+function Collect-StructDeclarations {
+ param([object] $Module)
+ $tokens=$Module.Tokens;$i=[int]$Module.BodyStartIndex;$depth=0
+ while($i -lt $tokens.Length -and $tokens[$i].Kind -ne 'EOF'){
+  $t=$tokens[$i]
+  if($depth -eq 0 -and $t.Kind -eq 'Identifier' -and $t.Text -ceq 'struct'){
+   $st=$t;$i++;if($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier'){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $st.Line -Column $st.Column -Message 'Expected a struct name after struct.'}
+   $nt=$tokens[$i];$name=[string]$nt.Text;$i++
+   if($script:StructTypes.ContainsKey($name)){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $nt.Line -Column $nt.Column -Message ("Struct '{0}' is already defined." -f $name)}
+   if($i -ge $tokens.Length -or $tokens[$i].Text -cne '{'){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $nt.Line -Column $nt.Column -Message "Expected '{' after struct name."}
+   $layout=[pscustomobject]@{Name=$name;Fields=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);OrderedFields=[System.Collections.Generic.List[object]]::new();Size=0;Alignment=1;State='Defining';Line=$nt.Line;Column=$nt.Column;ModulePath=$Module.Path}
+   $script:StructTypes.Add($name,$layout);$i++;$offset=0;$maxAlign=1
+   while($i -lt $tokens.Length -and $tokens[$i].Text -cne '}'){
+    $ft=$tokens[$i];if($ft.Kind -ne 'Identifier'){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $ft.Line -Column $ft.Column -Message 'Expected a field name in struct declaration.'}
+    $fn=[string]$ft.Text;if($layout.Fields.ContainsKey($fn)){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Duplicate field '{0}' in struct '{1}'." -f $fn,$name)}
+    $i++;if($i -ge $tokens.Length -or $tokens[$i].Text -cne ':'){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $ft.Line -Column $ft.Column -Message "Expected ':' after struct field name."};$i++
+    if($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier'){$bad=$tokens[[Math]::Min($i,$tokens.Length-1)];$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $bad.Line -Column $bad.Column -Message 'Expected a primitive or previously defined struct field type.'}
+    $tt=$tokens[$i];$i++;$raw=[string]$tt.Text;$type=if($raw -ceq 'Byte'){'UInt8'}else{$raw};$pi=Get-PrimitiveTypeInfo -Type $type
+    if($null -ne $pi){$size=[int]$pi.Size;$align=[int]$pi.Size}
+    elseif($script:StructTypes.ContainsKey($type)){
+     $nested=$script:StructTypes[$type]
+     if($nested.State -ne 'Complete'){$script:SourceDisplay=$Module.Path;if($type -ceq $name){Throw-SourceError -Line $tt.Line -Column $tt.Column -Message ("Recursive struct '{0}' has infinite size through field '{1}'." -f $name,$fn)};Throw-SourceError -Line $tt.Line -Column $tt.Column -Message ("Struct field type '{0}' is not complete before '{1}'." -f $type,$name)}
+     $size=[int]$nested.Size;$align=[int]$nested.Alignment
+    }else{$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $tt.Line -Column $tt.Column -Message ("Unknown or not-yet-defined struct field type '{0}'." -f $raw)}
+    if($align -gt $maxAlign){$maxAlign=$align};$offset=Align-Up -Value $offset -Alignment $align
+    $field=[pscustomobject]@{Name=$fn;Type=$type;Offset=[int]$offset;Size=$size;Alignment=$align;Line=$ft.Line;Column=$ft.Column;TypeLine=$tt.Line;TypeColumn=$tt.Column}
+    $layout.Fields.Add($fn,$field);$layout.OrderedFields.Add($field);$offset += $size
+    if($i -ge $tokens.Length -or $tokens[$i].Text -cne ';'){$bad=$tokens[[Math]::Min($i,$tokens.Length-1)];$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $bad.Line -Column $bad.Column -Message "Expected ';' after struct field declaration."};$i++
+   }
+   if($i -ge $tokens.Length -or $tokens[$i].Text -cne '}'){$script:SourceDisplay=$Module.Path;Throw-SourceError -Line $nt.Line -Column $nt.Column -Message ("Unterminated struct '{0}'." -f $name)}
+   $i++;if($i -lt $tokens.Length -and $tokens[$i].Text -ceq ';'){$i++};$layout.Alignment=$maxAlign;$layout.Size=[int](Align-Up -Value $offset -Alignment $maxAlign);if($layout.Size -eq 0){$layout.Size=$maxAlign};$layout.State='Complete';continue
+  }
+  if($t.Text -ceq '{'){$depth++}elseif($t.Text -ceq '}'){$depth--};$i++
+ }
+}
+function Parse-StructFieldSuffix {
+ param([object] $BaseNode)
+ $type=[string]$BaseNode.Type;$offset=0;$last=$null
+ while(Test-CurrentText '.'){
+  $dot=Move-NextToken;$ft=Get-CurrentToken
+  if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $dot.Line -Column $dot.Column -Message ("Type '{0}' has no fields; cannot access '{1}'." -f $type,$ft.Text)}
+  $layout=$script:StructTypes[$type];if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)}
+  $field=$layout.Fields[[string]$ft.Text];$offset += [int]$field.Offset;$type=[string]$field.Type;$last=Move-NextToken
+ }
+ if($null -eq $last){return $BaseNode}
+ return (New-AstNode -Kind 'StructField' -Type $type -Name $BaseNode.Name -Slot $BaseNode.Slot -Value $offset -ByReference ([bool]$BaseNode.ByReference) -Line $last.Line -Column $last.Column)
+}
+function Parse-StructLiteral {
+ param([string] $TypeName,[object] $TypeToken)
+ $layout=$script:StructTypes[$TypeName];$null=Expect-Text -Text '{' -Description "'{' after struct type"
+ $values=[System.Collections.Generic.List[object]]::new();$seen=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+ while(-not (Test-CurrentText '}')){
+  $ft=Get-CurrentToken;if($ft.Kind -ne 'Identifier'){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message 'Expected a field name in struct initializer.'}
+  $fn=[string]$ft.Text;if(-not $layout.Fields.ContainsKey($fn)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown initializer field '{0}' for struct '{1}'." -f $fn,$TypeName)}
+  if(-not $seen.Add($fn)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Duplicate initializer for field '{0}'." -f $fn)}
+  $field=$layout.Fields[$fn];Move-NextToken|Out-Null;$null=Expect-Text -Text ':' -Description "':' after initializer field";$value=Parse-Expression
+  if($value.Type -ne $field.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Field '{0}' requires {1}, not {2}." -f $fn,$field.Type,$value.Type)}
+  if((Test-StructType -Type $field.Type) -and -not (Test-StructLValue -Node $value) -and $value.Kind -ne 'StructLiteral'){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Nested field '{0}' requires a struct variable or literal." -f $fn)}
+  $values.Add([pscustomobject]@{Name=$fn;Type=$field.Type;Offset=[int]$field.Offset;Size=[int]$field.Size;Expression=$value;Line=$ft.Line;Column=$ft.Column})
+  if(Test-CurrentText ','){Move-NextToken|Out-Null;if(Test-CurrentText '}'){break};continue};break
+ }
+ $null=Expect-Text -Text '}' -Description "'}' after struct initializer"
+ return (New-AstNode -Kind 'StructLiteral' -Type $TypeName -Arguments ($values.ToArray()) -Line $TypeToken.Line -Column $TypeToken.Column)
+}
+
 function Test-ArrayType {
     param([string] $Type)
     return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>')
@@ -253,15 +322,15 @@ function Find-Variable {
     return $null
 }
 function Declare-Variable {
-    param([string] $Name, [string] $Type, [int] $Line, [int] $Column)
+    param([string] $Name, [string] $Type, [int] $Line, [int] $Column, [bool] $ByReference = $false)
     if ($script:Scopes.Count -eq 0) { throw 'Internal parser error: no active lexical scope.' }
     $scope = $script:Scopes[$script:Scopes.Count - 1]
     if ($scope.ContainsKey($Name)) { Throw-SourceError -Line $Line -Column $Column -Message ("Variable '{0}' is already declared in this scope." -f $Name) }
-    $slot = [int]$script:ActiveContext.SlotCount
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot }
-    $scope.Add($Name, $symbol)
-    $script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + 1)
-    return $symbol
+    $slot = [int]$script:ActiveContext.SlotCount; $info=Get-LanguageTypeInfo -Type $Type
+    if($null -eq $info){Throw-SourceError -Line $Line -Column $Column -Message ("Unknown variable type '{0}'." -f $Type)}
+    $units=1;if($info.IsStruct -and -not $ByReference){$units=[Math]::Max(1,[int][Math]::Ceiling([double]$info.Size/16.0))}
+    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units }
+    $scope.Add($Name, $symbol);$script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + $units);return $symbol
 }
 function Parse-Primary {
     $token = Get-CurrentToken
@@ -2575,6 +2644,7 @@ $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetF
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
 if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
 
+$script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
@@ -2602,6 +2672,7 @@ $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
+for($mi=$script:Modules.Count-1;$mi -ge 0;$mi--){$script:SourceDisplay=$script:Modules[$mi].Path;Collect-StructDeclarations -Module $script:Modules[$mi]}
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
