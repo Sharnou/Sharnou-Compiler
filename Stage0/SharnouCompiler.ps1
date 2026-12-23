@@ -1313,7 +1313,7 @@ function Lower-IRExpr { param([object]$B,[object]$N)
    if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
    throw "IR call target $callee is not declared."
   }
-  'NewArray' {$n=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $N.Type -Args @($n) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $N.Type)}))}
+  'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $N.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $N.Type)}))}
   'SliceRange' {$s=Lower-IRExpr -B $B -N $N.Left;$a=Lower-IRExpr -B $B -N $N.Arguments[0];$z=Lower-IRExpr -B $B -N $N.Arguments[1];Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$a,$z) -Meta ([pscustomobject]@{Guard='Bounds';Range=$true});return (New-IRValue -B $B -Op 'SliceMake' -Type $N.Type -Args @($s,$a,$z) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
   'Length' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
   'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $N.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
