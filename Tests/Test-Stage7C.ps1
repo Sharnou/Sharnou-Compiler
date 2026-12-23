@@ -79,7 +79,12 @@ $positiveCases=@(
     [pscustomobject]@{ Name='Int64 array allocate, write, read, and len'; File='12-Int64ArrayReadWrite.sharnou'; Expected=('2'+$nl+'5000000000'+$nl+'-7000000000') },
     [pscustomobject]@{ Name='String concatenation, indexing, char_at, substring'; File='13-StringOperations.sharnou'; Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou') },
     [pscustomobject]@{ Name='Win32 file write/read round-trip'; File='14-FileReadWriteRoundTrip.sharnou'; Expected=('13'+$nl+'hello stage7c'+$nl+'13') },
-    [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' }
+    [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' },
+    [pscustomobject]@{ Name='struct natural alignment, padding and sizeof/offsetof'; File='16-StructLayout.sharnou'; Expected=('24'+$nl+'0'+$nl+'8'+$nl+'16'+$nl+'20'+$nl+'-7'+$nl+'9000000001'+$nl+'1234'+$nl+'1'+$nl+'0'+$nl+'0'+$nl+'0'+$nl+'0'+$nl+'9000000001'+$nl+'77') },
+    [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
+    [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
+    [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
+    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -88,13 +93,18 @@ $negativeCases=@(
     [pscustomobject]@{ Name='checked constant cast overflow rejected'; Source='let invalid = 128 as Int8;'; Line=1; Column=19; Fragment='out of range' },
     [pscustomobject]@{ Name='negative to unsigned checked cast rejected'; Source='let invalid = (-1) as UInt8;'; Line=1; Column=20; Fragment='out of range' },
     [pscustomobject]@{ Name='unknown primitive name rejected'; Source='let invalid: Float64 = 1;'; Line=1; Column=14; Fragment='Unknown primitive type' },
-    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' }
+    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' },
+    [pscustomobject]@{ Name='recursive struct layout rejected'; Source=('struct Node {'+$nl+'    next: Node;'+$nl+'}'+$nl+'let done = 0;'); Line=2; Column=11; Fragment='Recursive struct' },
+    [pscustomobject]@{ Name='duplicate struct field rejected'; Source=('struct Duplicate {'+$nl+'    value: Int32;'+$nl+'    value: Int64;'+$nl+'}'+$nl+'let done = 0;'); Line=3; Column=5; Fragment='Duplicate field' },
+    [pscustomobject]@{ Name='unknown struct field rejected'; Source=('struct Point {'+$nl+'    x: Int32;'+$nl+'}'+$nl+'let point: Point = Point {};'+$nl+'print(point.missing);'); Line=5; Column=13; Fragment='Unknown field' },
+    [pscustomobject]@{ Name='struct field type mismatch rejected'; Source=('struct Point { x: Int32; }'+$nl+'let point: Point = Point {};'+$nl+'point.x = true;'); Line=3; Column=11; Fragment='Struct field assignment requires Int32' },
+    [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' }
 )
 $runtimeCases=@(
     [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
     [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'}
 )
-Write-Host '=== Stage 7C primitive widths, arrays, strings, and Win32 I/O runtime tests ==='
+Write-Host '=== Stage 7C primitives, structs, aggregate layout, functions and Win32 I/O ==='
 for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
 Write-Host '=== Stage 7C source-located negative tests ==='
 for($i=0;$i -lt $negativeCases.Count;$i++){try{Invoke-Negative -Case $negativeCases[$i] -Index ($i+1);Record-Stage7C -Name $negativeCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $negativeCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
@@ -133,12 +143,12 @@ try{
     & $verifierPath -Path $probeExe
     Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $true
 }catch{Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $false -Detail $_.Exception.Message}
-$manifest=[pscustomobject]@{schema='sharnou.stage7c.primitive-evidence.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
+$manifest=[pscustomobject]@{schema='sharnou.stage7c.struct-layout-evidence.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
 $manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
 [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 6),$encoding)
 Write-Host ("Stage 7C tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){throw 'One or more Stage 7C tests failed.'}
-Write-Host 'Stage 7C primitive test result: PASS' -ForegroundColor Green
+Write-Host 'Stage 7C primitive and struct-layout test result: PASS' -ForegroundColor Green
 # Leave the enclosing Windows PowerShell workflow with a successful native
 # process status after the expected non-zero runtime-failure probes.
 $global:LASTEXITCODE = 0
