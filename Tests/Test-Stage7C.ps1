@@ -90,7 +90,8 @@ $positiveCases=@(
     [pscustomobject]@{ Name='Slice<T> creation, sub-slicing, length, indexing and mutation'; File='23-BoundsCheckedSlices.sharnou'; Expected=('5'+$nl+'3'+$nl+'20'+$nl+'40'+$nl+'333') },
     [pscustomobject]@{ Name='valid pointer borrow contained within inner lexical scope'; File='24-LexicalPointerBorrow.sharnou'; Expected=('12'+$nl+'12') },
     [pscustomobject]@{ Name='owned heap buffer moved into another binding and callee'; File='25-OwnershipMoveTransfer.sharnou'; Expected='13' },
-    [pscustomobject]@{ Name='owned heap buffer and slice transferred through hidden sret return'; File='26-SliceReturnTransfer.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') }
+    [pscustomobject]@{ Name='owned heap buffer and slice transferred through hidden sret return'; File='26-SliceReturnTransfer.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') },
+    [pscustomobject]@{ Name='slice(array,start,end) factory overload'; File='30-SliceFactoryFunction.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -112,7 +113,8 @@ $negativeCases=@(
     [pscustomobject]@{ Name='inner lexical block pointer escape rejected'; Source=('let outer: Ptr<Int32> = null;'+$nl+'if (true) {'+$nl+'    let inner: Int32 = 8 as Int32;'+$nl+'    outer = &inner;'+$nl+'}'); Line=4; Column=13; Fragment='escapes stack-local' },
     [pscustomobject]@{ Name='owned buffer use-after-move rejected'; Source=('let source: Byte[] = new Byte[2];'+$nl+'let moved: Byte[] = source;'+$nl+'print(len(source));'); Line=3; Column=11; Fragment='was moved' },
     [pscustomobject]@{ Name='owned array mutation while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
-    [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' }
+    [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='dereference of a non-pointer rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let bad = *value;'); Line=2; Column=11; Fragment='Pointer dereference requires Ptr<T>' }
 )
 $runtimeCases=@(
     [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
