@@ -1,0 +1,91 @@
+import "Lexer.sharnou";
+import "Parser.sharnou";
+
+// Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
+// between invocations; the executable and its compiled lexer/parser stay fixed.
+let inputText: String = read_file("Build/Stage8AEvidence/Input.sharnou");
+let inputBytes: Byte[] = new Byte[len(inputText)];
+let copyIndex: Integer = 0;
+while (copyIndex < len(inputText)) {
+    inputBytes[copyIndex] = char_at(inputText, copyIndex) as Byte;
+    copyIndex = copyIndex + 1;
+}
+let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
+
+let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
+let tokenStorage: Int64[] = new Int64[tokenCapacity];
+let tokens: Slice<Int64> = tokenStorage[0..len(tokenStorage)];
+let tokenCount: Integer = Stage8LexerTokenize(source, tokens);
+
+let errorIndex: Integer = 0;
+let lexicalError: Boolean = false;
+while (errorIndex < tokenCount) {
+    let tokenBase: Integer = 1 + errorIndex * 5;
+    if (tokenStorage[tokenBase] == -1 as Int64) {
+        print("REJECT_LEXER");
+        print(tokenStorage[tokenBase + 1]);
+        print(tokenStorage[tokenBase + 2]);
+        print(tokenStorage[tokenBase + 3]);
+        print(tokenStorage[tokenBase + 4]);
+        lexicalError = true;
+        errorIndex = tokenCount;
+    } else {
+        errorIndex = errorIndex + 1;
+    }
+}
+
+if (!lexicalError) {
+    let nodeCapacity: Integer = ((tokenCount + 8) * 3) * 10;
+    let nodeStorage: Int64[] = new Int64[nodeCapacity];
+    let nodes: Slice<Int64> = nodeStorage[0..len(nodeStorage)];
+    let nodeCount: Integer = 0;
+    let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
+
+    if (root < 0) {
+        print("REJECT_PARSE");
+        print(nodeCount);
+        if (nodeCount > 0) {
+            let lastBase: Integer = (nodeCount - 1) * 10;
+            print(nodeStorage[lastBase]);
+            print(nodeStorage[lastBase + 1]);
+            print(nodeStorage[lastBase + 2]);
+            print(nodeStorage[lastBase + 3]);
+            print(nodeStorage[lastBase + 5]);
+            print(nodeStorage[lastBase + 6]);
+            print(nodeStorage[lastBase + 7]);
+            print(nodeStorage[lastBase + 8]);
+        }
+    } else {
+        print("ACCEPT");
+        print("TOKENS");
+        print(tokenCount);
+        let ti: Integer = 0;
+        while (ti < tokenCount) {
+            let tb: Integer = 1 + ti * 5;
+            print(tokenStorage[tb]);
+            print(tokenStorage[tb + 1]);
+            print(tokenStorage[tb + 2]);
+            print(tokenStorage[tb + 3]);
+            print(tokenStorage[tb + 4]);
+            ti = ti + 1;
+        }
+        print("AST");
+        print(root);
+        print(nodeCount);
+        let ni: Integer = 0;
+        while (ni < nodeCount) {
+            let nb: Integer = ni * 10;
+            print(nodeStorage[nb]);
+            print(nodeStorage[nb + 1]);
+            print(nodeStorage[nb + 2]);
+            print(nodeStorage[nb + 3]);
+            print(nodeStorage[nb + 4]);
+            print(nodeStorage[nb + 5]);
+            print(nodeStorage[nb + 6]);
+            print(nodeStorage[nb + 7]);
+            print(nodeStorage[nb + 8]);
+            print(nodeStorage[nb + 9]);
+            ni = ni + 1;
+        }
+    }
+}

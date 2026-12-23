@@ -1,0 +1,47 @@
+// Stage 8A canonical AST record. Nodes are stored in a flat Int64[] using this exact field order:
+// Kind, Operator, Left, Right, NextSibling, Start, End, Line, Column, Auxiliary.
+struct Stage8AstRecord {
+    Kind: Int64;
+    Operator: Int64;
+    Left: Int64;
+    Right: Int64;
+    NextSibling: Int64;
+    Start: Int64;
+    End: Int64;
+    Line: Int64;
+    Column: Int64;
+    Auxiliary: Int64;
+}
+
+fn Stage8AstStride(): Integer {
+    return 10;
+}
+
+fn Stage8AstAppend(nodes: Slice<Int64>, nodeCount: Ptr<Integer>, kind: Integer, op: Integer, left: Integer, right: Integer, start: Integer, end: Integer, line: Integer, column: Integer, auxiliary: Integer): Integer {
+    let index: Integer = *nodeCount;
+    let base: Integer = index * 10;
+    nodes[base] = kind as Int64;
+    nodes[base + 1] = op as Int64;
+    nodes[base + 2] = left as Int64;
+    nodes[base + 3] = right as Int64;
+    nodes[base + 4] = -1 as Int64;
+    nodes[base + 5] = start as Int64;
+    nodes[base + 6] = end as Int64;
+    nodes[base + 7] = line as Int64;
+    nodes[base + 8] = column as Int64;
+    nodes[base + 9] = auxiliary as Int64;
+    *nodeCount = *nodeCount + 1;
+    return index;
+}
+
+fn Stage8AstLink(nodes: Slice<Int64>, prior: Integer, next: Integer): Integer {
+    if (prior >= 0) {
+        nodes[prior * 10 + 4] = next as Int64;
+    }
+    return 0;
+}
+
+fn Stage8AstSet(nodes: Slice<Int64>, node: Integer, field: Integer, value: Integer): Integer {
+    nodes[node * 10 + field] = value as Int64;
+    return 0;
+}

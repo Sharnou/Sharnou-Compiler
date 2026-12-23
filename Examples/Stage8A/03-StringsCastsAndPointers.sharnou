@@ -1,0 +1,15 @@
+/* Stage 8A block comment
+   verifies stable line and column tracking. */
+fn identity(value: Int32): Int32 {
+    return value;
+}
+
+let message: String = "Stage8A\nlexer\tparser";
+let narrowed: Int8 = 257 as trunc Int8;
+let value: Int32 = identity(3 as Int32);
+let pointer: Ptr<Int32> = &value;
+let copied: Int32 = *pointer;
+print(message);
+print(narrowed);
+print(copied);
+// trailing line comment

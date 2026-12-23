@@ -1,0 +1,264 @@
+import "Token.sharnou";
+
+// Token kinds:
+// 0 EOF, -1 lexical error, 1 identifier, 2 integer, 3 string,
+// 4 true, 5 false, 6 struct, 7 fn, 8 let, 9 if, 10 else, 11 while,
+// 12 break, 13 continue, 14 return, 15 print, 16 Ptr, 17 Slice,
+// 18 import, 19 new, 20 null, 21 as, 22 trunc.
+// Symbol kinds:
+// 100 { 101 } 102 ( 103 ) 104 [ 105 ] 106 ; 107 , 108 :
+// 109 = 110 + 111 - 112 * 113 / 114 ! 115 < 116 > 117 &&
+// 118 || 119 == 120 != 121 <= 122 >= 123 -> 124 .. 125 . 126 &
+
+fn Stage8LexerAppend(output: Slice<Int64>, tokenCount: Ptr<Integer>, kind: Integer, start: Integer, length: Integer, line: Integer, column: Integer): Integer {
+    let base: Integer = 1 + (*tokenCount * 5);
+    output[base] = kind as Int64;
+    output[base + 1] = start as Int64;
+    output[base + 2] = length as Int64;
+    output[base + 3] = line as Int64;
+    output[base + 4] = column as Int64;
+    *tokenCount = *tokenCount + 1;
+    return 0;
+}
+
+fn Stage8LexerDigit(ch: Integer): Boolean {
+    return ch >= 48 && ch <= 57;
+}
+
+fn Stage8LexerLetter(ch: Integer): Boolean {
+    return (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95;
+}
+
+fn Stage8LexerLetterOrDigit(ch: Integer): Boolean {
+    return Stage8LexerLetter(ch) || Stage8LexerDigit(ch);
+}
+
+fn Stage8LexerKeyword(source: Slice<Byte>, start: Integer, length: Integer): Integer {
+    let a: Integer = 0;
+    let b: Integer = 0;
+    let c: Integer = 0;
+    let d: Integer = 0;
+    let e: Integer = 0;
+    let f: Integer = 0;
+    if (length > 0) { a = source[start] as Integer; }
+    if (length > 1) { b = source[start + 1] as Integer; }
+    if (length > 2) { c = source[start + 2] as Integer; }
+    if (length > 3) { d = source[start + 3] as Integer; }
+    if (length > 4) { e = source[start + 4] as Integer; }
+    if (length > 5) { f = source[start + 5] as Integer; }
+
+    if (length == 2 && a == 105 && b == 102) { return 9; } // if
+    if (length == 2 && a == 102 && b == 110) { return 7; } // fn
+    if (length == 2 && a == 97 && b == 115) { return 21; } // as
+    if (length == 3 && a == 108 && b == 101 && c == 116) { return 8; } // let
+    if (length == 3 && a == 110 && b == 101 && c == 119) { return 19; } // new
+    if (length == 4 && a == 101 && b == 108 && c == 115 && d == 101) { return 10; } // else
+    if (length == 4 && a == 110 && b == 117 && c == 108 && d == 108) { return 20; } // null
+    if (length == 4 && a == 116 && b == 114 && c == 117 && d == 101) { return 4; } // true
+    if (length == 5 && a == 119 && b == 104 && c == 105 && d == 108 && e == 101) { return 11; } // while
+    if (length == 5 && a == 98 && b == 114 && c == 101 && d == 97 && e == 107) { return 12; } // break
+    if (length == 5 && a == 102 && b == 97 && c == 108 && d == 115 && e == 101) { return 5; } // false
+    if (length == 5 && a == 112 && b == 114 && c == 105 && d == 110 && e == 116) { return 15; } // print
+    if (length == 5 && a == 116 && b == 114 && c == 117 && d == 110 && e == 99) { return 22; } // trunc
+    if (length == 5 && a == 83 && b == 108 && c == 105 && d == 99 && e == 101) { return 17; } // Slice
+    if (length == 6 && a == 115 && b == 116 && c == 114 && d == 117 && e == 99 && f == 116) { return 6; } // struct
+    if (length == 6 && a == 105 && b == 109 && c == 112 && d == 111 && e == 114 && f == 116) { return 18; } // import
+    if (length == 6 && a == 114 && b == 101 && c == 116 && d == 117 && e == 114 && f == 110) { return 14; } // return
+    if (length == 3 && a == 80 && b == 116 && c == 114) { return 16; } // Ptr
+    if (length == 8 && a == 99 && b == 111 && c == 110 && d == 116 && e == 105 && f == 110 && (source[start + 6] as Integer) == 117 && (source[start + 7] as Integer) == 101) { return 13; } // continue
+    return 1;
+}
+
+// Fills caller-owned token storage. The buffer layout is [count, (kind,start,length,line,column)*].
+// Lexical failure is represented by one kind=-1 token with the exact offending span; scanning then stops.
+fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
+    let tokenCount: Integer = 0;
+    let i: Integer = 0;
+    let line: Integer = 1;
+    let column: Integer = 1;
+    let failed: Boolean = false;
+
+    while (i < len(source) && !failed) {
+        let ch: Integer = source[i] as Integer;
+        if (ch > 127) {
+            Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+            failed = true;
+        } else if (ch == 32 || ch == 9 || ch == 10 || ch == 13) {
+            if (ch == 13) {
+                i = i + 1;
+                if (i < len(source) && (source[i] as Integer) == 10) { i = i + 1; }
+                line = line + 1;
+                column = 1;
+            } else if (ch == 10) {
+                i = i + 1;
+                line = line + 1;
+                column = 1;
+            } else {
+                i = i + 1;
+                column = column + 1;
+            }
+        } else if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
+            i = i + 2;
+            column = column + 2;
+            while (i < len(source) && (source[i] as Integer) != 10 && (source[i] as Integer) != 13 && !failed) {
+                let commentByte: Integer = source[i] as Integer;
+                if (commentByte > 127) {
+                    Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+                    failed = true;
+                } else {
+                    i = i + 1;
+                    column = column + 1;
+                }
+            }
+        } else if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 42) {
+            let commentStart: Integer = i;
+            let commentLine: Integer = line;
+            let commentColumn: Integer = column;
+            let closed: Boolean = false;
+            i = i + 2;
+            column = column + 2;
+            while (i < len(source) && !closed && !failed) {
+                let commentByte: Integer = source[i] as Integer;
+                if (commentByte > 127) {
+                    Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+                    failed = true;
+                } else if (commentByte == 42 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
+                    i = i + 2;
+                    column = column + 2;
+                    closed = true;
+                } else if (commentByte == 13 || commentByte == 10) {
+                    if ((source[i] as Integer) == 13) {
+                        i = i + 1;
+                        if (i < len(source) && (source[i] as Integer) == 10) { i = i + 1; }
+                    } else {
+                        i = i + 1;
+                    }
+                    line = line + 1;
+                    column = 1;
+                } else {
+                    i = i + 1;
+                    column = column + 1;
+                }
+            }
+            if (!closed && !failed) {
+                Stage8LexerAppend(output, &tokenCount, -1, commentStart, i - commentStart, commentLine, commentColumn);
+                failed = true;
+            }
+        } else if (ch == 34) {
+            let stringStart: Integer = i;
+            let stringLine: Integer = line;
+            let stringColumn: Integer = column;
+            let closed: Boolean = false;
+            let invalid: Boolean = false;
+            i = i + 1;
+            column = column + 1;
+            while (i < len(source) && !closed && !invalid) {
+                let current: Integer = source[i] as Integer;
+                if (current == 34) {
+                    i = i + 1;
+                    column = column + 1;
+                    closed = true;
+                } else if (current == 92) {
+                    let escapeStart: Integer = i;
+                    i = i + 1;
+                    column = column + 1;
+                    if (i >= len(source)) {
+                        i = len(source);
+                        invalid = true;
+                    } else {
+                        let escaped: Integer = source[i] as Integer;
+                        if (escaped != 92 && escaped != 34 && escaped != 110 && escaped != 114 && escaped != 116) {
+                            i = escapeStart;
+                            invalid = true;
+                        } else {
+                            i = i + 1;
+                            column = column + 1;
+                        }
+                    }
+                } else if (current == 10 || current == 13 || current < 32 || current > 126) {
+                    invalid = true;
+                } else {
+                    i = i + 1;
+                    column = column + 1;
+                }
+            }
+            if (!closed || invalid) {
+                Stage8LexerAppend(output, &tokenCount, -1, stringStart, i - stringStart, stringLine, stringColumn);
+                failed = true;
+            } else {
+                Stage8LexerAppend(output, &tokenCount, 3, stringStart, i - stringStart, stringLine, stringColumn);
+            }
+        } else if (Stage8LexerDigit(ch)) {
+            let numberStart: Integer = i;
+            let numberColumn: Integer = column;
+            while (i < len(source) && Stage8LexerDigit(source[i] as Integer)) {
+                i = i + 1;
+                column = column + 1;
+            }
+            Stage8LexerAppend(output, &tokenCount, 2, numberStart, i - numberStart, line, numberColumn);
+        } else if (Stage8LexerLetter(ch)) {
+            let wordStart: Integer = i;
+            let wordColumn: Integer = column;
+            while (i < len(source) && Stage8LexerLetterOrDigit(source[i] as Integer)) {
+                i = i + 1;
+                column = column + 1;
+            }
+            let wordLength: Integer = i - wordStart;
+            Stage8LexerAppend(output, &tokenCount, Stage8LexerKeyword(source, wordStart, wordLength), wordStart, wordLength, line, wordColumn);
+        } else {
+            let symbolStart: Integer = i;
+            let symbolColumn: Integer = column;
+            let next: Integer = -1;
+            if (i + 1 < len(source)) { next = source[i + 1] as Integer; }
+            let pairKind: Integer = -1;
+            if (ch == 38 && next == 38) { pairKind = 117; }
+            else if (ch == 124 && next == 124) { pairKind = 118; }
+            else if (ch == 61 && next == 61) { pairKind = 119; }
+            else if (ch == 33 && next == 61) { pairKind = 120; }
+            else if (ch == 60 && next == 61) { pairKind = 121; }
+            else if (ch == 62 && next == 61) { pairKind = 122; }
+            else if (ch == 45 && next == 62) { pairKind = 123; }
+            else if (ch == 46 && next == 46) { pairKind = 124; }
+
+            if (pairKind >= 0) {
+                i = i + 2;
+                column = column + 2;
+                Stage8LexerAppend(output, &tokenCount, pairKind, symbolStart, 2, line, symbolColumn);
+            } else {
+                let singleKind: Integer = -1;
+                if (ch == 123) { singleKind = 100; }
+                else if (ch == 125) { singleKind = 101; }
+                else if (ch == 40) { singleKind = 102; }
+                else if (ch == 41) { singleKind = 103; }
+                else if (ch == 91) { singleKind = 104; }
+                else if (ch == 93) { singleKind = 105; }
+                else if (ch == 59) { singleKind = 106; }
+                else if (ch == 44) { singleKind = 107; }
+                else if (ch == 58) { singleKind = 108; }
+                else if (ch == 61) { singleKind = 109; }
+                else if (ch == 43) { singleKind = 110; }
+                else if (ch == 45) { singleKind = 111; }
+                else if (ch == 42) { singleKind = 112; }
+                else if (ch == 47) { singleKind = 113; }
+                else if (ch == 33) { singleKind = 114; }
+                else if (ch == 60) { singleKind = 115; }
+                else if (ch == 62) { singleKind = 116; }
+                else if (ch == 46) { singleKind = 125; }
+                else if (ch == 38) { singleKind = 126; }
+
+                if (singleKind < 0) {
+                    Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);
+                    failed = true;
+                } else {
+                    Stage8LexerAppend(output, &tokenCount, singleKind, symbolStart, 1, line, symbolColumn);
+                    i = i + 1;
+                    column = column + 1;
+                }
+            }
+        }
+    }
+
+    Stage8LexerAppend(output, &tokenCount, 0, len(source), 0, line, column);
+    output[0] = tokenCount as Int64;
+    return tokenCount;
+}

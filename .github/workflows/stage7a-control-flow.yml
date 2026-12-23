@@ -15,6 +15,8 @@ on:
       - milestone-7d-ir-native-codegen-20261223
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
+      - stage8a-selfhost-frontend-20261224
+/g      - stage8a-selfhost-frontend-20261224
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -30,14 +32,15 @@ on:
       - milestone-7d-ir-native-codegen-20261223
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
-
+      - stage8a-selfhost-frontend-20261224
+/g
 permissions:
   contents: read
 
 jobs:
   windows-stage7a:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout exact PR head / pushed commit
         uses: actions/checkout@v4
@@ -57,7 +60,7 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
-      - name: Execute Stage 7A / 7B / 7C / 7D
+      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A
         shell: powershell
         env:
           SHARNOU_IR_TRACE: '1'
@@ -74,6 +77,20 @@ jobs:
         if: always()
         shell: powershell
         run: .\Tests\Test-Stage7E.ps1
+
+      - name: Run Stage 8A self-hosting frontend independently to preserve raw outputs
+        if: always()
+        shell: powershell
+        run: .\Tests\Test-Stage8A.ps1
+
+      - name: Upload Stage 8A self-hosting frontend evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage8a-selfhost-frontend-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Stage8AEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Stage 7E ABI and PE qualification evidence
         if: always()
