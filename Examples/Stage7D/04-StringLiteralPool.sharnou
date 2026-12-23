@@ -1,0 +1,2 @@
+let message: String = "IR-native";
+print(message);
