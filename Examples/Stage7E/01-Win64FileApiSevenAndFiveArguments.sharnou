@@ -1,0 +1,5 @@
+let written = write_file("Build/Stage7EEvidence/abi-seven.txt", "win64-call-5plus");
+print(written);
+let content = read_file("Build/Stage7EEvidence/abi-seven.txt");
+print(content);
+print(len(content));
