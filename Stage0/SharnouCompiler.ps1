@@ -3859,7 +3859,14 @@ function Test-ImageBasic {
 
 function Get-IRSlotPosition {
  param([object]$Value)
- $id=[string]$Value.Id
+ if($null -eq $Value){throw 'IR selector received a null virtual-register value.'}
+ $idProperty=$Value.PSObject.Properties['Id']
+ if($null -ne $idProperty){$id=[string]$idProperty.Value}
+ else{
+  $resultProperty=$Value.PSObject.Properties['Result']
+  if($null -eq $resultProperty -or $null -eq $resultProperty.Value){throw 'IR selector slot lookup requires a value Id or an instruction Result.'}
+  $id=[string]$resultProperty.Value
+ }
  if(-not $script:IRCurrentRegisterSlots.ContainsKey($id)){throw "IR selector has no spill/local slot for $id."}
  return [int]$script:IRCurrentRegisterSlots[$id].SlotPosition
 }
@@ -4654,7 +4661,8 @@ $script:EmitLoopStack = [System.Collections.Generic.List[object]]::new()
 $script:ActiveFunctionEpilogueLabel = ''
 
 if($script:IRCompileMode){
- Emit-IRModuleFromInstructions -Module $script:SharnouIR
+ try{Emit-IRModuleFromInstructions -Module $script:SharnouIR}
+ catch{Write-Host ("AST-free IR selector stack: "+[string]$_.ScriptStackTrace);throw}
 }else{
 # The mandatory verified CFG drives x64 block layout and control-flow emission.
 $entryIR=$script:SharnouIR.Functions[0]
