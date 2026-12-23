@@ -7,7 +7,9 @@ param(
     [Parameter(Mandatory = $false)]
     [string] $EmitIRPath = '',
     [Parameter(Mandatory = $false)]
-    [string] $VerifyIRJsonPath = ''
+    [string] $VerifyIRJsonPath = '',
+    [string] $CompileIRJsonPath = '',
+    [string] $OutputExe = ''
 )
 
 Set-StrictMode -Version Latest
@@ -3946,6 +3948,14 @@ function Emit-IRCopyValueToAddress {
   Emit-Bytes -Bytes ([byte[]]@(0x89,0x51,0x08))
   return
  }
+ if(Test-PointerType -Type $type){
+  $valueSlot=Get-IRSlotPosition -Value $Value
+  Emit-LoadRaxFrame -SlotPosition $DestinationTemp
+  Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+  Emit-LoadRaxFrame -SlotPosition $valueSlot
+  Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))
+  return
+ }
  Emit-LoadRaxFrame -SlotPosition $DestinationTemp
  Emit-StorePrimitiveAtAddress -Type $type -ValueSlot (Get-IRSlotPosition -Value $Value)
 }
@@ -3954,14 +3964,16 @@ function Emit-IRLoadFromAddress {
  $type=[string]$Instruction.Type
  $dest=Get-IRSlotPosition -Value $Instruction
  if(Test-StructType -Type $type){
-  $sourceTemp=Get-TempSlotPosition -Depth $script:TempDepth
-  $script:TempDepth++
+  $base=[int]$script:TempDepth
+  $sourceTemp=Get-TempSlotPosition -Depth $base
+  $destTemp=Get-TempSlotPosition -Depth ($base+1)
+  $script:TempDepth=$base+2
   Emit-LoadRaxFrame -SlotPosition $AddressTemp
   Emit-StoreRaxFrame -SlotPosition $sourceTemp
   Emit-LeaRaxFrame -SlotPosition $dest
-  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
-  Emit-IRCopyMemory -DestinationTemp (Get-TempSlotPosition -Depth $script:TempDepth) -SourceTemp $sourceTemp -Size (Get-IRTypeSize -Type $type)
-  $script:TempDepth--
+  Emit-StoreRaxFrame -SlotPosition $destTemp
+  Emit-IRCopyMemory -DestinationTemp $destTemp -SourceTemp $sourceTemp -Size (Get-IRTypeSize -Type $type)
+  $script:TempDepth=$base
   return
  }
  if(Test-IRFatValueType -Type $type){
@@ -4038,7 +4050,6 @@ function Emit-IRConst {
   if(-not $script:IRDataByPool.ContainsKey($poolId)){throw "IR string constant references absent pool ID '$poolId'."}
   $item=$script:IRDataByPool[$poolId]
   Emit-DataAddress -DataItem $item
-  Emit-I32 -Value ([int]([System.Text.Encoding]::ASCII.GetByteCount([string]$item.Value)))
   Emit-Bytes -Bytes ([byte[]]@(0xBA))
   Emit-I32 -Value ([int]([System.Text.Encoding]::ASCII.GetByteCount([string]$item.Value)))
   Emit-StoreRaxFrame -SlotPosition $slot
@@ -4109,7 +4120,6 @@ function Emit-IRAddressInstruction {
    Emit-StoreEaxFrame -SlotPosition $idx
    Emit-LoadRaxFrame -SlotPosition $ptr
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idx)
-   if([int]$Instruction.Metadata.ElementType -eq 0){ }
    if((Get-IRTypeSize -Type ([string]$Instruction.Metadata.ElementType)) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
    Emit-StoreRaxFrame -SlotPosition $slot
@@ -4128,9 +4138,9 @@ function Emit-IRBinary {
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $left}
  else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1));Emit-LoadEaxFrame -SlotPosition $left}
  switch([string]$Instruction.Op){
-  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8,0x89,0xC8))}}
-  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8,0x89,0xC8))}}
-  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1,0x89,0xC8))}}
+  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8))}}
+  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8))}}
+  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1))}}
   'Divide' {
    if($info.Size -eq 8){
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1,0x48,0x85,0xC9));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
@@ -4231,14 +4241,36 @@ function Emit-IRArrayAlloc {
 }
 function Emit-IRSliceMake {
  param([object]$Instruction)
- $ops=@($Instruction.Operands);$base=[int]$script:TempDepth;$ptr=Get-TempSlotPosition -Depth $base;$len=Get-TempSlotPosition -Depth ($base+1);$start=Get-TempSlotPosition -Depth ($base+2)
- $script:TempDepth=$base+3
- Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $ptr;Emit-StoreEdxFrame -SlotPosition $len
- Emit-IRLoadValueRax -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $start
- $elem=Get-SliceElementType -Type ([string]$Instruction.Type);if((Get-IRTypeSize -Type $elem) -eq 8){Emit-LoadEaxFrame -SlotPosition $start;Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0xC1,0xE0,0x03));Emit-StoreRaxFrame -SlotPosition $start}
- Emit-LoadRaxFrame -SlotPosition $ptr;Emit-Bytes -Bytes ([byte[]]@(0x48,0x03,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $start)
- $dest=Get-IRSlotPosition -Value $Instruction;Emit-StoreRaxFrame -SlotPosition $dest
- Emit-LoadEaxFrame -SlotPosition $ops[2].Id # placeholder
+ $ops=@($Instruction.Operands)
+ $base=[int]$script:TempDepth
+ $ptr=Get-TempSlotPosition -Depth $base
+ $len=Get-TempSlotPosition -Depth ($base+1)
+ $start=Get-TempSlotPosition -Depth ($base+2)
+ $end=Get-TempSlotPosition -Depth ($base+3)
+ $script:TempDepth=$base+4
+ Emit-IRLoadDescriptor -Value $ops[0]
+ Emit-StoreRaxFrame -SlotPosition $ptr
+ Emit-StoreEdxFrame -SlotPosition $len
+ Emit-IRLoadValueRax -Value $ops[1]
+ $startInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type)
+ if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $start
+ Emit-IRLoadValueRax -Value $ops[2]
+ $endInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[2].Type)
+ if($endInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $end
+ $element=Get-SliceElementType -Type ([string]$Instruction.Type)
+ Emit-LoadEaxFrame -SlotPosition $start
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+ if((Get-IRTypeSize -Type $element) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE0,0x03))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x03,0x85))
+ Emit-I32 -Value (Get-FrameDisp -SlotPosition $ptr)
+ $dest=Get-IRSlotPosition -Value $Instruction
+ Emit-StoreRaxFrame -SlotPosition $dest
+ Emit-LoadEaxFrame -SlotPosition $end
+ Emit-Bytes -Bytes ([byte[]]@(0x2B,0x85))
+ Emit-I32 -Value (Get-FrameDisp -SlotPosition $start)
+ Emit-StoreEdxFrame -SlotPosition ($dest+8)
  $script:TempDepth=$base
 }
 function Emit-IRWriteBuffer {
@@ -4313,7 +4345,7 @@ function Emit-IRCall {
  if($Sret){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $Instruction);Emit-StoreRaxFrame -SlotPosition $argBase}
  for($i=0;$i -lt $argCount;$i++){
   $arg=$Instruction.Operands[$i];$slot=Get-TempSlotPosition -Depth ($base+$shift+$i)
-  if(Test-StructType -Type ([string]$arg.Type) -or Test-IRFatValueType -Type ([string]$arg.Type)){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $arg)}
+  if((Test-StructType -Type ([string]$arg.Type)) -or (Test-IRFatValueType -Type ([string]$arg.Type))){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $arg)}
   else{Emit-IRLoadValueRax -Value $arg}
   Emit-StoreRaxFrame -SlotPosition $slot
  }
@@ -4392,7 +4424,7 @@ function Emit-IRInstruction {
    $script:TempDepth=$base
   }
   'Store' {Emit-IRStoreInstruction -Instruction $Instruction}
-  'Add' {'Add'} 'Subtract' {'Subtract'} 'Multiply' {'Multiply'} 'Divide' {'Divide'} {Emit-IRBinary -Instruction $Instruction}
+  {$_ -in @('Add','Subtract','Multiply','Divide')} {Emit-IRBinary -Instruction $Instruction}
   'Compare' {Emit-IRCompare -Instruction $Instruction}
   'CheckedCast' {Emit-IRCast -Instruction $Instruction}
   'TruncCast' {Emit-IRCast -Instruction $Instruction}
@@ -4507,6 +4539,40 @@ if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath)){
  if(Test-Path -LiteralPath $injectOut){throw 'IR verification created an executable unexpectedly.'}
  Write-Host 'SharnouIR injection verification: PASS; code generation and PE linking were not entered.';return
 }
+$script:IRCompileMode=$false
+if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
+ if(-not [string]::IsNullOrWhiteSpace($Source)){throw '-Source must not be provided with -CompileIRJsonPath; IR JSON is the only input.'}
+ if([string]::IsNullOrWhiteSpace($OutputExe)){throw '-OutputExe is required with -CompileIRJsonPath.'}
+ if(-not [Environment]::Is64BitOperatingSystem){throw 'The Sharnou compiler emits AMD64 PE32+ and requires 64-bit Windows.'}
+ if(-not (Test-Path -LiteralPath $CompileIRJsonPath -PathType Leaf)){throw "IR JSON not found: $CompileIRJsonPath"}
+ $irFullPath=[System.IO.Path]::GetFullPath($CompileIRJsonPath)
+ $outputFullPath=[System.IO.Path]::GetFullPath($OutputExe)
+ if([string]::Equals($irFullPath,$outputFullPath,[System.StringComparison]::OrdinalIgnoreCase)){throw 'The output executable must not overwrite the input IR JSON.'}
+ if(Test-Path -LiteralPath $outputFullPath){Remove-Item -LiteralPath $outputFullPath -Force}
+ try{
+  $script:SharnouIR=Get-Content -LiteralPath $irFullPath -Raw -Encoding UTF8|ConvertFrom-Json
+  if([string]$script:SharnouIR.IRKind -cne 'ModuleIR' -or [string]$script:SharnouIR.Schema -cne 'SharnouIR.v2'){throw 'CompileIRJsonPath requires a SharnouIR.v2 ModuleIR JSON document.'}
+  if([string]$script:SharnouIR.Target.Architecture -cne 'AMD64' -or [string]$script:SharnouIR.Target.ObjectFormat -cne 'PE32+'){throw 'CompileIRJsonPath only accepts AMD64 Windows PE32+ IR.'}
+  foreach($st in @($script:SharnouIR.StructLayouts)){
+   $fieldMap=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+   $ordered=[System.Collections.Generic.List[object]]::new()
+   foreach($field in @($st.Fields)){
+    $f0=[pscustomobject]@{Name=[string]$field.Name;Type=[string]$field.Type;Offset=[int]$field.Offset;Size=[int]$field.Size;Alignment=[int]$field.Alignment}
+    if($fieldMap.ContainsKey($f0.Name)){throw "Duplicate field $($f0.Name) in struct $($st.Name)."}
+    $fieldMap.Add($f0.Name,$f0);$ordered.Add($f0)
+   }
+   if($script:StructTypes.ContainsKey([string]$st.Name)){throw "Duplicate struct layout $($st.Name)."}
+   $script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})
+  }
+  $null=Verify-SharnouIR -Module $script:SharnouIR
+ }catch{
+  if(Test-Path -LiteralPath $outputFullPath){Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue}
+  throw ("CompileIRJsonPath rejected input before PE emission: " + $_.Exception.Message)
+ }
+ $script:IRCompileMode=$true
+ $script:SourceDisplay=$irFullPath
+ Write-Host ("SharnouIR.v2 verified for AST-free native codegen: {0}" -f $irFullPath)
+}else{
 if([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)){throw 'Both -Source and -Output are required.'}
 
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The Sharnou compiler emits x64 PE32+ executables and requires 64-bit Windows.' }
@@ -4575,6 +4641,8 @@ if(-not [string]::IsNullOrWhiteSpace($EmitIRPath)){
  Write-Host ("SharnouIR.v2 verified: functions={0}; blocks={1}; dump={2}" -f $script:SharnouIR.Functions.Count,(@($script:SharnouIR.Functions|ForEach-Object{$_.Blocks.Count}|Measure-Object -Sum).Sum),[System.IO.Path]::GetFullPath($EmitIRPath))
 }
 
+
+}
 $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
@@ -4585,6 +4653,9 @@ $script:UniqueLabel = 0
 $script:EmitLoopStack = [System.Collections.Generic.List[object]]::new()
 $script:ActiveFunctionEpilogueLabel = ''
 
+if($script:IRCompileMode){
+ Emit-IRModuleFromInstructions -Module $script:SharnouIR
+}else{
 # The mandatory verified CFG drives x64 block layout and control-flow emission.
 $entryIR=$script:SharnouIR.Functions[0]
 Mark-CodeLabel -Label '__entry';Emit-Prologue -Context $script:MainContext
@@ -4597,6 +4668,8 @@ foreach($functionObject in ($script:Functions.Values|Sort-Object Index)){
  if($null -eq $irFunction){throw "Verified IR function $($functionObject.Name) missing from backend."}
  $script:ActiveContext=$functionObject.Context;$script:TempDepth=0
  Emit-IRFunction -IR $irFunction -Prefix ("__ir_fn_{0}" -f $functionObject.Index)
+}
+
 }
 # Windows x64 stack-probe helper. This is a leaf routine using only R10/R11
 # and flags; RAX (the requested allocation size), argument registers, RSP, and
