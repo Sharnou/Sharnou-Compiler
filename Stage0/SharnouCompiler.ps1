@@ -194,7 +194,7 @@ function Test-NumericType {
 
 function Test-StructType { param([string] $Type) return ($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Type) -and $script:StructTypes[$Type].State -eq 'Complete') }
 function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if($Type -eq 'String' -or (Test-DescriptorType -Type $Type)){return [pscustomobject]@{Size=16;Alignment=8;IsStruct=$false}};if(Test-PointerType -Type $Type){return [pscustomobject]@{Size=8;Alignment=8;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
-function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField') -and (Test-StructType -Type $Node.Type)) }
+function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField','Dereference') -and (Test-StructType -Type $Node.Type)) }
 function Collect-StructDeclarations {
  param([object] $Module)
  $tokens=$Module.Tokens;$i=[int]$Module.BodyStartIndex;$depth=0
@@ -392,7 +392,9 @@ function Assert-BorrowScope {
         }
     }
     if($null -ne $BorrowInfo.Owner -and [int]$BorrowInfo.Owner.ScopeDepth -gt $DestinationScopeDepth){
-        Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes owned buffer '{0}' lexical lifetime." -f $BorrowInfo.Owner.Name)
+        if(-not ($Returning -and [bool]$BorrowInfo.Owner.OwnedBuffer)){
+            Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes owned buffer '{0}' lexical lifetime." -f $BorrowInfo.Owner.Name)
+        }
     }
 }
 function Assert-VariableUsable {
@@ -2199,12 +2201,136 @@ function Emit-ArrayIndexAssignment {
     $script:TempDepth = $baseDepth
 }
 
+function Emit-DescriptorExpression {
+ param([object] $Node)
+ if(Test-ArrayType -Type $Node.Type -or Test-SliceType -Type $Node.Type){
+  if($Node.Kind -eq 'NewArray'){Emit-ArrayExpression -Node $Node;return}
+  if($Node.Kind -eq 'SliceRange'){Emit-SliceRangeExpression -Node $Node;return}
+  if($Node.Kind -eq 'Variable'){
+   $slot=0x80+([int]$Node.Slot*16)
+   if([bool]$Node.ByReference){
+    Emit-LoadRaxFrame -SlotPosition $slot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x08,0x8B,0x50,0x08,0x48,0x89,0xC8))
+   }else{
+    Emit-LoadRaxFrame -SlotPosition $slot;Emit-LoadEdxFrame -SlotPosition ($slot+8)
+   }
+   return
+  }
+ }
+ Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Descriptor expression requires a named array/slice, allocation or slice-range value.'
+}
+function Emit-DescriptorAddress {
+ param([object] $Node)
+ if($Node.Kind -ne 'Variable' -or -not (Test-DescriptorType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal descriptor arguments must be named Byte[], Int64[] or Slice<T> bindings.'}
+ $slot=0x80+([int]$Node.Slot*16)
+ if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition $slot}else{Emit-LeaRaxFrame -SlotPosition $slot}
+}
+function Emit-SliceRangeExpression {
+ param([object] $Node)
+ $baseDepth=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $baseDepth
+ $lenSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+ $startSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+ $endSlot=Get-TempSlotPosition -Depth ($baseDepth+3)
+ $script:TempDepth=$baseDepth+4
+ Emit-DescriptorExpression -Node $Node.Left
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-IntegerExpression -Node $Node.Arguments[0]
+ $startInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[0].Type
+ if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $startSlot
+ Emit-IntegerExpression -Node $Node.Arguments[1]
+ $endInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[1].Type
+ if($endInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $endSlot
+ # Reject start > end (unsigned) and end > source length.
+ Emit-LoadEaxFrame -SlotPosition $startSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $endSlot)
+ Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ Emit-LoadEaxFrame -SlotPosition $endSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lenSlot)
+ Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ # Advance the data pointer by start * element-size and return the subrange length.
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
+ if((Get-SliceElementType -Type $Node.Type) -eq 'Int64'){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
+ Emit-LoadEaxFrame -SlotPosition $endSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x2B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
+ Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2))
+ $script:TempDepth=$baseDepth
+}
+function Emit-IndexAddress {
+ param([object] $Node)
+ if($Node.Left.Type -eq 'String'){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Strings are immutable and do not expose addressable element storage.'}
+ if(-not (Test-DescriptorType -Type $Node.Left.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Addressable indexing requires a Byte[], Int64[] or Slice<T> descriptor.'}
+ $baseDepth=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $baseDepth
+ $lenSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+ $idxSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+ $script:TempDepth=$baseDepth+3
+ Emit-DescriptorExpression -Node $Node.Left
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-IntegerExpression -Node $Node.Right
+ $indexInfo=Get-PrimitiveTypeInfo -Type $Node.Right.Type
+ if($indexInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $idxSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lenSlot)
+ Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idxSlot)
+ if((Get-DescriptorElementType -Type $Node.Left.Type) -eq 'Int64'){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
+ $script:TempDepth=$baseDepth
+}
+function Emit-LValueAddress {
+ param([object] $Node)
+ switch($Node.Kind){
+  'Variable' {
+   if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
+   else{Emit-LeaRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
+   return
+  }
+  'StructField' {
+   Emit-LValueAddress -Node $Node.Left
+   if([int]$Node.Value -ne 0){Emit-Bytes -Bytes ([byte[]]@(0x48,0x05));Emit-I32 -Value ([int]$Node.Value)}
+   return
+  }
+  'Dereference' {
+   Emit-IntegerExpression -Node $Node.Operand
+   Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+   Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+   return
+  }
+  'Index' { Emit-IndexAddress -Node $Node;return }
+  default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Expression kind '{0}' is not an addressable lvalue." -f $Node.Kind) }
+ }
+}
+function Emit-LoadPrimitiveAtAddress {
+ param([string] $Type)
+ $info=Get-PrimitiveTypeInfo -Type $Type
+ if($null -eq $info){Throw-SourceError -Line 1 -Column 1 -Message ("Cannot load non-primitive '{0}' through a scalar pointer." -f $Type)}
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02))}
+ elseif($info.Size -eq 4){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02,0x48,0x63,0xC0))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02))}}
+ elseif($info.Size -eq 2){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBF,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x02))}}
+ else{if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBE,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB6,0x02))}}
+}
+function Emit-StorePrimitiveAtAddress {
+ param([string] $Type,[int] $ValueSlot)
+ $info=Get-PrimitiveTypeInfo -Type $Type
+ if($null -eq $info){Throw-SourceError -Line 1 -Column 1 -Message ("Cannot store non-primitive '{0}' through a scalar pointer." -f $Type)}
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ValueSlot
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))}
+ elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x02))}
+ elseif($info.Size -eq 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x02))}
+ else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x88,0x02))}
+}
 function Emit-StructAddress {
  param([object] $Node)
- if($Node.Kind -notin @('Variable','StructField') -or ($Node.Kind -eq 'Variable' -and -not (Test-StructType -Type $Node.Type))){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected an addressable struct variable or field.'}
- if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}else{Emit-LeaRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
- $off=if($Node.Kind -eq 'StructField'){[int]$Node.Value}else{0}
- if($off -ne 0){Emit-Bytes -Bytes ([byte[]]@(0x48,0x05));Emit-I32 -Value $off}
+ if(-not (Test-StructType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected an addressable struct lvalue.'}
+ Emit-LValueAddress -Node $Node
 }
 function Emit-StructFieldRead {
  param([object] $Node)
