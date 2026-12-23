@@ -236,7 +236,7 @@ try{
  $badUnwindRva=[UInt32]($xdataSection.Rva+$xdataSection.VirtualSize+0x1000)
  Write-U32At -Bytes $badXdata -Offset ($pdataFileOffset+8) -Value $badUnwindRva
  $mutations+= [pscustomobject]@{Name='out-of-bounds .xdata RVA';Bytes=$badXdata}
- $badReloc=$image.Clone();Write-U32At -Bytes $badReloc -Offset ($relocFileOffset+4) -Value [UInt32]0xFFFFFFFF
+ $badReloc=$image.Clone();Write-U32At -Bytes $badReloc -Offset ($relocFileOffset+4) -Value ([UInt32]::MaxValue)
  $mutations+= [pscustomobject]@{Name='broken relocation block size';Bytes=$badReloc}
  foreach($mutation in $mutations){
   $path=Join-Path $buildRoot (($mutation.Name -replace '[^A-Za-z0-9]+','-')+'.exe')
