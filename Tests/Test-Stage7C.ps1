@@ -204,6 +204,48 @@ try{
     Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $true
 }catch{Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $false -Detail $_.Exception.Message}
 
+try{
+    $pointerSource=Join-Path $exampleRoot '21-TypedPointerPrimitive.sharnou'
+    $pointerExe=Join-Path $buildRoot 'pointer-null-guard-probe.exe'
+    & $compilerPath -Source $pointerSource -Output $pointerExe
+    & $verifierPath -Path $pointerExe
+    $bytes=[IO.File]::ReadAllBytes($pointerExe);$pe=[BitConverter]::ToInt32($bytes,0x3C);$sectionTable=$pe+24+[BitConverter]::ToUInt16($bytes,$pe+20)
+    $textOffset=$null;$textSize=0
+    for($i=0;$i -lt 6;$i++){
+        $h=$sectionTable+($i*40);$name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char]0)
+        if($name -eq '.text'){$textSize=[BitConverter]::ToUInt32($bytes,$h+16);$textOffset=[BitConverter]::ToUInt32($bytes,$h+20);break}
+    }
+    if($null -eq $textOffset){throw 'Pointer probe PE does not contain .text.'}
+    $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
+    $guard=$false
+    for($i=0;$i -le ($code.Length-5);$i++){
+        if($code[$i]-eq 0x48 -and $code[$i+1]-eq 0x85 -and $code[$i+2]-eq 0xC0 -and $code[$i+3]-eq 0x0F -and $code[$i+4]-eq 0x84){$guard=$true;break}
+    }
+    if(-not $guard){throw 'Pointer probe did not contain TEST RAX,RAX followed by a null-failure JZ guard.'}
+    Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $true
+}catch{Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $false -Detail $_.Exception.Message}
+try{
+    $sliceSource=Join-Path $exampleRoot '23-BoundsCheckedSlices.sharnou'
+    $sliceExe=Join-Path $buildRoot 'slice-range-guard-probe.exe'
+    & $compilerPath -Source $sliceSource -Output $sliceExe
+    & $verifierPath -Path $sliceExe
+    $bytes=[IO.File]::ReadAllBytes($sliceExe);$pe=[BitConverter]::ToInt32($bytes,0x3C);$sectionTable=$pe+24+[BitConverter]::ToUInt16($bytes,$pe+20)
+    $textOffset=$null;$textSize=0
+    for($i=0;$i -lt 6;$i++){
+        $h=$sectionTable+($i*40);$name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char]0)
+        if($name -eq '.text'){$textSize=[BitConverter]::ToUInt32($bytes,$h+16);$textOffset=[BitConverter]::ToUInt32($bytes,$h+20);break}
+    }
+    if($null -eq $textOffset){throw 'Slice probe PE does not contain .text.'}
+    $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
+    $ja=$false;$jae=$false
+    for($i=0;$i -lt ($code.Length-1);$i++){
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x87){$ja=$true}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x83){$jae=$true}
+    }
+    if(-not $ja -or -not $jae){throw "Expected unsigned JA slice-creation and JAE index guards; observed JA=$ja JAE=$jae."}
+    Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $true
+}catch{Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $false -Detail $_.Exception.Message}
+
 $manifest=[pscustomobject]@{schema='sharnou.stage7c.pointer-slice-ownership.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
 $manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
 [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 6),$encoding)
