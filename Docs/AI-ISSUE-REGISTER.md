@@ -840,3 +840,25 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - A complete migration requires explicit IR semantics for previously implicit frontend behavior, proper short-circuit CFG lowering for logical operators, IR-derived function/struct/frame and ABI setup, and complete native selectors for all verified opcodes plus external/runtime imports. A selector sidecar while normal compilation still dispatches AST actions is not acceptance evidence.
 - No compiler source, IR schema, code selector, or Stage 7D test changes are claimed. No `-CompileIRJsonPath` executable was generated or audited. The working tree branch head at this preflight stage remains `90588387745f78508c2191673857ddb43f506059` before these documentation commits.
 - **Disposition: DEFER / NOT IMPLEMENTED / NOT OWNER-ACCEPTED.** Keep PR #278 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification. Do not claim pure IR-native codegen until source-free native compilation, full IR selector coverage, expanded tests, final exact-head push/PR Windows CI, and raw PE inspection all pass.
+
+
+
+## Increment 7D-2 — IR-v2 schema progress and pure-backend deferral (2026-12-23)
+
+**Branch:** `milestone-7d-ir-native-codegen-20261223`  
+**Code-bearing head:** `89b5670c373fc7177daee804189307f36807db40`; exact base `23c248dd575bcd12c8018003e638385d59951143).  
+**PR #278:** OPEN / DRAFT / UNMERGED.
+
+- The branch now emits a SharnouIR.v2 JSON projection with module target, struct layouts, string/read-only-data pools, runtime import descriptors, and function signatures/Win64 argument locations/sret metadata/frame/local/register slots/basic blocks. The serialized block projection omits AST `Actions` and `AstCondition`. Commit `17e66f72a91e2a7c06f4112807fc11b1f332669b` fixes a missing sret `HiddenResultSlot` descriptor in the serialized function projection.
+- Added Stage 7D source fixtures for string literal/read-only-data pooling and sret struct calls. The existing source-compile + IR-dump suite now reports **28/28** and includes **20** verifier mutation cases. The five positive source fixtures verify exact output: `33`; `13 / 33 / 13`; `30 / 2 / 20`; `IR-native`; `17 / 29`.
+- Exact code-bearing head `89b5670c373fc7177daee804189307f36807db40) passed all four Windows Server 2022 workflows (each log verified the exact checkout SHA):
+  - push Stage 7A–7D: **51349125161 SUCCESS**
+  - pull_request Stage 7A–7D: **51349136021 SUCCESS**
+  - push cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D: **51349125054 SUCCESS**
+  - pull_request cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D: **51349136391 SUCCESS**
+- Cumulative assertion totals: M1–M6 83/83; stack/unwind 6/6; RBX/nonvolatile ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 28/28; encoding 6/6. Total **334 functional/regression assertions + 6 encoding checks**.
+- Downloaded and inspected push/PR artifacts for Stage 7D, 7C, 7B, and Win64 ABI. All corresponding archive pairs have identical member contents. Independently parsed **54 raw PEs**: all AMD64 PE32+ with exactly `.text/.rdata/.idata/.reloc/.pdata/.xdata`, valid import/relocation directories, DIR64 relocation entries, and `.pdata` RUNTIME_FUNCTION records referencing Version 1 unwind metadata in `.xdata`. Stage 7D push/PR artifact IDs: 17669926163 / 17670461052; Stage 7C: 17669896177 / 17668958333; Stage 7B: 17669447066 / 17669477524; ABI: 17668868074 / 17669289194.
+- **Hard boundary:** no `-CompileIRJsonPath` implementation and no IR-only executable. The five PEs were emitted by the ordinary source compiler path. `-VerifyIRJsonPath` is a verifier-only early-return path. Internal IR blocks still retain `Actions`; terminators retain `AstCondition`; `Emit-IRFunction` still calls `Emit-IRAction` / AST emitters and uses `AstCondition`; `LogicalAnd` / `LogicalOr` remain eager value opcodes rather than short-circuit CFG edges. Therefore this is partial schema/serialization progress, not pure IR-native codegen.
+- The M6 workflow concurrency key now includes `github.event_name` so push and pull_request qualification lanes remain separate for the same branch. No default-branch change and no modification to PRs #270–#277.
+
+**Disposition: DEFER / PARTIAL FOUNDATION ONLY / NOT 7D-2 QUALIFIED / NOT OWNER-ACCEPTED.** Continue with short-circuit CFG semantics, complete instruction lowering and an AST-free direct x64 selector, then add a source-free `-CompileIRJsonPath` positive/negative suite. Do not generate/promote the next milestone or merge/promote/release PR #278 before those gates and exact-final-head output inspection pass. Exact final documentation-bearing head and its four Windows Server 2022 workflows are recorded in the latest Issue #8 / PR #278 update.
