@@ -882,3 +882,14 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Independently rehashed the five source PEs, five IR-only PEs and five IR JSON files against manifest; all 15 bindings match. Independently parsed all five raw IR PEs: AMD64 PE32+, exactly six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, 9 import descriptors / 31 named imports, DIR64 relocation and valid `.pdata` / Version 1 `.xdata` unwind references. Each IR PE passed PE verification in the Windows test run.
 - **Boundary:** the AST-free guarantee is for the dedicated serialized-IR selector. The existing source-mode AST emitter remains the compatibility path. The transient builder may retain source AST/action objects for that path, but they are absent from the JSON dump and are not consumed by JSON-native codegen. General builtin/intrinsic, arbitrary Win64 API-call and string-concatenation/substring opcode support is not claimed outside the five fixture set.
 - No default-branch files or PRs #270–#277 were modified. No successor issue/branch was generated; owner review is required before a follow-on 7D-2B scope.
+
+
+## Increment 7D-2A — extended IR CFG value and pointer-to-struct fixtures (2026-12-23)
+
+- Implementation/test commit: `31ac1de1711cbf8ac603d84c92a54805f551aff5`, directly on the existing 7D-2A branch.
+- The nested-control fixture now tests logical values through two Boolean Phi joins and proves the side-effecting right-hand calls are skipped for `false && mark(...)` and `true || mark(...)`; expected first output is sentinel `0`, followed by nested-loop result `33`.
+- The struct/pointer fixture now tests direct `pair.y` mutation plus `Ptr<Pair>` `pairPointer->y` read/write. Exact source and IR output is `13\n22\n35\n13`. New shape assertions require Pair.y FieldAddr, pointer/field PointeeStore, and NullCheck instructions.
+- Existing five-fixture JSON-only compile tests and all 20 malformed compile-path mutations remain in place; only the two fixtures, their expected outputs and targeted IR-shape assertions were expanded. The source compiler remains the reference path.
+- **Technical status for this extension: CI / runtime / artifact requalification PENDING** at this entry. Do not promote this test extension until the four required Windows Server 2022 workflows have completed SUCCESS on the exact final documentation head and the expanded IR-produced PEs are raw-inspected.
+- The previous 7D-2A qualification remains limited to the original fixture contents at `3e9038181b05ef0e0ff595d5513f4c0ff26c81f3` and docs-only revalidation at `c9c52b9...`; it does not qualify these new fixture cases.
+- PR #278 stays OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#277 remain untouched. No successor milestone is generated.
