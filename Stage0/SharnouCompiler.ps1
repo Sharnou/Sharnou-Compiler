@@ -2157,6 +2157,25 @@ function Emit-ArrayExpression {
 }
 function Emit-IndexExpression {
     param([object] $Node)
+    if($Node.Left.Type -eq 'String'){
+        $baseDepth=[int]$script:TempDepth
+        $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
+        $lengthSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+        $indexSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+        $script:TempDepth=$baseDepth+3
+        Emit-StringExpression -Node $Node.Left
+        Emit-StoreRaxFrame -SlotPosition $pointerSlot;Emit-StoreEdxFrame -SlotPosition $lengthSlot
+        Emit-IntegerExpression -Node $Node.Right
+        $indexInfo=Get-PrimitiveTypeInfo -Type $Node.Right.Type
+        if($indexInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+        Emit-StoreEaxFrame -SlotPosition $indexSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
+        Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+        Emit-LoadRcxFrame -SlotPosition $pointerSlot;Emit-LoadEaxFrame -SlotPosition $indexSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x0F,0xB6,0x04,0x01))
+        $script:TempDepth=$baseDepth
+        return
+    }
     $elementType=Get-DescriptorElementType -Type $Node.Left.Type
     if($null -eq $elementType){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Index expression requires an array or slice descriptor.'}
     Emit-IndexAddress -Node $Node
@@ -2390,7 +2409,9 @@ function Emit-StructCallToDestination {
  $base=[int]$script:TempDepth
  Emit-StructAddress -Node $Destination;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
  foreach($arg in $Node.Arguments){
-  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}else{Emit-IntegerExpression -Node $arg}
+  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}
+  elseif(Test-DescriptorType -Type $arg.Type){Emit-DescriptorAddress -Node $arg}
+  else{Emit-IntegerExpression -Node $arg}
   Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
  }
  $total=$Node.Arguments.Count+1
