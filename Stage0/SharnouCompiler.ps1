@@ -4281,6 +4281,7 @@ function Emit-IRSliceMake {
  Emit-LoadEaxFrame -SlotPosition $end
  Emit-Bytes -Bytes ([byte[]]@(0x2B,0x85))
  Emit-I32 -Value (Get-FrameDisp -SlotPosition $start)
+ Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2))
  Emit-StoreEdxFrame -SlotPosition ($dest+8)
  $script:TempDepth=$base
 }
