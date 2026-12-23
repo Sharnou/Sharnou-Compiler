@@ -1,13 +1,22 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [string] $Source,
-    [Parameter(Mandatory = $true, Position = 1)]
-    [string] $Output
+    [Parameter(Mandatory = $false, Position = 0)]
+    [string] $Source = '',
+    [Parameter(Mandatory = $false, Position = 1)]
+    [string] $Output = '',
+    [Parameter(Mandatory = $false)]
+    [string] $EmitIRPath = '',
+    [Parameter(Mandatory = $false)]
+    [string] $VerifyIRJsonPath = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Registries exist before -VerifyIRJsonPath is dispatched.
+$script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
@@ -1230,6 +1239,253 @@ function Get-StatementsNodeCount {
     if ($null -ne $ReturnExpression) { $count += (Get-ExpressionNodeCount -Node $ReturnExpression) }
     return [int]$count
 }
+
+# SharnouIR.v1: typed basic-block IR, dominance verifier and CFG-driven backend.
+function New-IRValue { param([object]$B,[string]$Type,[string]$Op,[Alias('Args')][object[]]$Operands=@(),[object]$Meta=$null)
+ if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $B.Current.PSObject.Properties['Instructions']){$props=@($B.Current.PSObject.Properties|ForEach-Object{$_.Name}) -join ',';throw "IR $Op insertion block type '$($B.Current.GetType().FullName)' has properties [$props] but no Instructions."};$id='%v{0}' -f $B.Next;$B.Next++
+ if($null -eq $Meta){$Meta=[pscustomobject]@{}}
+ $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$id;Type=$Type;Operands=@($Operands);Metadata=$Meta})
+ return [pscustomobject]@{Kind='Reg';Id=$id;Type=$Type}
+}
+function Add-IRVoid { param([object]$B,[string]$Op,[Alias('Args')][object[]]$Operands=@(),[object]$Meta=$null)
+ if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $Meta){$Meta=[pscustomobject]@{}}
+ $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$null;Type='Void';Operands=@($Operands);Metadata=$Meta})
+}
+function New-IRBlock { param([object]$Builder,[string]$Label)
+ if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
+ $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
+ $null=$Builder.Blocks.Add($blockNode);return $blockNode
+}
+function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
+function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
+ if($null -eq $B.Current -or $null -ne $B.Current.Terminator){throw 'Invalid IR block termination.'}
+ $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value;AstCondition=$AstCondition}
+}
+function Add-IRLocal { param([hashtable]$Map,[int]$Slot,[string]$Name,[string]$Type,[bool]$Parameter=$false)
+ $k=[string]$Slot;if($Map.ContainsKey($k)){if($Map[$k].Type -cne $Type){throw "IR slot $Slot type conflict."};return}
+ $Map[$k]=[pscustomobject]@{Slot=$Slot;Name=$Name;Type=$Type;IsParameter=$Parameter;Aggregate=([bool](Test-StructType -Type $Type) -or [bool](Test-DescriptorType -Type $Type) -or $Type -eq 'String')}
+}
+function Scan-IRLocals { param([object[]]$Statements,[hashtable]$Map)
+ foreach($s in $Statements){if($s.Kind -eq 'Let'){Add-IRLocal -Map $Map -Slot $s.Slot -Name $s.Name -Type $s.Type};if($null -ne $s.Statements){Scan-IRLocals -Statements @($s.Statements) -Map $Map};if($null -ne $s.ElseStatements){Scan-IRLocals -Statements @($s.ElseStatements) -Map $Map}}
+}
+function Get-IRLocalPtr { param([object]$B,[object]$N) $k=[string]$N.Slot;if(-not $B.Pointers.ContainsKey($k)){throw "IR local slot $k is not allocated."};return $B.Pointers[$k] }
+function Lower-IRAddress { param([object]$B,[object]$N)
+ switch([string]$N.Kind){
+  'Variable' {return (Get-IRLocalPtr -B $B -N $N)}
+  'StructField' {
+   $base=Lower-IRAddress -B $B -N $N.Left;$st=[string]$N.Left.Type;$layout=$script:StructTypes[$st];$fname=''
+   foreach($e in $layout.Fields.GetEnumerator()){if([int]$e.Value.Offset -eq [int]$N.Value -and [string]$e.Value.Type -ceq [string]$N.Type){$fname=[string]$e.Key;break}}
+   if($fname -eq ''){throw "IR cannot resolve field $st at offset $($N.Value)."}
+   return (New-IRValue -B $B -Op 'FieldAddr' -Type ("Ptr<{0}>" -f $N.Type) -Args @($base) -Meta ([pscustomobject]@{StructType=$st;FieldName=$fname;Offset=[int]$N.Value;FieldType=[string]$N.Type}))
+  }
+  'Dereference' {$p=Lower-IRExpr -B $B -N $N.Operand;Add-IRVoid -B $B -Op 'NullCheck' -Args @($p) -Meta ([pscustomobject]@{Guard='Null';Required=$true});return $p}
+  'Index' {return (Lower-IRIndexAddr -B $B -N $N)}
+  default {throw "IR cannot take address of $($N.Kind)."}
+ }
+}
+function Lower-IRIndexAddr { param([object]$B,[object]$N)
+ $container=Lower-IRExpr -B $B -N $N.Left;$index=Lower-IRExpr -B $B -N $N.Right
+ if(Test-SliceType -Type $N.Left.Type){$el=Get-SliceElementType -Type $N.Left.Type}elseif(Test-ArrayType -Type $N.Left.Type){$el=Get-ArrayElementType -Type $N.Left.Type}else{throw "IR IndexAddr does not support $($N.Left.Type)."}
+ Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($container,$index) -Meta ([pscustomobject]@{Guard='Bounds';Required=$true})
+ return (New-IRValue -B $B -Op 'IndexAddr' -Type ("Ptr<{0}>" -f $el) -Args @($container,$index) -Meta ([pscustomobject]@{ElementType=$el;BoundsGuard=$true;NullGuard=$true}))
+}
+function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
+ switch([string]$Node.Kind){
+  {$_ -in @('Integer','Boolean','String','Null')} {return (New-IRValue -B $B -Op 'Const' -Type $Node.Type -Meta ([pscustomobject]@{Constant=$Node.Value}))}
+  'Variable' {$p=Get-IRLocalPtr -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{LocalSlot=$Node.Slot}))}
+  'StructField' {$p=Lower-IRAddress -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{FieldRead=$true}))}
+  'AddressOf' {return (Lower-IRAddress -B $B -N $Node.Operand)}
+  'Dereference' {$p=Lower-IRExpr -B $B -N $Node.Operand;Add-IRVoid -B $B -Op 'NullCheck' -Args @($p) -Meta ([pscustomobject]@{Guard='Null';Required=$true});return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{Dereference=$true;NullGuard=$true}))}
+  'Index' {
+   if($Node.Left.Type -eq 'String'){$s=Lower-IRExpr -B $B -N $Node.Left;$i=Lower-IRExpr -B $B -N $Node.Right;Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$i) -Meta ([pscustomobject]@{Guard='Bounds';StringIndex=$true});return (New-IRValue -B $B -Op 'StringIndex' -Type 'UInt8' -Args @($s,$i) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
+   $p=Lower-IRIndexAddr -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{IndexedRead=$true;BoundsGuard=$true;NullGuard=$true}))
+  }
+  'Binary' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=switch($Node.Operator){'+'{'Add'}'-'{'Subtract'}'*'{'Multiply'}'/'{'Divide'}default{throw "IR binary operator $($Node.Operator) unsupported."}};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a,$z))}
+  'Comparison' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'Compare' -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{Operator=$Node.Operator}))}
+  'Logical' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=if($Node.Operator -eq '&&'){'LogicalAnd'}else{'LogicalOr'};return (New-IRValue -B $B -Op $op -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{ShortCircuit=$true;Operator=$Node.Operator}))}
+  'Not' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Not' -Type 'Boolean' -Args @($a))}
+  'Unary' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $Node.Type -Args @($a))}
+  'Cast' {$a=Lower-IRExpr -B $B -N $Node.Operand;$op=if($Node.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a))}
+  'Call' {
+   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
+   $callee=[string]$Node.Name
+   if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
+   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
+   throw "IR call target $callee is not declared."
+  }
+  'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $Node.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $Node.Type)}))}
+  'SliceRange' {$s=Lower-IRExpr -B $B -N $Node.Left;$a=Lower-IRExpr -B $B -N $Node.Arguments[0];$z=Lower-IRExpr -B $B -N $Node.Arguments[1];Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$a,$z) -Meta ([pscustomobject]@{Guard='Bounds';Range=$true});return (New-IRValue -B $B -Op 'SliceMake' -Type $Node.Type -Args @($s,$a,$z) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
+  'Length' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
+  'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $Node.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
+  'Concat' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
+  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
+  default {throw "IR expression kind '$($Node.Kind)' is not supported."}
+ }
+}
+function Lower-IRStmt { param([object]$B,[Alias('S')][object]$Statement)
+ if($null -eq $B.Current){return}
+ switch([string]$Statement.Kind){
+  'Block' {foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};return}
+  'If' {
+   $cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
+   $tl=New-IRLabel -B $B -Prefix 'if.then';$el=New-IRLabel -B $B -Prefix 'if.else';$ml=New-IRLabel -B $B -Prefix 'if.merge'
+   if($Statement.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $Statement.Expression;$tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return}
+   Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $el -Condition $cond -AstCondition $Statement.Expression
+   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
+   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb;foreach($s in $Statement.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
+   if($null -ne $te -or $null -ne $ee){$mb=New-IRBlock -Builder $B -Label $ml;if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml};if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml};$B.Current=$mb}else{$B.Current=$null};return
+  }
+  'While' {
+   $cl=New-IRLabel -B $B -Prefix 'while.cond';$bl=New-IRLabel -B $B -Prefix 'while.body';$xl=New-IRLabel -B $B -Prefix 'while.exit';Set-IRTerm -B $B -Op 'Br' -Target $cl
+   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
+   Set-IRTerm -B $B -Op 'CondBr' -True $bl -False $xl -Condition $cond -AstCondition $Statement.Expression
+   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
+   if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl};$xb=New-IRBlock -Builder $B -Label $xl;$B.Current=$xb;return
+  }
+  'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
+  'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
+  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
+  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
+  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});$null=$B.Current.Actions.Add($Statement);return}
+  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$null=$B.Current.Actions.Add($Statement);$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
+  default {throw "IR statement kind '$($Statement.Kind)' is not supported."}
+ }
+}
+function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[Alias('Entry')][bool]$IsEntry=$false,[int]$Index=0)
+ $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$IsEntry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new();Returns=[System.Collections.Generic.List[object]]::new()}
+ $entry=New-IRBlock -Builder $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
+ for($i=0;$i -lt $Params.Count;$i++){Add-IRLocal -Map $slots -Slot ($i+$shift) -Name $Params[$i].Text -Type $Params[$i].Type -Parameter $true}
+ Scan-IRLocals -Statements $Statements -Map $slots;$locals=@($slots.Values|Sort-Object Slot)
+ foreach($l in $locals){$B.Pointers[[string]$l.Slot]=New-IRValue -B $B -Op 'Alloca' -Type ("Ptr<{0}>" -f $l.Type) -Meta ([pscustomobject]@{StorageType=$l.Type;Slot=$l.Slot;Aggregate=$l.Aggregate})}
+ $pr=[System.Collections.Generic.List[object]]::new()
+ for($i=0;$i -lt $Params.Count;$i++){$p=$Params[$i];$v=New-IRValue -B $B -Op 'Param' -Type $p.Type -Meta ([pscustomobject]@{Index=$i;Name=$p.Text});$slot=$i+$shift;Add-IRVoid -B $B -Op 'Store' -Args @($B.Pointers[[string]$slot],$v) -Meta ([pscustomobject]@{ParameterSlot=$slot});$pr.Add([pscustomobject]@{Name=$p.Text;Type=$p.Type;Index=$i;Slot=$slot})}
+ foreach($s in $Statements){Lower-IRStmt -B $B -S $s}
+ if($null -ne $B.Current){if($IsEntry){Set-IRTerm -B $B -Op 'Br' -Target 'epilogue'}else{throw "IR function '$Name' has an unterminated return path."}}
+ $epilogue=New-IRBlock -Builder $B -Label 'epilogue';$B.Current=$epilogue;$returnValue=$null
+ if($ReturnType -cne 'Void'){
+  if($B.Returns.Count -eq 0){throw "IR function '$Name' has no return value for $ReturnType."}
+  $incomingValues=@($B.Returns|ForEach-Object{$_.Value});$incomingBlocks=@($B.Returns|ForEach-Object{$_.Block})
+  foreach($v in $incomingValues){if($null -eq $v -or $v.Type -cne $ReturnType){throw "IR function '$Name' has a return value that does not match $ReturnType."}}
+  $returnValue=New-IRValue -B $B -Type $ReturnType -Op 'Phi' -Args $incomingValues -Meta ([pscustomobject]@{IncomingBlocks=$incomingBlocks})
+ }
+ Set-IRTerm -B $B -Op 'Ret' -Value $returnValue;$B.Current=$null
+ return [pscustomobject]@{IRKind='FunctionIR';Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
+}
+function ConvertTo-SharnouIR {
+ $f=[System.Collections.Generic.List[object]]::new();$f.Add((New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -IsEntry $true -Index -1))
+ foreach($fn in ($script:Functions.Values|Sort-Object Index)){$f.Add((New-IRFunction -Name $fn.Name -Params @($fn.Parameters) -ReturnType $fn.ReturnType -Statements @($fn.BodyStatements) -Index $fn.Index))}
+ $structs=[System.Collections.Generic.List[object]]::new()
+ foreach($s in ($script:StructTypes.Values|Sort-Object Name)){$fields=[System.Collections.Generic.List[object]]::new();foreach($e in ($s.Fields.GetEnumerator()|Sort-Object{$_.Value.Offset})){$fields.Add([pscustomobject]@{Name=$e.Key;Type=$e.Value.Type;Offset=$e.Value.Offset;Size=$e.Value.Size})};$structs.Add([pscustomobject]@{Name=$s.Name;Size=$s.Size;Alignment=$s.Alignment;Fields=$fields.ToArray()})}
+ return [pscustomobject]@{IRKind='ModuleIR';Schema='SharnouIR.v1';Functions=$f.ToArray();Structs=$structs.ToArray()}
+}
+function Get-IRDump { param([object]$Module)
+ $f=[System.Collections.Generic.List[object]]::new()
+ foreach($fn in $Module.Functions){$bs=[System.Collections.Generic.List[object]]::new();foreach($b in $fn.Blocks){$t=$null;if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}};$bs.Add([pscustomobject]@{IRKind='BasicBlockIR';Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})};$f.Add([pscustomobject]@{IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock;Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index})}
+ return [pscustomobject]@{IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray();Structs=@($Module.Structs)}
+}
+function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
+function Test-IRAddressHasGuard {
+ param([object]$Block,[object]$Address,[int]$BeforeIndex,[hashtable]$Definitions)
+ if($null -eq $Address -or -not $Definitions.ContainsKey([string]$Address.Id)){return $false}
+ $definition=$Definitions[[string]$Address.Id]
+ if([string]$definition.Block -cne [string]$Block.Label){return $false}
+ $definitionInstruction=$Block.Instructions[[int]$definition.Index]
+ switch([string]$definitionInstruction.Op){
+  'Alloca' {return $true}
+  'FieldAddr' {
+   $base=@($definitionInstruction.Operands)
+   if($base.Count -ne 1){return $false}
+   return (Test-IRAddressHasGuard -Block $Block -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions)
+  }
+  'IndexAddr' {return [bool]$definitionInstruction.Metadata.BoundsGuard}
+  default {
+   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $BeforeIndex;$guardIndex++){
+    $candidate=$Block.Instructions[$guardIndex]
+    if($candidate.Op -ceq 'NullCheck' -and @($candidate.Operands).Count -eq 1 -and $candidate.Operands[0].Id -ceq [string]$Address.Id){return $true}
+   }
+   return $false
+  }
+ }
+}
+function Verify-SharnouIR { param([object]$Module)
+ if($null -eq $Module -or $Module.Schema -cne 'SharnouIR.v1'){throw 'SharnouIR verifier: invalid module schema.'}
+ $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
+ foreach($fn in $fns){
+  $blocks=@($fn.Blocks);if($blocks.Count -eq 0){throw "SharnouIR verifier: function $($fn.Name) has no blocks."}
+  $by=@{};$pred=@{}
+  foreach($b in $blocks){if([string]::IsNullOrWhiteSpace([string]$b.Label) -or $by.ContainsKey([string]$b.Label)){throw "SharnouIR verifier: empty or duplicate block label in $($fn.Name)."};$by[[string]$b.Label]=$b;$pred[[string]$b.Label]=[System.Collections.Generic.List[string]]::new()}
+  if($fn.EntryBlock -cne 'entry' -or -not $by.ContainsKey('entry')){throw "SharnouIR verifier: invalid entry block in $($fn.Name)."}
+  foreach($b in $blocks){$t=$b.Terminator;if($null -eq $t -or $t.Op -notin @('Br','CondBr','Ret')){throw "SharnouIR verifier: block $($b.Label) needs exactly one Br/CondBr/Ret terminator."};if(@($b.Instructions|Where-Object{$_.Op -in @('Br','CondBr','Ret')}).Count){throw "SharnouIR verifier: terminator opcode in instruction list $($b.Label)."};if($t.Op -eq 'Br'){if(-not $by.ContainsKey([string]$t.Target)){throw "SharnouIR verifier: unresolved branch target $($t.Target)."};$pred[[string]$t.Target].Add([string]$b.Label)};if($t.Op -eq 'CondBr'){if(-not $by.ContainsKey([string]$t.TrueTarget) -or -not $by.ContainsKey([string]$t.FalseTarget)){throw 'SharnouIR verifier: unresolved conditional branch target.'};$pred[[string]$t.TrueTarget].Add([string]$b.Label);$pred[[string]$t.FalseTarget].Add([string]$b.Label)}}
+  $defs=@{};foreach($b in $blocks){$ix=0;foreach($i in $b.Instructions){if($null -ne $i.Result){$id=[string]$i.Result;if($id -eq '' -or $defs.ContainsKey($id)){throw "SharnouIR verifier: virtual register '$id' multiply defined."};$defs[$id]=[pscustomobject]@{Type=[string]$i.Type;Block=[string]$b.Label;Index=$ix}};$ix++}}
+  $all=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);foreach($l in $by.Keys){$null=$all.Add($l)}
+  $dom=@{};foreach($l in $by.Keys){if($l -eq 'entry'){$dom[$l]=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);$null=$dom[$l].Add($l)}else{$dom[$l]=[System.Collections.Generic.HashSet[string]]::new($all,[System.StringComparer]::Ordinal)}}
+  $change=$true;$pass=0;while($change -and $pass -lt ($blocks.Count*$blocks.Count+1)){$change=$false;$pass++;foreach($l in $by.Keys){if($l -eq 'entry'){continue};$predItems=@($pred[$l]);if($predItems.Count -eq 0){$d=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)}else{$d=[System.Collections.Generic.HashSet[string]]::new($dom[$predItems[0]],[System.StringComparer]::Ordinal);for($k=1;$k -lt $predItems.Count;$k++){$d.IntersectWith($dom[$predItems[$k]])}};$null=$d.Add($l);if(-not $d.SetEquals($dom[$l])){$dom[$l]=$d;$change=$true}}}
+  foreach($b in $blocks){
+   $ix=0
+   foreach($i in $b.Instructions){
+     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','LogicalAnd','LogicalOr','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
+    if($op -notin $allow){throw "SharnouIR verifier: unknown opcode '$op'."}
+     if($op -eq 'Phi'){
+      $incoming=@($m.IncomingBlocks);$predLabels=@($pred[$b.Label])
+      if($a.Count -eq 0 -or $incoming.Count -ne $a.Count -or $ix -ne 0){throw 'IR Phi must be first and have one incoming value per predecessor.'}
+      if(@($incoming|Select-Object -Unique).Count -ne $incoming.Count -or $predLabels.Count -ne $incoming.Count){throw 'IR Phi predecessor set is incomplete or duplicated.'}
+      for($pi=0;$pi -lt $a.Count;$pi++){$v=$a[$pi];$src=[string]$incoming[$pi];if($null -eq $v -or $v.Kind -cne 'Reg' -or -not $defs.ContainsKey([string]$v.Id) -or -not ($predLabels -contains $src)){throw 'IR Phi has undefined value or non-predecessor incoming block.'};$d=$defs[[string]$v.Id];if($v.Type -cne $d.Type -or $v.Type -cne $i.Type){throw 'IR Phi incoming type mismatch.'};if($d.Block -eq $src){if($d.Index -ge @($by[$src].Instructions).Count){throw 'IR Phi incoming value is defined after its predecessor terminator.'}}elseif(-not $dom[$src].Contains($d.Block)){throw "IR Phi value $($v.Id) does not dominate predecessor $src."}}
+     }else{
+      foreach($v in $a){if($null -eq $v -or $v.Kind -cne 'Reg' -or -not $defs.ContainsKey([string]$v.Id)){throw "SharnouIR verifier: undefined or invalid value operand in $op."};$d=$defs[[string]$v.Id];if($v.Type -cne $d.Type){throw "SharnouIR verifier: operand type differs from register definition in $op."};if($d.Block -eq $b.Label){if($d.Index -ge $ix){throw "SharnouIR verifier: register $($v.Id) used before definition."}}elseif(-not $dom[$b.Label].Contains($d.Block)){throw "SharnouIR verifier: definition $($v.Id) does not dominate use."}}
+     }
+    $pm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');$pt='';if($pm.Success){$pt=$pm.Groups[1].Value}
+    switch($op){
+      'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
+      'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
+      'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
+     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
+     {$_ -in @('Add','Subtract','Multiply','Divide','LogicalAnd','LogicalOr')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
+     'Compare' {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $i.Type -cne 'Boolean'){throw 'IR Compare type mismatch.'}}
+     'ToBoolean' {if($a.Count -ne 1 -or $i.Type -cne 'Boolean'){throw 'IR ToBoolean signature mismatch.'}}
+     'Not' {if($a.Count -ne 1 -or $a[0].Type -cne 'Boolean' -or $i.Type -cne 'Boolean'){throw 'IR Not must use Boolean.'}}
+     'Negate' {if($a.Count -ne 1 -or $a[0].Type -cne $i.Type){throw 'IR Negate type mismatch.'}}
+     {$_ -in @('CheckedCast','TruncCast')} {if($a.Count -ne 1 -or -not (Test-NumericType -Type $a[0].Type) -or -not (Test-NumericType -Type $i.Type)){throw 'IR cast requires numeric source and destination.'}}
+     'NullCheck' {if($a.Count -ne 1 -or $a[0].Type -notmatch '^Ptr<.+>$' -or $m.Guard -cne 'Null'){throw 'IR NullCheck type/guard invalid.'}}
+      'BoundsCheck' {if($a.Count -lt 2 -or $a.Count -gt 3 -or $m.Guard -cne 'Bounds'){throw 'IR BoundsCheck guard invalid.'};if($a[0].Type -notmatch '^(Array|Slice)<.+>$' -and $a[0].Type -cne 'String'){throw 'IR BoundsCheck container is not indexable.'};if(-not (Test-NumericType -Type $a[1].Type) -or ($a.Count -eq 3 -and -not (Test-NumericType -Type $a[2].Type))){throw 'IR BoundsCheck indices must be numeric.'}}
+      'IndexAddr' {$cm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^(Array|Slice)<(.+)>$');if($a.Count -ne 2 -or -not $cm.Success -or $i.Type -cne ("Ptr<{0}>" -f $m.ElementType) -or -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR IndexAddr type/bounds invalid.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR IndexAddr is missing matching BoundsCheck.'}}
+     'FieldAddr' {$sm=[regex]::Match([string]$a[0].Type,'^Ptr<(.+)>$');$st=@($Module.Structs|Where-Object{$_.Name -ceq $m.StructType}|Select-Object -First 1);if($a.Count -ne 1 -or -not $sm.Success -or $sm.Groups[1].Value -cne $m.StructType -or $st.Count -ne 1){throw 'IR FieldAddr base struct invalid.'};$field=@($st[0].Fields|Where-Object{$_.Name -ceq $m.FieldName}|Select-Object -First 1);if($field.Count -ne 1 -or [int]$field[0].Offset -ne [int]$m.Offset -or $field[0].Type -cne $m.FieldType -or $i.Type -cne ("Ptr<{0}>" -f $m.FieldType)){throw 'IR FieldAddr differs from struct registry offset/type.'}}
+      {$_ -in @('CallDirect','CallIndirect','CallSRet')} {if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."};for($j=0;$j -lt $a.Count;$j++){if($a[$j].Type -cne $m.ParameterTypes[$j]){throw ("IR {0} argument {1} type mismatch: actual=[{2}], declared=[{3}]." -f $op,$j,$a[$j].Type,$m.ParameterTypes[$j])}};if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."};if($op -ne 'CallIndirect' -and -not $m.Intrinsic -and -not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'};if($op -eq 'CallSRet' -and @($Module.Structs|Where-Object{$_.Name -ceq $i.Type}).Count -ne 1){throw 'IR sret result must be a registered struct.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic){$target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type});if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'};for($j=0;$j -lt $expected.Count;$j++){if($expected[$j] -cne $a[$j].Type){throw "IR call argument $j differs from declared parameter type."}}}}
+     'ArrayAlloc' {if($a.Count -ne 1 -or $i.Type -notmatch '^Array<.+>$'){throw 'IR ArrayAlloc signature invalid.'}}
+      'SliceMake' {if($a.Count -ne 3 -or $i.Type -notmatch '^Slice<.+>$' -or -not $m.BoundsGuard){throw 'IR SliceMake missing bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR SliceMake is missing matching BoundsCheck.'}}
+     'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer'){throw 'IR Len signature invalid.'}}
+     'AggregateInit' {if(@($Module.Structs|Where-Object{$_.Name -ceq [string]$i.Type}).Count -ne 1){throw 'IR AggregateInit target is not a registered struct.'}}
+     'StringConcat' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $a[1].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR StringConcat type mismatch.'}}
+     'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR Substring type mismatch.'}}
+      'StringIndex' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $i.Type -cne 'UInt8' -or -not $m.BoundsGuard){throw 'IR StringIndex needs bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR StringIndex is missing matching BoundsCheck.'}}
+     'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType){throw 'IR Print value type mismatch.'}}
+    }
+    $ix++
+   }
+   $t=$b.Terminator
+   if($t.Op -eq 'CondBr'){$v=$t.Condition;if($null -eq $v -or -not $defs.ContainsKey([string]$v.Id) -or $v.Type -cne 'Boolean' -or $defs[[string]$v.Id].Type -cne 'Boolean'){throw 'IR CondBr condition must be Boolean or normalized 0/1.'};$d=$defs[[string]$v.Id];if($d.Block -eq $b.Label){if($d.Index -ge @($b.Instructions).Count){throw 'IR CondBr value defined after terminator.'}}elseif(-not $dom[$b.Label].Contains($d.Block)){throw 'IR CondBr condition is not dominated.'}}
+   if($t.Op -eq 'Ret'){if($fn.ReturnType -eq 'Void'){if($null -ne $t.Operand){throw 'Void IR Ret has a value.'}}else{$v=$t.Operand;if($null -eq $v -or -not $defs.ContainsKey([string]$v.Id) -or $v.Type -cne $fn.ReturnType -or $defs[[string]$v.Id].Type -cne $fn.ReturnType){throw "IR Ret type must equal $($fn.ReturnType)."};$d=$defs[[string]$v.Id];if($d.Block -eq $b.Label){if($d.Index -ge @($b.Instructions).Count){throw 'IR Ret value defined after terminator.'}}elseif(-not $dom[$b.Label].Contains($d.Block)){throw 'IR Ret value definition does not dominate return.'}}}
+  }
+ }
+ return $true
+}
+function Emit-IRAction { param([object]$S)
+ if($S.Kind -eq 'Return'){if(Test-StructType -Type $S.Expression.Type){Emit-StructReturn -Source $S.Expression -Type $S.Expression.Type}elseif(Test-SliceType -Type $S.Expression.Type){Emit-SliceReturn -Source $S.Expression}else{Emit-IntegerExpression -Node $S.Expression};return}
+ Emit-Statement -Statement $S
+}
+function Emit-IRFunction { param([object]$IR,[string]$Prefix,[bool]$Entry=$false)
+ if($env:SHARNOU_IR_TRACE -eq '1'){foreach($traceBlock in $IR.Blocks){$traceActions=@($traceBlock.Actions|ForEach-Object{$_.Kind}) -join ',';$traceTerm=if($null -ne $traceBlock.Terminator){$traceBlock.Terminator.Op+':'+$traceBlock.Terminator.TrueTarget+':'+$traceBlock.Terminator.FalseTarget+':'+$traceBlock.Terminator.Target}else{'<null>'};Write-Host ("IRTRACE fn={0} block={1} actions=[{2}] term=[{3}]" -f $IR.Name,$traceBlock.Label,$traceActions,$traceTerm)}}
+ $labels=@{};foreach($b in $IR.Blocks){if($b.Label -eq 'entry'){$labels[$b.Label]=if($Entry){'__entry'}else{$script:Functions[$IR.Name].Label}}else{$labels[$b.Label]=('{0}_{1}' -f $Prefix,$b.Label)}}
+ foreach($b in $IR.Blocks){if($b.Label -ne 'entry'){Mark-CodeLabel -Label $labels[$b.Label]};foreach($a in $b.Actions){Emit-IRAction -S $a};$t=$b.Terminator;switch($t.Op){
+  'Br' {Emit-Jump -Label $labels[$t.Target]}
+  'CondBr' {Emit-IntegerExpression -Node $t.AstCondition;Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x84 -Label $labels[$t.FalseTarget];Emit-Jump -Label $labels[$t.TrueTarget]}
+  'Ret' {if($Entry){Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))}else{Emit-Epilogue}}
+  default {throw "IR backend received unknown terminator $($t.Op)."}
+ }}
+}
+
 function Align-Up {
     param([int] $Value, [int] $Alignment)
     if ($Value -lt 0 -or $Alignment -le 0) { throw 'Invalid alignment request.' }
@@ -3246,6 +3502,19 @@ function Test-ImageBasic {
     if ($exceptionRva -eq 0 -or $exceptionSize -lt 12 -or ($exceptionSize % 12) -ne 0) { throw 'Internal linker validation: x64 exception/unwind directory is missing or malformed.' }
 }
 
+
+if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath)){
+ if([string]::IsNullOrWhiteSpace($Output)){throw '-Output is required with -VerifyIRJsonPath.'};$injectOut=[System.IO.Path]::GetFullPath($Output)
+ if(Test-Path -LiteralPath $injectOut){throw "IR injection requires a fresh output path; refusing to overwrite $injectOut."}
+ if(-not (Test-Path -LiteralPath $VerifyIRJsonPath -PathType Leaf)){throw "IR JSON not found: $VerifyIRJsonPath"}
+ $injected=Get-Content -LiteralPath $VerifyIRJsonPath -Raw -Encoding UTF8|ConvertFrom-Json
+ foreach($st in @($injected.Structs)){$fieldMap=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);$ordered=[System.Collections.Generic.List[object]]::new();foreach($field in @($st.Fields)){$f0=[pscustomobject]@{Name=[string]$field.Name;Type=[string]$field.Type;Offset=[int]$field.Offset;Size=[int]$field.Size;Alignment=1};$fieldMap.Add($f0.Name,$f0);$ordered.Add($f0)};$script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})}
+ $null=Verify-SharnouIR -Module $injected
+ if(Test-Path -LiteralPath $injectOut){throw 'IR verification created an executable unexpectedly.'}
+ Write-Host 'SharnouIR injection verification: PASS; code generation and PE linking were not entered.';return
+}
+if([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)){throw 'Both -Source and -Output are required.'}
+
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The Sharnou compiler emits x64 PE32+ executables and requires 64-bit Windows.' }
 $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
@@ -3297,6 +3566,21 @@ foreach ($functionObject in $script:Functions.Values) {
     Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression)
 }
 
+
+try {
+ $script:SharnouIR=ConvertTo-SharnouIR
+ $null=Verify-SharnouIR -Module $script:SharnouIR
+} catch {
+ Write-Host ("SharnouIR construction/verifier stack: " + [string]$_.ScriptStackTrace)
+ throw
+}
+if(-not [string]::IsNullOrWhiteSpace($EmitIRPath)){
+ $irDir=[System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($EmitIRPath));if(-not [string]::IsNullOrEmpty($irDir)){[System.IO.Directory]::CreateDirectory($irDir)|Out-Null}
+ $irJson=(Get-IRDump -Module $script:SharnouIR)|ConvertTo-Json -Depth 80
+ [System.IO.File]::WriteAllText([System.IO.Path]::GetFullPath($EmitIRPath),$irJson,[System.Text.UTF8Encoding]::new($false))
+ Write-Host ("SharnouIR.v1 verified: functions={0}; blocks={1}; dump={2}" -f $script:SharnouIR.Functions.Count,(@($script:SharnouIR.Functions|ForEach-Object{$_.Blocks.Count}|Measure-Object -Sum).Sum),[System.IO.Path]::GetFullPath($EmitIRPath))
+}
+
 $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
@@ -3307,23 +3591,18 @@ $script:UniqueLabel = 0
 $script:EmitLoopStack = [System.Collections.Generic.List[object]]::new()
 $script:ActiveFunctionEpilogueLabel = ''
 
-# Entry point: main code owns a stack frame; every function gets its own frame.
-Mark-CodeLabel -Label '__entry'
-Emit-Prologue -Context $script:MainContext
-foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
-Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+# The mandatory verified CFG drives x64 block layout and control-flow emission.
+$entryIR=$script:SharnouIR.Functions[0]
+Mark-CodeLabel -Label '__entry';Emit-Prologue -Context $script:MainContext
+Emit-IRFunction -IR $entryIR -Prefix '__ir_main' -Entry $true
 Mark-CodeLabel -Label '__runtime_fail'
-Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
-
-foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
-    Mark-CodeLabel -Label $functionObject.Label
-    Emit-Prologue -Context $functionObject.Context -Function $functionObject
-    $script:ActiveFunctionEpilogueLabel = New-UniqueLabel -Prefix 'function_epilogue'
-    foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
-    Mark-CodeLabel -Label $script:ActiveFunctionEpilogueLabel
-    $script:ActiveContext = $functionObject.Context; $script:TempDepth = 0
-    Emit-Epilogue
-    $script:ActiveFunctionEpilogueLabel = ''
+Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
+foreach($functionObject in ($script:Functions.Values|Sort-Object Index)){
+ Mark-CodeLabel -Label $functionObject.Label;Emit-Prologue -Context $functionObject.Context -Function $functionObject
+ $irFunction=@($script:SharnouIR.Functions|Where-Object{$_.Name -ceq $functionObject.Name}|Select-Object -First 1)[0]
+ if($null -eq $irFunction){throw "Verified IR function $($functionObject.Name) missing from backend."}
+ $script:ActiveContext=$functionObject.Context;$script:TempDepth=0
+ Emit-IRFunction -IR $irFunction -Prefix ("__ir_fn_{0}" -f $functionObject.Index)
 }
 # Windows x64 stack-probe helper. This is a leaf routine using only R10/R11
 # and flags; RAX (the requested allocation size), argument registers, RSP, and

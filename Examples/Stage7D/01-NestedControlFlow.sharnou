@@ -1,0 +1,21 @@
+fn nested(limit: Int32): Int32 {
+    let outer: Int32 = 0 as Int32;
+    let total: Int32 = 0 as Int32;
+    while (outer < limit) {
+        let inner: Int32 = 0 as Int32;
+        while (inner < 4 as Int32) {
+            if (inner == 1 as Int32) {
+                inner = inner + 1 as Int32;
+                continue;
+            }
+            if (outer == 2 as Int32 && inner == 3 as Int32) {
+                break;
+            }
+            total = total + outer + inner;
+            inner = inner + 1 as Int32;
+        }
+        outer = outer + 1 as Int32;
+    }
+    return total;
+}
+print(nested(4 as Int32));

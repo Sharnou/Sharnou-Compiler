@@ -1865,3 +1865,93 @@ Independent raw parsing covered **49 PE files** (42 Stage 7C, 5 Stage 7B, 2 Win6
 ### Governance and next action
 
 The exact-head CI and artifact audit are technical qualification evidence, not owner acceptance. PR #276 remains OPEN / DRAFT / UNMERGED for owner review. Default branch and PRs #270–#275 were not modified by this work. Keep disposition **DEFER / owner review pending**; do not promote or begin 7D until the owner inspects and explicitly accepts the candidate.
+
+
+
+## Increment 7D-1 — Typed CFG IR, mandatory verifier and mutation qualification (2026-12-23)
+
+**Candidate implementation revision:** `2bee297ae89d98e21e3ca3dafa9350974e82e055` on `milestone-7d-typed-ir-verifier-20261223`.  
+**Parent/base:** `milestone-7c-pointers-slices-ownership-20261223` at `749fb7ab51dbc1f4352376cff3d8bb29c5650951`.  
+**Draft PR:** #277 — OPEN / DRAFT / UNMERGED, targeting the exact 7C-2B base above.
+
+### Delivered implementation
+
+- Added `ConvertTo-SharnouIR` to lower validated `__entry` and declared functions into `ModuleIR`, `FunctionIR` and `BasicBlockIR` records. Blocks include `entry`, `if.then`, `if.else`, `if.merge`, `while.cond`, `while.body`, `while.exit` and `epilogue` where applicable.
+- Added typed `%vN` single-definition virtual registers, typed parameter and local frame-slot metadata, explicit control-flow terminators, typed memory/pointer/field/index operations, null/bounds guard operations, calls and typed epilogue return merges.
+- Added `Verify-SharnouIR` before machine-code buffer initialization and before any x64 emitter is invoked. It validates function/block structure, block targets, terminators, register definitions and uses, CFG dominance, Phi edge operands, opcode types, pointer and field layouts, internal call signatures, return types and required guard instructions.
+- Added deterministic `-EmitIRPath` JSON serialization and `-VerifyIRJsonPath` injection that invokes the same verifier without entering code generation. The mutation suite confirms malformed JSON is rejected before any output executable is created.
+- Added three standalone examples under `Examples/Stage7D/`, `Tests/Test-Stage7D.ps1`, and hooks in `Test.ps1` plus both Windows Server 2022 workflows. Both workflows now trigger for the 7D push branch and the 7C-2B PR target/source branches.
+- Nine verifier mutations are exercised: missing terminator, unresolved branch target, undefined register, duplicate register definition, Load pointee/result mismatch, Store pointee/value mismatch, non-Boolean CondBr condition, Ret type mismatch and invalid struct-field offset.
+
+### Exact-head Windows Server 2022 qualification — implementation revision `2bee297...`
+
+All four workflow runs checked out and verified the exact source SHA `2bee297ae89d98e21e3ca3dafa9350974e82e055`; all completed SUCCESS:
+
+| Event | Workflow | Run |
+|---|---|---:|
+| push | Stage 7A / 7B / 7C / 7D | 51327753609 |
+| pull_request | Stage 7A / 7B / 7C / 7D | 51327764438 |
+| push | M1–M6 + stack/unwind + ABI + Stage 7A–7D | 51327753629 |
+| pull_request | M1–M6 + stack/unwind + ABI + Stage 7A–7D | 51327764548 |
+
+Recorded regression counts from the full cumulative push and PR workflows: M1–M6 83/83; large-frame stack probe/unwind 6/6; RBX/nonvolatile Win64 ABI 24/24; typed Win64 ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 15/15; source-encoding checks 6/6. This is 321 functional/regression assertions plus 6 encoding meta-tests (327 total checks across the listed suites). The standalone Stage 7A workflow also completed 23/23 + 39/39 + 70/70 + 15/15, with its independent Stage 7D step passing 15/15.
+
+### Stage 7D raw artifact and PE audit
+
+- Push artifact: `stage7d-typed-cfg-ir-2bee297ae89d98e21e3ca3dafa9350974e82e055.zip`, artifact ID `17661170267`, 44,052 bytes, SHA-256 `c3b616ba925ef6114869b4d8c46757d59f3ac965f0f3928223ad62d85d01b69f`.
+- The archive contains 17 members: 3 executable outputs, 3 deterministic IR JSON dumps, 9 mutation inputs, a valid-injection JSON and the test evidence manifest. Manifest: 15 passed, 0 failed.
+- Independently parsed all 3 raw PE files. Sizes: 6,144 / 6,656 / 7,168 bytes. Each has MZ and PE signatures, AMD64 machine `0x8664`, PE32+ magic `0x20B`, exactly six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, and a populated exception directory at RVA `0x5000` containing 2 / 3 / 2 twelve-byte RUNTIME_FUNCTION rows respectively. The in-workflow PE verifier and native runtime output checks also passed.
+- Executable SHA-256 values recorded in the manifest and independently recomputed from ZIP payloads:
+  - `01-NestedControlFlow.sharnou`: `B0D184E073D47959726A92E2ADAD0BD557EC127EF31C77F59D6DCFD3CD63FBE0`
+  - `02-StructPointerCalls.sharnou`: `B1DB28EA2A7E038BBAD689093DE9F8282B2BA67A5AF0A34AEF2ECF1C4DCB5412`
+  - `03-SliceTypedCalls.sharnou`: `45F67C69CD5A426D1B0BCAD8A66BCCE2D8B34FAA5CAF77B491AE9E70B245DD83`
+- Runtime expected output checks: `33`; `13 / 33 / 13`; and `30 / 2 / 20` respectively. All three passed.
+
+### Architecture boundary / governance
+
+This increment establishes a typed CFG representation and mandatory pre-codegen verification, while the current native instruction-selection bridge still reuses preserved AST actions inside IR blocks. CFG block ordering and terminators are IR-driven and the verifier runs before x64 emission, but this increment does **not** claim a fully instruction-by-instruction IR-native x64 backend. That remaining backend conversion is explicit follow-on engineering work and must be qualified separately.
+
+The preceding 7C-2B session-state note said not to start 7D without acceptance. The owner subsequently gave an explicit instruction on 2026-12-23 authorizing Increment 7D-1; this execution followed that later instruction. Automated technical evidence is PASS on the implementation revision above. **Owner acceptance is still PENDING; disposition remains DEFER / NOT OWNER-ACCEPTED.** Keep PR #277 open and draft. Do not merge, promote, release or modify the default branch. The documentation-bearing follow-up commit triggers its own push and PR workflows; its exact-head run IDs and final branch SHA are recorded in the latest Issue #8 update after those runs complete.
+
+
+
+## Increment 7D-1 — pointer-store guard verifier hardening and final code-bearing qualification (2026-12-23)
+
+**Code-bearing head:** `895c49dcbc6062ab6c1d136fe00a76bc1ca097c2` on `milestone-7d-typed-ir-verifier-20261223`.  
+**Parent stack base:** `749fb7ab51dbc1f4352376cff3d8bb29c5650951` on `milestone-7c-pointers-slices-ownership-20261223`.  
+**PR:** #277 remains OPEN / DRAFT / UNMERGED, targeting the exact base above.
+
+### Verifier correction
+
+- Fresh source review found that the original `Store` verifier trusted `PointeeStore` / `Guarded` metadata without proving a matching executable `NullCheck` instruction.
+- Added `Test-IRAddressHasGuard`: pointer stores now require a matching preceding `NullCheck` for dereference-derived addresses; the check recursively traces `FieldAddr` bases, while stack `Alloca` and independently bounds-verified `IndexAddr` addresses retain their valid cases.
+- Added a tenth adversarial mutation that removes the `NullCheck` immediately preceding a pointer-store and verifies rejection through `-VerifyIRJsonPath` with no output EXE.
+- Two intermediate hardening attempts were rejected by live Windows CI (guard-order scan and StrictMode metadata access); both were corrected before this code-bearing head. Do not treat those intermediate commits as qualified.
+
+### Exact-head Windows Server 2022 qualification
+
+All four required workflows checked out and verified exact source SHA `895c49dcbc6062ab6c1d136fe00a76bc1ca097c2`, and completed SUCCESS:
+
+| Event | Workflow | Run |
+|---|---|---:|
+| push | Stage 7A–7D | 51333767533 |
+| pull_request | Stage 7A–7D | 51333779254 |
+| push | M1–M6 + stack/unwind + ABI + Stage 7A–7D | 51333767472 |
+| pull_request | M1–M6 + stack/unwind + ABI + Stage 7A–7D | 51333779462 |
+
+The cumulative push and PR logs independently report M1–M6 **83/83**, stack/unwind **6/6**, RBX/nonvolatile ABI **24/24**, typed ABI planner **61/61**, Stage 7A **23/23**, Stage 7B **39/39**, Stage 7C **70/70**, Stage 7D **16/16**, and source encoding **6/6**: **322 functional/regression assertions plus 6 encoding checks**. Both standalone Stage 7A workflow events also passed the full 7A–7D combined runner and the independent Stage 7D step, with **16/16** Stage 7D cases.
+
+### Raw PE / IR artifacts
+
+- Stage 7A push artifact ID `17663400764`, 47,318 bytes, SHA-256 `1b0ff433f6eb8660fc9b8bb239aa9fb9e80b1f0b9a616d1b84050625a4425a97`; PR artifact ID `17662322451`, 47,318 bytes, SHA-256 `b01b312da2793cd7d6fd8061417cfacef3f8e6dff88edab4ca370f9588c84afb`.
+- Cumulative push artifact ID `17662891983`, 47,318 bytes, SHA-256 `121376f5a88f33cc7c39f463e3a8cbfc6f884750698a624ef3a3daf0ce06da52`; cumulative PR artifact ID `17661784135`, 47,318 bytes, SHA-256 `8e2921d6f4d5eae1e9ec61410b2ad7d37bbc1b5788b8dadb9c068604078c7ec5`.
+- Each cumulative archive contains 18 members: 3 native PE files, 3 IR dumps, 10 malformed mutation JSONs, the valid injection JSON and evidence manifest. The push/PR archives have identical member names and byte-identical member payloads. Both manifests report **16 passed / 0 failed**.
+- Independently parsed all three PE payloads from both cumulative archives. Sizes: **6,144 / 6,656 / 7,168 bytes**. Each is MZ/PE, AMD64 `0x8664`, PE32+ `0x20B`, with exactly `.text/.rdata/.idata/.reloc/.pdata/.xdata`. Exception directory RVA `0x5000` contains **2 / 3 / 2** 12-byte RUNTIME_FUNCTION entries; function ranges map to `.text`, unwind references map to `.xdata`, and Version 1 UNWIND_INFO records are present. PE SHA-256 values match the evidence manifest:
+  - nested control flow: `b0d184e073d47959726a92e2adad0bd557ec127ef31c77f59d6dcfd3cd63fbe0`
+  - struct/pointer/calls: `b1db28ea2a7e038bbad689093de9f8282b2ba67a5af0a34aef2ecf1c4dcb5412`
+  - slice/typed calls: `45f67c69cd5a426d1b0bcad8a66bcce2d8b34faa5caf77b491ae9e70b245dd83`
+- Native runtime outputs remain `33`, `13 / 33 / 13`, and `30 / 2 / 20`; all passed. Push/PR IR JSON dumps are byte-identical, supporting deterministic serialization on this exact source revision.
+
+### Architecture and governance boundary
+
+The CFG and terminators are IR-driven and the verifier runs before machine-code buffer initialization. The x64 instruction-selection bridge still reuses preserved AST actions within IR blocks; this increment does **not** qualify per-op typed-IR-native x64 code generation. That remains a separate follow-on increment. Automated qualification is PASS on the exact code-bearing head above; **owner acceptance remains PENDING / DEFER**. Keep PR #277 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification.
