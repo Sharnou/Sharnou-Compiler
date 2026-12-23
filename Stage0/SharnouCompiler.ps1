@@ -1383,8 +1383,8 @@ function ConvertTo-SharnouIR {
 }
 function Get-IRDump { param([object]$Module)
  $f=[System.Collections.Generic.List[object]]::new()
- foreach($fn in $Module.Functions){$bs=[System.Collections.Generic.List[object]]::new();foreach($b in $fn.Blocks){$t=$null;if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}};$bs.Add([pscustomobject]@{Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})};$f.Add([pscustomobject]@{Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock;Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index})}
- return [pscustomobject]@{Schema=$Module.Schema;Functions=$f.ToArray();Structs=@($Module.Structs)}
+ foreach($fn in $Module.Functions){$bs=[System.Collections.Generic.List[object]]::new();foreach($b in $fn.Blocks){$t=$null;if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}};$bs.Add([pscustomobject]@{IRKind='BasicBlockIR';Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})};$f.Add([pscustomobject]@{IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock;Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index})}
+ return [pscustomobject]@{IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray();Structs=@($Module.Structs)}
 }
 function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
 function Verify-SharnouIR { param([object]$Module)
