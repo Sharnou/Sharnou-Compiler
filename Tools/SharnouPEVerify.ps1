@@ -241,6 +241,7 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
                 }else{Fail-PE 'UWOP_ALLOC_LARGE has a reserved OpInfo value.'}
             }
             2 {
+                # UWOP_ALLOC_SMALL encodes an allocation of (OpInfo * 8) + 8 bytes.
                 $frameSize=($opInfo*8)+8
                 $decodedCodes.Add([pscustomobject]@{Operation='ALLOC_SMALL';CodeOffset=$codeOffset;Size=$frameSize;OpInfo=$opInfo})
                 $slotIndex++
