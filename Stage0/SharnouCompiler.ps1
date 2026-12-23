@@ -1565,10 +1565,30 @@ function Get-IRDump { param([object]$Module)
    if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}}
    $bs.Add([pscustomobject]@{IRKind='BasicBlockIR';Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})
   }
+  # Re-materialize the hidden-result ABI descriptor from canonical function/module
+  # metadata. This makes the serialized field explicit even if an earlier mutable
+  # FunctionIR instance lost its transient NoteProperty during object projection.
+  $hiddenResultSlot=$null
+  if([bool]$fn.HasHiddenResultSlot){
+   $hiddenInfo=Get-LanguageTypeInfo -Type ([string]$fn.ReturnType)
+   if($null -eq $hiddenInfo){throw "IR dump cannot materialize hidden result layout for $($fn.Name): $($fn.ReturnType)."}
+   $isStructReturn=(@($Module.StructLayouts|Where-Object{$_.Name -ceq [string]$fn.ReturnType}).Count -eq 1)
+   $hiddenResultSlot=[pscustomobject]@{
+    Kind=$(if($isStructReturn){'Sret'}else{'SliceResult'})
+    Type=[string]$fn.ReturnType
+    Size=[int]$hiddenInfo.Size
+    Alignment=[int]$hiddenInfo.Alignment
+    Slot=0
+    SlotPosition=0x80
+    FrameOffset=[int](0x80-[int]$fn.FrameSize)
+    Passing='CallerProvidedPointer'
+    AbiRegister='RCX'
+   }
+  }
   $f.Add([pscustomobject]@{
    IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock
    Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);RegisterSlots=@($fn.RegisterSlots)
-   FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot;HiddenResultSlot=$fn.HiddenResultSlot
+   FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot;HiddenResultSlot=$hiddenResultSlot
    BasicBlocks=$bs.ToArray();Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index
   })
  }
