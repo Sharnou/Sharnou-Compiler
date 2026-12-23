@@ -29,7 +29,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: milestone6-baseline-${{ github.ref }}
+  # Keep push and pull_request qualification lanes independent for the same source branch.
+  group: milestone6-baseline-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
