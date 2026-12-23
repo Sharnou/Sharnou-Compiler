@@ -80,7 +80,7 @@ $positiveCases=@(
     [pscustomobject]@{ Name='String concatenation, indexing, char_at, substring'; File='13-StringOperations.sharnou'; Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou') },
     [pscustomobject]@{ Name='Win32 file write/read round-trip'; File='14-FileReadWriteRoundTrip.sharnou'; Expected=('13'+$nl+'hello stage7c'+$nl+'13') },
     [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' },
-    [pscustomobject]@{ Name='struct natural alignment, padding and sizeof/offsetof'; File='16-StructLayout.sharnou'; Expected=('24'+$nl+'0'+$nl+'8'+$nl+'16'+$nl+'20'+$nl+'-7'+$nl+'9000000001'+$nl+'1234'+$nl+'1') },
+    [pscustomobject]@{ Name='struct natural alignment, padding and sizeof/offsetof'; File='16-StructLayout.sharnou'; Expected=('24'+$nl+'0'+$nl+'8'+$nl+'16'+$nl+'20'+$nl+'-7'+$nl+'9000000001'+$nl+'1234'+$nl+'1'+$nl+'0'+$nl+'0'+$nl+'0'+$nl+'0'+$nl+'9000000001'+$nl+'77') },
     [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
     [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
     [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
