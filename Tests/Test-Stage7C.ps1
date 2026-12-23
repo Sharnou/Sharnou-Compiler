@@ -68,7 +68,7 @@ function Invoke-RuntimeFailure {
 $positiveCases=@(
     [pscustomobject]@{ Name='Int8/Int16/Int32 signed extrema'; File='01-SignedWidths.sharnou'; Expected=('-128'+$nl+'127'+$nl+'-32768'+$nl+'32767'+$nl+'-2147483648'+$nl+'2147483647') },
     [pscustomobject]@{ Name='UInt8/Byte/UInt16/UInt32 unsigned maxima'; File='02-UnsignedWidths.sharnou'; Expected=('255'+$nl+'255'+$nl+'65535'+$nl+'4294967295') },
-    [pscustomobject]@{ Name='Int64 signed boundaries'; File='03-Int64Boundaries.sharnou'; Expected=('9223372036854775807'+$nl+'-9223372036854775808') },
+    [pscustomobject]@{ Name='Int64 signed boundaries'; File='03-Int64Boundaries.sharnou'; Expected=('9223372036854775807'+$nl+'-9223372036854775808'+$nl+'-1'+$nl+'0') },
     [pscustomobject]@{ Name='UInt64 maximum'; File='04-UInt64Maximum.sharnou'; Expected='18446744073709551615' },
     [pscustomobject]@{ Name='checked and truncating casts plus sign extension'; File='05-CheckedAndTruncatingCasts.sharnou'; Expected=('255'+$nl+'-1'+$nl+'-1') },
     [pscustomobject]@{ Name='Int64 arithmetic'; File='06-Int64Arithmetic.sharnou'; Expected=('7000000000'+$nl+'6000000000') },
