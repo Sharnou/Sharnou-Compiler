@@ -2648,7 +2648,8 @@ function Emit-BuiltinCall {
                 @{Kind='Null'},
                 @{Kind='FrameQword';SlotPosition=$instanceSlot},
                 @{Kind='Null'}
-            ) # Signature-driven 12-argument CreateWindowExA;; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            ) # Signature-driven 12-argument CreateWindowExA
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
             Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
@@ -4979,7 +4980,8 @@ function Emit-IRBuiltinCall {
                 @{Kind='Null'},
                 @{Kind='FrameQword';SlotPosition=$instanceSlot},
                 @{Kind='Null'}
-            ) # Signature-driven 12-argument CreateWindowExA;; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            ) # Signature-driven 12-argument CreateWindowExA
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
             Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
