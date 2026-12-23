@@ -1302,18 +1302,18 @@ function Lower-IRExpr { param([object]$B,[object]$N)
   'Unary' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $N.Type -Args @($a))}
   'Cast' {$a=Lower-IRExpr -B $B -N $N.Operand;$op=if($N.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $N.Type -Args @($a))}
   'Call' {
-   $args=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$args.Add((Lower-IRExpr -B $B -N $a))}
+   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
    $callee=[string]$N.Name
-   if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $args.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
-   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $args.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
+   if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
+   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
    throw "IR call target $callee is not declared."
   }
   'NewArray' {$n=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $N.Type -Args @($n) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $N.Type)}))}
   'SliceRange' {$s=Lower-IRExpr -B $B -N $N.Left;$a=Lower-IRExpr -B $B -N $N.Arguments[0];$z=Lower-IRExpr -B $B -N $N.Arguments[1];Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$a,$z) -Meta ([pscustomobject]@{Guard='Bounds';Range=$true});return (New-IRValue -B $B -Op 'SliceMake' -Type $N.Type -Args @($s,$a,$z) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
   'Length' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
-  'StructLiteral' {$args=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $N.Arguments){$args.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $N.Type -Args $args.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
+  'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $N.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
   'Concat' {$a=Lower-IRExpr -B $B -N $N.Left;$z=Lower-IRExpr -B $B -N $N.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
-  'Substring' {$args=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$args.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $args.ToArray())}
+  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
   default {throw "IR expression kind '$($N.Kind)' is not supported."}
  }
 }
@@ -1350,7 +1350,7 @@ function Lower-IRStmt { param([object]$B,[object]$S)
  }
 }
 function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[bool]$Entry=$false,[int]$Index=0)
- $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$Entry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new()}
+ $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$Entry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new()}
  $entry=New-IRBlock -B $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
  for($i=0;$i -lt $Params.Count;$i++){Add-IRLocal -Map $slots -Slot ($i+$shift) -Name $Params[$i].Text -Type $Params[$i].Type -Parameter $true}
  Scan-IRLocals -Statements $Statements -Map $slots;$locals=@($slots.Values|Sort-Object Slot)
@@ -1383,9 +1383,9 @@ function Verify-SharnouIR { param([object]$Module)
   if($fn.EntryBlock -cne 'entry' -or -not $by.ContainsKey('entry')){throw "SharnouIR verifier: invalid entry block in $($fn.Name)."}
   foreach($b in $blocks){$t=$b.Terminator;if($null -eq $t -or $t.Op -notin @('Br','CondBr','Ret')){throw "SharnouIR verifier: block $($b.Label) needs exactly one Br/CondBr/Ret terminator."};if(@($b.Instructions|Where-Object{$_.Op -in @('Br','CondBr','Ret')}).Count){throw "SharnouIR verifier: terminator opcode in instruction list $($b.Label)."};if($t.Op -eq 'Br'){if(-not $by.ContainsKey([string]$t.Target)){throw "SharnouIR verifier: unresolved branch target $($t.Target)."};$pred[[string]$t.Target].Add([string]$b.Label)};if($t.Op -eq 'CondBr'){if(-not $by.ContainsKey([string]$t.TrueTarget) -or -not $by.ContainsKey([string]$t.FalseTarget)){throw 'SharnouIR verifier: unresolved conditional branch target.'};$pred[[string]$t.TrueTarget].Add([string]$b.Label);$pred[[string]$t.FalseTarget].Add([string]$b.Label)}}
   $defs=@{};foreach($b in $blocks){$ix=0;foreach($i in $b.Instructions){if($null -ne $i.Result){$id=[string]$i.Result;if($id -eq '' -or $defs.ContainsKey($id)){throw "SharnouIR verifier: virtual register '$id' multiply defined."};$defs[$id]=[pscustomobject]@{Type=[string]$i.Type;Block=[string]$b.Label;Index=$ix}};$ix++}}
-  $all=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal);foreach($l in $by.Keys){$null=$all.Add($l)}
-  $dom=@{};foreach($l in $by.Keys){if($l -eq 'entry'){$dom[$l]=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal);$null=$dom[$l].Add($l)}else{$dom[$l]=[System.Collections.Generic.HashSet[string]]::new($all,[StringComparer]::Ordinal)}}
-  $change=$true;$pass=0;while($change -and $pass -lt ($blocks.Count*$blocks.Count+1)){$change=$false;$pass++;foreach($l in $by.Keys){if($l -eq 'entry'){continue};$ps=@($pred[$l]);if($ps.Count -eq 0){$d=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)}else{$d=[System.Collections.Generic.HashSet[string]]::new($dom[$ps[0]],[StringComparer]::Ordinal);for($k=1;$k -lt $ps.Count;$k++){$d.IntersectWith($dom[$ps[$k]])}};$null=$d.Add($l);if(-not $d.SetEquals($dom[$l])){$dom[$l]=$d;$change=$true}}}
+  $all=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);foreach($l in $by.Keys){$null=$all.Add($l)}
+  $dom=@{};foreach($l in $by.Keys){if($l -eq 'entry'){$dom[$l]=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);$null=$dom[$l].Add($l)}else{$dom[$l]=[System.Collections.Generic.HashSet[string]]::new($all,[System.StringComparer]::Ordinal)}}
+  $change=$true;$pass=0;while($change -and $pass -lt ($blocks.Count*$blocks.Count+1)){$change=$false;$pass++;foreach($l in $by.Keys){if($l -eq 'entry'){continue};$predItems=@($pred[$l]);if($predItems.Count -eq 0){$d=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)}else{$d=[System.Collections.Generic.HashSet[string]]::new($dom[$predItems[0]],[System.StringComparer]::Ordinal);for($k=1;$k -lt $predItems.Count;$k++){$d.IntersectWith($dom[$predItems[$k]])}};$null=$d.Add($l);if(-not $d.SetEquals($dom[$l])){$dom[$l]=$d;$change=$true}}}
   foreach($b in $blocks){
    $ix=0
    foreach($i in $b.Instructions){
@@ -1411,7 +1411,7 @@ function Verify-SharnouIR { param([object]$Module)
      'ArrayAlloc' {if($a.Count -ne 1 -or $i.Type -notmatch '^Array<.+>$'){throw 'IR ArrayAlloc signature invalid.'}}
      'SliceMake' {if($a.Count -ne 3 -or $i.Type -notmatch '^Slice<.+>$' -or -not $m.BoundsGuard){throw 'IR SliceMake missing bounds metadata.'}}
      'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer'){throw 'IR Len signature invalid.'}}
-     'AggregateInit' {if(-not (Test-StructType -Type $i.Type)){throw 'IR AggregateInit target is not a struct.'}}
+     'AggregateInit' {if(@($Module.Structs|Where-Object{$_.Name -ceq [string]$i.Type}).Count -ne 1){throw 'IR AggregateInit target is not a registered struct.'}}
      'StringConcat' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $a[1].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR StringConcat type mismatch.'}}
      'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR Substring type mismatch.'}}
      'StringIndex' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $i.Type -cne 'UInt8' -or -not $m.BoundsGuard){throw 'IR StringIndex needs bounds metadata.'}}
