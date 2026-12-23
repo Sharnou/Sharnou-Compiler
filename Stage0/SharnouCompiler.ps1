@@ -1144,7 +1144,19 @@ function Emit-BuiltinCall {
         }
         'StringLength' {
             Emit-StringExpression -Node $Node.Arguments[0]
-            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0)) # EAX = EDX (UTF-8/ASCII byte length)
+            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
+            return
+        }
+        'CommandLine' {
+            $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
+            $script:TempDepth=$baseDepth+1
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3190) # GetCommandLineA
+            Emit-StoreRaxFrame -SlotPosition $pointerSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) # RCX = command line
+            Emit-Win64CallIat -TargetRva ([UInt32]0x31A0) # lstrlenA
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2)) # EDX = byte length
+            Emit-LoadRaxFrame -SlotPosition $pointerSlot
+            $script:TempDepth=$baseDepth
             return
         }
         'Log' {
@@ -1181,6 +1193,80 @@ function Emit-BuiltinCall {
     Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
+        'ReadFile' {
+            $pathSlot=$argSlots[0]
+            $handleSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+            $lengthSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $sizeSlot=Get-TempSlotPosition -Depth ($baseDepth+3)
+            $bufferSlot=Get-TempSlotPosition -Depth ($baseDepth+4)
+            $fileSizeScratch=$script:ActiveContext.ScratchPosition
+            $readCountScratch=$script:ActiveContext.ScratchPosition+0x1000
+            $script:TempDepth=$baseDepth+5
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LeaRdxFrame -SlotPosition $fileSizeScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
+            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
+            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
+            Emit-StoreEaxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
+            Emit-StoreRaxFrame -SlotPosition $sizeSlot
+            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            Emit-StoreRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LoadRdxFrame -SlotPosition $bufferSlot
+            Emit-LoadEaxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-LeaR9Frame -SlotPosition $readCountScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(@{Kind='Immediate';Value=0}) # ReadFile
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $readCountScratch)
+            Emit-StoreEaxFrame -SlotPosition $lengthSlot
+            Emit-LoadRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadEdxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-LoadRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadEdxFrame -SlotPosition $lengthSlot
+            $script:TempDepth=$baseDepth
+            return
+        }
+        'WriteFile' {
+            $pathSlot=$argSlots[0]; $contentSlot=$argSlots[1]
+            $handleSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $writtenScratch=$script:ActiveContext.ScratchPosition+0x1000
+            $script:TempDepth=$baseDepth+3
+            Emit-LoadRaxFrame -SlotPosition $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1,0xBA,0x00,0x00,0x00,0x40,0x45,0x33,0xC0,0x45,0x33,0xC9))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30A0) -StackArguments @(
+                @{Kind='Immediate';Value=2},
+                @{Kind='Immediate';Value=0x80},
+                @{Kind='Immediate';Value=0}
+            ) # CreateFileA, CREATE_ALWAYS
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LoadRdxFrame -SlotPosition $contentSlot
+            Emit-LoadEaxFrame -SlotPosition ($contentSlot+8)
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-LeaR9Frame -SlotPosition $writtenScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(@{Kind='Immediate';Value=0}) # WriteFile
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $writtenScratch)
+            $script:TempDepth=$baseDepth
+            return
+        }
         'MemoryByteAt' {
             $indexSlot = $argSlots[0]
             $invalidLabel = New-UniqueLabel -Prefix 'memory_byte_invalid'
@@ -2030,6 +2116,13 @@ function Emit-IntegerExpression {
 function Emit-StringExpression {
     param([object] $Node)
     switch ($Node.Kind) {
+        'Call' {
+            if ($Node.Type -ne 'String' -or [string]::IsNullOrEmpty([string]$Node.Builtin)) {
+                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Only native helpers returning String may be used as a string expression.'
+            }
+            Emit-BuiltinCall -Node $Node
+            return
+        }
         'String' {
             $item = Register-DataConstant -Value ([string]$Node.Value)
             Emit-DataAddress -DataItem $item
@@ -2466,6 +2559,9 @@ $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new(
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'command_line'; Builtin = 'CommandLine'; ParameterTypes = @(); ReturnType = 'String' },
+    [pscustomobject]@{ Name = 'read_file'; Builtin = 'ReadFile'; ParameterTypes = @('String'); ReturnType = 'String' },
+    [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_fill'; Builtin = 'MemoryFill'; ParameterTypes = @('Integer', 'Integer'); ReturnType = 'Integer' },
