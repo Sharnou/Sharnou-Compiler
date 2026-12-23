@@ -1453,6 +1453,7 @@ function Emit-IRAction { param([object]$S)
  Emit-Statement -Statement $S
 }
 function Emit-IRFunction { param([object]$IR,[string]$Prefix,[bool]$Entry=$false)
+ if($env:SHARNOU_IR_TRACE -eq '1'){foreach($traceBlock in $IR.Blocks){$traceActions=@($traceBlock.Actions|ForEach-Object{$_.Kind}) -join ',';$traceTerm=if($null -ne $traceBlock.Terminator){$traceBlock.Terminator.Op+':'+$traceBlock.Terminator.TrueTarget+':'+$traceBlock.Terminator.FalseTarget+':'+$traceBlock.Terminator.Target}else{'<null>'};Write-Host ("IRTRACE fn={0} block={1} actions=[{2}] term=[{3}]" -f $IR.Name,$traceBlock.Label,$traceActions,$traceTerm)}}
  $labels=@{};foreach($b in $IR.Blocks){if($b.Label -eq 'entry'){$labels[$b.Label]=if($Entry){'__entry'}else{$script:Functions[$IR.Name].Label}}else{$labels[$b.Label]=('{0}_{1}' -f $Prefix,$b.Label)}}
  foreach($b in $IR.Blocks){if($b.Label -ne 'entry'){Mark-CodeLabel -Label $labels[$b.Label]};foreach($a in $b.Actions){Emit-IRAction -S $a};$t=$b.Terminator;switch($t.Op){
   'Br' {Emit-Jump -Label $labels[$t.Target]}

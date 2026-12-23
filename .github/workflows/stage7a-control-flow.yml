@@ -53,7 +53,16 @@ jobs:
 
       - name: Execute Stage 7A / 7B / 7C / 7D
         shell: powershell
+        env:
+          SHARNOU_IR_TRACE: '1'
         run: .\Test.ps1
+
+      - name: Run Stage 7D independently to preserve IR evidence on prior-suite failures
+        if: always()
+        shell: powershell
+        env:
+          SHARNOU_IR_TRACE: '1'
+        run: .\Tests\Test-Stage7D.ps1
 
       - name: Upload Stage 7D typed CFG IR evidence
         if: always()
