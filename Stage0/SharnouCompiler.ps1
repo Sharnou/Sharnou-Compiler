@@ -367,6 +367,11 @@ function Parse-Primary {
     if ($token.Kind -eq 'Identifier') {
         Move-NextToken | Out-Null
         $name = [string]$token.Text
+        if($name -ceq 'sizeof' -or $name -ceq 'offsetof' -or $name -ceq 'offset_of'){
+            $null=Expect-Text -Text '(' -Description "'(' after layout intrinsic";$tt=Get-CurrentToken;if($tt.Kind -ne 'Identifier'){Throw-SourceError -Line $tt.Line -Column $tt.Column -Message 'Expected a type name in layout intrinsic.'};$type=Resolve-TypeName -Name ([string]$tt.Text) -Line $tt.Line -Column $tt.Column;Move-NextToken|Out-Null
+            if($name -ceq 'sizeof'){$null=Expect-Text -Text ')' -Description "')' after sizeof type";$info=Get-LanguageTypeInfo -Type $type;return (New-IntegerNode -Value ([Int64]$info.Size) -Type 'Integer' -Line $token.Line -Column $token.Column)}
+            if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $tt.Line -Column $tt.Column -Message 'offsetof requires a struct type.'};$null=Expect-Text -Text ',' -Description "',' before field name";$ft=Get-CurrentToken;$layout=$script:StructTypes[$type];if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)};$field=$layout.Fields[[string]$ft.Text];Move-NextToken|Out-Null;$null=Expect-Text -Text ')' -Description "')' after offsetof arguments";return (New-IntegerNode -Value ([Int64]$field.Offset) -Type 'Integer' -Line $token.Line -Column $token.Column)
+        }
         if (Test-CurrentText '(') {
             $null = Move-NextToken
             $callArguments = [System.Collections.Generic.List[object]]::new()
@@ -409,6 +414,8 @@ function Parse-Primary {
                 if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
+                if($isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type)){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Struct type '{0}' cannot cross the external/native Win64 ABI boundary for '{1}' by value." -f $callArguments[$argIndex].Type,$name)}
+                if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
@@ -418,9 +425,12 @@ function Parse-Primary {
             if ($isBuiltin -and $returnType -eq 'Boolean') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Boolean return values are not supported at the native Win64 import ABI boundary.' }
             return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
+        if((Test-StructType -Type $name) -and (Test-CurrentText '{')){return (Parse-StructLiteral -TypeName $name -TypeToken $token)}
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
-        return (New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column)
+        $v=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $token.Line -Column $token.Column
+        if(Test-CurrentText '.'){return (Parse-StructFieldSuffix -BaseNode $v)}
+        return $v
     }
     if ($token.Text -ceq '(') { Move-NextToken | Out-Null; $value = Parse-Expression; $null = Expect-Text -Text ')' -Description "')'"; return $value }
     Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected an integer, string, variable, function call, or parenthesized expression; found '{0}'." -f $token.Text)
@@ -694,7 +704,8 @@ function Collect-FunctionHeaders {
                 $i++
             }
             $legacyBaselineMode = [string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal)
-            if ($params.Count -gt 16 -or ($legacyBaselineMode -and $params.Count -gt 4)) {
+            $returnShift=if(Test-StructType -Type $functionReturnType){1}else{0}
+            if (($params.Count+$returnShift) -gt 16 -or ($legacyBaselineMode -and $params.Count -gt 4)) {
                 $script:SourceDisplay = $Module.Path
                 if ($legacyBaselineMode) {
                     Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Historical M1-M6 compatibility mode permits at most four integer function parameters.'
@@ -775,6 +786,7 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
+        if(Test-StructType -Type $expression.Type){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct values cannot be printed directly; print a primitive field instead.'}
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
@@ -809,6 +821,7 @@ function Parse-Statement {
         if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
         if ($expression.Type -ne $script:CurrentFunction.ReturnType) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Function '{0}' returns {1}, but this return expression has type {2}." -f $script:CurrentFunction.Name, $script:CurrentFunction.ReturnType, $expression.Type) }
+        if((Test-StructType -Type $expression.Type) -and -not (Test-StructLValue -Node $expression)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct return requires an addressable local or parameter; returning a temporary struct is unsupported.'}
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
@@ -816,6 +829,15 @@ function Parse-Statement {
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
+    if(Test-CurrentText '.'){
+        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $nameToken.Line -Column $nameToken.Column
+        $target=Parse-StructFieldSuffix -BaseNode $base
+        if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after struct field path.'}
+        Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after struct field assignment"
+        if($target.Type -ne $value.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Struct field assignment requires {0}; received {1}." -f $target.Type,$value.Type)}
+        if((Test-StructType -Type $target.Type) -and -not (Test-StructLValue -Node $value) -and $value.Kind -ne 'StructLiteral' -and -not ($value.Kind -eq 'Call' -and (Test-StructType -Type $value.Type))){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'Struct field assignment requires an addressable struct, struct literal, or struct-returning function.'}
+        return (New-Statement -Kind 'StructFieldAssign' -Name $name -Type $target.Type -Slot $symbol.Slot -IndexExpression $target -Expression $value -Line $nameToken.Line -Column $nameToken.Column)
+    }
     if (Test-CurrentText '[') {
         if (-not (Test-ArrayType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[] or Int64[] array.' }
         Move-NextToken | Out-Null
@@ -890,12 +912,13 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:LoopDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; SlotCount = $(if(Test-StructType -Type $func.ReturnType){1}else{0}); TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column
-        if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
+        $returnShift=if(Test-StructType -Type $func.ReturnType){1}else{0}
+        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference ([bool](Test-StructType -Type $pt.Type))
+        if ($symbol.Slot -ne ($i+$returnShift)) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
         $current = Get-CurrentToken
@@ -920,6 +943,11 @@ function Parse-Module {
     $script:CurrentModule = $Module; $script:SourceDisplay = $Module.Path; $script:Tokens = $Module.Tokens; $script:TokenIndex = [int]$Module.BodyStartIndex
     while ((Get-CurrentToken).Kind -ne 'EOF') {
         $token = Get-CurrentToken
+        if($token.Kind -eq 'Identifier' -and $token.Text -ceq 'struct'){
+            Move-NextToken|Out-Null;$nt=Move-NextToken;if($nt.Kind -ne 'Identifier'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Expected struct name.'};$null=Expect-Text -Text '{' -Description "'{' after struct name";$d=1
+            while($d -gt 0){$cur=Move-NextToken;if($cur.Kind -eq 'EOF'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Unterminated struct declaration.'};if($cur.Text -ceq '{'){$d++}elseif($cur.Text -ceq '}'){$d--}}
+            if(Test-CurrentText ';'){Move-NextToken|Out-Null};continue
+        }
         if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'fn') { Parse-FunctionDeclaration; continue }
         if (-not $Module.IsRoot) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imported modules may contain function definitions and imports only; executable statements belong in the root source.' }
         $statement = Parse-Statement
@@ -933,6 +961,7 @@ function Get-ExpressionNodeCount {
     if ($Node.Kind -in @('Binary','Comparison','Logical','Concat','Index')) { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
     elseif ($Node.Kind -in @('Unary','Not','Cast','Length','NewArray')) { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
     elseif ($Node.Kind -in @('Call','Substring')) { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
+    elseif($Node.Kind -eq 'StructLiteral'){foreach($field in $Node.Arguments){$count += (Get-ExpressionNodeCount -Node $field.Expression)}}
     return [int]$count
 }
 function Get-StatementsNodeCount {
