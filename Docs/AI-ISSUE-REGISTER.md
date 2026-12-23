@@ -893,3 +893,15 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - **Technical status for this extension: CI / runtime / artifact requalification PENDING** at this entry. Do not promote this test extension until the four required Windows Server 2022 workflows have completed SUCCESS on the exact final documentation head and the expanded IR-produced PEs are raw-inspected.
 - The previous 7D-2A qualification remains limited to the original fixture contents at `3e9038181b05ef0e0ff595d5513f4c0ff26c81f3` and docs-only revalidation at `c9c52b9...`; it does not qualify these new fixture cases.
 - PR #278 stays OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#277 remain untouched. No successor milestone is generated.
+
+
+## Increment 7D-2A — Alloca pointer selector correction / expanded regression (2026-12-23)
+
+- Fix commit: `6b76bd87f1877349c71800b53a989e78a34ec543` (parent `5224db198223abfae37e118198851599516ee762`).
+- The extended nested/struct tests found a true JSON-backend fault: an `Alloca` result represents the address of local storage, but `Emit-IRLoadValueRax` loaded the slot contents. The invalid result caused a Windows access violation when the IR executable attempted to use `&local` as an internal-call pointer or a `Ptr<Struct>` base.
+- The selector now detects an `Alloca` definition and delegates to `Emit-IRAddressRax`, preserving inline-local LEA versus indirect-parameter pointer load semantics. Regular pointer `Load` results remain loaded from their value spill.
+- Expanded logical-value regression now calls `mark(&sentinel)` on a true path after verifying `false && mark(...)` and `true || mark(...)` skip their RHS calls. Expected exact output: `1\n33`. This tests typed local-address argument marshalling as well as the Phi short-circuit joins.
+- The pointer fixture validates direct struct field write and `Ptr<Pair>` arrow field read/write; expected exact output: `13\n22\n35\n13`.
+- The test harness safely probes optional `PointeeStore` metadata under strict mode. The prior missing `if.else` assertion was a follow-on artifact of the earlier shape-check failure preventing the struct module from joining the positive module list.
+- **Failed-run record:** Stage push/PR at `d7250fa...` failed because the optional `PointeeStore` property was accessed without checking property presence. After that harness fix, Stage PR at `5224db...` passed source-mode reference output for the new fixtures but failed JSON-only struct execution with exit `-1073741819` after output `13`; this isolated the Alloca-pointer issue. Neither failed head is acceptance evidence.
+- **Current disposition for the expanded scope: DEFER pending exact-head requalification.** The four Windows Server 2022 workflows and raw artifact audit must run on the final documentation-bearing head after this fix. PR #278 remains OPEN / DRAFT / UNMERGED; no changes to default branch or PRs #270–#277. No successor milestone is generated.
