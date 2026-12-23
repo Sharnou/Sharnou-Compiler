@@ -134,6 +134,32 @@ if($modules.Count -lt 2){
   [pscustomobject]@{Name='duplicate register definition';Module=$control;Edit={param($m)$defs=@();foreach($f in $m.Functions){foreach($b in $f.Blocks){foreach($i in $b.Instructions){if($null -ne $i.Result){$defs+= $i}}}};if($defs.Count -lt 2){throw 'Insufficient definitions.'};$defs[1].Result=$defs[0].Result}},
   [pscustomobject]@{Name='Load pointee mismatch';Module=$control;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'Load';if($null -eq $i){throw 'No Load.'};$i.Type='__wrong_load_type__'}},
   [pscustomobject]@{Name='Store pointee/value mismatch';Module=$control;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'Store';$v=Get-IRRegisterByType -Module $m -Type 'Boolean';if($null -eq $i -or @($i.Operands).Count -ne 2 -or $null -eq $v){throw 'No Store or Boolean register.'};$i.Operands[1].Id=$v.Result;$i.Operands[1].Type='Boolean'}},
+  [pscustomobject]@{Name='missing pointer-store NullCheck';Module=$struct;Edit={param($m)
+   $done=$false
+   foreach($f in $m.Functions){
+    foreach($b in $f.Blocks){
+     for($ix=0;$ix -lt $b.Instructions.Count;$ix++){
+      $store=$b.Instructions[$ix]
+      if($store.Op -ceq 'Store' -and $store.Metadata.PointeeStore -and @($store.Operands).Count -eq 2){
+       $targetId=[string]$store.Operands[0].Id;$definition=$null
+       foreach($bb in $f.Blocks){foreach($candidate in $bb.Instructions){if($null -ne $candidate.Result -and [string]$candidate.Result -ceq $targetId){$definition=$candidate}}}
+       if($null -ne $definition -and $definition.Op -ceq 'Load'){
+        $guardIndex=-1
+        for($g=0;$g -lt $ix;$g++){if($b.Instructions[$g].Op -ceq 'NullCheck' -and @($b.Instructions[$g].Operands).Count -eq 1 -and $b.Instructions[$g].Operands[0].Id -ceq $targetId){$guardIndex=$g;break}}
+        if($guardIndex -ge 0){
+         $remaining=@()
+         for($g=0;$g -lt $b.Instructions.Count;$g++){if($g -ne $guardIndex){$remaining+=,$b.Instructions[$g]}}
+         $b.Instructions=$remaining;$done=$true;break
+        }
+       }
+      }
+     }
+     if($done){break}
+    }
+    if($done){break}
+   }
+   if(-not $done){throw 'No pointer-store NullCheck found to remove.'}
+  }},
   [pscustomobject]@{Name='CondBr non-Boolean condition';Module=$control;Edit={param($m)$x=Get-IRBlockWithTerminator -Module $m -Opcode 'CondBr';$v=Get-IRRegisterByType -Module $m -Type 'Int32';if($null -eq $x -or $null -eq $v){throw 'No CondBr or Int32 register.'};$x.Block.Terminator.Condition.Id=$v.Result;$x.Block.Terminator.Condition.Type='Int32'}},
   [pscustomobject]@{Name='Ret return type mismatch';Module=$control;Edit={param($m)$f=@($m.Functions|Where-Object{$_.Name -cne '__entry'}|Select-Object -First 1)[0];$v=Get-IRRegisterByType -Module $m -Type 'Boolean';if($null -eq $f -or $null -eq $v){throw 'No function or Boolean register.'};$b=@($f.Blocks|Where-Object{$_.Label -ceq 'epilogue'}|Select-Object -First 1)[0];if($null -eq $b){throw 'No epilogue.'};$b.Terminator.Operand.Id=$v.Result;$b.Terminator.Operand.Type='Boolean'}},
   [pscustomobject]@{Name='invalid struct field offset';Module=$struct;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'FieldAddr';if($null -eq $i){throw 'No FieldAddr.'};$i.Metadata.Offset=[int]$i.Metadata.Offset+1}}
