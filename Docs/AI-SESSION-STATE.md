@@ -1955,3 +1955,35 @@ The cumulative push and PR logs independently report M1–M6 **83/83**, stack/un
 ### Architecture and governance boundary
 
 The CFG and terminators are IR-driven and the verifier runs before machine-code buffer initialization. The x64 instruction-selection bridge still reuses preserved AST actions within IR blocks; this increment does **not** qualify per-op typed-IR-native x64 code generation. That remains a separate follow-on increment. Automated qualification is PASS on the exact code-bearing head above; **owner acceptance remains PENDING / DEFER**. Keep PR #277 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification.
+
+
+
+## Increment 7D-2 — Pure typed-IR-native x64 codegen preflight (2026-12-23)
+
+**Branch:** `milestone-7d-ir-native-codegen-20261223`  
+**Exact parent:** `milestone-7d-typed-ir-verifier-20261223` at `23c248dd575bcd12c8018003e638385d59951143`  
+**Draft PR:** #278, OPEN / DRAFT / UNMERGED; target is the exact parent branch above.
+
+### Completed preflight and CI wiring
+
+- Read `AI_START_HERE.md`, `Docs/AI-SESSION-STATE.md`, `Docs/AI-DEVELOPMENT-PLAN.md`, `Docs/AI-ISSUE-REGISTER.md`, and `README.md` from exact 7D-1 HEAD `23c248dd575bcd12c8018003e638385d59951143`.
+- Confirmed the new branch was created directly from that SHA and was fresh at creation.
+- Added `milestone-7d-ir-native-codegen-20261223` to both `.github/workflows/stage7a-control-flow.yml` and `.github/workflows/milestone6-baseline.yml` push and pull_request triggers.
+- Opened Draft PR #278 immediately after the first branch push. PRs #270–#277 and the default branch were not modified.
+- The workflow-wiring-only head `90588387745f78508c2191673857ddb43f506059` completed all four Windows Server 2022 runs successfully:
+  - Stage 7A–7D push 51338620849; pull_request 51338628372.
+  - Cumulative M1–M6 / Win64 ABI / Stage 7A–7D push 51338620851; pull_request 51338628373.
+- The cumulative logs show the existing baseline passed: M1–M6 83/83; stack/unwind 6/6; RBX ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 16/16; encoding 6/6.
+
+### Implementation gate — not yet delivered
+
+A fresh read of `Stage0/SharnouCompiler.ps1` shows that 7D-1 still has the AST replay bridge in `Emit-IRFunction`:
+- It iterates `$b.Actions` and invokes `Emit-IRAction`, which routes to `Emit-Statement`.
+- The `CondBr` selector evaluates `$t.AstCondition` through `Emit-IntegerExpression`.
+- The `-CompileIRJsonPath` parameter and a source-free IR-to-PE link path do not exist at this head.
+
+The serialized IR omits those AST action/condition objects, so the current dump is not yet a lossless input to the actual existing emitter. A pure backend must first make all semantic operations and runtime/import dependencies explicit in the verified IR, resolve eager `LogicalAnd` / `LogicalOr` lowering into correct short-circuit CFG semantics, reconstruct function/struct ABI and frame-layout inputs from IR, and implement every emitted opcode plus the required external/runtime calls. Merely adding a sidecar selector while the normal compiler still dispatches through AST would not satisfy 7D-2.
+
+No compiler source, IR schema, selector, or Stage 7D test changes are claimed at this preflight head. In particular, `-CompileIRJsonPath` is **not implemented**, and no IR-only PE has been produced or audited. The four green runs above prove only that branch trigger wiring preserves the existing 7D-1 baseline; they do not qualify pure IR code generation.
+
+**Disposition: DEFER / NOT IMPLEMENTED / NOT OWNER-ACCEPTED.** Keep PR #278 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch change. Do not describe 7D-2 as technically qualified until the source-free compile, pure selector, expanded mutation/runtime tests, exact-head four-workflow evidence, and raw PE inspection all pass.
