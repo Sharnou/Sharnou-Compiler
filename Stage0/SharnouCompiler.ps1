@@ -1841,6 +1841,26 @@ function Verify-SharnouIR { param([object]$Module)
      }
     $pm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');$pt='';if($pm.Success){$pt=$pm.Groups[1].Value}
     switch($op){
+      'Const' {
+       if($a.Count -ne 0){throw 'IR Const must not have operands.'}
+       if($i.Type -ceq 'Boolean'){
+        if($m.Constant -isnot [bool]){throw 'IR Boolean constant must retain a JSON Boolean value.'}
+       }elseif($i.Type -ceq 'Null'){
+        if([string]$m.Constant -cne '0'){throw 'IR Null constant must be the canonical zero value.'}
+       }elseif($i.Type -ceq 'String'){
+        if([string]::IsNullOrWhiteSpace([string]$m.PoolId)){throw 'IR String constant is missing its read-only pool identifier.'}
+       }else{
+        $constantInfo=Get-PrimitiveTypeInfo -Type ([string]$i.Type)
+        if($null -eq $constantInfo -or -not [bool]$constantInfo.Numeric){throw "IR Const type $($i.Type) is not a supported scalar constant type."}
+        try{$constantValue=[System.Numerics.BigInteger]::Parse([string]$m.Constant,[System.Globalization.NumberStyles]::Integer,[System.Globalization.CultureInfo]::InvariantCulture)}catch{throw "IR $($i.Type) constant is not a canonical integer."}
+        $two=[System.Numerics.BigInteger]::Parse('2',[Globalization.CultureInfo]::InvariantCulture)
+        $power=[System.Numerics.BigInteger]::Pow($two,[int]$constantInfo.Size*8)
+        if([bool]$constantInfo.Signed){$half=[System.Numerics.BigInteger]::Divide($power,$two);$minimum=[System.Numerics.BigInteger]::Negate($half);$maximum=$half-[System.Numerics.BigInteger]::One}
+        else{$minimum=[System.Numerics.BigInteger]::Zero;$maximum=$power-[System.Numerics.BigInteger]::One}
+        if($constantValue -lt $minimum -or $constantValue -gt $maximum){throw "IR $($i.Type) constant is outside [$minimum,$maximum]."}
+       }
+      }
+
       'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
