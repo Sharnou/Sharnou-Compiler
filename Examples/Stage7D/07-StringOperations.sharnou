@@ -1,0 +1,10 @@
+let first = "Sharnou";
+let second = " Compiler";
+let combined = first + second;
+print(combined);
+print(len(combined));
+print(combined[0]);
+print(char_at(combined, 1));
+let prefix = substring(combined, 0, 7);
+print(prefix);
+print(sh_string_equal(combined, "Sharnou Compiler"));
