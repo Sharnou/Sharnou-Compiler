@@ -84,7 +84,7 @@ $positiveCases=@(
     [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
     [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
     [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
-    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') },
+    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
