@@ -1289,69 +1289,69 @@ function Lower-IRIndexAddr { param([object]$B,[object]$N)
  Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($container,$index) -Meta ([pscustomobject]@{Guard='Bounds';Required=$true})
  return (New-IRValue -B $B -Op 'IndexAddr' -Type ("Ptr<{0}>" -f $el) -Args @($container,$index) -Meta ([pscustomobject]@{ElementType=$el;BoundsGuard=$true;NullGuard=$true}))
 }
-function Lower-IRExpr { param([object]$B,[object]$N)
- switch([string]$N.Kind){
-  {$_ -in @('Integer','Boolean','String','Null')} {return (New-IRValue -B $B -Op 'Const' -Type $N.Type -Meta ([pscustomobject]@{Constant=$N.Value}))}
-  'Variable' {$p=Get-IRLocalPtr -B $B -N $N;return (New-IRValue -B $B -Op 'Load' -Type $N.Type -Args @($p) -Meta ([pscustomobject]@{LocalSlot=$N.Slot}))}
-  'StructField' {$p=Lower-IRAddress -B $B -N $N;return (New-IRValue -B $B -Op 'Load' -Type $N.Type -Args @($p) -Meta ([pscustomobject]@{FieldRead=$true}))}
-  'AddressOf' {return (Lower-IRAddress -B $B -N $N.Operand)}
-  'Dereference' {$p=Lower-IRExpr -B $B -N $N.Operand;Add-IRVoid -B $B -Op 'NullCheck' -Args @($p) -Meta ([pscustomobject]@{Guard='Null';Required=$true});return (New-IRValue -B $B -Op 'Load' -Type $N.Type -Args @($p) -Meta ([pscustomobject]@{Dereference=$true;NullGuard=$true}))}
+function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
+ switch([string]$Node.Kind){
+  {$_ -in @('Integer','Boolean','String','Null')} {return (New-IRValue -B $B -Op 'Const' -Type $Node.Type -Meta ([pscustomobject]@{Constant=$Node.Value}))}
+  'Variable' {$p=Get-IRLocalPtr -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{LocalSlot=$Node.Slot}))}
+  'StructField' {$p=Lower-IRAddress -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{FieldRead=$true}))}
+  'AddressOf' {return (Lower-IRAddress -B $B -N $Node.Operand)}
+  'Dereference' {$p=Lower-IRExpr -B $B -N $Node.Operand;Add-IRVoid -B $B -Op 'NullCheck' -Args @($p) -Meta ([pscustomobject]@{Guard='Null';Required=$true});return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{Dereference=$true;NullGuard=$true}))}
   'Index' {
-   if($N.Left.Type -eq 'String'){$s=Lower-IRExpr -B $B -N $N.Left;$i=Lower-IRExpr -B $B -N $N.Right;Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$i) -Meta ([pscustomobject]@{Guard='Bounds';StringIndex=$true});return (New-IRValue -B $B -Op 'StringIndex' -Type 'UInt8' -Args @($s,$i) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
-   $p=Lower-IRIndexAddr -B $B -N $N;return (New-IRValue -B $B -Op 'Load' -Type $N.Type -Args @($p) -Meta ([pscustomobject]@{IndexedRead=$true;BoundsGuard=$true;NullGuard=$true}))
+   if($Node.Left.Type -eq 'String'){$s=Lower-IRExpr -B $B -N $Node.Left;$i=Lower-IRExpr -B $B -N $Node.Right;Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$i) -Meta ([pscustomobject]@{Guard='Bounds';StringIndex=$true});return (New-IRValue -B $B -Op 'StringIndex' -Type 'UInt8' -Args @($s,$i) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
+   $p=Lower-IRIndexAddr -B $B -N $Node;return (New-IRValue -B $B -Op 'Load' -Type $Node.Type -Args @($p) -Meta ([pscustomobject]@{IndexedRead=$true;BoundsGuard=$true;NullGuard=$true}))
   }
-  'Binary' {$a=Lower-IRExpr -B $B -N $N.Left;$z=Lower-IRExpr -B $B -N $N.Right;$op=switch($N.Operator){'+'{'Add'}'-'{'Subtract'}'*'{'Multiply'}'/'{'Divide'}default{throw "IR binary operator $($N.Operator) unsupported."}};return (New-IRValue -B $B -Op $op -Type $N.Type -Args @($a,$z))}
-  'Comparison' {$a=Lower-IRExpr -B $B -N $N.Left;$z=Lower-IRExpr -B $B -N $N.Right;return (New-IRValue -B $B -Op 'Compare' -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{Operator=$N.Operator}))}
-  'Logical' {$a=Lower-IRExpr -B $B -N $N.Left;$z=Lower-IRExpr -B $B -N $N.Right;$op=if($N.Operator -eq '&&'){'LogicalAnd'}else{'LogicalOr'};return (New-IRValue -B $B -Op $op -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{ShortCircuit=$true;Operator=$N.Operator}))}
-  'Not' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Not' -Type 'Boolean' -Args @($a))}
-  'Unary' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $N.Type -Args @($a))}
-  'Cast' {$a=Lower-IRExpr -B $B -N $N.Operand;$op=if($N.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $N.Type -Args @($a))}
+  'Binary' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=switch($Node.Operator){'+'{'Add'}'-'{'Subtract'}'*'{'Multiply'}'/'{'Divide'}default{throw "IR binary operator $($Node.Operator) unsupported."}};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a,$z))}
+  'Comparison' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'Compare' -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{Operator=$Node.Operator}))}
+  'Logical' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=if($Node.Operator -eq '&&'){'LogicalAnd'}else{'LogicalOr'};return (New-IRValue -B $B -Op $op -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{ShortCircuit=$true;Operator=$Node.Operator}))}
+  'Not' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Not' -Type 'Boolean' -Args @($a))}
+  'Unary' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $Node.Type -Args @($a))}
+  'Cast' {$a=Lower-IRExpr -B $B -N $Node.Operand;$op=if($Node.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a))}
   'Call' {
-   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
-   $callee=[string]$N.Name
+   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
+   $callee=[string]$Node.Name
    if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
    if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
    throw "IR call target $callee is not declared."
   }
-  'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $N.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $N.Type)}))}
-  'SliceRange' {$s=Lower-IRExpr -B $B -N $N.Left;$a=Lower-IRExpr -B $B -N $N.Arguments[0];$z=Lower-IRExpr -B $B -N $N.Arguments[1];Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$a,$z) -Meta ([pscustomobject]@{Guard='Bounds';Range=$true});return (New-IRValue -B $B -Op 'SliceMake' -Type $N.Type -Args @($s,$a,$z) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
-  'Length' {$a=Lower-IRExpr -B $B -N $N.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
-  'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $N.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
-  'Concat' {$a=Lower-IRExpr -B $B -N $N.Left;$z=Lower-IRExpr -B $B -N $N.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
-  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $N.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
-  default {throw "IR expression kind '$($N.Kind)' is not supported."}
+  'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $Node.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $Node.Type)}))}
+  'SliceRange' {$s=Lower-IRExpr -B $B -N $Node.Left;$a=Lower-IRExpr -B $B -N $Node.Arguments[0];$z=Lower-IRExpr -B $B -N $Node.Arguments[1];Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($s,$a,$z) -Meta ([pscustomobject]@{Guard='Bounds';Range=$true});return (New-IRValue -B $B -Op 'SliceMake' -Type $Node.Type -Args @($s,$a,$z) -Meta ([pscustomobject]@{BoundsGuard=$true}))}
+  'Length' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
+  'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $Node.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
+  'Concat' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
+  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
+  default {throw "IR expression kind '$($Node.Kind)' is not supported."}
  }
 }
-function Lower-IRStmt { param([object]$B,[object]$S)
+function Lower-IRStmt { param([object]$B,[Alias('S')][object]$Statement)
  if($null -eq $B.Current){return}
- switch([string]$S.Kind){
-  'Block' {foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};return}
+ switch([string]$Statement.Kind){
+  'Block' {foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};return}
   'If' {
-   $cond=Lower-IRExpr -B $B -N $S.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
+   $cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
    $tl=New-IRLabel -B $B -Prefix 'if.then';$el=New-IRLabel -B $B -Prefix 'if.else';$ml=New-IRLabel -B $B -Prefix 'if.merge'
-   if($S.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $S.Expression;$tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return}
-   Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $el -Condition $cond -AstCondition $S.Expression
-   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
-   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb;foreach($s in $S.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
+   if($Statement.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $Statement.Expression;$tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return}
+   Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $el -Condition $cond -AstCondition $Statement.Expression
+   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
+   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb;foreach($s in $Statement.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
    if($null -ne $te -or $null -ne $ee){$mb=New-IRBlock -Builder $B -Label $ml;if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml};if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml};$B.Current=$mb}else{$B.Current=$null};return
   }
   'While' {
    $cl=New-IRLabel -B $B -Prefix 'while.cond';$bl=New-IRLabel -B $B -Prefix 'while.body';$xl=New-IRLabel -B $B -Prefix 'while.exit';Set-IRTerm -B $B -Op 'Br' -Target $cl
-   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $S.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
-   Set-IRTerm -B $B -Op 'CondBr' -True $bl -False $xl -Condition $cond -AstCondition $S.Expression
-   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $S.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
+   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
+   Set-IRTerm -B $B -Op 'CondBr' -True $bl -False $xl -Condition $cond -AstCondition $Statement.Expression
+   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
    if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl};$xb=New-IRBlock -Builder $B -Label $xl;$B.Current=$xb;return
   }
   'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
   'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
-  'Let' {$v=Lower-IRExpr -B $B -N $S.Expression;$p=$B.Pointers[[string]$S.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$S.Slot});$null=$B.Current.Actions.Add($S);return}
-  'Assign' {$v=Lower-IRExpr -B $B -N $S.Expression;$p=$B.Pointers[[string]$S.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$S.Slot});$null=$B.Current.Actions.Add($S);return}
-  'LValueAssign' {$p=Lower-IRAddress -B $B -N $S.Target;$v=Lower-IRExpr -B $B -N $S.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($S);return}
-  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $S.IndexExpression;$v=Lower-IRExpr -B $B -N $S.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($S);return}
-  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$S.Expression;Right=$S.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $S.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});$null=$B.Current.Actions.Add($S);return}
-  'Print' {$v=Lower-IRExpr -B $B -N $S.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$S.Expression.Type});$null=$B.Current.Actions.Add($S);return}
-  'Return' {$v=$null;if($null -ne $S.Expression){$v=Lower-IRExpr -B $B -N $S.Expression};$null=$B.Current.Actions.Add($S);$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
-  default {throw "IR statement kind '$($S.Kind)' is not supported."}
+  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
+  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
+  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});$null=$B.Current.Actions.Add($Statement);return}
+  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});$null=$B.Current.Actions.Add($Statement);return}
+  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$null=$B.Current.Actions.Add($Statement);$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
+  default {throw "IR statement kind '$($Statement.Kind)' is not supported."}
  }
 }
 function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[Alias('Entry')][bool]$IsEntry=$false,[int]$Index=0)
