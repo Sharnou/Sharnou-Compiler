@@ -1663,7 +1663,7 @@ function Verify-SharnouIR { param([object]$Module)
   foreach($value in @($dataItem.Bytes)){if([int]$value -lt 0 -or [int]$value -gt 255){throw 'SharnouIR verifier: read-only-data byte is out of range.'}}
   if([string]$dataItem.Kind -ceq 'PrintNewline'){
    $newlineBytes=[byte[]]@(13,10,0)
-   if(@($dataItem.Bytes).Count -ne 3 -or (,@($dataItem.Bytes) -join ',') -cne ($newlineBytes -join ',')){throw 'SharnouIR verifier: runtime print newline payload must be CRLF plus NUL.'}
+   if(@($dataItem.Bytes).Count -ne 3 -or [int]$dataItem.Bytes[0] -ne 13 -or [int]$dataItem.Bytes[1] -ne 10 -or [int]$dataItem.Bytes[2] -ne 0){throw 'SharnouIR verifier: runtime print newline payload must be CRLF plus NUL.'}
   }
  }
  $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
