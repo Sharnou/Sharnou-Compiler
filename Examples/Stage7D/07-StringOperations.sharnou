@@ -1,3 +1,7 @@
+fn identity(value: Int32): Int32 {
+    return value;
+}
+
 let first = "Sharnou";
 let second = " Compiler";
 let combined = first + second;

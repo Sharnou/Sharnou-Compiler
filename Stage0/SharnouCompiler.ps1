@@ -1318,9 +1318,9 @@ function Lower-IRLogicalValue {
  $left=Lower-IRExpr -B $B -N $N.Left
  if($left.Type -cne 'Boolean'){$left=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($left)}
  if([string]$N.Operator -ceq '&&'){
-  Set-IRTerm -B $B -Op 'CondBr' -True $rightLabel -False $shortLabel -Condition $left -AstCondition $N.Left
+  Set-IRTerm -B $B -Op 'CondBr' -True $rightLabel -False $shortLabel -Condition $left
  }else{
-  Set-IRTerm -B $B -Op 'CondBr' -True $shortLabel -False $rightLabel -Condition $left -AstCondition $N.Left
+  Set-IRTerm -B $B -Op 'CondBr' -True $shortLabel -False $rightLabel -Condition $left
  }
  $shortBlock=New-IRBlock -Builder $B -Label $shortLabel;$B.Current=$shortBlock
  $shortValue=New-IRValue -B $B -Op 'Const' -Type 'Boolean' -Meta ([pscustomobject]@{Constant=([string]$N.Operator -ceq '||')})
