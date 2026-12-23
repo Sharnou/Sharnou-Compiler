@@ -52,6 +52,17 @@ function Assert-IRShape {
  if($eagerLogical.Count -ne 0){throw 'Logical operators must lower to short-circuit CFG edges, not eager logical opcodes.'}
  foreach($function in @($Module.Functions)){foreach($block in @($function.BasicBlocks)){if($null -eq $block.Terminator -or [string]$block.Terminator.Op -ne 'CondBr'){continue};$condition=$block.Terminator.Condition;if($null -eq $condition -or [string]$condition.Kind -cne 'Reg' -or [string]$condition.Id -notmatch '^%v[0-9]+$' -or [string]$condition.Type -cne 'Boolean'){throw 'Every serialized CondBr must reference a typed Boolean %vN register.'}}}
  if($Fixture -ceq '04-StringLiteralPool.sharnou'){if(@($Module.StringLiterals).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'}).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'runtime.print_newline'}).Count -ne 1){throw 'String literal or newline read-only-data pool is incomplete.'}}
+ if($Fixture -ceq '01-NestedControlFlow.sharnou'){
+  $logicalPhis=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Phi' -and $_.Type -ceq 'Boolean'})
+  $markCalls=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CallDirect' -and $_.Metadata.Callee -ceq 'mark'})
+  if($logicalPhis.Count -lt 2 -or $markCalls.Count -ne 2){throw 'Logical value expressions must lower to Phi CFG joins, and both side-effecting RHS call sites must remain explicit.'}
+ }
+ if($Fixture -ceq '02-StructPointerCalls.sharnou'){
+  $pairYFields=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'FieldAddr' -and $_.Metadata.StructType -ceq 'Pair' -and $_.Metadata.FieldName -ceq 'y'})
+  $pairFieldStores=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Store' -and [bool]$_.Metadata.PointeeStore})
+  $nullChecks=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'NullCheck'})
+  if($pairYFields.Count -lt 4 -or $pairFieldStores.Count -lt 2 -or $nullChecks.Count -lt 2){throw 'Struct direct field write and Ptr<Struct> arrow field read/write with NullCheck are not fully represented in IR.'}
+ }
  if($Fixture -ceq '05-SretStructCall.sharnou'){
   $sretFunction=@($Module.Functions|Where-Object{$_.Name -ceq 'make_pair'}|Select-Object -First 1)
   $sretCall=Get-IRInstruction -Module $Module -Opcode 'CallSRet'
@@ -211,8 +222,8 @@ function Invoke-Mutation {
  if([string]::IsNullOrWhiteSpace($diagnostic)){throw "CompileIRJsonPath mutation '$Name' produced no diagnostic."}
 }
 $cases=@(
- [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected='33';Name='nested while/if/break/continue CFG'},
- [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'33'+$nl+'13');Name='struct field addressing, typed pointer mutation and calls'},
+ [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected=('0'+$nl+'33');Name='nested CFG, short-circuit Boolean Phi values and skipped side effects'},
+ [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'22'+$nl+'35'+$nl+'13');Name='struct field read/write, Ptr<Struct> arrow access, null guards and calls'},
  [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'},
  [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'},
  [pscustomobject]@{File='05-SretStructCall.sharnou';Expected=('17'+$nl+'29');Name='sret struct-returning call and hidden-result ABI'}
