@@ -23,17 +23,17 @@ function Record-Stage7D {
 }
 function Get-IRInstruction {
  param([object]$Module,[string]$Opcode)
- foreach($f in @($Module.Functions)){foreach($b in @($f.Blocks)){foreach($i in @($b.Instructions)){if([string]$i.Op -ceq $Opcode){return $i}}}}
+ foreach($f in @($Module.Functions)){foreach($b in @($f.BasicBlocks)){foreach($i in @($b.Instructions)){if([string]$i.Op -ceq $Opcode){return $i}}}}
  return $null
 }
 function Get-IRRegisterByType {
  param([object]$Module,[string]$Type)
- foreach($f in @($Module.Functions)){foreach($b in @($f.Blocks)){foreach($i in @($b.Instructions)){if($null -ne $i.Result -and [string]$i.Type -ceq $Type){return $i}}}}
+ foreach($f in @($Module.Functions)){foreach($b in @($f.BasicBlocks)){foreach($i in @($b.Instructions)){if($null -ne $i.Result -and [string]$i.Type -ceq $Type){return $i}}}}
  return $null
 }
 function Get-IRBlockWithTerminator {
  param([object]$Module,[string]$Opcode)
- foreach($f in @($Module.Functions)){foreach($b in @($f.Blocks)){if($null -ne $b.Terminator -and [string]$b.Terminator.Op -ceq $Opcode){return [pscustomobject]@{Function=$f;Block=$b}}}}
+ foreach($f in @($Module.Functions)){foreach($b in @($f.BasicBlocks)){if($null -ne $b.Terminator -and [string]$b.Terminator.Op -ceq $Opcode){return [pscustomobject]@{Function=$f;Block=$b}}}}
  return $null
 }
 function Assert-IRShape {
@@ -90,8 +90,11 @@ function Assert-IRShape {
    if($null -eq $parameter.PSObject.Properties['FrameOffset']){throw "Parameter $($parameter.Name) has no frame mapping."}
   }
   if([string]$f.EntryBlock -cne 'entry'){throw "Missing entry block in $($f.Name)."}
+  $canonicalBlocksJson=ConvertTo-Json -InputObject @($f.BasicBlocks) -Depth 80 -Compress
+  $compatibilityBlocksJson=ConvertTo-Json -InputObject @($f.Blocks) -Depth 80 -Compress
+  if($canonicalBlocksJson -cne $compatibilityBlocksJson){throw "Serialized BasicBlocks and compatibility Blocks differ in $($f.Name)."}
   $labels=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-  foreach($b in @($f.Blocks)){
+  foreach($b in @($f.BasicBlocks)){
    if([string]$b.IRKind -cne 'BasicBlockIR'){throw "Expected BasicBlockIR for $($b.Label)."}
    if(-not $labels.Add([string]$b.Label)){throw "Duplicate block label in $($f.Name)."}
    if($null -eq $b.Terminator -or [string]$b.Terminator.Op -notin @('Br','CondBr','Ret')){throw "Block $($b.Label) has no unique terminator."}
@@ -114,7 +117,7 @@ function Assert-IRShape {
    }
   }
   if(-not $labels.Contains('entry') -or -not $labels.Contains('epilogue')){throw "Function $($f.Name) lacks entry/epilogue."}
-  $functionDefinitions=@($f.Blocks|ForEach-Object{$_.Instructions}|Where-Object{$null -ne $_.Result})
+  $functionDefinitions=@($f.BasicBlocks|ForEach-Object{$_.Instructions}|Where-Object{$null -ne $_.Result})
   if(@($f.RegisterSlots).Count -ne $functionDefinitions.Count){throw "RegisterSlots coverage mismatch in $($f.Name)."}
  }
  if(-not($sawAlloca -and $sawLoad -and $sawStore)){throw "Missing local allocation/load/store in $Fixture."}
@@ -211,6 +214,12 @@ function Invoke-Mutation {
  param([object]$Baseline,[string]$Name,[scriptblock]$Mutation,[int]$Index)
  $module=(($Baseline|ConvertTo-Json -Depth 80)|ConvertFrom-Json)
  & $Mutation $module
+ # Keep the legacy alias synchronized for semantic mutations so each adversarial
+ # case reaches its intended verifier invariant. The alias-divergence case skips
+ # this copy and proves the verifier rejects a selector-only BasicBlocks change.
+ if($Name -cne 'BasicBlocks selector-view divergence'){
+  foreach($function in @($module.Functions)){$function.Blocks=@($function.BasicBlocks)}
+ }
  $ir=Join-Path $evidenceRoot ("mutation-{0:D2}.json" -f $Index)
  $exe=Join-Path $evidenceRoot ("mutation-{0:D2}.exe" -f $Index)
  [IO.File]::WriteAllText($ir,($module|ConvertTo-Json -Depth 80),$encoding)
@@ -231,7 +240,7 @@ $cases=@(
 $modules=@()
 for($i=0;$i -lt $cases.Count;$i++){try{$modules+=(Invoke-Positive -Case $cases[$i] -Index ($i+1));Record-Stage7D -Name $cases[$i].Name -Pass $true}catch{Record-Stage7D -Name $cases[$i].Name -Pass $false -Detail $_.Exception.Message}}
 try{
- $allLabels=@($modules|ForEach-Object{$_.Functions}|ForEach-Object{$_.Blocks}|ForEach-Object{$_.Label})
+ $allLabels=@($modules|ForEach-Object{$_.Functions}|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Label})
  foreach($prefix in @('if.then','if.else','if.merge','while.cond','while.body','while.exit')){if(@($allLabels|Where-Object{([string]$_).StartsWith($prefix,[StringComparison]::Ordinal)}).Count -eq 0){throw "No explicit $prefix CFG block found."}}
  Record-Stage7D -Name 'entry/if/while/epilogue CFG block families' -Pass $true
 }catch{Record-Stage7D -Name 'entry/if/while/epilogue CFG block families' -Pass $false -Detail $_.Exception.Message}
@@ -255,21 +264,21 @@ if($modules.Count -lt 2){
  $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4]
  try{$valid=Join-Path $evidenceRoot 'valid-injection.json';$noExe=Join-Path $evidenceRoot 'valid-injection.exe';[IO.File]::WriteAllText($valid,($control|ConvertTo-Json -Depth 80),$encoding);& $compilerPath -VerifyIRJsonPath $valid -Output $noExe;if(Test-Path $noExe){throw 'Valid verifier-only injection created an EXE.'};Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $true}catch{Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $false -Detail $_.Exception.Message}
  $mutations=@(
-  [pscustomobject]@{Name='missing terminator';Module=$control;Edit={param($m)$m.Functions[0].Blocks[0].Terminator=$null}},
+  [pscustomobject]@{Name='missing terminator';Module=$control;Edit={param($m)$m.Functions[0].BasicBlocks[0].Terminator=$null}},
   [pscustomobject]@{Name='unresolved branch target';Module=$control;Edit={param($m)$x=Get-IRBlockWithTerminator -Module $m -Opcode 'Br';if($null -eq $x){throw 'No branch terminator.'};$x.Block.Terminator.Target='__missing_7d_target'}},
-  [pscustomobject]@{Name='undefined virtual register';Module=$control;Edit={param($m)$done=$false;foreach($f in $m.Functions){foreach($b in $f.Blocks){foreach($i in $b.Instructions){if(@($i.Operands).Count -gt 0){$i.Operands[0].Id='%v999999';$done=$true;break}};if($done){break}};if($done){break}};if(-not $done){throw 'No operand found.'}}},
-  [pscustomobject]@{Name='duplicate register definition';Module=$control;Edit={param($m)$defs=@();foreach($f in $m.Functions){foreach($b in $f.Blocks){foreach($i in $b.Instructions){if($null -ne $i.Result){$defs+= $i}}}};if($defs.Count -lt 2){throw 'Insufficient definitions.'};$defs[1].Result=$defs[0].Result}},
+  [pscustomobject]@{Name='undefined virtual register';Module=$control;Edit={param($m)$done=$false;foreach($f in $m.Functions){foreach($b in $f.BasicBlocks){foreach($i in $b.Instructions){if(@($i.Operands).Count -gt 0){$i.Operands[0].Id='%v999999';$done=$true;break}};if($done){break}};if($done){break}};if(-not $done){throw 'No operand found.'}}},
+  [pscustomobject]@{Name='duplicate register definition';Module=$control;Edit={param($m)$defs=@();foreach($f in $m.Functions){foreach($b in $f.BasicBlocks){foreach($i in $b.Instructions){if($null -ne $i.Result){$defs+= $i}}}};if($defs.Count -lt 2){throw 'Insufficient definitions.'};$defs[1].Result=$defs[0].Result}},
   [pscustomobject]@{Name='Load pointee mismatch';Module=$control;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'Load';if($null -eq $i){throw 'No Load.'};$i.Type='__wrong_load_type__'}},
   [pscustomobject]@{Name='Store pointee/value mismatch';Module=$control;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'Store';$v=Get-IRRegisterByType -Module $m -Type 'Boolean';if($null -eq $i -or @($i.Operands).Count -ne 2 -or $null -eq $v){throw 'No Store or Boolean register.'};$i.Operands[1].Id=$v.Result;$i.Operands[1].Type='Boolean'}},
   [pscustomobject]@{Name='missing pointer-store NullCheck';Module=$struct;Edit={param($m)
    $done=$false
    foreach($f in $m.Functions){
-    foreach($b in $f.Blocks){
+    foreach($b in $f.BasicBlocks){
      for($ix=0;$ix -lt $b.Instructions.Count;$ix++){
       $store=$b.Instructions[$ix]
       $pointeeStoreFlag=$store.Metadata.PSObject.Properties['PointeeStore'];if($store.Op -ceq 'Store' -and $null -ne $pointeeStoreFlag -and [bool]$pointeeStoreFlag.Value -and @($store.Operands).Count -eq 2){
        $targetId=[string]$store.Operands[0].Id;$definition=$null
-       foreach($bb in $f.Blocks){foreach($candidate in $bb.Instructions){if($null -ne $candidate.Result -and [string]$candidate.Result -ceq $targetId){$definition=$candidate}}}
+       foreach($bb in $f.BasicBlocks){foreach($candidate in $bb.Instructions){if($null -ne $candidate.Result -and [string]$candidate.Result -ceq $targetId){$definition=$candidate}}}
        if($null -ne $definition -and $definition.Op -ceq 'Load'){
         $guardIndex=-1
         for($g=0;$g -lt $ix;$g++){if($b.Instructions[$g].Op -ceq 'NullCheck' -and @($b.Instructions[$g].Operands).Count -eq 1 -and $b.Instructions[$g].Operands[0].Id -ceq $targetId){$guardIndex=$g;break}}
@@ -288,7 +297,7 @@ if($modules.Count -lt 2){
    if(-not $done){throw 'No pointer-store NullCheck found to remove.'}
   }},
   [pscustomobject]@{Name='CondBr non-Boolean condition';Module=$control;Edit={param($m)$x=Get-IRBlockWithTerminator -Module $m -Opcode 'CondBr';$v=Get-IRRegisterByType -Module $m -Type 'Int32';if($null -eq $x -or $null -eq $v){throw 'No CondBr or Int32 register.'};$x.Block.Terminator.Condition.Id=$v.Result;$x.Block.Terminator.Condition.Type='Int32'}},
-  [pscustomobject]@{Name='Ret return type mismatch';Module=$control;Edit={param($m)$f=@($m.Functions|Where-Object{$_.Name -cne '__entry'}|Select-Object -First 1)[0];$v=Get-IRRegisterByType -Module $m -Type 'Boolean';if($null -eq $f -or $null -eq $v){throw 'No function or Boolean register.'};$b=@($f.Blocks|Where-Object{$_.Label -ceq 'epilogue'}|Select-Object -First 1)[0];if($null -eq $b){throw 'No epilogue.'};$b.Terminator.Operand.Id=$v.Result;$b.Terminator.Operand.Type='Boolean'}},
+  [pscustomobject]@{Name='Ret return type mismatch';Module=$control;Edit={param($m)$f=@($m.Functions|Where-Object{$_.Name -cne '__entry'}|Select-Object -First 1)[0];$v=Get-IRRegisterByType -Module $m -Type 'Boolean';if($null -eq $f -or $null -eq $v){throw 'No function or Boolean register.'};$b=@($f.BasicBlocks|Where-Object{$_.Label -ceq 'epilogue'}|Select-Object -First 1)[0];if($null -eq $b){throw 'No epilogue.'};$b.Terminator.Operand.Id=$v.Result;$b.Terminator.Operand.Type='Boolean'}},
   [pscustomobject]@{Name='invalid struct field offset';Module=$struct;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'FieldAddr';if($null -eq $i){throw 'No FieldAddr.'};$i.Metadata.Offset=[int]$i.Metadata.Offset+1}},
    [pscustomobject]@{Name='divergent StructLayouts field offset';Module=$struct;Edit={param($m)if(@($m.StructLayouts).Count -eq 0 -or @($m.StructLayouts[0].Fields).Count -eq 0){throw 'No serialized struct field.'};$m.StructLayouts[0].Fields[0].Offset=[int]$m.StructLayouts[0].Fields[0].Offset+1}},
    [pscustomobject]@{Name='missing RuntimeImports table';Module=$control;Edit={param($m)$m.PSObject.Properties.Remove('RuntimeImports')|Out-Null}},
@@ -299,7 +308,8 @@ if($modules.Count -lt 2){
    [pscustomobject]@{Name='wrong hidden sret register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.HiddenResultSlot.AbiRegister='RDX'}},
    [pscustomobject]@{Name='wrong shifted sret parameter register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.Parameters[0].Register='RCX'}},
    [pscustomobject]@{Name='tampered pooled string byte';Module=$string;Edit={param($m)$item=@($m.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'})[0];if($null -eq $item){throw 'Missing string pool data.'};$item.Bytes[0]=[int]$item.Bytes[0]+1}},
-   [pscustomobject]@{Name='runtime import missing caller cleanup';Module=$control;Edit={param($m)$m.RuntimeImports[0].CallerStackCleanup=$false}}
+   [pscustomobject]@{Name='runtime import missing caller cleanup';Module=$control;Edit={param($m)$m.RuntimeImports[0].CallerStackCleanup=$false}},
+   [pscustomobject]@{Name='BasicBlocks selector-view divergence';Module=$control;Edit={param($m)$m.Functions[0].BasicBlocks[0].Label='__tampered_selector_only_block'}}
  )
  for($i=0;$i -lt $mutations.Count;$i++){try{Invoke-Mutation -Baseline $mutations[$i].Module -Name $mutations[$i].Name -Mutation $mutations[$i].Edit -Index ($i+1);Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $true}catch{Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $false -Detail $_.Exception.Message}}
 }

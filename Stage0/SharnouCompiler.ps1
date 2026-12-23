@@ -1435,7 +1435,7 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
   $returnValue=New-IRValue -B $B -Type $ReturnType -Op 'Phi' -Args $incomingValues -Meta ([pscustomobject]@{IncomingBlocks=$incomingBlocks})
  }
  Set-IRTerm -B $B -Op 'Ret' -Value $returnValue;$B.Current=$null
- return [pscustomobject]@{IRKind='FunctionIR';Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
+ return [pscustomobject]@{IRKind='FunctionIR';Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;BasicBlocks=$B.Blocks.ToArray();Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
 }
 function Set-IRFunctionLayout {
  param([object]$Function,[object]$Context)
@@ -1765,7 +1765,13 @@ function Verify-SharnouIR { param([object]$Module)
    $isIndirectParameter=[bool]((Test-StructType -Type ([string]$parameter.Type)) -or (Test-DescriptorType -Type ([string]$parameter.Type)))
    if([bool]$parameter.Indirect -ne $isIndirectParameter){throw "SharnouIR verifier: indirect parameter flag mismatch for $($parameter.Name)."}
   }
-  $blocks=@($fn.Blocks);if($blocks.Count -eq 0){throw "SharnouIR verifier: function $($fn.Name) has no blocks."}
+  $basicBlocksProperty=$fn.PSObject.Properties['BasicBlocks'];$legacyBlocksProperty=$fn.PSObject.Properties['Blocks']
+  if($null -eq $basicBlocksProperty -or $null -eq $legacyBlocksProperty){throw "SharnouIR verifier: function $($fn.Name) must provide canonical BasicBlocks and compatibility Blocks tables."}
+  $blocks=@($fn.BasicBlocks);$legacyBlocks=@($fn.Blocks)
+  if($blocks.Count -eq 0 -or $legacyBlocks.Count -ne $blocks.Count){throw "SharnouIR verifier: function $($fn.Name) has empty or divergent block tables."}
+  $canonicalBlocksJson=ConvertTo-Json -InputObject @($fn.BasicBlocks) -Depth 80 -Compress
+  $compatibilityBlocksJson=ConvertTo-Json -InputObject @($fn.Blocks) -Depth 80 -Compress
+  if($canonicalBlocksJson -cne $compatibilityBlocksJson){throw "SharnouIR verifier: BasicBlocks differs from the compatibility Blocks view in $($fn.Name); refusing to verify a different selector input."}
   $by=@{};$pred=@{}
   foreach($b in $blocks){if([string]::IsNullOrWhiteSpace([string]$b.Label) -or $by.ContainsKey([string]$b.Label)){throw "SharnouIR verifier: empty or duplicate block label in $($fn.Name)."};$by[[string]$b.Label]=$b;$pred[[string]$b.Label]=[System.Collections.Generic.List[string]]::new()}
   if($fn.EntryBlock -cne 'entry' -or -not $by.ContainsKey('entry')){throw "SharnouIR verifier: invalid entry block in $($fn.Name)."}
