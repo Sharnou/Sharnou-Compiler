@@ -31,7 +31,8 @@ permissions:
 concurrency:
   # Keep push and pull_request qualification lanes independent for the same source branch.
   group: milestone6-baseline-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Queue superseding same-event runs instead of terminating an in-flight qualification lane.
+  cancel-in-progress: false
 
 jobs:
   windows-m6-83:
