@@ -97,7 +97,7 @@ $negativeCases=@(
     [pscustomobject]@{ Name='recursive struct layout rejected'; Source=('struct Node {'+$nl+'    next: Node;'+$nl+'}'+$nl+'let done = 0;'); Line=2; Column=11; Fragment='Recursive struct' },
     [pscustomobject]@{ Name='duplicate struct field rejected'; Source=('struct Duplicate {'+$nl+'    value: Int32;'+$nl+'    value: Int64;'+$nl+'}'+$nl+'let done = 0;'); Line=3; Column=5; Fragment='Duplicate field' },
     [pscustomobject]@{ Name='unknown struct field rejected'; Source=('struct Point {'+$nl+'    x: Int32;'+$nl+'}'+$nl+'let point: Point = Point {};'+$nl+'print(point.missing);'); Line=5; Column=13; Fragment='Unknown field' },
-    [pscustomobject]@{ Name='struct field type mismatch rejected'; Source=('struct Point { x: Int32; }'+$nl+'let point: Point = Point {};'+$nl+'point.x = true;'); Line=3; Column=15; Fragment='Struct field assignment requires Int32' },
+    [pscustomobject]@{ Name='struct field type mismatch rejected'; Source=('struct Point { x: Int32; }'+$nl+'let point: Point = Point {};'+$nl+'point.x = true;'); Line=3; Column=11; Fragment='Struct field assignment requires Int32' },
     [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' }
 )
 $runtimeCases=@(
