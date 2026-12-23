@@ -1242,7 +1242,7 @@ function Get-StatementsNodeCount {
 
 # SharnouIR.v1: typed basic-block IR, dominance verifier and CFG-driven backend.
 function New-IRValue { param([object]$B,[string]$Type,[string]$Op,[object[]]$Args=@(),[object]$Meta=$null)
- if($null -eq $B.Current){throw "IR $Op has no insertion block."};$id='%v{0}' -f $B.Next;$B.Next++
+ if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $B.Current.PSObject.Properties['Instructions']){$props=@($B.Current.PSObject.Properties|ForEach-Object{$_.Name}) -join ',';throw "IR $Op insertion block type '$($B.Current.GetType().FullName)' has properties [$props] but no Instructions."};$id='%v{0}' -f $B.Next;$B.Next++
  if($null -eq $Meta){$Meta=[pscustomobject]@{}}
  $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$id;Type=$Type;Operands=@($Args);Metadata=$Meta})
  return [pscustomobject]@{Kind='Reg';Id=$id;Type=$Type}
@@ -1354,7 +1354,7 @@ function Lower-IRStmt { param([object]$B,[object]$S)
   default {throw "IR statement kind '$($S.Kind)' is not supported."}
  }
 }
-function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[bool]$Entry=$false,[int]$Index=0)
+function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnType,[object[]]$Statements,[Alias('Entry')][bool]$IsEntry=$false,[int]$Index=0)
  $B=[pscustomobject]@{Name=$Name;ReturnType=$ReturnType;Entry=$Entry;Index=$Index;Blocks=[System.Collections.Generic.List[object]]::new();Current=$null;Next=0;BlockNumber=0;Pointers=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);Loops=[System.Collections.Generic.List[object]]::new();Returns=[System.Collections.Generic.List[object]]::new()}
  $entry=New-IRBlock -Builder $B -Label 'entry';$B.Current=$entry;$slots=@{};$shift=if((Test-StructType -Type $ReturnType) -or (Test-SliceType -Type $ReturnType)){1}else{0}
  for($i=0;$i -lt $Params.Count;$i++){Add-IRLocal -Map $slots -Slot ($i+$shift) -Name $Params[$i].Text -Type $Params[$i].Type -Parameter $true}
@@ -1363,7 +1363,7 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
  $pr=[System.Collections.Generic.List[object]]::new()
  for($i=0;$i -lt $Params.Count;$i++){$p=$Params[$i];$v=New-IRValue -B $B -Op 'Param' -Type $p.Type -Meta ([pscustomobject]@{Index=$i;Name=$p.Text});$slot=$i+$shift;Add-IRVoid -B $B -Op 'Store' -Args @($B.Pointers[[string]$slot],$v) -Meta ([pscustomobject]@{ParameterSlot=$slot});$pr.Add([pscustomobject]@{Name=$p.Text;Type=$p.Type;Index=$i;Slot=$slot})}
  foreach($s in $Statements){Lower-IRStmt -B $B -S $s}
- if($null -ne $B.Current){if($Entry){Set-IRTerm -B $B -Op 'Br' -Target 'epilogue'}else{throw "IR function '$Name' has an unterminated return path."}}
+ if($null -ne $B.Current){if($IsEntry){Set-IRTerm -B $B -Op 'Br' -Target 'epilogue'}else{throw "IR function '$Name' has an unterminated return path."}}
  $epilogue=New-IRBlock -Builder $B -Label 'epilogue';$B.Current=$epilogue;$returnValue=$null
  if($ReturnType -cne 'Void'){
   if($B.Returns.Count -eq 0){throw "IR function '$Name' has no return value for $ReturnType."}
@@ -1372,10 +1372,10 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
   $returnValue=New-IRValue -B $B -Type $ReturnType -Op 'Phi' -Args $incomingValues -Meta ([pscustomobject]@{IncomingBlocks=$incomingBlocks})
  }
  Set-IRTerm -B $B -Op 'Ret' -Value $returnValue;$B.Current=$null
- return [pscustomobject]@{Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$Entry;Index=$Index}
+ return [pscustomobject]@{Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
 }
 function New-SharnouIR {
- $f=[System.Collections.Generic.List[object]]::new();$f.Add((New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -Entry $true -Index -1))
+ $f=[System.Collections.Generic.List[object]]::new();$f.Add((New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -IsEntry $true -Index -1))
  foreach($fn in ($script:Functions.Values|Sort-Object Index)){$f.Add((New-IRFunction -Name $fn.Name -Params @($fn.Parameters) -ReturnType $fn.ReturnType -Statements @($fn.BodyStatements) -Index $fn.Index))}
  $structs=[System.Collections.Generic.List[object]]::new()
  foreach($s in ($script:StructTypes.Values|Sort-Object Name)){$fields=[System.Collections.Generic.List[object]]::new();foreach($e in ($s.Fields.GetEnumerator()|Sort-Object{$_.Value.Offset})){$fields.Add([pscustomobject]@{Name=$e.Key;Type=$e.Value.Type;Offset=$e.Value.Offset;Size=$e.Value.Size})};$structs.Add([pscustomobject]@{Name=$s.Name;Size=$s.Size;Alignment=$s.Alignment;Fields=$fields.ToArray()})}
