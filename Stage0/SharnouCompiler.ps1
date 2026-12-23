@@ -1646,12 +1646,34 @@ function Verify-SharnouIR { param([object]$Module)
   $expectsHidden=[bool]($isStructReturn -or $isSliceReturn)
   if([bool]$fn.HasSret -ne [bool]$isStructReturn -or [bool]$fn.HasHiddenResultSlot -ne $expectsHidden){throw "SharnouIR verifier: return ABI flags disagree with $($fn.ReturnType) in $($fn.Name)."}
   if($expectsHidden){
-   if($null -eq $fn.HiddenResultSlot -or [int]$fn.HiddenResultSlot.Slot -ne 0 -or [int]$fn.HiddenResultSlot.SlotPosition -ne 0x80 -or [int]$fn.HiddenResultSlot.FrameOffset -ne (0x80-[int]$fn.FrameSize) -or [string]$fn.HiddenResultSlot.Type -cne [string]$fn.ReturnType -or [string]$fn.HiddenResultSlot.Passing -cne 'CallerProvidedPointer' -or [string]$fn.HiddenResultSlot.AbiRegister -cne 'RCX'){throw "SharnouIR verifier: invalid hidden return slot in $($fn.Name)."}
+   $hiddenInfo=Get-LanguageTypeInfo -Type ([string]$fn.ReturnType)
+   $hiddenKind=if($isStructReturn){'Sret'}else{'SliceResult'}
+   if($null -eq $hiddenInfo -or $null -eq $fn.HiddenResultSlot -or [int]$fn.HiddenResultSlot.Slot -ne 0 -or [int]$fn.HiddenResultSlot.SlotPosition -ne 0x80 -or [int]$fn.HiddenResultSlot.FrameOffset -ne (0x80-[int]$fn.FrameSize) -or [string]$fn.HiddenResultSlot.Type -cne [string]$fn.ReturnType -or [string]$fn.HiddenResultSlot.Passing -cne 'CallerProvidedPointer' -or [string]$fn.HiddenResultSlot.AbiRegister -cne 'RCX' -or [string]$fn.HiddenResultSlot.Kind -cne $hiddenKind -or [int]$fn.HiddenResultSlot.Size -ne [int]$hiddenInfo.Size -or [int]$fn.HiddenResultSlot.Alignment -ne [int]$hiddenInfo.Alignment){throw "SharnouIR verifier: invalid hidden return slot in $($fn.Name)."}
   }elseif($null -ne $fn.HiddenResultSlot){throw "SharnouIR verifier: unexpected hidden result slot in $($fn.Name)."}
 
   $registerLayout=@{};foreach($slot in @($fn.RegisterSlots)){if([string]::IsNullOrWhiteSpace([string]$slot.Id) -or $registerLayout.ContainsKey([string]$slot.Id) -or [string]$slot.Type -eq '' -or [int]$slot.SlotPosition -lt 0x80 -or [int]$slot.FrameOffset -ge 0 -or ([int]$slot.SlotPosition-[int]$fn.FrameSize) -ne [int]$slot.FrameOffset){throw "SharnouIR verifier: invalid or duplicate register frame slot in $($fn.Name)."};$registerLayout[[string]$slot.Id]=$slot}
   foreach($local in @($fn.LocalSlots)){if([int]$local.Size -lt 1 -or [int]$local.Alignment -lt 1 -or [int]$local.Units -lt 1 -or [int]$local.SlotPosition -lt 0x80 -or [int]$local.FrameOffset -ge 0 -or ([int]$local.SlotPosition-[int]$fn.FrameSize) -ne [int]$local.FrameOffset){throw "SharnouIR verifier: invalid local frame layout for $($local.Name)."}}
-  foreach($parameter in @($fn.Parameters)){if($null -eq $parameter.Register -and $null -eq $parameter.StackOffset){throw "SharnouIR verifier: parameter $($parameter.Name) has no Win64 incoming location."};if($null -ne $parameter.Register -and $parameter.Register -notin @('RCX','RDX','R8','R9')){throw 'SharnouIR verifier: invalid Win64 parameter register.'};if($null -ne $parameter.StackOffset -and [int]$parameter.StackOffset -lt 0x30){throw 'SharnouIR verifier: invalid Win64 stack parameter offset.'}}
+  $localLayout=@{}
+  foreach($local in @($fn.LocalSlots)){
+   if([int]$local.Size -lt 1 -or [int]$local.Alignment -lt 1 -or [int]$local.Units -lt 1 -or [int]$local.Slot -lt 0 -or [int]$local.SlotPosition -ne (0x80+([int]$local.Slot*16)) -or [int]$local.FrameOffset -ge 0 -or ([int]$local.SlotPosition-[int]$fn.FrameSize) -ne [int]$local.FrameOffset){throw "SharnouIR verifier: invalid local frame layout for $($local.Name)."}
+   if($localLayout.ContainsKey([string]$local.Slot)){throw "SharnouIR verifier: duplicate local slot in $($fn.Name)."}
+   $localLayout[[string]$local.Slot]=$local
+  }
+  $abiRegisters=@('RCX','RDX','R8','R9')
+  for($parameterIndex=0;$parameterIndex -lt @($fn.Parameters).Count;$parameterIndex++){
+   $parameter=$fn.Parameters[$parameterIndex]
+   $abiIndex=$parameterIndex+[int]$(if($fn.HasHiddenResultSlot){1}else{0})
+   $expectedRegister=$null;$expectedStack=$null
+   if($abiIndex -lt 4){$expectedRegister=$abiRegisters[$abiIndex]}else{$expectedStack=0x30+(($abiIndex-4)*8)}
+   $registerMatches=if($null -eq $expectedRegister){$null -eq $parameter.Register}else{[string]$parameter.Register -ceq [string]$expectedRegister}
+   $stackMatches=if($null -eq $expectedStack){$null -eq $parameter.StackOffset}else{($null -ne $parameter.StackOffset -and [int]$parameter.StackOffset -eq [int]$expectedStack)}
+   $slotKey=[string]$parameter.Slot
+   if([int]$parameter.Index -ne $parameterIndex -or [int]$parameter.AbiIndex -ne $abiIndex -or -not $registerMatches -or -not $stackMatches -or -not $localLayout.ContainsKey($slotKey) -or -not [bool]$localLayout[$slotKey].IsParameter -or [string]$localLayout[$slotKey].Name -cne [string]$parameter.Name -or [string]$localLayout[$slotKey].Type -cne [string]$parameter.Type -or [int]$parameter.FrameSlotPosition -ne (0x80+([int]$parameter.Slot*16)) -or [int]$parameter.FrameOffset -ne ([int]$parameter.FrameSlotPosition-[int]$fn.FrameSize)){
+    throw "SharnouIR verifier: inconsistent Win64 ABI/frame mapping for parameter $($parameter.Name) in $($fn.Name)."
+   }
+   $isIndirectParameter=[bool]((Test-StructType -Type ([string]$parameter.Type)) -or (Test-DescriptorType -Type ([string]$parameter.Type)))
+   if([bool]$parameter.Indirect -ne $isIndirectParameter){throw "SharnouIR verifier: indirect parameter flag mismatch for $($parameter.Name)."}
+  }
   $blocks=@($fn.Blocks);if($blocks.Count -eq 0){throw "SharnouIR verifier: function $($fn.Name) has no blocks."}
   $by=@{};$pred=@{}
   foreach($b in $blocks){if([string]::IsNullOrWhiteSpace([string]$b.Label) -or $by.ContainsKey([string]$b.Label)){throw "SharnouIR verifier: empty or duplicate block label in $($fn.Name)."};$by[[string]$b.Label]=$b;$pred[[string]$b.Label]=[System.Collections.Generic.List[string]]::new()}
