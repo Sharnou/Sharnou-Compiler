@@ -2253,9 +2253,12 @@ function Emit-SliceRangeExpression {
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
  if((Get-SliceElementType -Type $Node.Type) -eq 'Int64'){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
+ # Preserve the adjusted pointer before loading the length into EAX.
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot
  Emit-LoadEaxFrame -SlotPosition $endSlot
  Emit-Bytes -Bytes ([byte[]]@(0x2B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
  Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
  $script:TempDepth=$baseDepth
 }
 function Emit-IndexAddress {
