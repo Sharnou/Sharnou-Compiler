@@ -1387,6 +1387,29 @@ function Get-IRDump { param([object]$Module)
  return [pscustomobject]@{IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray();Structs=@($Module.Structs)}
 }
 function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
+function Test-IRAddressHasGuard {
+ param([object]$Block,[object]$Address,[int]$BeforeIndex,[hashtable]$Definitions)
+ if($null -eq $Address -or -not $Definitions.ContainsKey([string]$Address.Id)){return $false}
+ $definition=$Definitions[[string]$Address.Id]
+ if([string]$definition.Block -cne [string]$Block.Label){return $false}
+ $definitionInstruction=$Block.Instructions[[int]$definition.Index]
+ switch([string]$definitionInstruction.Op){
+  'Alloca' {return $true}
+  'FieldAddr' {
+   $base=@($definitionInstruction.Operands)
+   if($base.Count -ne 1){return $false}
+   return (Test-IRAddressHasGuard -Block $Block -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions)
+  }
+  'IndexAddr' {return [bool]$definitionInstruction.Metadata.BoundsGuard}
+  default {
+   for($guardIndex=0;$guardIndex -lt [int]$definition.Index;$guardIndex++){
+    $candidate=$Block.Instructions[$guardIndex]
+    if($candidate.Op -ceq 'NullCheck' -and @($candidate.Operands).Count -eq 1 -and $candidate.Operands[0].Id -ceq [string]$Address.Id){return $true}
+   }
+   return $false
+  }
+ }
+}
 function Verify-SharnouIR { param([object]$Module)
  if($null -eq $Module -or $Module.Schema -cne 'SharnouIR.v1'){throw 'SharnouIR verifier: invalid module schema.'}
  $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
@@ -1418,7 +1441,7 @@ function Verify-SharnouIR { param([object]$Module)
       'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
-     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if((Test-IRMetaFlag -Metadata $m -Name 'PointeeStore') -and -not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
+     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
      {$_ -in @('Add','Subtract','Multiply','Divide','LogicalAnd','LogicalOr')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
      'Compare' {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $i.Type -cne 'Boolean'){throw 'IR Compare type mismatch.'}}
      'ToBoolean' {if($a.Count -ne 1 -or $i.Type -cne 'Boolean'){throw 'IR ToBoolean signature mismatch.'}}
