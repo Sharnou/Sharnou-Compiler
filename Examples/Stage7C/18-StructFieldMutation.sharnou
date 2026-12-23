@@ -9,10 +9,10 @@ struct Record {
     active: Boolean;
 }
 
-let record: Record = Record { id: 12 as Int64, inner: Inner { low: 2 as Int16, high: 5 }, active: false };
+let record: Record = Record { id: 12 as Int64, inner: Inner { low: 2 as Int16, high: 5 as Int32 }, active: false };
 record.id = 99 as Int64;
 record.inner.low = 17 as Int16;
-record.inner.high = 12345;
+record.inner.high = 12345 as Int32;
 record.active = true;
 print(record.id);
 print(record.inner.low);
