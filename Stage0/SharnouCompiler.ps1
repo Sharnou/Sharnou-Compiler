@@ -1257,9 +1257,9 @@ function New-IRBlock { param([object]$Builder,[string]$Label)
  $null=$Builder.Blocks.Add($blockNode);return $blockNode
 }
 function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
-function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[string]$True='',[string]$False='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
+function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
  if($null -eq $B.Current -or $null -ne $B.Current.Terminator){throw 'Invalid IR block termination.'}
- $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$True;FalseTarget=$False;Condition=$Condition;Operand=$Value;AstCondition=$AstCondition}
+ $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value;AstCondition=$AstCondition}
 }
 function Add-IRLocal { param([hashtable]$Map,[int]$Slot,[string]$Name,[string]$Type,[bool]$Parameter=$false)
  $k=[string]$Slot;if($Map.ContainsKey($k)){if($Map[$k].Type -cne $Type){throw "IR slot $Slot type conflict."};return}
