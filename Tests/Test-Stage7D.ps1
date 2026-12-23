@@ -41,16 +41,19 @@ function Assert-IRShape {
  if(@($Module.Functions).Count -lt 2 -or @($Module.Functions|Where-Object{$_.Name -ceq '__entry'}).Count -ne 1){throw 'IR must contain __entry and at least one declared function.'}
  foreach($table in @('StructLayouts','StringLiterals','ReadOnlyData','RuntimeImports')){if($null -eq $Module.PSObject.Properties[$table]){throw "ModuleIR v2 is missing $table."}}
  if(@($Module.StructLayouts).Count -ne @($Module.Structs).Count){throw 'StructLayouts table does not match Structs.'}
+ if($null -eq $Module.Target -or $Module.Target.Architecture -cne 'AMD64' -or $Module.Target.OperatingSystem -cne 'Windows' -or $Module.Target.ObjectFormat -cne 'PE32+' -or $Module.Target.CallingConvention -cne 'Microsoft-x64' -or [int]$Module.Target.PointerSize -ne 8 -or $Module.Target.Endianness -cne 'Little'){throw 'Missing or invalid AMD64 Windows target descriptor.'}
  $poolIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($literal in @($Module.StringLiterals)){if(-not $poolIds.Add([string]$literal.PoolId)){throw "Duplicate string pool id $($literal.PoolId)."}}
  $dataIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($data in @($Module.ReadOnlyData)){if(-not $dataIds.Add([string]$data.PoolId) -or @($data.Bytes).Count -lt 1){throw 'ReadOnlyData has an invalid/duplicate pool entry.'}}
  if(@($Module.RuntimeImports).Count -lt 1){throw 'Runtime import descriptors are absent.'}
+ if($Fixture -ceq '04-StringLiteralPool.sharnou'){if(@($Module.StringLiterals).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'}).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'runtime.print_newline'}).Count -ne 1){throw 'String literal or newline read-only-data pool is incomplete.'}}
  $registers=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  $sawAlloca=$false;$sawLoad=$false;$sawStore=$false
  foreach($f in @($Module.Functions)){
   if([string]$f.IRKind -cne 'FunctionIR'){throw "Expected FunctionIR for $($f.Name)."}
   if([int]$f.FrameSize -lt 0x1000 -or ([int]$f.FrameSize%16) -ne 0 -or $null -eq $f.RegisterSlots){throw "Function $($f.Name) lacks aligned frame/register layout metadata."}
+  if(@($f.BasicBlocks).Count -ne @($f.Blocks).Count -or @($f.BasicBlocks).Count -lt 2){throw "Function $($f.Name) lacks the canonical BasicBlocks table."}
   if($null -eq $f.PSObject.Properties['HasSret'] -or $null -eq $f.PSObject.Properties['HasHiddenResultSlot']){throw "Function $($f.Name) lacks return ABI metadata."}
   $registerMap=@{}
   foreach($slot in @($f.RegisterSlots)){
