@@ -2282,3 +2282,12 @@ Exact fixture outputs: nested/short-circuit/pointer calls 1\n33; struct/pointer-
 ### Disposition
 
 Technical qualification PASS for the five-fixture 7D-2A scope on exact code/test head b601c40af0a9d0b3c9a83fd71ad914621ecf03bf; owner acceptance remains PENDING. The selector-view mismatch bypass is closed by verification of the actual canonical selector input and a negative compile-path mutation. This is not a claim of universal IR-native coverage for every builtin/intrinsic or arbitrary Win64 runtime call; explicitly unsupported or unexercised operations remain follow-on scope. Keep PR #278 OPEN / DRAFT / UNMERGED. No successor milestone, merge, promotion, release, default-branch change or PR #270–#277 modification is authorized.
+
+
+## Increment 7D-2B — complete AST-free SharnouIR backend (2026-12-23)
+
+- Owner authorization received for Issue #279. Execution branch: `milestone-7d-ir-complete-backend-20261223`; parent: 7D-2A exact HEAD `42f2ab788ef3e1cefeac71223a7636caccf68bd1`; current implementation/test/workflow HEAD at this documentation update: `e9a901662a0a57686741373f50ff59276c42d501`.
+- Implemented initial source/IR convergence on `SharnouIR.v2 → Verify-SharnouIR → Emit-IRModuleFromInstructions`, typed `RuntimeBuiltin` instructions with exact Win64 import closure, AST-free string concat/substring/index and runtime builtin selectors, typed heap array allocation/index scaling, slice index/range validation, narrow primitive normalization, and new Stage 7D source/IR fixture and mutation coverage.
+- `Emit-IRAction` and `Emit-IRFunction` definitions have been removed; AST Actions/AstCondition storage was removed from the canonical IR builder. Static source inspection is not runtime qualification.
+- CI qualification and raw PE inspection are pending. Do not infer correctness or acceptance from this implementation description or from a green status label alone.
+- Disposition: **IN PROGRESS / NOT ACCEPTED / OWNER REVIEW REQUIRED**. Keep the successor PR draft and unmerged until four exact-head Windows Server 2022 push/pull_request workflow runs, full regression results, raw PE artifact inspection, and owner review are complete.
