@@ -827,3 +827,16 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Independently inspected all 3 raw AMD64 PE32+ executables: 6 sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, populated exception directory and valid .pdata/.xdata references; outputs and executable hashes match the manifest. Native outputs: `33`, `13 / 33 / 13`, and `30 / 2 / 20`.
 - **Architecture boundary:** x64 instruction selection still reuses AST actions within IR blocks. This increment qualifies typed CFG lowering and mandatory pre-codegen verification, not a fully instruction-by-instruction IR-native backend.
 - **Disposition:** automated technical qualification PASS; owner acceptance PENDING; DEFER / NOT OWNER-ACCEPTED. PR #277 remains OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification. Exact final documentation-bearing HEAD and its own four Windows Server 2022 runs are recorded in the latest Issue #8 update.
+
+
+
+## Increment 7D-2 — pure IR-native x64 codegen preflight (2026-12-23)
+
+- **Branch:** `milestone-7d-ir-native-codegen-20261223`; exact base `milestone-7d-typed-ir-verifier-20261223` at `23c248dd575bcd12c8018003e638385d59951143`.
+- **PR #278:** OPEN / DRAFT / UNMERGED, targeting the exact base above.
+- Completed: mandatory five-file preflight from 7D-1 HEAD; created the fresh child branch from the exact SHA; added the child branch to push and pull_request triggers in both Windows Server 2022 workflows; opened Draft PR #278 immediately after the first push.
+- The workflow-wiring-only head `90588387745f78508c2191673857ddb43f506059` passed all four Windows Server 2022 events: Stage 7A–7D push 51338620849 / PR 51338628372; cumulative M1–M6/ABI/7A–7D push 51338620851 / PR 51338628373. This verifies the existing regression baseline only; it is not 7D-2 codegen evidence.
+- **Implementation blocker:** source inspection confirms `Emit-IRFunction` still iterates `BasicBlockIR.Actions` and calls `Emit-IRAction` / `Emit-Statement`; `CondBr` still calls `Emit-IntegerExpression` on `AstCondition`. `-CompileIRJsonPath` does not exist. The current serialized SharnouIR excludes the AST action and condition fields used by the existing backend. Thus it cannot yet be treated as a lossless, independently compilable backend input.
+- A complete migration requires explicit IR semantics for previously implicit frontend behavior, proper short-circuit CFG lowering for logical operators, IR-derived function/struct/frame and ABI setup, and complete native selectors for all verified opcodes plus external/runtime imports. A selector sidecar while normal compilation still dispatches AST actions is not acceptance evidence.
+- No compiler source, IR schema, code selector, or Stage 7D test changes are claimed. No `-CompileIRJsonPath` executable was generated or audited. The working tree branch head at this preflight stage remains `90588387745f78508c2191673857ddb43f506059` before these documentation commits.
+- **Disposition: DEFER / NOT IMPLEMENTED / NOT OWNER-ACCEPTED.** Keep PR #278 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch modification. Do not claim pure IR-native codegen until source-free native compilation, full IR selector coverage, expanded tests, final exact-head push/PR Windows CI, and raw PE inspection all pass.
