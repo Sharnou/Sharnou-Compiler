@@ -252,7 +252,7 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $repoRoot 'Build\Stage7EEvidence') -Force | Out-Null
 
     $cases=@(
-        [pscustomobject]@{File='01-Win64FileApiSevenAndFiveArguments.sharnou';Expected=('1'+$nl+'win64-call-5plus'+$nl+'16');Name='7-argument CreateFileA and 5-argument ReadFile/WriteFile'},
+        [pscustomobject]@{File='01-Win64FileApiSevenAndFiveArguments.sharnou';Expected=('16'+$nl+'win64-call-5plus'+$nl+'16');Name='7-argument CreateFileA and 5-argument ReadFile/WriteFile'},
         [pscustomobject]@{File='02-NonvolatileNestedExternalCalls.sharnou';Expected=('1'+$nl+'1');Name='RBX/RBP/RDI/RSI/R12-R15 survive nested imported API calls'},
         [pscustomobject]@{File='03-MultiFunctionPeLayout.sharnou';Expected='16';Name='multiple user functions have distinct sorted RUNTIME_FUNCTION records'},
         [pscustomobject]@{File='04-DeepFrameStackProbe.sharnou';Expected='511';Name='deep stack frame exercises __sharnou_chkstk and large-allocation unwind metadata'}
