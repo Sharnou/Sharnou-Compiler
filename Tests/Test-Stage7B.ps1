@@ -257,19 +257,32 @@ function Invoke-BranchDestinationChecks {
     if ($breakTargets.Count -lt 1) { throw 'No decoded break JMP rel32 targets the exact post-loop instruction offset.' }
     Record-Result -Name 'Decoded break JMP rel32 destination is the exact loop-exit instruction' -Passed $true
 
-    # Check 3: continue and the normal loop back-edge both target the loop
-    # condition's first real variable load, not the loop body or an outer loop.
+    # Check 3: the loop preheader, explicit continue, and natural loop-back
+    # edges must converge on the same exact IR condition-header block label.
+    # Unlike the former AST backend, an IR block may begin with a spill reload,
+    # constant, address computation, or parameter load; the CFG label, not a
+    # particular MOV encoding, is the stable machine-code contract.
     $continueBytes = [IO.File]::ReadAllBytes($continuePath)
     $continueText = Get-TextSection -Bytes $continueBytes
     $continueBranches = Get-Rel32Branches -Bytes $continueBytes -Text $continueText
-    $headerCandidates = @(Find-PatternOffsets -Bytes $continueBytes -Text $continueText -Pattern ([byte[]]@(0x8B,0x85)))
+    $headerCandidates = @(
+        $continueBranches |
+            Where-Object { $_.Kind -eq 'JMP' } |
+            Group-Object TargetOffset |
+            Where-Object { $_.Count -ge 3 }
+    )
     $headerTarget = -1
     foreach ($candidate in $headerCandidates) {
-        $toHeader = @($continueBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate -and $_.SourceOffset -gt $candidate })
-        if ($toHeader.Count -ge 2) { $headerTarget = $candidate; break }
+        $edges = @($candidate.Group)
+        $preheaderEdges = @($edges | Where-Object { $_.SourceOffset -lt [int]$candidate.Name })
+        $loopBodyEdges = @($edges | Where-Object { $_.SourceOffset -gt [int]$candidate.Name })
+        if ($preheaderEdges.Count -eq 1 -and $loopBodyEdges.Count -ge 2) {
+            $headerTarget = [int]$candidate.Name
+            break
+        }
     }
-    if ($headerTarget -lt 0) { throw 'Could not prove that continue and loop-back JMP rel32 branches both target the innermost condition-header load.' }
-    Record-Result -Name 'Decoded continue JMP rel32 destination is the innermost loop condition header' -Passed $true
+    if ($headerTarget -lt 0) { throw 'Could not prove the loop preheader, continue, and loop-back JMP rel32 edges converge on one innermost condition-header block.' }
+    Record-Result -Name 'Decoded continue and natural loop-back JMP rel32 destinations converge on the exact IR condition-header block' -Passed $true
 
     # Check 4: a nested return and the function's fallback return must target
     # the same exact LEA RSP,[RBP+0]; POP RBP; RET epilogue instruction.
@@ -340,7 +353,7 @@ try {
                 'AND JZ rel32 destination lands on XOR EAX,EAX false normalization',
                 'OR JNZ rel32 destination lands on MOV EAX,1 true normalization',
                 'break JMP rel32 destination lands on exact post-loop MOV EAX,99',
-                'continue JMP rel32 destination lands on innermost loop condition load',
+                'preheader, continue, and loop-back JMP rel32 edges converge on innermost IR condition block',
                 'nested-return JMP rel32 destinations converge on one exact function epilogue'
             )
             executables = $evidenceExecutables
