@@ -2681,12 +2681,14 @@ function Emit-IntegerExpression {
         }
         'Call' {
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
+            if(Test-SliceType -Type $Node.Type){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Slice-returning calls must initialize a named Slice<T> destination.'}
             $baseDepth = [int]$script:TempDepth
             $argumentCount = [int]$Node.Arguments.Count
             if ($argumentCount -gt 16) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 primitive arguments under the current Windows x64 ABI subset." }
             for ($i = 0; $i -lt $argumentCount; $i++) {
                 if(Test-StructType -Type $Node.Arguments[$i].Type){Emit-StructAddress -Node $Node.Arguments[$i];Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}
-                else{Emit-IntegerExpression -Node $Node.Arguments[$i];$argInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type;if($null -ne $argInfo -and $argInfo.Size -eq 8){Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}else{Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}}
+                elseif(Test-DescriptorType -Type $Node.Arguments[$i].Type){Emit-DescriptorAddress -Node $Node.Arguments[$i];Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}
+                else{Emit-IntegerExpression -Node $Node.Arguments[$i];$argInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type;if(($null -ne $argInfo -and $argInfo.Size -eq 8) -or (Test-PointerType -Type $Node.Arguments[$i].Type)){Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}else{Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}}
                 $script:TempDepth++
             }
             $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
@@ -2694,7 +2696,7 @@ function Emit-IntegerExpression {
             Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC)); Emit-I32 -Value $callFrameSize
             for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) {
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or (Test-PointerType -Type $Node.Arguments[$i].Type) -or (Test-DescriptorType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) {
                     Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
                     switch ($i) {
                         0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
@@ -2714,7 +2716,7 @@ function Emit-IntegerExpression {
             }
             for ($i = 4; $i -lt $argumentCount; $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or (Test-PointerType -Type $Node.Arguments[$i].Type) -or (Test-DescriptorType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 else { Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
             }
