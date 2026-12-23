@@ -91,7 +91,10 @@ $positiveCases=@(
     [pscustomobject]@{ Name='valid pointer borrow contained within inner lexical scope'; File='24-LexicalPointerBorrow.sharnou'; Expected=('12'+$nl+'12') },
     [pscustomobject]@{ Name='owned heap buffer moved into another binding and callee'; File='25-OwnershipMoveTransfer.sharnou'; Expected='13' },
     [pscustomobject]@{ Name='owned heap buffer and slice transferred through hidden sret return'; File='26-SliceReturnTransfer.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') },
-    [pscustomobject]@{ Name='slice(array,start,end) factory overload'; File='30-SliceFactoryFunction.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') }
+    [pscustomobject]@{ Name='slice(array,start,end) factory overload'; File='30-SliceFactoryFunction.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') },
+    [pscustomobject]@{ Name='Ptr<Boolean> and Ptr<Integer> read/write'; File='31-TypedPointerBoolean.sharnou'; Expected=('1'+$nl+'0'+$nl+'9') },
+    [pscustomobject]@{ Name='address-of struct field and typed scalar dereference'; File='32-StructFieldPointer.sharnou'; Expected=('12'+$nl+'33') },
+    [pscustomobject]@{ Name='heap-array element pointer borrow ends at lexical scope'; File='33-HeapArrayPointerBorrow.sharnou'; Expected=('65'+$nl+'66'+$nl+'67') }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -114,7 +117,12 @@ $negativeCases=@(
     [pscustomobject]@{ Name='owned buffer use-after-move rejected'; Source=('let source: Byte[] = new Byte[2];'+$nl+'let moved: Byte[] = source;'+$nl+'print(len(source));'); Line=3; Column=11; Fragment='was moved' },
     [pscustomobject]@{ Name='owned array mutation while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
     [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' },
-    [pscustomobject]@{ Name='dereference of a non-pointer rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let bad = *value;'); Line=2; Column=11; Fragment='Pointer dereference requires Ptr<T>' }
+    [pscustomobject]@{ Name='dereference of a non-pointer rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let bad = *value;'); Line=2; Column=11; Fragment='Pointer dereference requires Ptr<T>' },
+    [pscustomobject]@{ Name='raw pointer arithmetic rejected'; Source=('let scalar: Int32 = 4 as Int32;'+$nl+'let pointer: Ptr<Int32> = &scalar;'+$nl+'let offset = pointer + (1 as Int32);'); Line=3; Column=22; Fragment='requires matching numeric primitive' },
+    [pscustomobject]@{ Name='typed pointer dereference result mismatch rejected'; Source=('let byte: UInt8 = 5 as UInt8;'+$nl+'let pointer: Ptr<UInt8> = &byte;'+$nl+'let value: Int32 = *pointer;'); Line=3; Column=20; Fragment='does not match explicitly declared Int32' },
+    [pscustomobject]@{ Name='owned array mutation while Ptr<T> borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let pointer: Ptr<UInt8> = &data[0];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='owned array move while Ptr<T> borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let pointer: Ptr<UInt8> = &data[0];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='owned buffer use-after-move after callee transfer rejected'; Source=('fn consume(items: Byte[]): Int32 {'+$nl+'    return len(items) as Int32;'+$nl+'}'+$nl+'let source: Byte[] = new Byte[2];'+$nl+'let count: Int32 = consume(source);'+$nl+'print(len(source));'); Line=6; Column=11; Fragment='was moved' }
 )
 $runtimeCases=@(
     [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
