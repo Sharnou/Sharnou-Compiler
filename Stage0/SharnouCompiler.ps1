@@ -1374,17 +1374,196 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
  Set-IRTerm -B $B -Op 'Ret' -Value $returnValue;$B.Current=$null
  return [pscustomobject]@{IRKind='FunctionIR';Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
 }
+function Set-IRFunctionLayout {
+ param([object]$Function,[object]$Context)
+ if($null -eq $Context){throw "IR function $($Function.Name) has no frame context."}
+ $spillDefinitions=[System.Collections.Generic.List[object]]::new()
+ foreach($block in $Function.Blocks){foreach($instruction in $block.Instructions){if($null -ne $instruction.Result -and $instruction.Op -cne 'Alloca'){$spillDefinitions.Add($instruction)}}}
+ $requiredTemps=[Math]::Max([int]$Context.TempSlots,([int]$spillDefinitions.Count+1))
+ if($requiredTemps -gt [int]$Context.TempSlots){
+  $Context.TempSlots=$requiredTemps
+  $Context.ScratchPosition=[int](0x80+([int]$Context.SlotCount*16)+([int]$Context.TempSlots*16))
+  $requiredFrame=[int]($Context.ScratchPosition+0x1010)
+  $Context.FrameSize=Align-Up -Value $requiredFrame -Alignment 0x10
+  if($Context.FrameSize -gt 0x100000){throw "IR spill layout makes function $($Function.Name) exceed the 1 MiB frame limit."}
+ }
+ $frameSize=[int]$Context.FrameSize
+ foreach($local in @($Function.LocalSlots)){
+  $info=Get-LanguageTypeInfo -Type ([string]$local.Type)
+  if($null -eq $info){throw "IR local $($local.Name) has unknown type $($local.Type)."}
+  $units=1
+  if(-not [bool]$local.IsParameter -and [bool]$info.IsStruct){$units=[Math]::Max(1,[int][Math]::Ceiling([double]$info.Size/16.0))}
+  $position=[int](0x80+([int]$local.Slot*16))
+  $local | Add-Member -NotePropertyName Size -NotePropertyValue ([int]$info.Size) -Force
+  $local | Add-Member -NotePropertyName Alignment -NotePropertyValue ([int]$info.Alignment) -Force
+  $local | Add-Member -NotePropertyName Units -NotePropertyValue ([int]$units) -Force
+  $local | Add-Member -NotePropertyName SlotPosition -NotePropertyValue $position -Force
+  $local | Add-Member -NotePropertyName FrameOffset -NotePropertyValue ([int]($position-$frameSize)) -Force
+  $local | Add-Member -NotePropertyName StorageMode -NotePropertyValue ($(if([bool]$local.IsParameter -and ([bool]$info.IsStruct -or (Test-DescriptorType -Type ([string]$local.Type)))){'IndirectParameter'}else{'Inline'})) -Force
+ }
+ $hasSret=[bool](Test-StructType -Type ([string]$Function.ReturnType))
+ $hasHiddenResult=[bool]($hasSret -or (Test-SliceType -Type ([string]$Function.ReturnType)))
+ $abiRegisters=@('RCX','RDX','R8','R9')
+ foreach($parameter in @($Function.Parameters)){
+  $abiIndex=[int]$parameter.Index+[int]$(if($hasHiddenResult){1}else{0})
+  $register=$null;$stackOffset=$null
+  if($abiIndex -lt 4){$register=[string]$abiRegisters[$abiIndex]}else{$stackOffset=[int](0x30+(($abiIndex-4)*8))}
+  $position=[int](0x80+([int]$parameter.Slot*16))
+  $parameter | Add-Member -NotePropertyName AbiIndex -NotePropertyValue $abiIndex -Force
+  $parameter | Add-Member -NotePropertyName Register -NotePropertyValue $register -Force
+  $parameter | Add-Member -NotePropertyName StackOffset -NotePropertyValue $stackOffset -Force
+  $parameter | Add-Member -NotePropertyName FrameSlotPosition -NotePropertyValue $position -Force
+  $parameter | Add-Member -NotePropertyName FrameOffset -NotePropertyValue ([int]($position-$frameSize)) -Force
+  $parameter | Add-Member -NotePropertyName Indirect -NotePropertyValue ([bool]((Test-StructType -Type ([string]$parameter.Type)) -or (Test-DescriptorType -Type ([string]$parameter.Type)))) -Force
+ }
+ $registerSlots=[System.Collections.Generic.List[object]]::new()
+ $spillIndex=0
+ foreach($block in $Function.Blocks){
+  foreach($instruction in $block.Instructions){
+   if($null -eq $instruction.Result){continue}
+   if($instruction.Op -ceq 'Alloca'){
+    $slot=[int]$instruction.Metadata.Slot
+    $position=[int](0x80+($slot*16))
+    $storageClass='LocalStorage'
+   }else{
+    $position=[int](0x80+([int]$Context.SlotCount*16)+($spillIndex*16))
+    $spillIndex++
+    $storageClass='Spill'
+   }
+   $registerSlots.Add([pscustomobject]@{
+    Id=[string]$instruction.Result;Type=[string]$instruction.Type;DefinitionOp=[string]$instruction.Op
+    SlotPosition=$position;FrameOffset=[int]($position-$frameSize);StorageClass=$storageClass
+   })
+  }
+ }
+ $Function | Add-Member -NotePropertyName FrameSize -NotePropertyValue $frameSize -Force
+ $Function | Add-Member -NotePropertyName HasSret -NotePropertyValue $hasSret -Force
+ $Function | Add-Member -NotePropertyName HasHiddenResultSlot -NotePropertyValue $hasHiddenResult -Force
+ $Function | Add-Member -NotePropertyName RegisterSlots -NotePropertyValue $registerSlots.ToArray() -Force
+}
+function Get-IRRuntimeImportTable {
+ $specs=@(
+  [pscustomobject]@{Name='GetStdHandle';Dll='KERNEL32.dll';IatOffset=0x70},
+  [pscustomobject]@{Name='WriteFile';Dll='KERNEL32.dll';IatOffset=0x78},
+  [pscustomobject]@{Name='ExitProcess';Dll='KERNEL32.dll';IatOffset=0x80},
+  [pscustomobject]@{Name='wsprintfA';Dll='USER32.dll';IatOffset=0x90},
+  [pscustomobject]@{Name='CreateFileA';Dll='KERNEL32.dll';IatOffset=0xA0},
+  [pscustomobject]@{Name='GetFileSizeEx';Dll='KERNEL32.dll';IatOffset=0xA8},
+  [pscustomobject]@{Name='ReadFile';Dll='KERNEL32.dll';IatOffset=0xB0},
+  [pscustomobject]@{Name='CloseHandle';Dll='KERNEL32.dll';IatOffset=0xB8},
+  [pscustomobject]@{Name='GetModuleHandleA';Dll='KERNEL32.dll';IatOffset=0xC0},
+  [pscustomobject]@{Name='CreateThread';Dll='KERNEL32.dll';IatOffset=0xC8},
+  [pscustomobject]@{Name='WaitForSingleObject';Dll='KERNEL32.dll';IatOffset=0xD0},
+  [pscustomobject]@{Name='CreateMutexA';Dll='KERNEL32.dll';IatOffset=0xD8},
+  [pscustomobject]@{Name='ReleaseMutex';Dll='KERNEL32.dll';IatOffset=0xE0},
+  [pscustomobject]@{Name='CreateWindowExA';Dll='USER32.dll';IatOffset=0xF0},
+  [pscustomobject]@{Name='ShowWindow';Dll='USER32.dll';IatOffset=0xF8},
+  [pscustomobject]@{Name='UpdateWindow';Dll='USER32.dll';IatOffset=0x100},
+  [pscustomobject]@{Name='PeekMessageA';Dll='USER32.dll';IatOffset=0x108},
+  [pscustomobject]@{Name='TranslateMessage';Dll='USER32.dll';IatOffset=0x110},
+  [pscustomobject]@{Name='DispatchMessageA';Dll='USER32.dll';IatOffset=0x118},
+  [pscustomobject]@{Name='DestroyWindow';Dll='USER32.dll';IatOffset=0x120},
+  [pscustomobject]@{Name='D3D11CreateDeviceAndSwapChain';Dll='D3D11.dll';IatOffset=0x130},
+  [pscustomobject]@{Name='CreateDXGIFactory';Dll='DXGI.dll';IatOffset=0x140},
+  [pscustomobject]@{Name='QueryPerformanceCounter';Dll='KERNEL32.dll';IatOffset=0x150},
+  [pscustomobject]@{Name='QueryPerformanceFrequency';Dll='KERNEL32.dll';IatOffset=0x158},
+  [pscustomobject]@{Name='IsWindow';Dll='USER32.dll';IatOffset=0x168},
+  [pscustomobject]@{Name='GetProcessHeap';Dll='KERNEL32.dll';IatOffset=0x178},
+  [pscustomobject]@{Name='HeapAlloc';Dll='KERNEL32.dll';IatOffset=0x180},
+  [pscustomobject]@{Name='HeapFree';Dll='KERNEL32.dll';IatOffset=0x188},
+  [pscustomobject]@{Name='GetCommandLineA';Dll='KERNEL32.dll';IatOffset=0x190},
+  [pscustomobject]@{Name='RtlMoveMemory';Dll='KERNEL32.dll';IatOffset=0x198},
+  [pscustomobject]@{Name='lstrlenA';Dll='KERNEL32.dll';IatOffset=0x1A0}
+ )
+ $result=[System.Collections.Generic.List[object]]::new()
+ foreach($item in $specs){
+  $result.Add([pscustomobject]@{
+   Name=$item.Name;Dll=$item.Dll;IatOffset=[int]$item.IatOffset;CanonicalIatRva=[int](0x3000+[int]$item.IatOffset)
+   CallingConvention='Microsoft-x64';ArgumentRegisters=@('RCX','RDX','R8','R9')
+   ShadowSpaceBytes=32;StackAlignment=16;CallerStackCleanup=$true
+  })
+ }
+ return $result.ToArray()
+}
+function New-IRReadOnlyPools {
+ param([object[]]$Functions)
+ $stringMap=[System.Collections.Generic.Dictionary[string,int]]::new([System.StringComparer]::Ordinal)
+ $strings=[System.Collections.Generic.List[object]]::new()
+ $data=[System.Collections.Generic.List[object]]::new()
+ $hasPrint=$false
+ foreach($function in $Functions){
+  foreach($block in $function.Blocks){
+   foreach($instruction in $block.Instructions){
+    if($instruction.Op -ceq 'Print'){$hasPrint=$true}
+    if($instruction.Op -cne 'Const' -or [string]$instruction.Type -cne 'String'){continue}
+    $value=[string]$instruction.Metadata.Constant
+    if(-not $stringMap.ContainsKey($value)){
+     $poolIndex=$strings.Count;$poolId=('str_{0:D4}' -f $poolIndex);$stringMap.Add($value,$poolIndex)
+     $bytes=[System.Text.Encoding]::ASCII.GetBytes($value);$nulBytes=[byte[]]::new($bytes.Length+1)
+     if($bytes.Length -gt 0){[System.Buffer]::BlockCopy($bytes,0,$nulBytes,0,$bytes.Length)}
+     $literal=[pscustomobject]@{PoolId=$poolId;Value=$value;Encoding='ASCII';ByteLength=$nulBytes.Length;NullTerminated=$true}
+     $strings.Add($literal)
+     $data.Add([pscustomobject]@{PoolId=$poolId;Kind='StringLiteral';Value=$value;Encoding='ASCII';Bytes=$nulBytes;Offset=$null;OffsetPolicy='LinkerAssigned'})
+    }
+    $instruction.Metadata | Add-Member -NotePropertyName PoolId -NotePropertyValue ('str_{0:D4}' -f $stringMap[$value]) -Force
+   }
+  }
+ }
+ if($hasPrint){
+  $newline=[System.Text.Encoding]::ASCII.GetBytes(([string][char]13+[string][char]10));$bytes=[byte[]]::new($newline.Length+1)
+  [System.Buffer]::BlockCopy($newline,0,$bytes,0,$newline.Length)
+  $data.Add([pscustomobject]@{PoolId='runtime.print_newline';Kind='PrintNewline';Value=([string][char]13+[string][char]10);Encoding='ASCII';Bytes=$bytes;Offset=$null;OffsetPolicy='LinkerAssigned'})
+ }
+ return [pscustomobject]@{StringLiterals=$strings.ToArray();ReadOnlyData=$data.ToArray()}
+}
 function ConvertTo-SharnouIR {
- $f=[System.Collections.Generic.List[object]]::new();$f.Add((New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -IsEntry $true -Index -1))
- foreach($fn in ($script:Functions.Values|Sort-Object Index)){$f.Add((New-IRFunction -Name $fn.Name -Params @($fn.Parameters) -ReturnType $fn.ReturnType -Statements @($fn.BodyStatements) -Index $fn.Index))}
+ $f=[System.Collections.Generic.List[object]]::new()
+ $entry=New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -IsEntry $true -Index -1
+ Set-IRFunctionLayout -Function $entry -Context $script:MainContext
+ $f.Add($entry)
+ foreach($fn in ($script:Functions.Values|Sort-Object Index)){
+  $irFunction=New-IRFunction -Name $fn.Name -Params @($fn.Parameters) -ReturnType $fn.ReturnType -Statements @($fn.BodyStatements) -Index $fn.Index
+  Set-IRFunctionLayout -Function $irFunction -Context $fn.Context
+  $f.Add($irFunction)
+ }
  $structs=[System.Collections.Generic.List[object]]::new()
- foreach($s in ($script:StructTypes.Values|Sort-Object Name)){$fields=[System.Collections.Generic.List[object]]::new();foreach($e in ($s.Fields.GetEnumerator()|Sort-Object{$_.Value.Offset})){$fields.Add([pscustomobject]@{Name=$e.Key;Type=$e.Value.Type;Offset=$e.Value.Offset;Size=$e.Value.Size})};$structs.Add([pscustomobject]@{Name=$s.Name;Size=$s.Size;Alignment=$s.Alignment;Fields=$fields.ToArray()})}
- return [pscustomobject]@{IRKind='ModuleIR';Schema='SharnouIR.v1';Functions=$f.ToArray();Structs=$structs.ToArray()}
+ foreach($s in ($script:StructTypes.Values|Sort-Object Name)){
+  $fields=[System.Collections.Generic.List[object]]::new()
+  foreach($e in ($s.Fields.GetEnumerator()|Sort-Object{$_.Value.Offset})){
+   $fields.Add([pscustomobject]@{Name=$e.Key;Type=$e.Value.Type;Offset=$e.Value.Offset;Size=$e.Value.Size;Alignment=$e.Value.Alignment})
+  }
+  $structs.Add([pscustomobject]@{Name=$s.Name;Size=$s.Size;Alignment=$s.Alignment;Fields=$fields.ToArray()})
+ }
+ $pools=New-IRReadOnlyPools -Functions $f.ToArray()
+ return [pscustomobject]@{
+  IRKind='ModuleIR';Schema='SharnouIR.v2';Functions=$f.ToArray()
+  Structs=$structs.ToArray();StructLayouts=$structs.ToArray()
+  StringLiterals=$pools.StringLiterals;ReadOnlyData=$pools.ReadOnlyData
+  RuntimeImports=(Get-IRRuntimeImportTable)
+ }
 }
 function Get-IRDump { param([object]$Module)
  $f=[System.Collections.Generic.List[object]]::new()
- foreach($fn in $Module.Functions){$bs=[System.Collections.Generic.List[object]]::new();foreach($b in $fn.Blocks){$t=$null;if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}};$bs.Add([pscustomobject]@{IRKind='BasicBlockIR';Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})};$f.Add([pscustomobject]@{IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock;Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index})}
- return [pscustomobject]@{IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray();Structs=@($Module.Structs)}
+ foreach($fn in $Module.Functions){
+  $bs=[System.Collections.Generic.List[object]]::new()
+  foreach($b in $fn.Blocks){
+   $t=$null
+   if($null -ne $b.Terminator){$t=[pscustomobject]@{Op=$b.Terminator.Op;Target=$b.Terminator.Target;TrueTarget=$b.Terminator.TrueTarget;FalseTarget=$b.Terminator.FalseTarget;Condition=$b.Terminator.Condition;Operand=$b.Terminator.Operand}}
+   $bs.Add([pscustomobject]@{IRKind='BasicBlockIR';Label=$b.Label;Instructions=@($b.Instructions);Terminator=$t})
+  }
+  $f.Add([pscustomobject]@{
+   IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock
+   Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);RegisterSlots=@($fn.RegisterSlots)
+   FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot
+   Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index
+  })
+ }
+ return [pscustomobject]@{
+  IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray()
+  Structs=@($Module.Structs);StructLayouts=@($Module.StructLayouts)
+  StringLiterals=@($Module.StringLiterals);ReadOnlyData=@($Module.ReadOnlyData)
+  RuntimeImports=@($Module.RuntimeImports)
+ }
 }
 function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
 function Test-IRAddressHasGuard {
@@ -1411,15 +1590,34 @@ function Test-IRAddressHasGuard {
  }
 }
 function Verify-SharnouIR { param([object]$Module)
- if($null -eq $Module -or $Module.Schema -cne 'SharnouIR.v1'){throw 'SharnouIR verifier: invalid module schema.'}
+ if($null -eq $Module -or $Module.IRKind -cne 'ModuleIR' -or $Module.Schema -cne 'SharnouIR.v2'){throw 'SharnouIR verifier: invalid module schema.'}
+ if($null -eq $Module.StructLayouts -or $null -eq $Module.StringLiterals -or $null -eq $Module.ReadOnlyData -or $null -eq $Module.RuntimeImports){throw 'SharnouIR verifier: v2 module is missing a required self-contained data table.'}
+ if(@($Module.StructLayouts).Count -ne @($Module.Structs).Count){throw 'SharnouIR verifier: StructLayouts and compatibility Structs tables differ in count.'}
+ $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+ foreach($import in @($Module.RuntimeImports)){
+  if([string]::IsNullOrWhiteSpace([string]$import.Name) -or -not $importNames.Add([string]$import.Name)){throw 'SharnouIR verifier: duplicate or empty runtime import descriptor.'}
+  if([string]$import.CallingConvention -cne 'Microsoft-x64' -or [int]$import.CanonicalIatRva -ne (0x3000+[int]$import.IatOffset) -or [int]$import.ShadowSpaceBytes -ne 32 -or [int]$import.StackAlignment -ne 16){throw "SharnouIR verifier: invalid Win64 runtime import descriptor for $($import.Name)."}
+ }
+ $literalIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+ foreach($literal in @($Module.StringLiterals)){if([string]::IsNullOrWhiteSpace([string]$literal.PoolId) -or -not $literalIds.Add([string]$literal.PoolId) -or [string]$literal.Encoding -cne 'ASCII' -or -not [bool]$literal.NullTerminated){throw 'SharnouIR verifier: malformed string literal pool entry.'}}
+ foreach($dataItem in @($Module.ReadOnlyData)){
+  if([string]::IsNullOrWhiteSpace([string]$dataItem.PoolId) -or @($dataItem.Bytes).Count -lt 1){throw 'SharnouIR verifier: malformed read-only-data pool entry.'}
+  foreach($value in @($dataItem.Bytes)){if([int]$value -lt 0 -or [int]$value -gt 255){throw 'SharnouIR verifier: read-only-data byte is out of range.'}}
+ }
  $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
  foreach($fn in $fns){
+  if([int]$fn.FrameSize -lt 0x1000 -or ([int]$fn.FrameSize%16) -ne 0 -or $null -eq $fn.RegisterSlots -or $null -eq $fn.LocalSlots -or $null -eq $fn.Parameters){throw "SharnouIR verifier: function $($fn.Name) is missing frame/register/parameter layout metadata."}
+  $registerLayout=@{};foreach($slot in @($fn.RegisterSlots)){if([string]::IsNullOrWhiteSpace([string]$slot.Id) -or $registerLayout.ContainsKey([string]$slot.Id) -or [string]$slot.Type -eq '' -or [int]$slot.SlotPosition -lt 0x80 -or [int]$slot.FrameOffset -ge 0 -or ([int]$slot.SlotPosition-[int]$fn.FrameSize) -ne [int]$slot.FrameOffset){throw "SharnouIR verifier: invalid or duplicate register frame slot in $($fn.Name)."};$registerLayout[[string]$slot.Id]=$slot}
+  foreach($local in @($fn.LocalSlots)){if([int]$local.Size -lt 1 -or [int]$local.Alignment -lt 1 -or [int]$local.Units -lt 1 -or [int]$local.SlotPosition -lt 0x80 -or [int]$local.FrameOffset -ge 0 -or ([int]$local.SlotPosition-[int]$fn.FrameSize) -ne [int]$local.FrameOffset){throw "SharnouIR verifier: invalid local frame layout for $($local.Name)."}}
+  foreach($parameter in @($fn.Parameters)){if($null -eq $parameter.Register -and $null -eq $parameter.StackOffset){throw "SharnouIR verifier: parameter $($parameter.Name) has no Win64 incoming location."};if($null -ne $parameter.Register -and $parameter.Register -notin @('RCX','RDX','R8','R9')){throw 'SharnouIR verifier: invalid Win64 parameter register.'};if($null -ne $parameter.StackOffset -and [int]$parameter.StackOffset -lt 0x30){throw 'SharnouIR verifier: invalid Win64 stack parameter offset.'}}
   $blocks=@($fn.Blocks);if($blocks.Count -eq 0){throw "SharnouIR verifier: function $($fn.Name) has no blocks."}
   $by=@{};$pred=@{}
   foreach($b in $blocks){if([string]::IsNullOrWhiteSpace([string]$b.Label) -or $by.ContainsKey([string]$b.Label)){throw "SharnouIR verifier: empty or duplicate block label in $($fn.Name)."};$by[[string]$b.Label]=$b;$pred[[string]$b.Label]=[System.Collections.Generic.List[string]]::new()}
   if($fn.EntryBlock -cne 'entry' -or -not $by.ContainsKey('entry')){throw "SharnouIR verifier: invalid entry block in $($fn.Name)."}
   foreach($b in $blocks){$t=$b.Terminator;if($null -eq $t -or $t.Op -notin @('Br','CondBr','Ret')){throw "SharnouIR verifier: block $($b.Label) needs exactly one Br/CondBr/Ret terminator."};if(@($b.Instructions|Where-Object{$_.Op -in @('Br','CondBr','Ret')}).Count){throw "SharnouIR verifier: terminator opcode in instruction list $($b.Label)."};if($t.Op -eq 'Br'){if(-not $by.ContainsKey([string]$t.Target)){throw "SharnouIR verifier: unresolved branch target $($t.Target)."};$pred[[string]$t.Target].Add([string]$b.Label)};if($t.Op -eq 'CondBr'){if(-not $by.ContainsKey([string]$t.TrueTarget) -or -not $by.ContainsKey([string]$t.FalseTarget)){throw 'SharnouIR verifier: unresolved conditional branch target.'};$pred[[string]$t.TrueTarget].Add([string]$b.Label);$pred[[string]$t.FalseTarget].Add([string]$b.Label)}}
   $defs=@{};foreach($b in $blocks){$ix=0;foreach($i in $b.Instructions){if($null -ne $i.Result){$id=[string]$i.Result;if($id -eq '' -or $defs.ContainsKey($id)){throw "SharnouIR verifier: virtual register '$id' multiply defined."};$defs[$id]=[pscustomobject]@{Type=[string]$i.Type;Block=[string]$b.Label;Index=$ix}};$ix++}}
+  if($registerLayout.Count -ne $defs.Count){throw "SharnouIR verifier: register-slot table does not cover every definition in $($fn.Name)."}
+  foreach($id in $defs.Keys){if(-not $registerLayout.ContainsKey([string]$id) -or $registerLayout[[string]$id].Type -cne $defs[$id].Type){throw "SharnouIR verifier: register-slot type/coverage mismatch for $id."}}
   $all=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);foreach($l in $by.Keys){$null=$all.Add($l)}
   $dom=@{};foreach($l in $by.Keys){if($l -eq 'entry'){$dom[$l]=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal);$null=$dom[$l].Add($l)}else{$dom[$l]=[System.Collections.Generic.HashSet[string]]::new($all,[System.StringComparer]::Ordinal)}}
   $change=$true;$pass=0;while($change -and $pass -lt ($blocks.Count*$blocks.Count+1)){$change=$false;$pass++;foreach($l in $by.Keys){if($l -eq 'entry'){continue};$predItems=@($pred[$l]);if($predItems.Count -eq 0){$d=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)}else{$d=[System.Collections.Generic.HashSet[string]]::new($dom[$predItems[0]],[System.StringComparer]::Ordinal);for($k=1;$k -lt $predItems.Count;$k++){$d.IntersectWith($dom[$predItems[$k]])}};$null=$d.Add($l);if(-not $d.SetEquals($dom[$l])){$dom[$l]=$d;$change=$true}}}
