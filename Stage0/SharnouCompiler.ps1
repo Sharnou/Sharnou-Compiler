@@ -2262,13 +2262,15 @@ function Emit-PrintInteger {
         $magnitudeReady = New-UniqueLabel -Prefix 'print_i64_magnitude'
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)) # test rax,rax
         Emit-JumpConditional -ConditionCode 0x89 -Label $positiveLabel # jns
-        Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
-        Emit-StoreEaxFrame -SlotPosition 0x68
-        Emit-Bytes -Bytes ([byte[]]@(0x48,0xF7,0xD8)) # neg rax; Int64.MinValue becomes unsigned magnitude 0x8000...
+        Emit-Bytes -Bytes ([byte[]]@(0xC7,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition 0x68)
+        Emit-I32 -Value 1 # sign flag; preserve RAX before negation
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xF7,0xD8)) # neg rax; Int64.MinValue remains unsigned magnitude 0x8000...
         Emit-Jump -Label $magnitudeReady
         Mark-CodeLabel -Label $positiveLabel
-        Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
-        Emit-StoreEaxFrame -SlotPosition 0x68
+        Emit-Bytes -Bytes ([byte[]]@(0xC7,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition 0x68)
+        Emit-I32 -Value 0 # sign flag; preserve positive RAX
         Mark-CodeLabel -Label $magnitudeReady
         Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) # R8 = magnitude
         $formatItem = Register-DataConstant -Value '%I64u'
