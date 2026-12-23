@@ -274,7 +274,7 @@ function Get-ArrayElementType {
 }
 function Resolve-DeclaredTypeFromCurrent {
     $typeToken = Get-CurrentToken
-    if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive or array type name.' }
+    if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive, array, or previously defined struct type name.' }
     $baseType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
     Move-NextToken | Out-Null
     if (Test-CurrentText '[') {
@@ -791,7 +791,7 @@ function Parse-Statement {
     }
     if ($token.Text -ceq 'let') {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
-        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
+        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue','struct') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $declaredType = $null
         if (Test-CurrentText ':') {
@@ -825,7 +825,7 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue','struct') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
