@@ -419,8 +419,12 @@ function Parse-AdditiveExpression {
     $value = Parse-Term
     while ((Test-CurrentText '+') -or (Test-CurrentText '-')) {
         $operator = Move-NextToken; $right = Parse-Term
-        if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands." -f $operator.Text) }
-        $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        if ($operator.Text -ceq '+' -and $value.Type -eq 'String' -and $right.Type -eq 'String') {
+            $value = New-AstNode -Kind 'Concat' -Type 'String' -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        } else {
+            if ($value.Type -ne $right.Type -or -not (Test-NumericType -Type $value.Type)) { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires matching numeric primitive operands or two Strings for concatenation." -f $operator.Text) }
+            $value = New-AstNode -Kind 'Binary' -Type $value.Type -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
+        }
     }
     return $value
 }
@@ -2021,8 +2025,116 @@ function Emit-IntegerExpression {
 function Emit-StringExpression {
     param([object] $Node)
     switch ($Node.Kind) {
-        'String' { $item = Register-DataConstant -Value ([string]$Node.Value); Emit-DataAddress -DataItem $item; Emit-Bytes -Bytes ([byte[]]@(0xBA)); Emit-I32 -Value ([System.Text.Encoding]::ASCII.GetByteCount([string]$Node.Value)); return }
-        'Variable' { if ($Node.Type -ne 'String') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: string expression expected.' }; $slotPosition = 0x80 + ([int]$Node.Slot * 16); Emit-LoadRaxFrame -SlotPosition $slotPosition; Emit-LoadEdxFrame -SlotPosition ($slotPosition + 8); return }
+        'String' {
+            $item = Register-DataConstant -Value ([string]$Node.Value)
+            Emit-DataAddress -DataItem $item
+            Emit-Bytes -Bytes ([byte[]]@(0xBA))
+            Emit-I32 -Value ([System.Text.Encoding]::ASCII.GetByteCount([string]$Node.Value))
+            return
+        }
+        'Variable' {
+            if ($Node.Type -ne 'String') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: string expression expected.' }
+            $slotPosition = 0x80 + ([int]$Node.Slot * 16)
+            Emit-LoadRaxFrame -SlotPosition $slotPosition
+            Emit-LoadEdxFrame -SlotPosition ($slotPosition + 8)
+            return
+        }
+        'Concat' {
+            $baseDepth=[int]$script:TempDepth
+            $leftPtr=Get-TempSlotPosition -Depth $baseDepth
+            $leftLen=Get-TempSlotPosition -Depth ($baseDepth+1)
+            $rightPtr=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $rightLen=Get-TempSlotPosition -Depth ($baseDepth+3)
+            $totalLen=Get-TempSlotPosition -Depth ($baseDepth+4)
+            $sizeSlot=Get-TempSlotPosition -Depth ($baseDepth+5)
+            $destSlot=Get-TempSlotPosition -Depth ($baseDepth+6)
+            $script:TempDepth=$baseDepth+7
+            Emit-StringExpression -Node $Node.Left
+            Emit-StoreRaxFrame -SlotPosition $leftPtr
+            Emit-StoreEdxFrame -SlotPosition $leftLen
+            Emit-StringExpression -Node $Node.Right
+            Emit-StoreRaxFrame -SlotPosition $rightPtr
+            Emit-StoreEdxFrame -SlotPosition $rightLen
+            Emit-LoadEaxFrame -SlotPosition $leftLen
+            Emit-Bytes -Bytes ([byte[]]@(0x03,0x85))
+            Emit-I32 -Value (Get-FrameDisp -SlotPosition $rightLen)
+            Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'
+            Emit-StoreEaxFrame -SlotPosition $totalLen
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01))
+            Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))
+            Emit-StoreRaxFrame -SlotPosition $sizeSlot
+            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            Emit-StoreRaxFrame -SlotPosition $destSlot
+            Emit-LoadRcxFrame -SlotPosition $destSlot
+            Emit-LoadRdxFrame -SlotPosition $leftPtr
+            Emit-LoadEaxFrame -SlotPosition $leftLen
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+            Emit-LoadRaxFrame -SlotPosition $destSlot
+            Emit-LoadEdxFrame -SlotPosition $leftLen
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xC2,0x48,0x89,0xD1))
+            Emit-LoadRdxFrame -SlotPosition $rightPtr
+            Emit-LoadEaxFrame -SlotPosition $rightLen
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+            Emit-LoadRaxFrame -SlotPosition $destSlot
+            Emit-LoadEdxFrame -SlotPosition $totalLen
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+            Emit-LoadRaxFrame -SlotPosition $destSlot
+            Emit-LoadEdxFrame -SlotPosition $totalLen
+            $script:TempDepth=$baseDepth
+            return
+        }
+        'Substring' {
+            $baseDepth=[int]$script:TempDepth
+            $srcPtr=Get-TempSlotPosition -Depth $baseDepth
+            $srcLen=Get-TempSlotPosition -Depth ($baseDepth+1)
+            $startSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $countSlot=Get-TempSlotPosition -Depth ($baseDepth+3)
+            $sizeSlot=Get-TempSlotPosition -Depth ($baseDepth+4)
+            $destSlot=Get-TempSlotPosition -Depth ($baseDepth+5)
+            $script:TempDepth=$baseDepth+6
+            Emit-StringExpression -Node $Node.Arguments[0]
+            Emit-StoreRaxFrame -SlotPosition $srcPtr
+            Emit-StoreEdxFrame -SlotPosition $srcLen
+            Emit-IntegerExpression -Node $Node.Arguments[1]
+            $startInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[1].Type
+            if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+            Emit-StoreEaxFrame -SlotPosition $startSlot
+            Emit-IntegerExpression -Node $Node.Arguments[2]
+            $countInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[2].Type
+            if($countInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+            Emit-StoreEaxFrame -SlotPosition $countSlot
+            Emit-LoadEaxFrame -SlotPosition $startSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x03,0x85))
+            Emit-I32 -Value (Get-FrameDisp -SlotPosition $countSlot)
+            Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85))
+            Emit-I32 -Value (Get-FrameDisp -SlotPosition $srcLen)
+            Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-LoadEaxFrame -SlotPosition $countSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01))
+            Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))
+            Emit-StoreRaxFrame -SlotPosition $sizeSlot
+            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            Emit-StoreRaxFrame -SlotPosition $destSlot
+            Emit-LoadRaxFrame -SlotPosition $srcPtr
+            Emit-LoadEdxFrame -SlotPosition $startSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xC2,0x48,0x89,0xD2))
+            Emit-LoadRcxFrame -SlotPosition $destSlot
+            Emit-LoadEaxFrame -SlotPosition $countSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+            Emit-LoadRaxFrame -SlotPosition $destSlot
+            Emit-LoadEdxFrame -SlotPosition $countSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+            Emit-LoadRaxFrame -SlotPosition $destSlot
+            Emit-LoadEdxFrame -SlotPosition $countSlot
+            $script:TempDepth=$baseDepth
+            return
+        }
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported string expression node.' }
     }
 }
