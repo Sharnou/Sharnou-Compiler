@@ -167,7 +167,7 @@ function Resolve-TypeName {
         'UInt32' { return 'UInt32' }
         'Int64' { return 'Int64' }
         'UInt64' { return 'UInt64' }
-        default { if($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Name) -and $script:StructTypes[$Name].State -eq 'Complete'){return $Name}; Throw-SourceError -Line $Line -Column $Column -Message ("Unknown primitive or previously defined struct type '{0}'." -f $Name) }
+        default { if($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Name) -and $script:StructTypes[$Name].State -eq 'Complete'){return $Name}; Throw-SourceError -Line $Line -Column $Column -Message ("Unknown primitive type '{0}' or struct type not previously defined." -f $Name) }
     }
 }
 function Get-PrimitiveTypeInfo {
@@ -2321,7 +2321,7 @@ function Emit-IntegerExpression {
             }
             for ($i = 4; $i -lt $argumentCount; $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ($null -ne $argInfo -and $argInfo.Size -eq 8) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 else { Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
             }
