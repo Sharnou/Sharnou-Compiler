@@ -75,6 +75,19 @@ function Assert-IRShape {
  if($Fixture -ceq '08-MultiWidthCasts.sharnou'){
   if(@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CheckedCast'}).Count -lt 1 -or @($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'TruncCast'}).Count -lt 1){throw 'IR checked and truncating casts were not both preserved.'}
  }
+ if($Fixture -ceq '09-StructByReference.sharnou'){
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Metadata.Callee -ceq 'translate' -and $_.Op -ceq 'CallDirect'})
+  if($call.Count -ne 1 -or @($call[0].Metadata.ByRefParameterIndices|Where-Object{[int]$_ -eq 0}).Count -ne 1 -or $call[0].Operands[0].Type -cne 'Ptr<Point>'){throw 'Struct call must preserve a typed by-reference Ptr<Point> operand.'}
+ }
+ if($Fixture -ceq '10-SliceHiddenReturn.sharnou'){
+  $fn=@($Module.Functions|Where-Object{$_.Name -ceq 'makeWindow'}|Select-Object -First 1)
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CallSRet' -and $_.Metadata.Callee -ceq 'makeWindow'})
+  if($fn.Count -ne 1 -or -not [bool]$fn[0].HasHiddenResultSlot -or [string]$fn[0].HiddenResultSlot.Kind -cne 'SliceResult' -or $call.Count -ne 1 -or $call[0].Type -cne 'Slice<Int64>'){throw 'Slice return must use a typed caller-provided hidden result slot and CallSRet.'}
+ }
+ if($Fixture -ceq '11-UInt64Maximum.sharnou'){
+  $literal=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Const' -and $_.Type -ceq 'UInt64' -and [string]$_.Metadata.Value -ceq '18446744073709551615'})
+  if($literal.Count -ne 1){throw 'UInt64.MaxValue must survive IR constant serialization exactly.'}
+ }
  if($Fixture -ceq '05-SretStructCall.sharnou'){
   $sretFunction=@($Module.Functions|Where-Object{$_.Name -ceq 'make_pair'}|Select-Object -First 1)
   $sretCall=Get-IRInstruction -Module $Module -Opcode 'CallSRet'
@@ -250,7 +263,10 @@ $cases=@(
  [pscustomobject]@{File='05-SretStructCall.sharnou';Expected=('17'+$nl+'29');Name='sret struct-returning call and hidden-result ABI'},
  [pscustomobject]@{File='06-HeapByteInt64Arrays.sharnou';Expected=('4'+$nl+'65'+$nl+'90'+$nl+'0'+$nl+'2'+$nl+'5000000000'+$nl+'-7000000000');Name='heap Byte[] and Int64[] allocation, indexed access, stores and lengths'},
  [pscustomobject]@{File='07-StringOperations.sharnou';Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou'+$nl+'1');Name='String concatenation, substring, char_at, length and runtime StringEqual'},
- [pscustomobject]@{File='08-MultiWidthCasts.sharnou';Expected=('255'+$nl+'-1'+$nl+'-1');Name='checked/truncating multi-width casts and signed widening'}
+ [pscustomobject]@{File='08-MultiWidthCasts.sharnou';Expected=('255'+$nl+'-1'+$nl+'-1');Name='checked/truncating multi-width casts and signed widening'},
+ [pscustomobject]@{File='09-StructByReference.sharnou';Expected=('40'+$nl+'13'+$nl+'27');Name='mutating internal struct parameter preserves caller-owned object storage'},
+ [pscustomobject]@{File='10-SliceHiddenReturn.sharnou';Expected=('2'+$nl+'20'+$nl+'30');Name='Slice<T> hidden-result ABI transfers descriptor from callee to caller'},
+ [pscustomobject]@{File='11-UInt64Maximum.sharnou';Expected='18446744073709551615';Name='UInt64.MaxValue literal survives AST, SharnouIR.v2 and native print'}
 )
 $modules=@()
 for($i=0;$i -lt $cases.Count;$i++){try{$modules+=(Invoke-Positive -Case $cases[$i] -Index ($i+1));Record-Stage7D -Name $cases[$i].Name -Pass $true}catch{Record-Stage7D -Name $cases[$i].Name -Pass $false -Detail $_.Exception.Message}}
@@ -285,7 +301,7 @@ try{
 if($modules.Count -lt 2){
  Record-Stage7D -Name 'mutation prerequisites' -Pass $false -Detail 'Fewer than two valid positive IR modules.'
 }else{
- $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4];$heap=$modules[5];$strings=$modules[6];$casts=$modules[7]
+ $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4];$heap=$modules[5];$strings=$modules[6];$casts=$modules[7];$structByRef=$modules[8];$sliceRet=$modules[9];$uint64=$modules[10]
  try{$valid=Join-Path $evidenceRoot 'valid-injection.json';$noExe=Join-Path $evidenceRoot 'valid-injection.exe';[IO.File]::WriteAllText($valid,($control|ConvertTo-Json -Depth 80),$encoding);& $compilerPath -VerifyIRJsonPath $valid -Output $noExe;if(Test-Path $noExe){throw 'Valid verifier-only injection created an EXE.'};Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $true}catch{Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $false -Detail $_.Exception.Message}
  $mutations=@(
   [pscustomobject]@{Name='missing terminator';Module=$control;Edit={param($m)$m.Functions[0].BasicBlocks[0].Terminator=$null}},
@@ -330,6 +346,9 @@ if($modules.Count -lt 2){
    [pscustomobject]@{Name='missing virtual-register frame slot';Module=$control;Edit={param($m)$f0=$m.Functions[0];if(@($f0.RegisterSlots).Count -lt 2){throw 'Insufficient register slots.'};$f0.RegisterSlots=@($f0.RegisterSlots|Select-Object -Skip 1)}},
    [pscustomobject]@{Name='missing hidden sret descriptor';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];if($null -eq $fn){throw 'Missing make_pair.'};$fn.PSObject.Properties.Remove('HiddenResultSlot')|Out-Null}},
    [pscustomobject]@{Name='unsupported indirect function call opcode';Module=$sret;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallSRet';if($null -eq $i){throw 'No struct-returning call.'};$i.Op='CallIndirect'}},
+   [pscustomobject]@{Name='struct by-reference argument loses pointer metadata';Module=$structByRef;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallDirect'|Where-Object{$_.Metadata.Callee -ceq 'translate'}|Select-Object -First 1;if($null -eq $i){throw 'No translate call.'};$i.Metadata.ByRefParameterIndices=@()}},
+   [pscustomobject]@{Name='Slice hidden result changed to direct call';Module=$sliceRet;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallSRet'|Where-Object{$_.Metadata.Callee -ceq 'makeWindow'}|Select-Object -First 1;if($null -eq $i){throw 'No Slice CallSRet.'};$i.Op='CallDirect'}},
+   [pscustomobject]@{Name='UInt64 maximum literal truncated in IR';Module=$uint64;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'Const'|Where-Object{$_.Type -ceq 'UInt64'}|Select-Object -First 1;if($null -eq $i){throw 'No UInt64 literal.'};$i.Metadata.Value='9223372036854775807'}},
    [pscustomobject]@{Name='wrong hidden sret register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.HiddenResultSlot.AbiRegister='RDX'}},
    [pscustomobject]@{Name='wrong shifted sret parameter register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.Parameters[0].Register='RCX'}},
    [pscustomobject]@{Name='tampered pooled string byte';Module=$string;Edit={param($m)$item=@($m.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'})[0];if($null -eq $item){throw 'Missing string pool data.'};$item.Bytes[0]=[int]$item.Bytes[0]+1}},
