@@ -1251,10 +1251,10 @@ function Add-IRVoid { param([object]$B,[string]$Op,[object[]]$Args=@(),[object]$
  if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $Meta){$Meta=[pscustomobject]@{}}
  $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$null;Type='Void';Operands=@($Args);Metadata=$Meta})
 }
-function New-IRBlock { param([object]$B,[string]$Label)
- if(@($B.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
- $b=[pscustomobject]@{Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
- $null=$B.Blocks.Add($b);return $b
+function New-IRBlock { param([object]$Builder,[string]$Label)
+ if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
+ $blockNode=[pscustomobject]@{Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
+ $null=$Builder.Blocks.Add($blockNode);return $blockNode
 }
 function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
 function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[string]$True='',[string]$False='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
