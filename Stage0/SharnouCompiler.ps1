@@ -1255,13 +1255,13 @@ function Add-IRVoid { param([object]$B,[string]$Op,[Alias('Args')][object[]]$Ope
 }
 function New-IRBlock { param([object]$Builder,[string]$Label)
  if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
- $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
+ $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null}
  $null=$Builder.Blocks.Add($blockNode);return $blockNode
 }
 function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
-function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
+function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null)
  if($null -eq $B.Current -or $null -ne $B.Current.Terminator){throw 'Invalid IR block termination.'}
- $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value;AstCondition=$AstCondition}
+ $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value}
 }
 function Add-IRLocal { param([hashtable]$Map,[int]$Slot,[string]$Name,[string]$Type,[bool]$Parameter=$false)
  $k=[string]$Slot;if($Map.ContainsKey($k)){if($Map[$k].Type -cne $Type){throw "IR slot $Slot type conflict."};return}
@@ -1307,7 +1307,7 @@ function Lower-IRBranchCondition {
  }
  $condition=Lower-IRExpr -B $B -N $Node
  if($condition.Type -cne 'Boolean'){$condition=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($condition)}
- Set-IRTerm -B $B -Op 'CondBr' -True $TrueTarget -False $FalseTarget -Condition $condition -AstCondition $Node
+ Set-IRTerm -B $B -Op 'CondBr' -True $TrueTarget -False $FalseTarget -Condition $condition
 }
 function Lower-IRLogicalValue {
  param([object]$B,[object]$N)
@@ -1334,6 +1334,29 @@ function Lower-IRLogicalValue {
  $mergeBlock=New-IRBlock -Builder $B -Label $mergeLabel;$B.Current=$mergeBlock
  return (New-IRValue -B $B -Op 'Phi' -Type 'Boolean' -Args @($shortValue,$rightValue) -Meta ([pscustomobject]@{IncomingBlocks=@($shortLabel,$rightEnd);ShortCircuit=$true;Operator=[string]$N.Operator}))
 }
+function Get-IRBuiltinSpec {
+ param([string]$Builtin)
+ switch -CaseSensitive ($Builtin) {
+ 'AbiNonvolatileProbe' { return [pscustomobject]@{Name='sh_abi_nonvolatile_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@()} }
+ 'StringLength' { return [pscustomobject]@{Name='sh_string_length';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@()} }
+ 'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
+ 'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
+ 'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
+ 'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
+ 'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
+ 'MemoryFill' { return [pscustomobject]@{Name='sh_memory_fill';ParameterTypes=@('Integer','Integer');ReturnType='Integer';RuntimeImports=@()} }
+ 'MemoryByteAt' { return [pscustomobject]@{Name='sh_memory_byte_at';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@()} }
+ 'FileExists' { return [pscustomobject]@{Name='sh_file_exists';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','CloseHandle')} }
+ 'FileSize' { return [pscustomobject]@{Name='sh_file_size';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','GetFileSizeEx','CloseHandle')} }
+ 'AssetReadCount' { return [pscustomobject]@{Name='sh_asset_read_count';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('CreateFileA','ReadFile','CloseHandle')} }
+ 'AssetReadByte' { return [pscustomobject]@{Name='sh_asset_read_byte';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('CreateFileA','ReadFile','CloseHandle')} }
+ 'WindowProbe' { return [pscustomobject]@{Name='sh_window_probe';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow')} }
+ 'WindowPump' { return [pscustomobject]@{Name='sh_window_pump_once';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('PeekMessageA','TranslateMessage','DispatchMessageA')} }
+ 'ThreadSyncProbe' { return [pscustomobject]@{Name='sh_thread_sync_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('CreateThread','WaitForSingleObject','CloseHandle','CreateMutexA','ReleaseMutex')} }
+ 'D3D11RenderDemo' { return [pscustomobject]@{Name='sh_d3d11_render_demo';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','D3D11CreateDeviceAndSwapChain','CreateDXGIFactory','QueryPerformanceCounter','QueryPerformanceFrequency','IsWindow','GetStdHandle','WriteFile','wsprintfA')} }
+ default { return $null }
+ }
+}
 function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
  switch([string]$Node.Kind){
   {$_ -in @('Integer','Boolean','String','Null')} {return (New-IRValue -B $B -Op 'Const' -Type $Node.Type -Meta ([pscustomobject]@{Constant=$Node.Value}))}
@@ -1355,7 +1378,7 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
    $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
    $callee=[string]$Node.Name
    if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
-   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
+   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];$spec=Get-IRBuiltinSpec -Builtin ([string]$f.Builtin);if($null -eq $spec -or $spec.Name -cne $callee){throw "IR builtin registry mismatch for '$callee'."};return (New-IRValue -B $B -Op 'RuntimeBuiltin' -Type $spec.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;Builtin=$f.Builtin;ParameterTypes=@($spec.ParameterTypes);ReturnType=$spec.ReturnType;RuntimeImports=@($spec.RuntimeImports);Intrinsic=$true;CallingConvention='Win64RuntimeBuiltin'}))}
    throw "IR call target $callee is not declared."
   }
   'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $Node.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $Node.Type)}))}
@@ -1363,7 +1386,7 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
   'Length' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
   'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $Node.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
   'Concat' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
-  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
+  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};Add-IRVoid -B $B -Op 'StringRangeCheck' -Args $argValues.ToArray() -Meta ([pscustomobject]@{Guard='Bounds';Operation='Substring'});return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray() -Meta ([pscustomobject]@{BoundsGuard=$true}))}
   default {throw "IR expression kind '$($Node.Kind)' is not supported."}
  }
 }
@@ -1407,13 +1430,13 @@ function Lower-IRStmt { param([object]$B,[Alias('S')][object]$Statement)
   }
   'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
   'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
-  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
-  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
-  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});$null=$B.Current.Actions.Add($Statement);return}
-  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$null=$B.Current.Actions.Add($Statement);$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
+  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});return}
+  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});return}
+  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});return}
+  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});return}
+  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});return}
+  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});return}
+  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
   default {throw "IR statement kind '$($Statement.Kind)' is not supported."}
  }
 }
@@ -1569,7 +1592,7 @@ function New-IRReadOnlyPools {
  foreach($function in $Functions){
   foreach($block in $function.Blocks){
    foreach($instruction in $block.Instructions){
-    if($instruction.Op -ceq 'Print'){$hasPrint=$true}
+    if($instruction.Op -ceq 'Print' -or ($instruction.Op -ceq 'RuntimeBuiltin' -and [string]$instruction.Metadata.Builtin -ceq 'Log')){$hasPrint=$true}
     if($instruction.Op -cne 'Const' -or [string]$instruction.Type -cne 'String'){continue}
     $value=[string]$instruction.Metadata.Constant
     if(-not $stringMap.ContainsKey($value)){
@@ -1702,6 +1725,9 @@ function Verify-SharnouIR { param([object]$Module)
    }
   }
  }
+ $expectedImportTable=@(Get-IRRuntimeImportTable)
+ if(@($Module.RuntimeImports).Count -ne $expectedImportTable.Count){throw 'SharnouIR verifier: runtime import descriptor set is incomplete.'}
+ foreach($expectedImport in $expectedImportTable){$actualImport=@($Module.RuntimeImports|Where-Object{$_.Name -ceq $expectedImport.Name});if($actualImport.Count -ne 1 -or [string]$actualImport[0].Dll -cne [string]$expectedImport.Dll -or [int]$actualImport[0].IatOffset -ne [int]$expectedImport.IatOffset -or [int]$actualImport[0].CanonicalIatRva -ne [int]$expectedImport.CanonicalIatRva){throw "SharnouIR verifier: runtime import descriptor differs from canonical Win64 table for $($expectedImport.Name)."}}
  $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($import in @($Module.RuntimeImports)){
   if([string]::IsNullOrWhiteSpace([string]$import.Name) -or -not $importNames.Add([string]$import.Name)){throw 'SharnouIR verifier: duplicate or empty runtime import descriptor.'}
@@ -1785,7 +1811,7 @@ function Verify-SharnouIR { param([object]$Module)
   foreach($b in $blocks){
    $ix=0
    foreach($i in $b.Instructions){
-     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
+     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','RuntimeBuiltin','StringRangeCheck','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
     if($op -notin $allow){throw "SharnouIR verifier: unknown opcode '$op'."}
      if($op -eq 'Phi'){
       $incoming=@($m.IncomingBlocks);$predLabels=@($pred[$b.Label])
@@ -1811,7 +1837,17 @@ function Verify-SharnouIR { param([object]$Module)
       'BoundsCheck' {if($a.Count -lt 2 -or $a.Count -gt 3 -or $m.Guard -cne 'Bounds'){throw 'IR BoundsCheck guard invalid.'};if($a[0].Type -notmatch '^(Array|Slice)<.+>$' -and $a[0].Type -cne 'String'){throw 'IR BoundsCheck container is not indexable.'};if(-not (Test-NumericType -Type $a[1].Type) -or ($a.Count -eq 3 -and -not (Test-NumericType -Type $a[2].Type))){throw 'IR BoundsCheck indices must be numeric.'}}
       'IndexAddr' {$cm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^(Array|Slice)<(.+)>$');if($a.Count -ne 2 -or -not $cm.Success -or $i.Type -cne ("Ptr<{0}>" -f $m.ElementType) -or -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR IndexAddr type/bounds invalid.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR IndexAddr is missing matching BoundsCheck.'}}
      'FieldAddr' {$sm=[regex]::Match([string]$a[0].Type,'^Ptr<(.+)>$');$st=@($Module.Structs|Where-Object{$_.Name -ceq $m.StructType}|Select-Object -First 1);if($a.Count -ne 1 -or -not $sm.Success -or $sm.Groups[1].Value -cne $m.StructType -or $st.Count -ne 1){throw 'IR FieldAddr base struct invalid.'};$field=@($st[0].Fields|Where-Object{$_.Name -ceq $m.FieldName}|Select-Object -First 1);if($field.Count -ne 1 -or [int]$field[0].Offset -ne [int]$m.Offset -or $field[0].Type -cne $m.FieldType -or $i.Type -cne ("Ptr<{0}>" -f $m.FieldType)){throw 'IR FieldAddr differs from struct registry offset/type.'}}
-      {$_ -in @('CallDirect','CallIndirect','CallSRet')} {if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."};for($j=0;$j -lt $a.Count;$j++){if($a[$j].Type -cne $m.ParameterTypes[$j]){throw ("IR {0} argument {1} type mismatch: actual=[{2}], declared=[{3}]." -f $op,$j,$a[$j].Type,$m.ParameterTypes[$j])}};if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."};if($op -ne 'CallIndirect' -and -not $m.Intrinsic -and -not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'};if($op -eq 'CallSRet' -and @($Module.Structs|Where-Object{$_.Name -ceq $i.Type}).Count -ne 1){throw 'IR sret result must be a registered struct.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic){$target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type});if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'};for($j=0;$j -lt $expected.Count;$j++){if($expected[$j] -cne $a[$j].Type){throw "IR call argument $j differs from declared parameter type."}}}}
+      {$_ -in @('CallDirect','CallIndirect','CallSRet')} {if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."};for($j=0;$j -lt $a.Count;$j++){if($a[$j].Type -cne $m.ParameterTypes[$j]){throw ("IR {0} argument {1} type mismatch: actual=[{2}], declared=[{3}]." -f $op,$j,$a[$j].Type,$m.ParameterTypes[$j])}};if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."};if([bool]$m.Intrinsic){throw 'IR intrinsic calls must use the typed RuntimeBuiltin opcode.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic -and -not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'};if($op -eq 'CallSRet' -and @($Module.Structs|Where-Object{$_.Name -ceq $i.Type}).Count -ne 1){throw 'IR sret result must be a registered struct.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic){$target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type});if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'};for($j=0;$j -lt $expected.Count;$j++){if($expected[$j] -cne $a[$j].Type){throw "IR call argument $j differs from declared parameter type."}}}}
+      'RuntimeBuiltin' {
+       $spec=Get-IRBuiltinSpec -Builtin ([string]$m.Builtin)
+       if($null -eq $spec -or [string]$m.Callee -cne [string]$spec.Name -or [string]$m.ReturnType -cne [string]$spec.ReturnType -or $i.Type -cne [string]$spec.ReturnType -or -not [bool]$m.Intrinsic -or [string]$m.CallingConvention -cne 'Win64RuntimeBuiltin'){throw 'IR RuntimeBuiltin identity/return/calling-convention mismatch.'}
+       if($a.Count -ne @($spec.ParameterTypes).Count -or $a.Count -ne @($m.ParameterTypes).Count){throw 'IR RuntimeBuiltin argument count mismatch.'}
+       for($j=0;$j -lt $a.Count;$j++){if([string]$a[$j].Type -cne [string]$spec.ParameterTypes[$j] -or [string]$m.ParameterTypes[$j] -cne [string]$spec.ParameterTypes[$j]){throw "IR RuntimeBuiltin argument $j type mismatch."}}
+       $expectedNames=@($spec.RuntimeImports|Sort-Object);$actualNames=@($m.RuntimeImports|Sort-Object)
+       if(($expectedNames -join ',') -cne ($actualNames -join ',')){throw 'IR RuntimeBuiltin import closure mismatch.'}
+       foreach($api in $expectedNames){if(-not $importNames.Contains([string]$api)){throw "IR RuntimeBuiltin requires absent import $api."}}
+      }
+      'StringRangeCheck' {if($a.Count -ne 3 -or [string]$a[0].Type -cne 'String' -or -not (Test-NumericType -Type ([string]$a[1].Type)) -or -not (Test-NumericType -Type ([string]$a[2].Type)) -or [string]$m.Guard -cne 'Bounds' -or [string]$m.Operation -cne 'Substring' -or $null -ne $i.Result){throw 'IR StringRangeCheck signature invalid.'}}
      'ArrayAlloc' {if($a.Count -ne 1 -or $i.Type -notmatch '^Array<.+>$'){throw 'IR ArrayAlloc signature invalid.'}}
       'SliceMake' {if($a.Count -ne 3 -or $i.Type -notmatch '^Slice<.+>$' -or -not $m.BoundsGuard){throw 'IR SliceMake missing bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR SliceMake is missing matching BoundsCheck.'}}
      'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer'){throw 'IR Len signature invalid.'}}
@@ -1819,7 +1855,7 @@ function Verify-SharnouIR { param([object]$Module)
      'StringConcat' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $a[1].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR StringConcat type mismatch.'}}
      'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR Substring type mismatch.'}}
       'StringIndex' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $i.Type -cne 'UInt8' -or -not $m.BoundsGuard){throw 'IR StringIndex needs bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR StringIndex is missing matching BoundsCheck.'}}
-     'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType){throw 'IR Print value type mismatch.'}}
+     'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType -or ($a[0].Type -cne 'String' -and $null -eq (Get-PrimitiveTypeInfo -Type ([string]$a[0].Type)))){throw 'IR Print value type mismatch.'}}
     }
     $ix++
    }
@@ -3916,7 +3952,7 @@ function Emit-IRLoadValueRax {
  $slot=Get-IRSlotPosition -Value $Value
  $type=[string]$Value.Type
  if(Test-StructType -Type $type){Emit-LeaRaxFrame -SlotPosition $slot}
- else{Emit-LoadRaxFrame -SlotPosition $slot}
+ else{Emit-LoadRaxFrame -SlotPosition $slot;$primitive=Get-PrimitiveTypeInfo -Type $type;if($null -ne $primitive -and -not [bool]$primitive.Boolean -and [int]$primitive.Size -lt 8){Emit-NormalizePrimitiveEax -Type $type;Emit-ExtendPrimitiveToRax -Type $type}}
 }
 function Emit-IRLoadDescriptor {
  param([object]$Value)
@@ -4152,7 +4188,7 @@ function Emit-IRAddressInstruction {
    $script:TempDepth=$base+2
    Emit-IRLoadDescriptor -Value $ops[0]
    Emit-StoreRaxFrame -SlotPosition $ptr
-   Emit-IRLoadValueRax -Value $ops[1]
+   Emit-IRLoadCheckedIndex32 -Value $ops[1]
    Emit-StoreEaxFrame -SlotPosition $idx
    Emit-LoadRaxFrame -SlotPosition $ptr
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idx)
@@ -4187,6 +4223,7 @@ function Emit-IRBinary {
    }
   }
  }
+ if($info.Size -lt 8 -and -not [bool]$info.Boolean){Emit-NormalizePrimitiveEax -Type $type;Emit-ExtendPrimitiveToRax -Type $type}
  Emit-IRSaveResult -Instruction $Instruction
  $script:TempDepth=$base
 }
@@ -4220,6 +4257,7 @@ function Emit-IRCast {
  $source=$Instruction.Operands[0];$srcInfo=Get-PrimitiveTypeInfo -Type ([string]$source.Type);$dstInfo=Get-PrimitiveTypeInfo -Type ([string]$Instruction.Type)
  if($null -eq $srcInfo -or $null -eq $dstInfo){throw 'IR cast selector requires primitive numeric source and target.'}
  Emit-IRLoadValueRax -Value $source
+ if($srcInfo.Size -lt 8 -and -not [bool]$srcInfo.Boolean){Emit-NormalizePrimitiveEax -Type ([string]$source.Type);Emit-ExtendPrimitiveToRax -Type ([string]$source.Type)}
  if([string]$Instruction.Op -ceq 'CheckedCast' -and $srcInfo.Size -gt $dstInfo.Size){
   if($dstInfo.Signed){
    if($srcInfo.Signed){
@@ -4246,26 +4284,32 @@ function Emit-IRBoundsCheck {
  $script:TempDepth=$base+3
  Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreEdxFrame -SlotPosition $len
  if($ops.Count -eq 2){
-  Emit-IRLoadValueRax -Value $ops[1]
-  $info=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type)
-  if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+  Emit-IRLoadCheckedIndex32 -Value $ops[1]
   Emit-StoreEaxFrame -SlotPosition $a
   Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $len)
   Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
  }else{
-  Emit-IRLoadValueRax -Value $ops[1];$info=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'};Emit-StoreEaxFrame -SlotPosition $a
-  Emit-IRLoadValueRax -Value $ops[2];$info=Get-PrimitiveTypeInfo -Type ([string]$ops[2].Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'};Emit-StoreEaxFrame -SlotPosition $z
+  Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $a
+  Emit-IRLoadCheckedIndex32 -Value $ops[2];Emit-StoreEaxFrame -SlotPosition $z
   Emit-LoadEaxFrame -SlotPosition $a;Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $z);Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
   Emit-LoadEaxFrame -SlotPosition $z;Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $len);Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  }
  $script:TempDepth=$base
 }
+function Emit-IRLoadCheckedIndex32 {
+ param([object]$Value)
+ $info=Get-PrimitiveTypeInfo -Type ([string]$Value.Type)
+ if($null -eq $info -or [bool]$info.Boolean){throw "IR index/length must be numeric, got $($Value.Type)."}
+ Emit-IRLoadValueRax -Value $Value
+ if([bool]$info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ if([int]$info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2,0x48,0xC1,0xEA,0x20,0x48,0x85,0xD2));Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'}
+}
 function Emit-IRArrayAlloc {
  param([object]$Instruction)
  $operand=$Instruction.Operands[0];$base=[int]$script:TempDepth;$length=Get-TempSlotPosition -Depth $base;$size=Get-TempSlotPosition -Depth ($base+1)
  $script:TempDepth=$base+2
- Emit-IRLoadValueRax -Value $operand
- $info=Get-PrimitiveTypeInfo -Type ([string]$operand.Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $operand
+ Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  Emit-StoreEaxFrame -SlotPosition $length
  $element=[string]$Instruction.Metadata.ElementType;$elSize=Get-IRTypeSize -Type $element
  if($elSize -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0xC1,0xE0,0x03))}else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}
