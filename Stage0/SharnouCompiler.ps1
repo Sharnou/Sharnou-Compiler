@@ -3969,11 +3969,21 @@ function Emit-IRCopyValueToAddress {
   return
  }
  if(Test-PointerType -Type $type){
-  $valueSlot=Get-IRSlotPosition -Value $Value
-  Emit-LoadRaxFrame -SlotPosition $DestinationTemp
-  Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
-  Emit-LoadRaxFrame -SlotPosition $valueSlot
-  Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))
+  $definition=Get-IRDefinition -Value $Value
+  if([string]$definition.Op -ceq 'Alloca'){
+   # An Alloca virtual register carries the address itself. Do not load the
+   # bytes at that address and accidentally store them as a pointer.
+   Emit-IRAddressRax -Value $Value
+   Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2)) # R10 = source address
+   Emit-LoadRaxFrame -SlotPosition $DestinationTemp
+   Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x10)) # [destination] = R10
+  }else{
+   $valueSlot=Get-IRSlotPosition -Value $Value
+   Emit-LoadRaxFrame -SlotPosition $DestinationTemp
+   Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+   Emit-LoadRaxFrame -SlotPosition $valueSlot
+   Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))
+  }
   return
  }
  Emit-LoadRaxFrame -SlotPosition $DestinationTemp
