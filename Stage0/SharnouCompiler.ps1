@@ -1717,41 +1717,60 @@ function Emit-CastExpression {
     if ($null -eq $sourceInfo -or $null -eq $targetInfo -or -not $sourceInfo.Numeric -or -not $targetInfo.Numeric) {
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal cast lowering received a non-numeric type.'
     }
+
+    # Preserve the source value in RAX, sign/zero extend it to its declared
+    # width, and only emit a range guard when the target cannot represent every
+    # value of the source type. In particular, Int64 -> Int64 is an identity
+    # operation: comparing against +2^63 with a signed JGE would reject every
+    # non-negative Int64 value because that bit pattern is Int64.MinValue.
     Emit-IntegerExpression -Node $Node.Operand
     Emit-ExtendPrimitiveToRax -Type $sourceType
+
     if (-not [bool]$Node.Value) {
-        $bits = [int]($targetInfo.Size * 8)
-        if (-not $targetInfo.Signed) {
+        $sourceBits = [int]($sourceInfo.Size * 8)
+        $targetBits = [int]($targetInfo.Size * 8)
+
+        if ($targetInfo.Signed) {
+            if ($sourceInfo.Signed) {
+                if ($sourceBits -gt $targetBits) {
+                    $minimum = -([System.Numerics.BigInteger]::One -shl ($targetBits - 1))
+                    $maximumExclusive = ([System.Numerics.BigInteger]::One -shl ($targetBits - 1))
+                    Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+                    Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$minimum))
+                    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0)) # cmp rax,rdx
+                    Emit-JumpConditional -ConditionCode 0x8C -Label '__runtime_fail' # jl
+                    Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+                    Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$maximumExclusive))
+                    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+                    Emit-JumpConditional -ConditionCode 0x8D -Label '__runtime_fail' # jge
+                }
+            } elseif ($sourceBits -ge $targetBits) {
+                # Unsigned -> signed: upper bound is exclusive and must be
+                # compared unsigned, including UInt64 -> Int64.
+                $maximumExclusive = [UInt64]([System.Numerics.BigInteger]::One -shl ($targetBits - 1))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes($maximumExclusive))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
+                Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail' # jae
+            }
+        } else {
             if ($sourceInfo.Signed) {
                 Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
-                Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'
+                Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' # js
             }
-            if ($bits -lt 64) {
-                $limit = [UInt64]([UInt64]1 -shl $bits)
+            if ($sourceBits -gt $targetBits) {
+                # A wider source may exceed the target's unsigned range.
+                $limit = [UInt64]([System.Numerics.BigInteger]::One -shl $targetBits)
                 Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
                 Emit-Bytes -Bytes ([BitConverter]::GetBytes($limit))
                 Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
-                Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+                Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail' # jae
             }
-        } elseif ($sourceInfo.Signed) {
-            $minimum = -([System.Numerics.BigInteger]::One -shl ($bits - 1))
-            $maximumExclusive = ([System.Numerics.BigInteger]::One -shl ($bits - 1))
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
-            Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$minimum))
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
-            Emit-JumpConditional -ConditionCode 0x8C -Label '__runtime_fail'
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
-            Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$maximumExclusive))
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
-            Emit-JumpConditional -ConditionCode 0x8D -Label '__runtime_fail'
-        } else {
-            $maximumExclusive = [UInt64]([UInt64]1 -shl ($bits - 1))
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA))
-            Emit-Bytes -Bytes ([BitConverter]::GetBytes($maximumExclusive))
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0))
-            Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
         }
     }
+
+    # Narrow truncating casts intentionally keep the low bits; extending to the
+    # target width produces the canonical signed or unsigned RAX representation.
     Emit-ExtendPrimitiveToRax -Type $targetType
 }
 function Emit-HeapBufferAllocation {
