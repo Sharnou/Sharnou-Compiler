@@ -425,7 +425,8 @@ function Get-ExpressionBorrowInfo {
     }
     if($Node.Kind -eq 'Variable'){
         if(Test-ArrayType -Type $Node.Type){return [pscustomobject]@{Origin=$null;Owner=$Node.Symbol}}
-        return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}
+        if((Test-PointerType -Type $Node.Type) -or (Test-SliceType -Type $Node.Type)){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+        return [pscustomobject]@{Origin=$Node.Symbol;Owner=$null}
     }
     if($Node.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $Node.Left)}
     if($Node.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $Node.Operand)}
@@ -444,7 +445,7 @@ function Declare-Variable {
     $slot = [int]$script:ActiveContext.SlotCount; $info=Get-LanguageTypeInfo -Type $Type
     if($null -eq $info){Throw-SourceError -Line $Line -Column $Column -Message ("Unknown variable type '{0}'." -f $Type)}
     $units=1;if($info.IsStruct -and -not $ByReference){$units=[Math]::Max(1,[int][Math]::Ceiling([double]$info.Size/16.0))}
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units; BorrowOrigin=$null; BorrowOwner=$null; BorrowCount=0; OwnedBuffer=$false; Moved=$false; IsParameter=$false; BlockDepth=[int]$script:BlockDepth; ScopeDepth=[int]$script:Scopes.Count }
+    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units; BorrowOrigin=$null; BorrowOwner=$null; BorrowCount=0; BorrowRegistered=$false; BorrowRegistrationDepth=-1; OwnedBuffer=$false; Moved=$false; IsParameter=$false; BlockDepth=[int]$script:BlockDepth; ScopeDepth=[int]$script:Scopes.Count }
     $scope.Add($Name, $symbol);$script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + $units);return $symbol
 }
 function Parse-Primary {
@@ -970,7 +971,11 @@ function Parse-Statement {
         }
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
-        if ($null -eq $declaredType) { $declaredType = [string]$expression.Type }
+        if ($null -eq $declaredType) {
+            if($expression.Type -eq 'Null'){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'A null pointer literal requires an explicit Ptr<T> destination type.'}
+            $declaredType = [string]$expression.Type
+        }
+        if($expression.Type -eq 'Null' -and (Test-PointerType -Type $declaredType)){$expression.Type=$declaredType}
         if ($expression.Type -ne $declaredType) {
             if ((Test-NumericType -Type $expression.Type) -and (Test-NumericType -Type $declaredType)) {
                 $constant = Get-ConstantValue -Node $expression
@@ -978,18 +983,42 @@ function Parse-Statement {
                 $null = Convert-ConstantToPrimitive -Value $constant.Value -TargetType $declaredType -Truncate $false -Line $expression.Line -Column $expression.Column
                 $expression = New-AstNode -Kind 'Cast' -Type $declaredType -Operand $expression -Value $false -Line $expression.Line -Column $expression.Column
             } else {
+                if((Test-PointerType -Type $declaredType) -and (Test-PointerType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Pointer type mismatch: expected {0}, received {1}." -f $declaredType,$expression.Type)}
                 Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Initializer type {0} does not match explicitly declared {1}." -f $expression.Type, $declaredType)
             }
         }
         $symbol = Declare-Variable -Name $name -Type $declaredType -Line $nameToken.Line -Column $nameToken.Column
+        if(Test-ArrayType -Type $declaredType){
+            if($expression.Kind -eq 'NewArray'){$symbol.OwnedBuffer=$true}
+            elseif($expression.Kind -eq 'Variable' -and (Test-ArrayType -Type $expression.Type)){
+                Assert-VariableUsable -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+                Assert-OwnerNotBorrowed -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+                $expression.Symbol.Moved=$true;$symbol.OwnedBuffer=$true
+            }else{Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Owned Byte[]/Int64[] bindings require a fresh heap allocation or an explicit move from another owned binding.'}
+        }
+        if((Test-PointerType -Type $declaredType) -or (Test-SliceType -Type $declaredType)){
+            $borrow=Get-ExpressionBorrowInfo -Node $expression
+            Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth ([int]$symbol.ScopeDepth) -Line $expression.Line -Column $expression.Column
+            $symbol.BorrowOrigin=$borrow.Origin;$symbol.BorrowOwner=$borrow.Owner
+            Register-BorrowBinding -BorrowSymbol $symbol
+        }
         return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
         if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
+        if($expression.Type -eq 'Null' -and (Test-PointerType -Type $script:CurrentFunction.ReturnType)){$expression.Type=$script:CurrentFunction.ReturnType}
         if ($expression.Type -ne $script:CurrentFunction.ReturnType) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Function '{0}' returns {1}, but this return expression has type {2}." -f $script:CurrentFunction.Name, $script:CurrentFunction.ReturnType, $expression.Type) }
         if((Test-StructType -Type $expression.Type) -and -not (Test-StructLValue -Node $expression)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct return requires an addressable local or parameter; returning a temporary struct is unsupported.'}
+        if((Test-PointerType -Type $expression.Type) -or (Test-SliceType -Type $expression.Type)){
+            $borrow=Get-ExpressionBorrowInfo -Node $expression
+            Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth 0 -Line $expression.Line -Column $expression.Column -Returning $true
+            if($null -ne $borrow.Owner){
+                if([int]$borrow.Owner.BorrowCount -gt 1){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Returning this pointer/slice would transfer an owner with other live borrows.'}
+                $borrow.Owner.Moved=$true
+            }
+        }
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
