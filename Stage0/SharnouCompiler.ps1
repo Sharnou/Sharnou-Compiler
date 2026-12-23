@@ -1848,12 +1848,12 @@ function Verify-SharnouIR { param([object]$Module)
        foreach($api in $expectedNames){if(-not $importNames.Contains([string]$api)){throw "IR RuntimeBuiltin requires absent import $api."}}
       }
       'StringRangeCheck' {if($a.Count -ne 3 -or [string]$a[0].Type -cne 'String' -or -not (Test-NumericType -Type ([string]$a[1].Type)) -or -not (Test-NumericType -Type ([string]$a[2].Type)) -or [string]$m.Guard -cne 'Bounds' -or [string]$m.Operation -cne 'Substring' -or $null -ne $i.Result){throw 'IR StringRangeCheck signature invalid.'}}
-     'ArrayAlloc' {if($a.Count -ne 1 -or $i.Type -notmatch '^Array<.+>$'){throw 'IR ArrayAlloc signature invalid.'}}
+     'ArrayAlloc' {$arrayType=[regex]::Match([string]$i.Type,'^Array<(.+)>$');$elementInfo=Get-LanguageTypeInfo -Type ([string]$m.ElementType);if($a.Count -ne 1 -or -not $arrayType.Success -or [string]$m.ElementType -cne [string]$arrayType.Groups[1].Value -or $null -eq $elementInfo -or [int]$elementInfo.Size -lt 1){throw 'IR ArrayAlloc element type/layout mismatch.'}}
       'SliceMake' {if($a.Count -ne 3 -or $i.Type -notmatch '^Slice<.+>$' -or -not $m.BoundsGuard){throw 'IR SliceMake missing bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR SliceMake is missing matching BoundsCheck.'}}
-     'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer'){throw 'IR Len signature invalid.'}}
+      'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer' -or ($a[0].Type -cne 'String' -and $a[0].Type -notmatch '^(Array|Slice)<.+>$')){throw 'IR Len signature invalid.'}}
      'AggregateInit' {if(@($Module.Structs|Where-Object{$_.Name -ceq [string]$i.Type}).Count -ne 1){throw 'IR AggregateInit target is not a registered struct.'}}
      'StringConcat' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $a[1].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR StringConcat type mismatch.'}}
-     'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR Substring type mismatch.'}}
+      'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or -not (Test-NumericType -Type ([string]$a[1].Type)) -or -not (Test-NumericType -Type ([string]$a[2].Type)) -or $i.Type -cne 'String' -or -not [bool]$m.BoundsGuard){throw 'IR Substring type/bounds metadata mismatch.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -ceq 'StringRangeCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR Substring is missing a matching StringRangeCheck.'}}
       'StringIndex' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $i.Type -cne 'UInt8' -or -not $m.BoundsGuard){throw 'IR StringIndex needs bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR StringIndex is missing matching BoundsCheck.'}}
      'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType -or ($a[0].Type -cne 'String' -and $null -eq (Get-PrimitiveTypeInfo -Type ([string]$a[0].Type)))){throw 'IR Print value type mismatch.'}}
     }
@@ -4181,7 +4181,7 @@ function Emit-IRAddressInstruction {
    Emit-StoreEaxFrame -SlotPosition $idx
    Emit-LoadRaxFrame -SlotPosition $ptr
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idx)
-   if((Get-IRTypeSize -Type ([string]$Instruction.Metadata.ElementType)) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+   $elementSize=Get-IRTypeSize -Type ([string]$Instruction.Metadata.ElementType);if($elementSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC9));Emit-I32 -Value $elementSize}
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
    Emit-StoreRaxFrame -SlotPosition $slot
    $script:TempDepth=$base
@@ -4301,7 +4301,8 @@ function Emit-IRArrayAlloc {
  Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  Emit-StoreEaxFrame -SlotPosition $length
  $element=[string]$Instruction.Metadata.ElementType;$elSize=Get-IRTypeSize -Type $element
- if($elSize -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0xC1,0xE0,0x03))}else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+ if($elSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC0));Emit-I32 -Value $elSize;Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}
  $nz=New-UniqueLabel -Prefix 'ir_array_nonzero';Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0));Emit-JumpConditional -ConditionCode 0x85 -Label $nz;Emit-Bytes -Bytes ([byte[]]@(0x48,0xC7,0xC0,0x01,0x00,0x00,0x00));Mark-CodeLabel -Label $nz
  Emit-StoreRaxFrame -SlotPosition $size
  Emit-HeapBufferAllocation -ByteCountSlot $size
@@ -4320,18 +4321,14 @@ function Emit-IRSliceMake {
  Emit-IRLoadDescriptor -Value $ops[0]
  Emit-StoreRaxFrame -SlotPosition $ptr
  Emit-StoreEdxFrame -SlotPosition $len
- Emit-IRLoadValueRax -Value $ops[1]
- $startInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type)
- if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $ops[1]
  Emit-StoreEaxFrame -SlotPosition $start
- Emit-IRLoadValueRax -Value $ops[2]
- $endInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[2].Type)
- if($endInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $ops[2]
  Emit-StoreEaxFrame -SlotPosition $end
  $element=Get-SliceElementType -Type ([string]$Instruction.Type)
  Emit-LoadEaxFrame -SlotPosition $start
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
- if((Get-IRTypeSize -Type $element) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE0,0x03))}
+ $elementSize=Get-IRTypeSize -Type $element;if($elementSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC0));Emit-I32 -Value $elementSize}
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x03,0x85))
  Emit-I32 -Value (Get-FrameDisp -SlotPosition $ptr)
  $dest=Get-IRSlotPosition -Value $Instruction
