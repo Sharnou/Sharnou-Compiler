@@ -973,6 +973,7 @@ function Parse-Statement {
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
         if(Test-StructType -Type $expression.Type){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct values cannot be printed directly; print a primitive field instead.'}
+        if((Test-PointerType -Type $expression.Type) -or (Test-DescriptorType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Pointer, array and slice descriptors cannot be printed directly; print a primitive value or len(descriptor).'}
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
@@ -1165,6 +1166,7 @@ function Parse-FunctionDeclaration {
         $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference $byReference
         $symbol.IsParameter=$true
         if(Test-ArrayType -Type $pt.Type){$symbol.OwnedBuffer=$true}
+        if((Test-PointerType -Type $pt.Type) -or (Test-SliceType -Type $pt.Type)){$symbol.BorrowOrigin=$symbol}
         if ($symbol.Slot -ne ($i+$returnShift)) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
