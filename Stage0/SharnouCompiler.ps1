@@ -1642,21 +1642,29 @@ function Verify-SharnouIR { param([object]$Module)
  $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($import in @($Module.RuntimeImports)){
   if([string]::IsNullOrWhiteSpace([string]$import.Name) -or -not $importNames.Add([string]$import.Name)){throw 'SharnouIR verifier: duplicate or empty runtime import descriptor.'}
-  if([string]$import.CallingConvention -cne 'Microsoft-x64' -or [int]$import.CanonicalIatRva -ne (0x3000+[int]$import.IatOffset) -or [int]$import.ShadowSpaceBytes -ne 32 -or [int]$import.StackAlignment -ne 16){throw "SharnouIR verifier: invalid Win64 runtime import descriptor for $($import.Name)."}
+  if([string]$import.CallingConvention -cne 'Microsoft-x64' -or [int]$import.CanonicalIatRva -ne (0x3000+[int]$import.IatOffset) -or [int]$import.ShadowSpaceBytes -ne 32 -or [int]$import.StackAlignment -ne 16 -or -not [bool]$import.CallerStackCleanup -or ($import.ArgumentRegisters -join ',') -cne 'RCX,RDX,R8,R9'){throw "SharnouIR verifier: invalid Win64 runtime import descriptor for $($import.Name)."}
  }
  $literalIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($literal in @($Module.StringLiterals)){if([string]::IsNullOrWhiteSpace([string]$literal.PoolId) -or -not $literalIds.Add([string]$literal.PoolId) -or [string]$literal.Encoding -cne 'ASCII' -or -not [bool]$literal.NullTerminated){throw 'SharnouIR verifier: malformed string literal pool entry.'}}
  foreach($literal in @($Module.StringLiterals)){
   $matchingData=@($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq [string]$literal.PoolId})
-  if($matchingData.Count -ne 1 -or [string]$matchingData[0].Kind -cne 'StringLiteral' -or [string]$matchingData[0].Value -cne [string]$literal.Value){throw "SharnouIR verifier: string literal $($literal.PoolId) has no matching read-only-data payload."}
+  $expectedBytes=[System.Text.Encoding]::ASCII.GetBytes([string]$literal.Value)
+  if($matchingData.Count -ne 1 -or [string]$matchingData[0].Kind -cne 'StringLiteral' -or [string]$matchingData[0].Value -cne [string]$literal.Value -or [int]$literal.ByteLength -ne ($expectedBytes.Length+1) -or @($matchingData[0].Bytes).Count -ne ($expectedBytes.Length+1)){throw "SharnouIR verifier: string literal $($literal.PoolId) has no exact read-only-data payload."}
+  for($byteIndex=0;$byteIndex -lt $expectedBytes.Length;$byteIndex++){if([int]$matchingData[0].Bytes[$byteIndex] -ne [int]$expectedBytes[$byteIndex]){throw "SharnouIR verifier: string literal byte payload mismatch for $($literal.PoolId)."}}
+  if([int]$matchingData[0].Bytes[$expectedBytes.Length] -ne 0){throw "SharnouIR verifier: string literal $($literal.PoolId) is not NUL terminated."}
  }
  $iatOffsets=[System.Collections.Generic.HashSet[int]]::new()
  foreach($import in @($Module.RuntimeImports)){
   if(-not $iatOffsets.Add([int]$import.IatOffset) -or [int]$import.IatOffset -lt 0x70 -or ([int]$import.IatOffset%8) -ne 0 -or [string]::IsNullOrWhiteSpace([string]$import.Dll)){throw "SharnouIR verifier: overlapping or invalid IAT slot for $($import.Name)."}
  }
+ $readOnlyIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($dataItem in @($Module.ReadOnlyData)){
-  if([string]::IsNullOrWhiteSpace([string]$dataItem.PoolId) -or @($dataItem.Bytes).Count -lt 1){throw 'SharnouIR verifier: malformed read-only-data pool entry.'}
+  if([string]::IsNullOrWhiteSpace([string]$dataItem.PoolId) -or -not $readOnlyIds.Add([string]$dataItem.PoolId) -or @($dataItem.Bytes).Count -lt 1){throw 'SharnouIR verifier: malformed or duplicate read-only-data pool entry.'}
   foreach($value in @($dataItem.Bytes)){if([int]$value -lt 0 -or [int]$value -gt 255){throw 'SharnouIR verifier: read-only-data byte is out of range.'}}
+  if([string]$dataItem.Kind -ceq 'PrintNewline'){
+   $newlineBytes=[byte[]]@(13,10,0)
+   if(@($dataItem.Bytes).Count -ne 3 -or (,@($dataItem.Bytes) -join ',') -cne ($newlineBytes -join ',')){throw 'SharnouIR verifier: runtime print newline payload must be CRLF plus NUL.'}
+  }
  }
  $fns=@($Module.Functions);if($fns.Count -eq 0){throw 'SharnouIR verifier: module has no functions.'};$sigs=@{};foreach($fn in $fns){$sigs[[string]$fn.Name]=$fn}
  foreach($fn in $fns){
