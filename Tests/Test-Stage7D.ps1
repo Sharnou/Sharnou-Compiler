@@ -140,7 +140,7 @@ if($modules.Count -lt 2){
     foreach($b in $f.Blocks){
      for($ix=0;$ix -lt $b.Instructions.Count;$ix++){
       $store=$b.Instructions[$ix]
-      if($store.Op -ceq 'Store' -and $store.Metadata.PointeeStore -and @($store.Operands).Count -eq 2){
+      $pointeeStoreFlag=$store.Metadata.PSObject.Properties['PointeeStore'];if($store.Op -ceq 'Store' -and $null -ne $pointeeStoreFlag -and [bool]$pointeeStoreFlag.Value -and @($store.Operands).Count -eq 2){
        $targetId=[string]$store.Operands[0].Id;$definition=$null
        foreach($bb in $f.Blocks){foreach($candidate in $bb.Instructions){if($null -ne $candidate.Result -and [string]$candidate.Result -ceq $targetId){$definition=$candidate}}}
        if($null -ne $definition -and $definition.Op -ceq 'Load'){
