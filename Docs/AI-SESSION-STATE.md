@@ -2212,3 +2212,17 @@ Cumulative counts: M1–M6 **83/83**; stack probe/unwind **6/6**; RBX/nonvolatil
 **Technical qualification PASS for the requested five-fixture 7D-2A scope on the exact code/test head above; owner acceptance PENDING.** Keep PR #278 OPEN / DRAFT / UNMERGED.
 
 This does not claim universal IR selector coverage for every standard-library builtin, arbitrary Win64 API call, string concatenation/substring or future opcode family. Those remain explicit follow-on work. The source-mode emitter remains the reference path; the JSON-only selector does not consume source AST/action objects. No successor milestone is generated before owner review of 7D-2A.
+
+
+## Documentation-head qualification correction — 2026-12-23
+
+The immediately preceding documentation-bearing head `86e95223331fb56f6b60be4017017ba5081af25d` was independently requalified after the 7D-2A code/test-head PASS. All four Windows Server 2022 workflows checked out and verified that exact SHA and completed SUCCESS:
+
+- Stage 7A–7D push: run 51385247446 / job 158765225239.
+- Stage 7A–7D pull_request: run 51385265513 / job 158765288200.
+- Cumulative M1–M6 / stack-unwind / ABI / Stage 7A–7D push: run 51385247558 / job 158765224475.
+- Cumulative M1–M6 / stack-unwind / ABI / Stage 7A–7D pull_request: run 51385265673 / job 158765288799.
+
+The exact-head logs repeat Stage 7A 23/23, 7B 39/39, 7C 70/70 and 7D 34/34, and the cumulative suite confirms M1–M6 83/83, stack/unwind 6/6, RBX ABI 24/24 and ABI planner 61/61, plus source encoding 6/6. Final-head raw Stage 7D artifacts (direct and cumulative, push and PR) were downloaded; all 37 payloads match byte-for-byte across the four archives and the five raw IR-only PE files were independently parsed.
+
+This correction is a documentation-only descendant and creates a new branch head that must receive its own exact-head four-workflow qualification before being called final. It does not change compiler, tests, fixtures or emitted binary semantics.
