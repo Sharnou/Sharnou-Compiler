@@ -59,7 +59,7 @@ function Assert-IRShape {
  }
  if($Fixture -ceq '02-StructPointerCalls.sharnou'){
   $pairYFields=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'FieldAddr' -and $_.Metadata.StructType -ceq 'Pair' -and $_.Metadata.FieldName -ceq 'y'})
-  $pairFieldStores=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Store' -and [bool]$_.Metadata.PointeeStore})
+  $pairFieldStores=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Store' -and $null -ne $_.Metadata.PSObject.Properties['PointeeStore'] -and [bool]$_.Metadata.PSObject.Properties['PointeeStore'].Value})
   $nullChecks=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'NullCheck'})
   if($pairYFields.Count -lt 4 -or $pairFieldStores.Count -lt 2 -or $nullChecks.Count -lt 2){throw 'Struct direct field write and Ptr<Struct> arrow field read/write with NullCheck are not fully represented in IR.'}
  }
