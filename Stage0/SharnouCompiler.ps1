@@ -1402,7 +1402,7 @@ function Test-IRAddressHasGuard {
   }
   'IndexAddr' {return [bool]$definitionInstruction.Metadata.BoundsGuard}
   default {
-   for($guardIndex=0;$guardIndex -lt [int]$definition.Index;$guardIndex++){
+   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $BeforeIndex;$guardIndex++){
     $candidate=$Block.Instructions[$guardIndex]
     if($candidate.Op -ceq 'NullCheck' -and @($candidate.Operands).Count -eq 1 -and $candidate.Operands[0].Id -ceq [string]$Address.Id){return $true}
    }
