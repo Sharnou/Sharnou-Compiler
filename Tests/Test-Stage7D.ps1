@@ -14,6 +14,7 @@ $null = New-Item -ItemType Directory -Path $evidenceRoot -Force
 $script:Passed = 0
 $script:Failed = 0
 $script:Executables = [System.Collections.Generic.List[object]]::new()
+$script:IRExecutables = [System.Collections.Generic.List[object]]::new()
 $script:IRFiles = [System.Collections.Generic.List[object]]::new()
 function Record-Stage7D {
  param([string]$Name,[bool]$Pass,[string]$Detail='')
@@ -123,18 +124,74 @@ function Assert-PELayout {
  if($exRva -eq 0 -or $exSize -lt 12 -or ($exSize%12) -ne 0){throw 'Missing or malformed x64 exception directory.'}
  & $peVerifierPath -Path $Path
 }
+function ConvertTo-WindowsQuotedArgument {
+ param([string]$Value)
+ if($null -eq $Value){$Value=''}
+ $builder=[System.Text.StringBuilder]::new()
+ [void]$builder.Append('"')
+ $slashes=0
+ foreach($ch in $Value.ToCharArray()){
+  if($ch -eq [char]92){$slashes++;continue}
+  if($ch -eq [char]34){
+   if($slashes -gt 0){[void]$builder.Append(([string][char]92)*($slashes*2+1))}
+   else{[void]$builder.Append([char]92)}
+   [void]$builder.Append([char]34);$slashes=0;continue
+  }
+  if($slashes -gt 0){[void]$builder.Append(([string][char]92)*$slashes);$slashes=0}
+  [void]$builder.Append($ch)
+ }
+ if($slashes -gt 0){[void]$builder.Append(([string][char]92)*($slashes*2))}
+ [void]$builder.Append('"')
+ return $builder.ToString()
+}
+function Invoke-IRJsonCompileChild {
+ param([string]$Compiler,[string]$IRPath,[string]$ExePath)
+ $psi=[System.Diagnostics.ProcessStartInfo]::new()
+ $psi.FileName=Join-Path $PSHOME 'powershell.exe'
+ $argv=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
+ $psi.Arguments=(($argv|ForEach-Object{ConvertTo-WindowsQuotedArgument -Value $_}) -join ' ')
+ $psi.UseShellExecute=$false
+ $psi.CreateNoWindow=$true
+ $psi.RedirectStandardOutput=$true
+ $psi.RedirectStandardError=$true
+ $process=[System.Diagnostics.Process]::new()
+ $process.StartInfo=$psi
+ try{
+  if(-not $process.Start()){throw 'Unable to start source-free IR compiler child process.'}
+  $stdoutTask=$process.StandardOutput.ReadToEndAsync()
+  $stderrTask=$process.StandardError.ReadToEndAsync()
+  $process.WaitForExit()
+  $stdout=$stdoutTask.GetAwaiter().GetResult()
+  $stderr=$stderrTask.GetAwaiter().GetResult()
+  return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$stdout;StdErr=$stderr}
+ }finally{$process.Dispose()}
+}
 function Invoke-Positive {
  param([object]$Case,[int]$Index)
- $source=Join-Path $exampleRoot $Case.File;$exe=Join-Path $evidenceRoot ("positive-{0:D2}.exe" -f $Index);$ir=Join-Path $evidenceRoot ("positive-{0:D2}.ir.json" -f $Index)
+ $source=Join-Path $exampleRoot $Case.File
+ $exe=Join-Path $evidenceRoot ("positive-{0:D2}.exe" -f $Index)
+ $ir=Join-Path $evidenceRoot ("positive-{0:D2}.ir.json" -f $Index)
+ $irExe=Join-Path $evidenceRoot ("positive-{0:D2}-ir.exe" -f $Index)
  if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw "Missing example $source."}
  & $compilerPath -Source $source -Output $exe -EmitIRPath $ir
- if(-not(Test-Path -LiteralPath $exe -PathType Leaf) -or -not(Test-Path -LiteralPath $ir -PathType Leaf)){throw 'Compiler failed to emit PE or IR dump.'}
+ if(-not(Test-Path -LiteralPath $exe -PathType Leaf) -or -not(Test-Path -LiteralPath $ir -PathType Leaf)){throw 'Compiler failed to emit source PE or IR dump.'}
  Assert-PELayout -Path $exe
  $module=Get-Content -LiteralPath $ir -Raw -Encoding UTF8|ConvertFrom-Json
  Assert-IRShape -Module $module -Fixture $Case.File
- $lines=@(& $exe 2>&1);$exit=$LASTEXITCODE;$actual=(($lines|ForEach-Object{[string]$_}) -join $nl).TrimEnd([char[]]@([char]13,[char]10))
- if($exit -ne 0){throw "Runtime exit $exit; output [$actual]."}
- if(-not [string]::Equals($actual,[string]$Case.Expected,[StringComparison]::Ordinal)){throw "Expected [$($Case.Expected)], got [$actual]."}
+ $lines=@(& $exe 2>&1);$exit=$LASTEXITCODE
+ $actual=(($lines|ForEach-Object{[string]$_}) -join $nl).TrimEnd([char[]]@([char]13,[char]10))
+ if($exit -ne 0){throw "Source-path runtime exit $exit; output [$actual]."}
+ if(-not [string]::Equals($actual,[string]$Case.Expected,[StringComparison]::Ordinal)){throw "Source-path expected [$($Case.Expected)], got [$actual]."}
+ $child=Invoke-IRJsonCompileChild -Compiler $compilerPath -IRPath $ir -ExePath $irExe
+ if($child.ExitCode -ne 0){throw "CompileIRJsonPath child exited $($child.ExitCode). stdout=[$($child.StdOut)] stderr=[$($child.StdErr)]"}
+ if(-not(Test-Path -LiteralPath $irExe -PathType Leaf)){throw 'CompileIRJsonPath child returned success without creating an executable.'}
+ Assert-PELayout -Path $irExe
+ $irLines=@(& $irExe 2>&1);$irExit=$LASTEXITCODE
+ $irActual=(($irLines|ForEach-Object{[string]$_}) -join $nl).TrimEnd([char[]]@([char]13,[char]10))
+ if($irExit -ne 0){throw "IR-only runtime exit $irExit; output [$irActual]."}
+ if(-not [string]::Equals($irActual,[string]$Case.Expected,[StringComparison]::Ordinal)){throw "IR-only expected [$($Case.Expected)], got [$irActual]."}
+ Record-Stage7D -Name ("source-free IR compile/run: "+$Case.File) -Pass $true
+ $script:IRExecutables.Add([pscustomobject]@{name=[IO.Path]::GetFileName($irExe);sha256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash;bytes=(Get-Item -LiteralPath $irExe).Length})
  $script:Executables.Add([pscustomobject]@{name=$Case.File;sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash;bytes=(Get-Item -LiteralPath $exe).Length})
  $script:IRFiles.Add([pscustomobject]@{name=[IO.Path]::GetFileName($ir);sha256=(Get-FileHash -LiteralPath $ir -Algorithm SHA256).Hash;bytes=(Get-Item -LiteralPath $ir).Length})
  return $module
@@ -143,14 +200,15 @@ function Invoke-Mutation {
  param([object]$Baseline,[string]$Name,[scriptblock]$Mutation,[int]$Index)
  $module=(($Baseline|ConvertTo-Json -Depth 80)|ConvertFrom-Json)
  & $Mutation $module
- $ir=Join-Path $evidenceRoot ("mutation-{0:D2}.json" -f $Index);$exe=Join-Path $evidenceRoot ("mutation-{0:D2}.exe" -f $Index)
+ $ir=Join-Path $evidenceRoot ("mutation-{0:D2}.json" -f $Index)
+ $exe=Join-Path $evidenceRoot ("mutation-{0:D2}.exe" -f $Index)
  [IO.File]::WriteAllText($ir,($module|ConvertTo-Json -Depth 80),$encoding)
  if(Test-Path -LiteralPath $exe){throw 'Mutation output path is not fresh.'}
- $rejected=$false;$diagnostic=''
- try{& $compilerPath -VerifyIRJsonPath $ir -Output $exe}catch{$rejected=$true;$diagnostic=[string]$_.Exception.Message}
- if(-not $rejected){throw "Mutation '$Name' was accepted."}
- if(Test-Path -LiteralPath $exe){throw "Mutation '$Name' left an EXE despite verifier rejection."}
- if([string]::IsNullOrWhiteSpace($diagnostic)){throw "Mutation '$Name' produced no diagnostic."}
+ $child=Invoke-IRJsonCompileChild -Compiler $compilerPath -IRPath $ir -ExePath $exe
+ if($child.ExitCode -eq 0){throw "CompileIRJsonPath accepted malformed mutation '$Name'."}
+ if(Test-Path -LiteralPath $exe){throw "Mutation '$Name' left an EXE despite CompileIRJsonPath rejection."}
+ $diagnostic=([string]$child.StdOut+[Environment]::NewLine+[string]$child.StdErr).Trim()
+ if([string]::IsNullOrWhiteSpace($diagnostic)){throw "CompileIRJsonPath mutation '$Name' produced no diagnostic."}
 }
 $cases=@(
  [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected='33';Name='nested while/if/break/continue CFG'},
@@ -172,6 +230,13 @@ try{
  $codeAt=$compilerText.IndexOf('$script:Code = [System.Collections.Generic.List[byte]]::new()',[StringComparison]::Ordinal)
  if($verifyAt -lt 0 -or $codeAt -lt 0 -or $verifyAt -ge $codeAt){throw 'Mandatory verifier is not before machine-code initialization.'}
  Record-Stage7D -Name 'mandatory pre-codegen verifier placement' -Pass $true
+  $selectorStart=$compilerText.IndexOf('function Emit-IRFunctionFromInstructions',[StringComparison]::Ordinal)
+  $selectorEnd=$compilerText.IndexOf('function New-IRNativeContext',[StringComparison]::Ordinal)
+  if($selectorStart -lt 0 -or $selectorEnd -le $selectorStart){throw 'Dedicated AST-free IR function selector is missing.'}
+  $selectorText=$compilerText.Substring($selectorStart,$selectorEnd-$selectorStart)
+  if($selectorText -match 'Emit-IRAction|Emit-Statement|Emit-IntegerExpression|AstCondition|\.Actions'){throw 'AST/action fallback leaked into the dedicated IR-native selector.'}
+  if($compilerText.IndexOf('-CompileIRJsonPath',[StringComparison]::Ordinal) -lt 0 -or $compilerText.IndexOf('Emit-IRModuleFromInstructions -Module $script:SharnouIR',[StringComparison]::Ordinal) -lt 0){throw 'Source-free IR compile dispatch is missing.'}
+  Record-Stage7D -Name 'AST-free selector and CompileIRJsonPath dispatch' -Pass $true
 }catch{Record-Stage7D -Name 'mandatory pre-codegen verifier placement' -Pass $false -Detail $_.Exception.Message}
 if($modules.Count -lt 2){
  Record-Stage7D -Name 'mutation prerequisites' -Pass $false -Detail 'Fewer than two valid positive IR modules.'
@@ -227,7 +292,7 @@ if($modules.Count -lt 2){
  )
  for($i=0;$i -lt $mutations.Count;$i++){try{Invoke-Mutation -Baseline $mutations[$i].Module -Name $mutations[$i].Name -Mutation $mutations[$i].Edit -Index ($i+1);Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $true}catch{Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $false -Detail $_.Exception.Message}}
 }
-$manifest=[pscustomobject]@{schema='sharnou.stage7d.self-contained-ir.v2';passed=$script:Passed;failed=$script:Failed;total=$script:Passed+$script:Failed;executables=$script:Executables.ToArray();irFiles=$script:IRFiles.ToArray()}
+$manifest=[pscustomobject]@{schema='sharnou.stage7d.self-contained-ir.v2';passed=$script:Passed;failed=$script:Failed;total=$script:Passed+$script:Failed;executables=$script:Executables.ToArray();irExecutables=$script:IRExecutables.ToArray();irFiles=$script:IRFiles.ToArray()}
 [IO.File]::WriteAllText((Join-Path $evidenceRoot 'stage7d-typed-cfg-ir-evidence.json'),($manifest|ConvertTo-Json -Depth 12),$encoding)
 Write-Host ("Stage 7D tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){throw 'One or more Stage 7D typed CFG IR tests failed.'}
