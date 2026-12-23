@@ -132,8 +132,8 @@ function Get-PELayout {
         $rows.Add([pscustomobject]@{Begin=$begin;End=$end;Unwind=$unwind;Version=1;CodeCount=$codeCount})
         $priorBegin=$begin;$priorEnd=$end
     }
-    $iatRva = [UInt32](Read-U32At -Bytes $bytes -Offset ($opt+200))
-    $iatSize = [UInt32](Read-U32At -Bytes $bytes -Offset ($opt+204))
+    $iatRva = [UInt32](Read-U32At -Bytes $bytes -Offset ($opt+208))
+    $iatSize = [UInt32](Read-U32At -Bytes $bytes -Offset ($opt+212))
     if (($iatRva % 8) -ne 0 -or ($iatSize % 8) -ne 0 -or $iatRva -lt $sections['.idata'].Rva -or ($iatRva+$iatSize) -gt ($sections['.idata'].Rva+$sections['.idata'].VirtualSize)) { throw 'IAT directory is misaligned or outside .idata.' }
     $reloc = $sections['.reloc']
     $relocOffset = [int]$reloc.RawPointer
