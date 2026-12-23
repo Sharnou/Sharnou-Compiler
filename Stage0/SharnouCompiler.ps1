@@ -1241,15 +1241,15 @@ function Get-StatementsNodeCount {
 }
 
 # SharnouIR.v1: typed basic-block IR, dominance verifier and CFG-driven backend.
-function New-IRValue { param([object]$B,[string]$Type,[string]$Op,[object[]]$Args=@(),[object]$Meta=$null)
+function New-IRValue { param([object]$B,[string]$Type,[string]$Op,[Alias('Args')][object[]]$Operands=@(),[object]$Meta=$null)
  if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $B.Current.PSObject.Properties['Instructions']){$props=@($B.Current.PSObject.Properties|ForEach-Object{$_.Name}) -join ',';throw "IR $Op insertion block type '$($B.Current.GetType().FullName)' has properties [$props] but no Instructions."};$id='%v{0}' -f $B.Next;$B.Next++
  if($null -eq $Meta){$Meta=[pscustomobject]@{}}
- $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$id;Type=$Type;Operands=@($Args);Metadata=$Meta})
+ $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$id;Type=$Type;Operands=@($Operands);Metadata=$Meta})
  return [pscustomobject]@{Kind='Reg';Id=$id;Type=$Type}
 }
-function Add-IRVoid { param([object]$B,[string]$Op,[object[]]$Args=@(),[object]$Meta=$null)
+function Add-IRVoid { param([object]$B,[string]$Op,[Alias('Args')][object[]]$Operands=@(),[object]$Meta=$null)
  if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $Meta){$Meta=[pscustomobject]@{}}
- $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$null;Type='Void';Operands=@($Args);Metadata=$Meta})
+ $null=$B.Current.Instructions.Add([pscustomobject]@{Op=$Op;Result=$null;Type='Void';Operands=@($Operands);Metadata=$Meta})
 }
 function New-IRBlock { param([object]$Builder,[string]$Label)
  if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
