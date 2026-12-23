@@ -1289,6 +1289,49 @@ function Lower-IRIndexAddr { param([object]$B,[object]$N)
  Add-IRVoid -B $B -Op 'BoundsCheck' -Args @($container,$index) -Meta ([pscustomobject]@{Guard='Bounds';Required=$true})
  return (New-IRValue -B $B -Op 'IndexAddr' -Type ("Ptr<{0}>" -f $el) -Args @($container,$index) -Meta ([pscustomobject]@{ElementType=$el;BoundsGuard=$true;NullGuard=$true}))
 }
+function Lower-IRBranchCondition {
+ param([object]$B,[object]$Node,[string]$TrueTarget,[string]$FalseTarget)
+ if($null -eq $B.Current){throw 'IR conditional lowering has no insertion block.'}
+ if([string]$Node.Kind -ceq 'Logical'){
+  $next=New-IRLabel -B $B -Prefix 'logic.rhs'
+  if([string]$Node.Operator -ceq '&&'){
+   Lower-IRBranchCondition -B $B -Node $Node.Left -TrueTarget $next -FalseTarget $FalseTarget
+  }elseif([string]$Node.Operator -ceq '||'){
+   Lower-IRBranchCondition -B $B -Node $Node.Left -TrueTarget $TrueTarget -FalseTarget $next
+  }else{throw "Unsupported logical operator '$($Node.Operator)'."}
+  $rhs=New-IRBlock -Builder $B -Label $next;$B.Current=$rhs
+  Lower-IRBranchCondition -B $B -Node $Node.Right -TrueTarget $TrueTarget -FalseTarget $FalseTarget
+  return
+ }
+ $condition=Lower-IRExpr -B $B -N $Node
+ if($condition.Type -cne 'Boolean'){$condition=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($condition)}
+ Set-IRTerm -B $B -Op 'CondBr' -True $TrueTarget -False $FalseTarget -Condition $condition -AstCondition $Node
+}
+function Lower-IRLogicalValue {
+ param([object]$B,[object]$N)
+ if([string]$N.Kind -cne 'Logical' -or [string]$N.Operator -notin @('&&','||')){throw 'IR logical value lowering received an invalid node.'}
+ $shortLabel=New-IRLabel -B $B -Prefix 'logic.short'
+ $rightLabel=New-IRLabel -B $B -Prefix 'logic.rhs'
+ $mergeLabel=New-IRLabel -B $B -Prefix 'logic.merge'
+ $left=Lower-IRExpr -B $B -N $N.Left
+ if($left.Type -cne 'Boolean'){$left=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($left)}
+ if([string]$N.Operator -ceq '&&'){
+  Set-IRTerm -B $B -Op 'CondBr' -True $rightLabel -False $shortLabel -Condition $left -AstCondition $N.Left
+ }else{
+  Set-IRTerm -B $B -Op 'CondBr' -True $shortLabel -False $rightLabel -Condition $left -AstCondition $N.Left
+ }
+ $shortBlock=New-IRBlock -Builder $B -Label $shortLabel;$B.Current=$shortBlock
+ $shortValue=New-IRValue -B $B -Op 'Const' -Type 'Boolean' -Meta ([pscustomobject]@{Constant=([string]$N.Operator -ceq '||')})
+ Set-IRTerm -B $B -Op 'Br' -Target $mergeLabel
+ $rightBlock=New-IRBlock -Builder $B -Label $rightLabel;$B.Current=$rightBlock
+ $rightValue=Lower-IRExpr -B $B -N $N.Right
+ if($rightValue.Type -cne 'Boolean'){$rightValue=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($rightValue)}
+ if($null -eq $B.Current){throw 'IR logical right-hand expression unexpectedly terminated its insertion block.'}
+ $rightEnd=[string]$B.Current.Label
+ Set-IRTerm -B $B -Op 'Br' -Target $mergeLabel
+ $mergeBlock=New-IRBlock -Builder $B -Label $mergeLabel;$B.Current=$mergeBlock
+ return (New-IRValue -B $B -Op 'Phi' -Type 'Boolean' -Args @($shortValue,$rightValue) -Meta ([pscustomobject]@{IncomingBlocks=@($shortLabel,$rightEnd);ShortCircuit=$true;Operator=[string]$N.Operator}))
+}
 function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
  switch([string]$Node.Kind){
   {$_ -in @('Integer','Boolean','String','Null')} {return (New-IRValue -B $B -Op 'Const' -Type $Node.Type -Meta ([pscustomobject]@{Constant=$Node.Value}))}
@@ -1302,7 +1345,7 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
   }
   'Binary' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=switch($Node.Operator){'+'{'Add'}'-'{'Subtract'}'*'{'Multiply'}'/'{'Divide'}default{throw "IR binary operator $($Node.Operator) unsupported."}};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a,$z))}
   'Comparison' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'Compare' -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{Operator=$Node.Operator}))}
-  'Logical' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;$op=if($Node.Operator -eq '&&'){'LogicalAnd'}else{'LogicalOr'};return (New-IRValue -B $B -Op $op -Type 'Boolean' -Args @($a,$z) -Meta ([pscustomobject]@{ShortCircuit=$true;Operator=$Node.Operator}))}
+  'Logical' {return (Lower-IRLogicalValue -B $B -N $Node)}
   'Not' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Not' -Type 'Boolean' -Args @($a))}
   'Unary' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $Node.Type -Args @($a))}
   'Cast' {$a=Lower-IRExpr -B $B -N $Node.Operand;$op=if($Node.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a))}
@@ -1327,20 +1370,38 @@ function Lower-IRStmt { param([object]$B,[Alias('S')][object]$Statement)
  switch([string]$Statement.Kind){
   'Block' {foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};return}
   'If' {
-   $cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
    $tl=New-IRLabel -B $B -Prefix 'if.then';$el=New-IRLabel -B $B -Prefix 'if.else';$ml=New-IRLabel -B $B -Prefix 'if.merge'
-   if($Statement.ElseStatements.Count -eq 0){Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $ml -Condition $cond -AstCondition $Statement.Expression;$tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml};$mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return}
-   Set-IRTerm -B $B -Op 'CondBr' -True $tl -False $el -Condition $cond -AstCondition $Statement.Expression
-   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb;foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
-   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb;foreach($s in $Statement.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
-   if($null -ne $te -or $null -ne $ee){$mb=New-IRBlock -Builder $B -Label $ml;if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml};if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml};$B.Current=$mb}else{$B.Current=$null};return
+   if($Statement.ElseStatements.Count -eq 0){
+    Lower-IRBranchCondition -B $B -Node $Statement.Expression -TrueTarget $tl -FalseTarget $ml
+    $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb
+    foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s}
+    if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $ml}
+    $mb=New-IRBlock -Builder $B -Label $ml;$B.Current=$mb;return
+   }
+   Lower-IRBranchCondition -B $B -Node $Statement.Expression -TrueTarget $tl -FalseTarget $el
+   $tb=New-IRBlock -Builder $B -Label $tl;$B.Current=$tb
+   foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s};$te=$B.Current
+   $eb=New-IRBlock -Builder $B -Label $el;$B.Current=$eb
+   foreach($s in $Statement.ElseStatements){Lower-IRStmt -B $B -S $s};$ee=$B.Current
+   if($null -ne $te -or $null -ne $ee){
+    $mb=New-IRBlock -Builder $B -Label $ml
+    if($null -ne $te){$B.Current=$te;Set-IRTerm -B $B -Op 'Br' -Target $ml}
+    if($null -ne $ee){$B.Current=$ee;Set-IRTerm -B $B -Op 'Br' -Target $ml}
+    $B.Current=$mb
+   }else{$B.Current=$null}
+   return
   }
   'While' {
-   $cl=New-IRLabel -B $B -Prefix 'while.cond';$bl=New-IRLabel -B $B -Prefix 'while.body';$xl=New-IRLabel -B $B -Prefix 'while.exit';Set-IRTerm -B $B -Op 'Br' -Target $cl
-   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb;$cond=Lower-IRExpr -B $B -N $Statement.Expression;if($cond.Type -ne 'Boolean'){$cond=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($cond)}
-   Set-IRTerm -B $B -Op 'CondBr' -True $bl -False $xl -Condition $cond -AstCondition $Statement.Expression
-   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb;$B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl});try{foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s}}finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
-   if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl};$xb=New-IRBlock -Builder $B -Label $xl;$B.Current=$xb;return
+   $cl=New-IRLabel -B $B -Prefix 'while.cond';$bl=New-IRLabel -B $B -Prefix 'while.body';$xl=New-IRLabel -B $B -Prefix 'while.exit'
+   Set-IRTerm -B $B -Op 'Br' -Target $cl
+   $cb=New-IRBlock -Builder $B -Label $cl;$B.Current=$cb
+   Lower-IRBranchCondition -B $B -Node $Statement.Expression -TrueTarget $bl -FalseTarget $xl
+   $bb=New-IRBlock -Builder $B -Label $bl;$B.Current=$bb
+   $B.Loops.Add([pscustomobject]@{Continue=$cl;Break=$xl})
+   try{foreach($s in $Statement.Statements){Lower-IRStmt -B $B -S $s}}
+   finally{if($B.Loops.Count -gt 0){$B.Loops.RemoveAt($B.Loops.Count-1)}}
+   if($null -ne $B.Current){Set-IRTerm -B $B -Op 'Br' -Target $cl}
+   $xb=New-IRBlock -Builder $B -Label $xl;$B.Current=$xb;return
   }
   'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
   'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
@@ -1716,7 +1777,7 @@ function Verify-SharnouIR { param([object]$Module)
   foreach($b in $blocks){
    $ix=0
    foreach($i in $b.Instructions){
-     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','LogicalAnd','LogicalOr','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
+     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
     if($op -notin $allow){throw "SharnouIR verifier: unknown opcode '$op'."}
      if($op -eq 'Phi'){
       $incoming=@($m.IncomingBlocks);$predLabels=@($pred[$b.Label])
@@ -1732,7 +1793,7 @@ function Verify-SharnouIR { param([object]$Module)
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
      'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
-     {$_ -in @('Add','Subtract','Multiply','Divide','LogicalAnd','LogicalOr')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
+     {$_ -in @('Add','Subtract','Multiply','Divide')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
      'Compare' {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $i.Type -cne 'Boolean'){throw 'IR Compare type mismatch.'}}
      'ToBoolean' {if($a.Count -ne 1 -or $i.Type -cne 'Boolean'){throw 'IR ToBoolean signature mismatch.'}}
      'Not' {if($a.Count -ne 1 -or $a[0].Type -cne 'Boolean' -or $i.Type -cne 'Boolean'){throw 'IR Not must use Boolean.'}}
