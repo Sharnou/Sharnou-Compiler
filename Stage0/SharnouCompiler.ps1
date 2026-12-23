@@ -917,6 +917,14 @@ function Parse-BlockStatement {
 function Parse-Statement {
     $token = Get-CurrentToken
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
+    if($token.Text -ceq '*' -or $token.Text -ceq '('){
+        $target=Parse-Unary
+        if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after pointer or field lvalue.'}
+        Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after lvalue assignment"
+        if($target.Type -ne $value.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Lvalue assignment type mismatch: target is {0}, value is {1}." -f $target.Type,$value.Type)}
+        if((Test-StructType -Type $target.Type) -and -not (Test-StructLValue -Node $value) -and $value.Kind -ne 'StructLiteral' -and -not ($value.Kind -eq 'Call' -and (Test-StructType -Type $value.Type))){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'Struct lvalue assignment requires a struct variable, literal or struct-returning function.'}
+        return (New-Statement -Kind 'LValueAssign' -Target $target -Type $target.Type -Expression $value -Line $target.Line -Column $target.Column)
+    }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
     if ($token.Text -ceq 'if') {
@@ -1026,8 +1034,21 @@ function Parse-Statement {
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
+    Assert-VariableUsable -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
+    if(Test-CurrentText '->'){
+        $arrow=Move-NextToken
+        if(-not (Test-PointerType -Type $symbol.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires a typed Ptr<T> value.'}
+        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Symbol $symbol -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $nameToken.Line -Column $nameToken.Column
+        $deref=New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $symbol.Type) -Operand $base -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $arrow.Line -Column $arrow.Column
+        if(-not (Test-StructType -Type $deref.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires Ptr<Struct>.'}
+        $target=Parse-StructFieldSuffix -BaseNode $deref -FirstDotConsumed $true
+        if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after pointer field path.'}
+        Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after pointer field assignment"
+        if($target.Type -ne $value.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Pointer field assignment type mismatch: expected {0}, received {1}." -f $target.Type,$value.Type)}
+        return (New-Statement -Kind 'LValueAssign' -Target $target -Type $target.Type -Expression $value -Line $target.Line -Column $target.Column)
+    }
     if(Test-CurrentText '.'){
-        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $nameToken.Line -Column $nameToken.Column
+        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Symbol $symbol -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $nameToken.Line -Column $nameToken.Column
         $target=Parse-StructFieldSuffix -BaseNode $base
         if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after struct field path.'}
         Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after struct field assignment"
@@ -1036,7 +1057,8 @@ function Parse-Statement {
         return (New-Statement -Kind 'StructFieldAssign' -Name $name -Type $target.Type -Slot $symbol.Slot -IndexExpression $target -Expression $value -Line $nameToken.Line -Column $nameToken.Column)
     }
     if (Test-CurrentText '[') {
-        if (-not (Test-ArrayType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[] or Int64[] array.' }
+        if (-not (Test-DescriptorType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[], Int64[] or Slice<T> descriptor.' }
+        if(Test-ArrayType -Type $symbol.Type){Assert-OwnerNotBorrowed -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column}
         Move-NextToken | Out-Null
         $indexExpression = Parse-Expression
         if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
@@ -1047,14 +1069,32 @@ function Parse-Statement {
         $valueExpression = Parse-Expression
         Validate-ConstantArithmetic -Node $valueExpression
         $null = Expect-Text -Text ';' -Description "';' after array element assignment"
-        $elementType = Get-ArrayElementType -Type $symbol.Type
+        $elementType = Get-DescriptorElementType -Type $symbol.Type
         if ($valueExpression.Type -ne $elementType) { Throw-SourceError -Line $valueExpression.Line -Column $valueExpression.Column -Message ("Array element assignment requires {0}; received {1}." -f $elementType, $valueExpression.Type) }
-        $arrayNode = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $nameToken.Line -Column $nameToken.Column
+        $arrayNode = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
         return (New-Statement -Kind 'IndexAssign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $arrayNode -IndexExpression $indexExpression -ValueExpression $valueExpression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' or '[' after variable name '{0}'." -f $name) }
     Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after assignment"
-    if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
+    if($expression.Type -eq 'Null' -and (Test-PointerType -Type $symbol.Type)){$expression.Type=$symbol.Type}
+    if ($symbol.Type -ne $expression.Type) {
+        if((Test-PointerType -Type $symbol.Type) -or (Test-PointerType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Pointer type mismatch: cannot assign {0} to {1}." -f $expression.Type,$symbol.Type)}
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type)
+    }
+    if(Test-ArrayType -Type $symbol.Type){
+        Assert-OwnerNotBorrowed -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
+        if($expression.Kind -ne 'Variable' -or -not (Test-ArrayType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Owned array reassignment requires moving another named owned buffer.'}
+        Assert-VariableUsable -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+        Assert-OwnerNotBorrowed -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+        $expression.Symbol.Moved=$true;$symbol.OwnedBuffer=$true;$symbol.BorrowCount=0
+    }
+    if((Test-PointerType -Type $symbol.Type) -or (Test-SliceType -Type $symbol.Type)){
+        $borrow=Get-ExpressionBorrowInfo -Node $expression
+        Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth ([int]$symbol.ScopeDepth) -Line $expression.Line -Column $expression.Column
+        Unregister-BorrowBinding -BorrowSymbol $symbol
+        $symbol.BorrowOrigin=$borrow.Origin;$symbol.BorrowOwner=$borrow.Owner
+        Register-BorrowBinding -BorrowSymbol $symbol
+    }
     return (New-Statement -Kind 'Assign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
 }
 function Test-StatementsAlwaysReturn {
