@@ -52,9 +52,18 @@ function Assert-IRShape {
   if([string]$f.IRKind -cne 'FunctionIR'){throw "Expected FunctionIR for $($f.Name)."}
   if([int]$f.FrameSize -lt 0x1000 -or ([int]$f.FrameSize%16) -ne 0 -or $null -eq $f.RegisterSlots){throw "Function $($f.Name) lacks aligned frame/register layout metadata."}
   if($null -eq $f.PSObject.Properties['HasSret'] -or $null -eq $f.PSObject.Properties['HasHiddenResultSlot']){throw "Function $($f.Name) lacks return ABI metadata."}
-  $registerMap=@{};foreach($slot in @($f.RegisterSlots)){if($registerMap.ContainsKey([string]$slot.Id)){throw "Duplicate RegisterSlots id $($slot.Id)."};$registerMap[[string]$slot.Id]=$slot}
-  foreach($local in @($f.LocalSlots)){if([int]$local.Size -le 0 -or [int]$local.Alignment -le 0 -or [int]$local.Units -le 0 -or [int]$local.FrameOffset -ge 0){throw "Invalid local frame slot $($local.Name)."}}
-  foreach($parameter in @($f.Parameters)){if($null -eq $parameter.Register -and $null -eq $parameter.StackOffset){throw "Parameter $($parameter.Name) has no ABI location."};if($null -eq $parameter.PSObject.Properties['FrameOffset']){throw "Parameter $($parameter.Name) has no frame mapping."}}
+  $registerMap=@{}
+  foreach($slot in @($f.RegisterSlots)){
+   if($registerMap.ContainsKey([string]$slot.Id)){throw "Duplicate RegisterSlots id $($slot.Id)."}
+   $registerMap[[string]$slot.Id]=$slot
+  }
+  foreach($local in @($f.LocalSlots)){
+   if([int]$local.Size -le 0 -or [int]$local.Alignment -le 0 -or [int]$local.Units -le 0 -or [int]$local.FrameOffset -ge 0){throw "Invalid local frame slot $($local.Name)."}
+  }
+  foreach($parameter in @($f.Parameters)){
+   if($null -eq $parameter.Register -and $null -eq $parameter.StackOffset){throw "Parameter $($parameter.Name) has no ABI location."}
+   if($null -eq $parameter.PSObject.Properties['FrameOffset']){throw "Parameter $($parameter.Name) has no frame mapping."}
+  }
   if([string]$f.EntryBlock -cne 'entry'){throw "Missing entry block in $($f.Name)."}
   $labels=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
   foreach($b in @($f.Blocks)){
@@ -65,16 +74,25 @@ function Assert-IRShape {
    if($null -ne $b.Terminator.PSObject.Properties['AstCondition']){throw 'Serialized terminators must not contain AstCondition.'}
    foreach($i in @($b.Instructions)){
     if($null -ne $i.Result){
-     $id=[string]$i.Result;if($id -notmatch '^%v[0-9]+
-    if($i.Op -eq 'Alloca'){$sawAlloca=$true};if($i.Op -eq 'Load'){$sawLoad=$true};if($i.Op -eq 'Store'){$sawStore=$true}
+     $id=[string]$i.Result
+     if($id -notmatch '^%v[0-9]+$'){throw "Noncanonical SSA register $id."}
+     if(-not $registers.Add("$($f.Name):$id")){throw "Duplicate SSA register $id."}
+     if(-not $registerMap.ContainsKey($id) -or [string]$registerMap[$id].Type -cne [string]$i.Type){throw "RegisterSlots does not describe $id."}
+    }
+    if($i.Op -eq 'Alloca'){$sawAlloca=$true}
+    if($i.Op -eq 'Load'){$sawLoad=$true}
+    if($i.Op -eq 'Store'){$sawStore=$true}
+    if($i.Op -ceq 'Const' -and [string]$i.Type -ceq 'String'){
+     $pool=[string]$i.Metadata.PoolId
+     if(-not $poolIds.Contains($pool)){throw "String constant has no self-contained pool id: $pool."}
+    }
    }
   }
   if(-not $labels.Contains('entry') -or -not $labels.Contains('epilogue')){throw "Function $($f.Name) lacks entry/epilogue."}
+  $functionDefinitions=@($f.Blocks|ForEach-Object{$_.Instructions}|Where-Object{$null -ne $_.Result})
+  if(@($f.RegisterSlots).Count -ne $functionDefinitions.Count){throw "RegisterSlots coverage mismatch in $($f.Name)."}
  }
  if(-not($sawAlloca -and $sawLoad -and $sawStore)){throw "Missing local allocation/load/store in $Fixture."}
- $definitions=@($Module.Functions|ForEach-Object{$_.Blocks}|ForEach-Object{$_.Instructions}|Where-Object{$null -ne $_.Result})
- if($definitions.Count -ne $registers.Count){throw 'Register definition count differs from canonical register map.'}
- foreach($f in @($Module.Functions)){if(@($f.RegisterSlots).Count -ne @($f.Blocks|ForEach-Object{$_.Instructions}|Where-Object{$null -ne $_.Result}).Count){throw "RegisterSlots coverage mismatch in $($f.Name)."}}
 }
 function Assert-PELayout {
  param([string]$Path)
@@ -312,9 +330,9 @@ if($modules.Count -lt 2){
  )
  for($i=0;$i -lt $mutations.Count;$i++){try{Invoke-Mutation -Baseline $mutations[$i].Module -Name $mutations[$i].Name -Mutation $mutations[$i].Edit -Index ($i+1);Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $true}catch{Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $false -Detail $_.Exception.Message}}
 }
-$manifest=[pscustomobject]@{schema='sharnou.stage7d.typed-cfg-ir.v1';passed=$script:Passed;failed=$script:Failed;total=$script:Passed+$script:Failed;executables=$script:Executables.ToArray();irFiles=$script:IRFiles.ToArray()}
+$manifest=[pscustomobject]@{schema='sharnou.stage7d.self-contained-ir.v2';passed=$script:Passed;failed=$script:Failed;total=$script:Passed+$script:Failed;executables=$script:Executables.ToArray();irFiles=$script:IRFiles.ToArray()}
 [IO.File]::WriteAllText((Join-Path $evidenceRoot 'stage7d-typed-cfg-ir-evidence.json'),($manifest|ConvertTo-Json -Depth 12),$encoding)
 Write-Host ("Stage 7D tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){throw 'One or more Stage 7D typed CFG IR tests failed.'}
-Write-Host 'Stage 7D typed CFG IR and pre-codegen verifier result: PASS' -ForegroundColor Green
+Write-Host 'Stage 7D SharnouIR v2 and pre-codegen verifier result: PASS' -ForegroundColor Green
 $global:LASTEXITCODE=0
