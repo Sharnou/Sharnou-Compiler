@@ -79,12 +79,12 @@ $positiveCases=@(
     [pscustomobject]@{ Name='Int64 array allocate, write, read, and len'; File='12-Int64ArrayReadWrite.sharnou'; Expected=('2'+$nl+'5000000000'+$nl+'-7000000000') },
     [pscustomobject]@{ Name='String concatenation, indexing, char_at, substring'; File='13-StringOperations.sharnou'; Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou') },
     [pscustomobject]@{ Name='Win32 file write/read round-trip'; File='14-FileReadWriteRoundTrip.sharnou'; Expected=('13'+$nl+'hello stage7c'+$nl+'13') },
-    [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' }
+    [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' },
     [pscustomobject]@{ Name='struct natural alignment, padding and sizeof/offsetof'; File='16-StructLayout.sharnou'; Expected=('24'+$nl+'0'+$nl+'8'+$nl+'16'+$nl+'20'+$nl+'-7'+$nl+'9000000001'+$nl+'1234'+$nl+'1') },
     [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
     [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
     [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
-    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') }
+    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') },
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -93,7 +93,7 @@ $negativeCases=@(
     [pscustomobject]@{ Name='checked constant cast overflow rejected'; Source='let invalid = 128 as Int8;'; Line=1; Column=19; Fragment='out of range' },
     [pscustomobject]@{ Name='negative to unsigned checked cast rejected'; Source='let invalid = (-1) as UInt8;'; Line=1; Column=20; Fragment='out of range' },
     [pscustomobject]@{ Name='unknown primitive name rejected'; Source='let invalid: Float64 = 1;'; Line=1; Column=14; Fragment='Unknown primitive type' },
-    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' }
+    [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' },
     [pscustomobject]@{ Name='recursive struct layout rejected'; Source=('struct Node {'+$nl+'    next: Node;'+$nl+'}'+$nl+'let done = 0;'); Line=2; Column=11; Fragment='Recursive struct' },
     [pscustomobject]@{ Name='duplicate struct field rejected'; Source=('struct Duplicate {'+$nl+'    value: Int32;'+$nl+'    value: Int64;'+$nl+'}'+$nl+'let done = 0;'); Line=3; Column=5; Fragment='Duplicate field' },
     [pscustomobject]@{ Name='unknown struct field rejected'; Source=('struct Point {'+$nl+'    x: Int32;'+$nl+'}'+$nl+'let point: Point = Point {};'+$nl+'print(point.missing);'); Line=5; Column=13; Fragment='Unknown field' },
