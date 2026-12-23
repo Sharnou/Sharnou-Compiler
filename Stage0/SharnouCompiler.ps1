@@ -119,7 +119,7 @@ function Initialize-Tokens {
         }
         if (($i + 1) -lt $Text.Length) {
             $pair = $Text.Substring($i, 2)
-            if (@('<=', '>=', '==', '!=', '&&', '||') -contains $pair) {
+            if (@('<=', '>=', '==', '!=', '&&', '||', '->', '..') -contains $pair) {
                 Add-Token -Kind 'Symbol' -Text $pair -Value $pair -Line $line -Column $column
                 $i += 2; $column += 2; continue
             }
@@ -142,8 +142,8 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1, [bool] $ByReference = $false)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1, [bool] $ByReference = $false, [object] $BorrowOrigin = $null, [object] $BorrowOwner = $null, [object] $Symbol = $null)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference; BorrowOrigin=$BorrowOrigin; BorrowOwner=$BorrowOwner; Symbol=$Symbol }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -193,7 +193,7 @@ function Test-NumericType {
 }
 
 function Test-StructType { param([string] $Type) return ($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Type) -and $script:StructTypes[$Type].State -eq 'Complete') }
-function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if($Type -eq 'String' -or (Test-ArrayType -Type $Type)){return [pscustomobject]@{Size=16;Alignment=8;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
+function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if($Type -eq 'String' -or (Test-DescriptorType -Type $Type)){return [pscustomobject]@{Size=16;Alignment=8;IsStruct=$false}};if(Test-PointerType -Type $Type){return [pscustomobject]@{Size=8;Alignment=8;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
 function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField') -and (Test-StructType -Type $Node.Type)) }
 function Collect-StructDeclarations {
  param([object] $Module)
@@ -260,10 +260,11 @@ function Parse-StructLiteral {
  return (New-AstNode -Kind 'StructLiteral' -Type $TypeName -Arguments ($values.ToArray()) -Line $TypeToken.Line -Column $TypeToken.Column)
 }
 
-function Test-ArrayType {
-    param([string] $Type)
-    return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>')
-}
+function Test-ArrayType { param([string] $Type) return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>') }
+function Test-PointerType { param([string] $Type) return ($Type -match '^Ptr<([^<>]+)>$') }
+function Test-SliceType { param([string] $Type) return ($Type -match '^Slice<([^<>]+)>$') }
+function Get-PointerElementType { param([string] $Type) if(Test-PointerType -Type $Type){return $Type.Substring(4,$Type.Length-5)};return $null }
+function Get-SliceElementType { param([string] $Type) if(Test-SliceType -Type $Type){return $Type.Substring(6,$Type.Length-7)};return $null }
 function Get-ArrayElementType {
     param([string] $Type)
     switch -CaseSensitive ($Type) {
@@ -272,19 +273,48 @@ function Get-ArrayElementType {
         default { return $null }
     }
 }
-function Resolve-DeclaredTypeFromCurrent {
-    $typeToken = Get-CurrentToken
-    if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive, array, or previously defined struct type name.' }
-    $baseType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-    Move-NextToken | Out-Null
-    if (Test-CurrentText '[') {
-        Move-NextToken | Out-Null
-        $null = Expect-Text -Text ']' -Description "']' after array type"
-        if ($baseType -eq 'UInt8') { return 'Array<UInt8>' }
-        if ($baseType -eq 'Int64') { return 'Array<Int64>' }
-        Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Only Byte[]/UInt8[] and Int64[] array element types are supported.'
+function Test-DescriptorType { param([string] $Type) return ((Test-ArrayType -Type $Type) -or (Test-SliceType -Type $Type)) }
+function Get-DescriptorElementType {
+    param([string] $Type)
+    if(Test-ArrayType -Type $Type){return (Get-ArrayElementType -Type $Type)}
+    if(Test-SliceType -Type $Type){return (Get-SliceElementType -Type $Type)}
+    return $null
+}
+function Resolve-TypeFromTokenArray {
+    param([object[]] $Tokens,[int] $Index,[string] $Path = '')
+    $t=$Tokens[$Index]
+    if($t.Kind -ne 'Identifier'){ $script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message 'Expected a type name.' }
+    $name=[string]$t.Text
+    if($name -ceq 'Ptr' -or $name -ceq 'Slice'){
+        if(($Index+3) -ge $Tokens.Length -or $Tokens[$Index+1].Text -cne '<' -or $Tokens[$Index+2].Kind -ne 'Identifier' -or $Tokens[$Index+3].Text -cne '>'){
+            $script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message ("Expected {0}<PrimitiveOrStruct>." -f $name)
+        }
+        $element=[string]$Tokens[$Index+2].Text
+        $script:SourceDisplay=$Path
+        $resolved=Resolve-TypeName -Name $element -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column
+        if($resolved -eq 'String' -or $resolved -eq 'Integer' -or $resolved -eq 'Boolean'){
+            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Ptr<T> and Slice<T> require a concrete numeric primitive or a defined struct element type.'
+        }
+        if($name -ceq 'Slice' -and $resolved -notin @('UInt8','Int64')){
+            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Slice<T> currently requires Byte/UInt8 or Int64 heap-array elements.'
+        }
+        return [pscustomobject]@{Type=("{0}<{1}>" -f $name,$resolved);NextIndex=($Index+4)}
     }
-    return $baseType
+    $base=Resolve-TypeName -Name $name -Line $t.Line -Column $t.Column
+    $next=$Index+1
+    if($next -lt $Tokens.Length -and $Tokens[$next].Text -ceq '['){
+        if(($next+1) -ge $Tokens.Length -or $Tokens[$next+1].Text -cne ']'){
+            $script:SourceDisplay=$Path;Throw-SourceError -Line $Tokens[$next].Line -Column $Tokens[$next].Column -Message "Expected ']' in array type."
+        }
+        if($base -notin @('UInt8','Int64')){$script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message 'Only Byte[]/UInt8[] and Int64[] array element types are supported.'}
+        return [pscustomobject]@{Type=("Array<{0}>" -f $base);NextIndex=($next+2)}
+    }
+    return [pscustomobject]@{Type=$base;NextIndex=$next}
+}
+function Resolve-DeclaredTypeFromCurrent {
+    $parsed=Resolve-TypeFromTokenArray -Tokens $script:Tokens -Index $script:TokenIndex -Path $script:SourceDisplay
+    $script:TokenIndex=[int]$parsed.NextIndex
+    return [string]$parsed.Type
 }
 function Convert-ConstantToPrimitive {
     param([object] $Value, [string] $TargetType, [bool] $Truncate, [int] $Line, [int] $Column)
