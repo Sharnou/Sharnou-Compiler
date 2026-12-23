@@ -222,7 +222,7 @@ function Invoke-Mutation {
  if([string]::IsNullOrWhiteSpace($diagnostic)){throw "CompileIRJsonPath mutation '$Name' produced no diagnostic."}
 }
 $cases=@(
- [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected=('0'+$nl+'33');Name='nested CFG, short-circuit Boolean Phi values and skipped side effects'},
+ [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected=('1'+$nl+'33');Name='nested CFG, Phi values, skipped RHS calls and direct pointer-call ABI'},
  [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'22'+$nl+'35'+$nl+'13');Name='struct field read/write, Ptr<Struct> arrow access, null guards and calls'},
  [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'},
  [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'},

@@ -3898,6 +3898,15 @@ function Test-IRFatValueType {
 }
 function Emit-IRLoadValueRax {
  param([object]$Value)
+ $definition=Get-IRDefinition -Value $Value
+ # Alloca produces an address-valued Ptr<T>, not the bytes stored at that local.
+ # Reusing the address selector is essential for &local, typed pointer call
+ # arguments, and Ptr<Struct> field access; loading the slot contents here
+ # would turn a stack address into an arbitrary pointer value.
+ if([string]$definition.Op -ceq 'Alloca'){
+  Emit-IRAddressRax -Value $Value
+  return
+ }
  $slot=Get-IRSlotPosition -Value $Value
  $type=[string]$Value.Type
  if(Test-StructType -Type $type){Emit-LeaRaxFrame -SlotPosition $slot}

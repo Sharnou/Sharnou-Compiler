@@ -30,5 +30,6 @@ fn mark(pointer: Ptr<Int32>): Boolean {
 let sentinel: Int32 = 0 as Int32;
 let skippedAnd: Boolean = false && mark(&sentinel);
 let skippedOr: Boolean = true || mark(&sentinel);
+let executed: Boolean = mark(&sentinel);
 print(sentinel);
 print(nested(4 as Int32));
