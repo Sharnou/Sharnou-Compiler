@@ -13,6 +13,7 @@ try {
         if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) { throw "Test suite is missing: $testScript" }
         & $testScript
     }
+    $global:LASTEXITCODE = 0
     Write-Host 'Combined Stage 7A + Stage 7B + Stage 7C result: PASS' -ForegroundColor Green
 } catch {
     Write-Host "Combined Stage 7A + Stage 7B + Stage 7C result: FAIL - $($_.Exception.Message)" -ForegroundColor Red

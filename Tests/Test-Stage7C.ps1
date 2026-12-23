@@ -60,6 +60,10 @@ function Invoke-RuntimeFailure {
     & $verifierPath -Path $exe
     $null=@(& $exe 2>&1); $code=$LASTEXITCODE
     if ($code -ne 1) { throw "Expected controlled runtime failure exit 1; got $code." }
+    # GitHub's Windows PowerShell runner propagates the last native process
+    # status after a script completes. This non-zero status is the assertion
+    # under test, not a failure of the test process itself.
+    $global:LASTEXITCODE = 0
 }
 $positiveCases=@(
     [pscustomobject]@{ Name='Int8/Int16/Int32 signed extrema'; File='01-SignedWidths.sharnou'; Expected=('-128'+$nl+'127'+$nl+'-32768'+$nl+'32767'+$nl+'-2147483648'+$nl+'2147483647') },
@@ -135,3 +139,6 @@ $manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
 Write-Host ("Stage 7C tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){throw 'One or more Stage 7C tests failed.'}
 Write-Host 'Stage 7C primitive test result: PASS' -ForegroundColor Green
+# Leave the enclosing Windows PowerShell workflow with a successful native
+# process status after the expected non-zero runtime-failure probes.
+$global:LASTEXITCODE = 0
