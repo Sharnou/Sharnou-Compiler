@@ -10,6 +10,7 @@ on:
       - milestone-7b-boolean-control-flow-20261223
       - milestone-7c-explicit-primitives-20261223
       - milestone-7c-structs-layout-20261223
+      - milestone-7c-pointers-slices-ownership-20261223
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -19,6 +20,7 @@ on:
       - fix/win64-abi-unwind-stackprobe-20261222
       - milestone-7b-boolean-control-flow-20261223
       - milestone-7c-explicit-primitives-20261223
+      - milestone-7c-structs-layout-20261223
 
 permissions:
   contents: read
