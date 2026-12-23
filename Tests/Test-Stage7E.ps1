@@ -168,32 +168,38 @@ try{
  if($irExit -ne 0 -or $irActual -cne '1'){throw "IR-only 12-argument external call did not execute correctly: exit=$irExit output=[$irActual]"}
  Copy-Item -LiteralPath $positiveIRExe -Destination (Join-Path $evidenceRoot '01-ExternalWin64TwelveArguments-ir.exe') -Force
  Assert-Pass 'source-free IR lowering, ABI call-site alignment, and runtime equivalence for 12-argument external API'
- $image=[IO.File]::ReadAllBytes($built['03-MultiFunctionUnwind.sharnou'].Exe)
- $layout=Get-PESections -Image $image
- $names=@($layout.Sections|ForEach-Object{$_.Name})
+ $abiImage=[IO.File]::ReadAllBytes($built['01-ExternalWin64TwelveArguments.sharnou'].Exe)
+ $abiLayout=Get-PESections -Image $abiImage
+ $names=@($abiLayout.Sections|ForEach-Object{$_.Name})
  if(($names -join ',') -cne '.text,.rdata,.idata,.reloc,.pdata,.xdata'){throw 'PE section order differs from the exact six-section contract.'}
- $dllChars=Read-U16At -Bytes $image -Offset ($layout.Optional+70)
+ $dllChars=Read-U16At -Bytes $abiImage -Offset ($abiLayout.Optional+70)
  if(($dllChars -band 0x8140) -ne 0x8140){throw ('PE DLL characteristics 0x{0:X4} omit a required hardening flag.' -f $dllChars)}
- $sizeHeaders=Read-U32At -Bytes $image -Offset ($layout.Optional+60)
- $expectedHeaders=[UInt32]([Math]::Ceiling([double]($layout.SectionTable+($layout.Sections.Count*40))/512.0)*512.0)
+ $sizeHeaders=Read-U32At -Bytes $abiImage -Offset ($abiLayout.Optional+60)
+ $expectedHeaders=[UInt32]([Math]::Ceiling([double]($abiLayout.SectionTable+($abiLayout.Sections.Count*40))/512.0)*512.0)
  if($sizeHeaders -ne $expectedHeaders -or $sizeHeaders -ne 0x400){throw "SizeOfHeaders mismatch: actual=$sizeHeaders expected=$expectedHeaders."}
  Assert-Pass 'exact PE32+ six-section order, 0x1000/0x200 alignments, SizeOfHeaders, and 0x8140 DLL characteristics'
- $text=$layout.Sections|Where-Object{$_.Name -ceq '.text'}|Select-Object -First 1
+ $text=$abiLayout.Sections|Where-Object{$_.Name -ceq '.text'}|Select-Object -First 1
  $textBytes=[byte[]]::new([int]$text.RawSize)
- [Buffer]::BlockCopy($image,[int]$text.RawPointer,$textBytes,0,$textBytes.Length)
+ [Buffer]::BlockCopy($abiImage,[int]$text.RawPointer,$textBytes,0,$textBytes.Length)
  $alignmentGuard=[byte[]]@(0x48,0x89,0xE0,0x83,0xE0,0x0F,0x0F,0x85)
- if((Count-ByteSequence -Haystack $textBytes -Needle $alignmentGuard) -lt 5){throw 'Generated executable does not contain per-CALL live RSP alignment guards.'}
- foreach($pattern in @(
-  [byte[]]@(0x48,0x81,0xEC,0x60,0x00,0x00,0x00),
-  [byte[]]@(0x48,0x81,0xC4,0x60,0x00,0x00,0x00),
-  [byte[]]@(0x48,0x89,0xC1),[byte[]]@(0x48,0x89,0xC2),
-  [byte[]]@(0x49,0x89,0xC0),[byte[]]@(0x49,0x89,0xC1),
-  [byte[]]@(0x48,0x89,0x44,0x24,0x20),[byte[]]@(0x48,0x89,0x44,0x24,0x58)
- )){if(-not(Test-ByteSequence -Haystack $textBytes -Needle $pattern)){throw 'Twelve-argument external call is missing a positional register/stack slot or caller cleanup encoding.'}}
+ if((Count-ByteSequence -Haystack $textBytes -Needle $alignmentGuard) -lt 5){throw 'External API fixture does not contain enough per-CALL live RSP alignment guards.'}
+ $callPatterns=@(
+  [pscustomobject]@{Name='96-byte outgoing allocation for 8 stack arguments';Bytes=[byte[]]@(0x48,0x81,0xEC,0x60,0x00,0x00,0x00)},
+  [pscustomobject]@{Name='96-byte caller stack cleanup';Bytes=[byte[]]@(0x48,0x81,0xC4,0x60,0x00,0x00,0x00)},
+  [pscustomobject]@{Name='first positional register argument RCX';Bytes=[byte[]]@(0x48,0x89,0xC1)},
+  [pscustomobject]@{Name='second positional register argument RDX';Bytes=[byte[]]@(0x48,0x89,0xC2)},
+  [pscustomobject]@{Name='third positional register argument R8';Bytes=[byte[]]@(0x49,0x89,0xC0)},
+  [pscustomobject]@{Name='fourth positional register argument R9';Bytes=[byte[]]@(0x49,0x89,0xC1)},
+  [pscustomobject]@{Name='first stack argument at RSP+0x20';Bytes=[byte[]]@(0x48,0x89,0x44,0x24,0x20)},
+  [pscustomobject]@{Name='eighth stack argument at RSP+0x58';Bytes=[byte[]]@(0x48,0x89,0x44,0x24,0x58)}
+ )
+ foreach($pattern in $callPatterns){if(-not(Test-ByteSequence -Haystack $textBytes -Needle $pattern.Bytes)){throw "Twelve-argument external call is missing $($pattern.Name) encoding."}}
  Assert-Pass '12-argument register/stack ABI lowering with 32-byte home space, 8-byte slots, and caller cleanup'
- $pdata=$layout.Sections|Where-Object{$_.Name -ceq '.pdata'}|Select-Object -First 1
- $exceptionRva=Read-U32At -Bytes $image -Offset ($layout.Optional+136)
- $exceptionSize=Read-U32At -Bytes $image -Offset ($layout.Optional+140)
+ $multiImage=[IO.File]::ReadAllBytes($built['03-MultiFunctionUnwind.sharnou'].Exe)
+ $multiLayout=Get-PESections -Image $multiImage
+ $pdata=$multiLayout.Sections|Where-Object{$_.Name -ceq '.pdata'}|Select-Object -First 1
+ $exceptionRva=Read-U32At -Bytes $multiImage -Offset ($multiLayout.Optional+136)
+ $exceptionSize=Read-U32At -Bytes $multiImage -Offset ($multiLayout.Optional+140)
  if($exceptionRva -ne $pdata.Rva -or $exceptionSize -ne $pdata.VirtualSize -or ($exceptionSize%12)-ne 0 -or ($exceptionSize/12) -lt 4){throw 'Multi-function .pdata exception directory is incomplete.'}
  Assert-Pass 'multi-function .pdata table contains four or more sorted function records'
  $mutatedFrame=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $module -Depth 100)
@@ -210,6 +216,7 @@ try{
   [pscustomobject]@{Name='unaligned external shadow-space descriptor';Mutation='ShadowSpace'},
   [pscustomobject]@{Name='aggregate/slice external argument by value';Mutation='SliceParameter'}
  )){Assert-IRMutationRejected -Module $module -Name $case.Name -Mutation $case.Mutation}
+ $image=$multiImage
  $badPeRoot=Get-PESections -Image $image
  $pdataSection=$badPeRoot.Sections|Where-Object{$_.Name -ceq '.pdata'}|Select-Object -First 1
  $xdataSection=$badPeRoot.Sections|Where-Object{$_.Name -ceq '.xdata'}|Select-Object -First 1
