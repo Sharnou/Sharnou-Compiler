@@ -8,7 +8,7 @@ import "Ast.sharnou";
 // 25 Call, 26 Unary, 27 Multiplicative, 28 Additive,
 // 29 Comparison, 30 LogicalAnd, 31 LogicalOr, 32 Index,
 // 33 Slice, 34 FieldAccess, 35 NewArray, 36 Cast, 37 Group,
-// 99 Error.
+// 38 FunctionSignature, 99 Error.
 // Each node uses Stage8AstRecord: Kind, Operator, Left, Right, NextSibling,
 // Start, End, Line, Column, Auxiliary. Left/Right/Auxiliary refer to node ids
 // unless documented otherwise. Sibling lists are linked by NextSibling.
