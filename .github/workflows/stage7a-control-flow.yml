@@ -30,8 +30,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - name: Checkout
+      - name: Checkout exact PR head / pushed commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact source commit
+        shell: powershell
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Expected exact source SHA $env:EXPECTED_SOURCE_SHA but checked out $actual." }
+          Write-Host "Verified exact source commit: $actual"
 
       - name: Verify source encoding
         shell: powershell
