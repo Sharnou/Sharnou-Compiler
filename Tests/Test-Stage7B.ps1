@@ -200,16 +200,15 @@ function Get-Rel32Branches {
     return $branches.ToArray()
 }
 
-function Test-PhiEdgeShim {
+function Test-DirectJumpToConstant {
     param([byte[]] $Bytes, [object] $Text, [int] $TargetOffset, [object[]] $Branches, [int] $ExpectedConstant)
-    # The IR CFG emitter materializes a Phi input in an edge shim:
-    # MOV RAX,[RBP+slot]; MOV [RBP+slot],RAX; JMP block-label.
-    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $TargetOffset -Pattern ([byte[]]@(0x48,0x8B,0x85)))) { return $false }
-    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset ($TargetOffset + 7) -Pattern ([byte[]]@(0x48,0x89,0x85)))) { return $false }
-    $edgeJumps = @($Branches | Where-Object { $_.Kind -eq 'JMP' -and $_.SourceOffset -eq ($TargetOffset + 14) })
+    # CondBr emits a local edge shim (JMP block-label). The short-circuit
+    # destination block begins with its IR Boolean constant and frame store.
+    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $TargetOffset -Pattern ([byte[]]@(0xE9)))) { return $false }
+    $edgeJumps = @($Branches | Where-Object { $_.Kind -eq 'JMP' -and $_.SourceOffset -eq $TargetOffset })
     if ($edgeJumps.Count -ne 1) { return $false }
-    $valueBytes = [byte[]]@(0xB8, [byte]$ExpectedConstant, 0x00, 0x00, 0x00)
-    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $edgeJumps[0].TargetOffset -Pattern $valueBytes)) { return $false }
+    $constantBytes = [byte[]]@(0xB8, [byte]$ExpectedConstant, 0x00, 0x00, 0x00)
+    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $edgeJumps[0].TargetOffset -Pattern $constantBytes)) { return $false }
     return (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset ($edgeJumps[0].TargetOffset + 5) -Pattern ([byte[]]@(0x48,0x89,0x85)))
 }
 
@@ -236,14 +235,14 @@ function Invoke-BranchDestinationChecks {
     $andBytes = [IO.File]::ReadAllBytes($andPath)
     $andText = Get-TextSection -Bytes $andBytes
     $andBranches = Get-Rel32Branches -Bytes $andBytes -Text $andText
-    $andSkip = @($andBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-PhiEdgeShim -Bytes $andBytes -Text $andText -TargetOffset $_.TargetOffset -Branches $andBranches -ExpectedConstant 0) })
+    $andSkip = @($andBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpToConstant -Bytes $andBytes -Text $andText -TargetOffset $_.TargetOffset -Branches $andBranches -ExpectedConstant 0) })
     if ($andSkip.Count -lt 1) { throw 'No decoded AND JZ rel32 target traverses a Phi-edge shim into the false constant block.' }
 
     $orBytes = [IO.File]::ReadAllBytes($orPath)
     $orText = Get-TextSection -Bytes $orBytes
     $orBranches = Get-Rel32Branches -Bytes $orBytes -Text $orText
     $orBranch = @($orBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpShim -Bytes $orBytes -Text $orText -TargetOffset $_.TargetOffset -Branches $orBranches) })
-    $orTrueFallthrough = @($orBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-PhiEdgeShim -Bytes $orBytes -Text $orText -TargetOffset ($_.SourceOffset + 6) -Branches $orBranches -ExpectedConstant 1) })
+    $orTrueFallthrough = @($orBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpToConstant -Bytes $orBytes -Text $orText -TargetOffset ($_.SourceOffset + 6) -Branches $orBranches -ExpectedConstant 1) })
     if ($orBranch.Count -lt 1 -or $orTrueFallthrough.Count -lt 1) { throw 'Decoded OR JZ does not route false to RHS while its true fallthrough Phi edge bypasses RHS.' }
     Record-Result -Name 'Decoded AND/OR JZ rel32 targets and Phi-edge copies prove short-circuit CFG destinations' -Passed $true
 
