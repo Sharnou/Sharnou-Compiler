@@ -1,0 +1,9 @@
+fn abi_nonvolatile_target(): Int32 {
+    let seed = write_file("Build/Stage7EEvidence/nonvolatile-seed.txt", "nested-abi");
+    let original = read_file("Build/Stage7EEvidence/nonvolatile-seed.txt");
+    let combined = original + "-checked";
+    let copied = write_file("Build/Stage7EEvidence/nonvolatile-copy.txt", combined);
+    return copied + len(original);
+}
+
+print(sh_abi_nonvolatile_probe());

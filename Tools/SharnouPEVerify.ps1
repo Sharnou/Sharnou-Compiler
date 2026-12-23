@@ -73,7 +73,7 @@ if ($bytes[$pe] -ne 0x50 -or $bytes[$pe + 1] -ne 0x45 -or $bytes[$pe + 2] -ne 0 
 if ((Read-U16 -Bytes $bytes -Offset ($pe + 4)) -ne 0x8664) { Fail-PE 'COFF machine is not AMD64.' }
 $sectionCount = [int](Read-U16 -Bytes $bytes -Offset ($pe + 6))
 $optionalSize = [int](Read-U16 -Bytes $bytes -Offset ($pe + 20))
-if ($sectionCount -ne 6 -or $optionalSize -lt 240) { Fail-PE 'Expected six sections including x64 unwind tables and a complete PE32+ optional header.' }
+if ($sectionCount -ne 6 -or $optionalSize -ne 240) { Fail-PE 'Expected exactly six sections and a 240-byte PE32+ optional header.' }
 $opt = $pe + 24
 if ((Read-U16 -Bytes $bytes -Offset $opt) -ne 0x020B) { Fail-PE 'Optional header is not PE32+.' }
 $entryRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 16))
@@ -84,10 +84,12 @@ $sizeImage = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 56))
 $sizeHeaders = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 60))
 $characteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($opt + 70))
 if ($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Fail-PE 'Unexpected PE section or file alignment.' }
-if (($characteristics -band 0x0100) -eq 0 -or ($characteristics -band 0x0040) -eq 0) { Fail-PE 'NX or DYNAMIC_BASE is not enabled.' }
-if ((Read-U32 -Bytes $bytes -Offset ($opt + 108)) -lt 16) { Fail-PE 'PE data-directory count is less than 16.' }
+if (($characteristics -band 0x8140) -ne 0x8140) { Fail-PE 'DYNAMIC_BASE, NX_COMPAT, and TERMINAL_SERVER_AWARE must all be enabled.' }
+if ((Read-U32 -Bytes $bytes -Offset ($opt + 108)) -ne 16) { Fail-PE 'PE data-directory count must be exactly 16.' }
 
 $sectionTable = $opt + $optionalSize
+$expectedHeaders = Align-Up-PE -Value ([UInt64]($sectionTable + ($sectionCount * 40))) -Alignment $fileAlignment
+if ($sizeHeaders -ne $expectedHeaders) { Fail-PE ("SizeOfHeaders is not the exact aligned header/table extent (expected 0x{0:X}, got 0x{1:X})." -f $expectedHeaders,$sizeHeaders) }
 $sections = [System.Collections.Generic.List[object]]::new()
 $seenNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 for ($index = 0; $index -lt $sectionCount; $index++) {
@@ -106,7 +108,19 @@ for ($index = 0; $index -lt $sectionCount; $index++) {
     if (($rawPointer + $rawSize) -gt [UInt64]$bytes.Length -or ($rva + $virtualSize) -gt $sizeImage) { Fail-PE "Section '$name' exceeds its image bounds." }
     $sections.Add([pscustomobject]@{ Name = $name; VirtualSize = $virtualSize; Rva = $rva; RawSize = $rawSize; RawPointer = $rawPointer; Flags = $flags })
 }
-foreach ($name in @('.text', '.rdata', '.idata', '.reloc', '.pdata', '.xdata')) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing section '$name'." } }
+$expectedSectionNames = @('.text', '.rdata', '.idata', '.reloc', '.pdata', '.xdata')
+$actualSectionNames = @($sections | ForEach-Object { [string]$_.Name })
+for ($sectionIndex = 0; $sectionIndex -lt $expectedSectionNames.Count; $sectionIndex++) {
+    if ($actualSectionNames.Count -ne $expectedSectionNames.Count -or $actualSectionNames[$sectionIndex] -cne $expectedSectionNames[$sectionIndex]) {
+        Fail-PE ("PE sections must appear in exact order .text/.rdata/.idata/.reloc/.pdata/.xdata; index {0} is '{1}'." -f $sectionIndex,$actualSectionNames[$sectionIndex])
+    }
+}
+$expectedRawPointer = $sizeHeaders
+foreach ($section in $sections) {
+    if ([UInt64]$section.RawPointer -ne $expectedRawPointer) { Fail-PE ("Section '{0}' raw data is not placed directly after the previous aligned section." -f $section.Name) }
+    $expectedRawPointer = [UInt64]$section.RawPointer + [UInt64]$section.RawSize
+}
+if ($expectedRawPointer -ne [UInt64]$bytes.Length) { Fail-PE 'The file has trailing bytes or the final section raw extent is inaccurate.' }
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
 $rdata = $sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
@@ -147,15 +161,16 @@ if ($exceptionRva -ne [UInt64]$pdata.Rva -or $exceptionSize -ne [UInt64]$pdata.V
 $exceptionOffset = Convert-RvaToOffset -Rva $exceptionRva -Size $exceptionSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $runtimeFunctionCount = [int]($exceptionSize / 12)
 $previousEndRva = [UInt64]0
+$previousBeginRva = [UInt64]0
 $stackProbeInstructionPrefix = [byte[]]@(0x55, 0x48, 0x89, 0xE5, 0xB8)
 $stackAllocOpcode = [byte[]]@(0x48, 0x81, 0xEC)
 $stackProbeCompare = [byte[]]@(0x49, 0x81, 0xFB, 0x00, 0x10, 0x00, 0x00)
 $stackProbeSubPointer = [byte[]]@(0x49, 0x81, 0xEA, 0x00, 0x10, 0x00, 0x00)
 $stackProbeTouch = [byte[]]@(0x41, 0xF6, 0x02, 0x00)
 $stackProbeSubRemaining = [byte[]]@(0x49, 0x81, 0xEB, 0x00, 0x10, 0x00, 0x00)
-$stackProbeSubTail = [byte[]]@(0x4D, 0x29, 0xDA)
-$previousEndRva = [UInt64]0
 $stackProbeHelperRva = [Int64]-1
+$unwindRanges = [System.Collections.Generic.List[object]]::new()
+$nonvolatileRegisters = @(3,5,6,7,12,13,14,15)
 for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++) {
     $runtimeOffset = $exceptionOffset + ($runtimeIndex * 12)
     $beginRva = [UInt64](Read-U32 -Bytes $bytes -Offset $runtimeOffset)
@@ -164,9 +179,14 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
     if ($beginRva -lt $text.Rva -or $endRva -le $beginRva -or $endRva -gt ($text.Rva + $text.VirtualSize)) {
         Fail-PE ("RUNTIME_FUNCTION {0} has an invalid .text range." -f $runtimeIndex)
     }
-    if ($runtimeIndex -gt 0 -and $beginRva -lt $previousEndRva) { Fail-PE 'RUNTIME_FUNCTION entries are not sorted and non-overlapping.' }
+    if ($runtimeIndex -gt 0 -and ($beginRva -le $previousBeginRva -or $beginRva -lt $previousEndRva)) {
+        Fail-PE 'RUNTIME_FUNCTION BeginAddress values must be strictly ascending and ranges must not overlap.'
+    }
+    $previousBeginRva = $beginRva
     $previousEndRva = $endRva
-    if ($unwindRva -lt $xdata.Rva -or ($unwindRva + 4) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE 'RUNTIME_FUNCTION unwind RVA is outside .xdata.' }
+    if ($unwindRva -lt $xdata.Rva -or ($unwindRva + 4) -gt ($xdata.Rva + $xdata.VirtualSize) -or ($unwindRva % 4) -ne 0) {
+        Fail-PE 'RUNTIME_FUNCTION unwind RVA is outside .xdata or is not 4-byte aligned.'
+    }
     $unwindOffset = Convert-RvaToOffset -Rva $unwindRva -Size 4 -Sections $sections.ToArray() -FileSize $bytes.Length
     $versionFlags = [int]$bytes[$unwindOffset]
     $version = $versionFlags -band 0x07
@@ -176,39 +196,93 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
     $frameRegister = [int]($bytes[$unwindOffset + 3] -band 0x0F)
     $frameOffset = [int]($bytes[$unwindOffset + 3] -shr 4)
     if ($version -ne 1 -or $flags -ne 0) { Fail-PE 'Only version-1, non-chained x64 UNWIND_INFO is supported.' }
-    if ($prologSize -ne 21 -or $prologSize -ge ($endRva - $beginRva)) { Fail-PE 'UNWIND_INFO prologue size is invalid.' }
-    if ($frameRegister -ne 5 -or $frameOffset -ne 0) { Fail-PE 'UNWIND_INFO must describe the generated RBP frame register.' }
-    if ($countOfCodes -notin @(4, 5)) { Fail-PE 'UNWIND_INFO has an unsupported unwind-code slot count.' }
+    if ($prologSize -ne 21 -or $prologSize -ge ($endRva - $beginRva)) { Fail-PE 'UNWIND_INFO prologue size is invalid for the generated stack-probe frame.' }
+    if ($frameRegister -ne 5 -or $frameOffset -ne 0) { Fail-PE 'UNWIND_INFO must describe the generated RBP frame register and zero frame offset.' }
+    if ($countOfCodes -lt 4 -or $countOfCodes -gt 32) { Fail-PE 'UNWIND_INFO has an unsupported unwind-code slot count.' }
     $physicalCodeSlots = [int]([Math]::Ceiling([double]$countOfCodes / 2.0) * 2)
     $unwindSize = 4 + ($physicalCodeSlots * 2)
     if (($unwindRva + $unwindSize) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE 'UNWIND_INFO code array exceeds .xdata.' }
-    $allocCodeOffset = [int]$bytes[$unwindOffset + 4]
-    $allocOpInfo = [int]($bytes[$unwindOffset + 5] -shr 4)
-    $allocOperation = [int]($bytes[$unwindOffset + 5] -band 0x0F)
-    if ($allocCodeOffset -ne $prologSize -or $allocOperation -ne 1 -or $allocOpInfo -notin @(0, 1)) { Fail-PE 'UNWIND_INFO must begin with the final UWOP_ALLOC_LARGE operation.' }
-    if ($allocOpInfo -eq 0) {
-        if ($countOfCodes -ne 4) { Fail-PE 'UWOP_ALLOC_LARGE scaled form has an invalid slot count.' }
-        $frameSize = [int](Read-U16 -Bytes $bytes -Offset ($unwindOffset + 6)) * 8
-        $setFrameCodeOffset = $unwindOffset + 8
-        $pushCodeOffset = $unwindOffset + 10
-    } else {
-        if ($countOfCodes -ne 5) { Fail-PE 'UWOP_ALLOC_LARGE 32-bit form has an invalid slot count.' }
-        $frameSize = [int](Read-U32 -Bytes $bytes -Offset ($unwindOffset + 6))
-        $setFrameCodeOffset = $unwindOffset + 10
-        $pushCodeOffset = $unwindOffset + 12
+    $textOffset = Convert-RvaToOffset -Rva $beginRva -Size ([UInt64]$prologSize) -Sections $sections.ToArray() -FileSize $bytes.Length
+    $slotIndex = 0
+    $lastCodeOffset = 256
+    $frameSize = 0
+    $allocationCount = 0
+    $frameSetCount = 0
+    $rbpPushCount = 0
+    $frameSetCodeOffset = 0
+    $rbpPushCodeOffset = 0
+    $savedNonvolatileRanges = [System.Collections.Generic.List[int]]::new()
+    $unwindSaveRegisters = [System.Collections.Generic.HashSet[int]]::new()
+    while ($slotIndex -lt $countOfCodes) {
+        $codeOffset = [int]$bytes[$unwindOffset + 4 + ($slotIndex * 2)]
+        $operationByte = [int]$bytes[$unwindOffset + 5 + ($slotIndex * 2)]
+        $operation = $operationByte -band 0x0F
+        $opInfo = $operationByte -shr 4
+        if ($codeOffset -le 0 -or $codeOffset -gt $prologSize -or $codeOffset -ge $lastCodeOffset) { Fail-PE 'UNWIND_CODE offsets must be valid and strictly descending within the prologue.' }
+        $lastCodeOffset = $codeOffset
+        switch ($operation) {
+            0 { # UWOP_PUSH_NONVOL
+                if ($opInfo -notin $nonvolatileRegisters) { Fail-PE 'UWOP_PUSH_NONVOL names a volatile or unsupported register.' }
+                if (-not $unwindSaveRegisters.Add($opInfo)) { Fail-PE 'UNWIND_INFO saves the same nonvolatile register more than once.' }
+                if ($opInfo -eq 5) { $rbpPushCount++; $rbpPushCodeOffset = $codeOffset }
+                $slotIndex++
+            }
+            1 { # UWOP_ALLOC_LARGE
+                if ($allocationCount -ne 0 -or $opInfo -notin @(0,1)) { Fail-PE 'UWOP_ALLOC_LARGE has duplicate allocation or invalid OpInfo.' }
+                $allocationCount++
+                if ($opInfo -eq 0) {
+                    if (($slotIndex + 1) -ge $countOfCodes) { Fail-PE 'UWOP_ALLOC_LARGE scaled form is missing its extra slot.' }
+                    $frameSize = [int](Read-U16 -Bytes $bytes -Offset ($unwindOffset + 4 + (($slotIndex + 1) * 2))) * 8
+                    $slotIndex += 2
+                } else {
+                    if (($slotIndex + 2) -ge $countOfCodes) { Fail-PE 'UWOP_ALLOC_LARGE far form is missing its two extra slots.' }
+                    $frameSize = [int](Read-U32 -Bytes $bytes -Offset ($unwindOffset + 4 + (($slotIndex + 1) * 2)))
+                    $slotIndex += 3
+                }
+                if ($frameSize -lt 0x1000 -or $frameSize -gt 0x100000 -or ($frameSize % 16) -ne 0) { Fail-PE 'UWOP_ALLOC_LARGE frame allocation is outside the compiler frame policy.' }
+                if ($opInfo -eq 0 -and $frameSize -gt 0x7FFF8) { Fail-PE 'UWOP_ALLOC_LARGE scaled form overflows its 16-bit size slot.' }
+                if ($opInfo -eq 1 -and $frameSize -le 0x7FFF8) { Fail-PE 'UWOP_ALLOC_LARGE 32-bit form is non-canonical for this frame size.' }
+            }
+            2 { # UWOP_ALLOC_SMALL
+                if ($allocationCount -ne 0) { Fail-PE 'UNWIND_INFO contains multiple stack-allocation operations.' }
+                $allocationCount++
+                $frameSize = (8 * $opInfo) + 8
+                if ($frameSize -gt 128 -or ($frameSize % 8) -ne 0) { Fail-PE 'UWOP_ALLOC_SMALL has an invalid allocation size.' }
+                $slotIndex++
+            }
+            3 { # UWOP_SET_FPREG
+                if ($opInfo -ne 0 -or $frameRegister -eq 0) { Fail-PE 'UWOP_SET_FPREG has invalid OpInfo or no frame register.' }
+                $frameSetCount++
+                $frameSetCodeOffset = $codeOffset
+                $slotIndex++
+            }
+            4 { # UWOP_SAVE_NONVOL
+                if ($opInfo -notin $nonvolatileRegisters -or ($slotIndex + 1) -ge $countOfCodes) { Fail-PE 'UWOP_SAVE_NONVOL has an invalid register or missing offset slot.' }
+                if (-not $unwindSaveRegisters.Add($opInfo)) { Fail-PE 'UNWIND_INFO saves the same nonvolatile register more than once.' }
+                $saveOffset = [int](Read-U16 -Bytes $bytes -Offset ($unwindOffset + 4 + (($slotIndex + 1) * 2))) * 8
+                $savedNonvolatileRanges.Add($saveOffset)
+                $slotIndex += 2
+            }
+            5 { # UWOP_SAVE_NONVOL_FAR
+                if ($opInfo -notin $nonvolatileRegisters -or ($slotIndex + 2) -ge $countOfCodes) { Fail-PE 'UWOP_SAVE_NONVOL_FAR has an invalid register or missing offset slots.' }
+                if (-not $unwindSaveRegisters.Add($opInfo)) { Fail-PE 'UNWIND_INFO saves the same nonvolatile register more than once.' }
+                $saveOffset = [int](Read-U32 -Bytes $bytes -Offset ($unwindOffset + 4 + (($slotIndex + 1) * 2)))
+                $savedNonvolatileRanges.Add($saveOffset)
+                $slotIndex += 3
+            }
+            default { Fail-PE ("Unsupported x64 unwind operation {0}." -f $operation) }
+        }
     }
-    if ($frameSize -lt 0x1000 -or $frameSize -gt 0x100000 -or ($frameSize % 16) -ne 0) { Fail-PE 'UNWIND_INFO frame allocation is outside the compiler frame policy.' }
-    if ($allocOpInfo -eq 0 -and $frameSize -gt 0x7FFF8) { Fail-PE 'UWOP_ALLOC_LARGE scaled form overflows its 16-bit size slot.' }
-    if ($allocOpInfo -eq 1 -and $frameSize -le 0x7FFF8) { Fail-PE 'UWOP_ALLOC_LARGE 32-bit form is non-canonical for this frame size.' }
-    if ([int]$bytes[$setFrameCodeOffset] -ne 4 -or [int]$bytes[$setFrameCodeOffset + 1] -ne 0x03) { Fail-PE 'UNWIND_INFO is missing UWOP_SET_FPREG at the generated prologue offset.' }
-    if ([int]$bytes[$pushCodeOffset] -ne 1 -or [int]$bytes[$pushCodeOffset + 1] -ne 0x50) { Fail-PE 'UNWIND_INFO is missing UWOP_PUSH_NONVOL RBP.' }
+    if ($allocationCount -ne 1 -or $frameSetCount -ne 1 -or $rbpPushCount -ne 1) { Fail-PE 'UNWIND_INFO must contain one stack allocation, one frame-register setup, and one RBP nonvolatile save.' }
+    if ($frameSetCodeOffset -ne 4 -or $rbpPushCodeOffset -ne 1) { Fail-PE 'UWOP_SET_FPREG and UWOP_PUSH_NONVOL offsets do not match the emitted RBP prologue.' }
+    foreach ($saveOffset in $savedNonvolatileRanges) { if ($saveOffset -lt 0 -or ($saveOffset + 8) -gt $frameSize -or ($saveOffset % 8) -ne 0) { Fail-PE 'UWOP_SAVE_NONVOL stack offset is outside or unaligned within the allocated frame.' } }
     if (($countOfCodes % 2) -ne 0) {
         if ($bytes[$unwindOffset + 4 + ($countOfCodes * 2)] -ne 0 -or $bytes[$unwindOffset + 5 + ($countOfCodes * 2)] -ne 0) { Fail-PE 'UNWIND_INFO alignment padding is not zero.' }
     }
+    $unwindRanges.Add([pscustomobject]@{ Start=[UInt64]$unwindRva; End=([UInt64]$unwindRva + [UInt64]$unwindSize); Index=$runtimeIndex })
 
-    # Validate the generated prologue: save RBP, pass the fixed allocation in
-    # RAX, call the private leaf probe helper, then perform one fixed SUB RSP.
-    $textOffset = Convert-RvaToOffset -Rva $beginRva -Size ([UInt64]$prologSize) -Sections $sections.ToArray() -FileSize $bytes.Length
+    # The generated prologue saves RBP, calls the private leaf stack probe,
+    # then performs a fixed allocation; each semantic opcode is cross-checked.
     for ($byteIndex = 0; $byteIndex -lt $stackProbeInstructionPrefix.Length; $byteIndex++) {
         if ($bytes[$textOffset + $byteIndex] -ne $stackProbeInstructionPrefix[$byteIndex]) { Fail-PE 'Function prologue does not start with the expected frame-pointer and stack-probe instructions.' }
     }
@@ -225,8 +299,13 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
     elseif ($currentProbeTarget -ne $stackProbeHelperRva) { Fail-PE 'Generated functions do not share the same stack-probe helper.' }
 }
 if ($runtimeFunctionCount -lt 1) { Fail-PE 'At least the PE entry point must have unwind metadata.' }
+for ($rangeIndex = 0; $rangeIndex -lt $unwindRanges.Count; $rangeIndex++) {
+    for ($otherIndex = $rangeIndex + 1; $otherIndex -lt $unwindRanges.Count; $otherIndex++) {
+        $a = $unwindRanges[$rangeIndex]; $b = $unwindRanges[$otherIndex]
+        if ($a.Start -lt $b.End -and $b.Start -lt $a.End) { Fail-PE 'Distinct RUNTIME_FUNCTION entries share overlapping .xdata UNWIND_INFO records.' }
+    }
+}
 if ($stackProbeHelperRva -lt [Int64]$previousEndRva -or $stackProbeHelperRva -ge ([Int64]$text.Rva + [Int64]$text.VirtualSize)) { Fail-PE 'Stack-probe helper is not located after the managed function ranges inside .text.' }
-
 # The private x64 stack-probe helper is a leaf routine. It preserves RAX,
 # register arguments, nonvolatile registers, and RSP; only R10/R11 and flags
 # are volatile. Validate every opcode and rel32 target in its page-walk loop.
@@ -272,10 +351,25 @@ if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Impo
 if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
 if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
 if ($relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) { Fail-PE 'Relocation directory is outside .reloc.' }
+if (($importRva % 4) -ne 0 -or ($importSize % 20) -ne 0 -or ($iatRva % 8) -ne 0 -or ($iatSize % 8) -ne 0) {
+    Fail-PE 'Import descriptor, IAT, or ILT directory alignment is invalid.'
+}
+if ($importSize -lt 40 -or $relocSize -ne 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing or has a non-canonical size.' }
+if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
+if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
+if ($relocRva -ne $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) { Fail-PE 'Relocation directory is outside or does not begin at .reloc.' }
 $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections $sections.ToArray() -FileSize $bytes.Length
+$idataRanges = [System.Collections.Generic.List[object]]::new()
+$idataRanges.Add([pscustomobject]@{ Start=$importRva; End=($importRva+$importSize); Name='Import descriptors' })
+$lookupRanges = [System.Collections.Generic.List[object]]::new()
+$iatRanges = [System.Collections.Generic.List[object]]::new()
 $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+$seenNameRvas = [System.Collections.Generic.HashSet[UInt64]]::new()
+$seenDllRvas = [System.Collections.Generic.HashSet[UInt64]]::new()
 $descriptorIndex = 0
+$minimumIatRva = [UInt64]::MaxValue
+$maximumIatEnd = [UInt64]0
 while ($true) {
     if ($descriptorIndex -gt 15) { Fail-PE 'Import descriptor array has no null terminator.' }
     $d = $importOffset + ($descriptorIndex * 20)
@@ -289,30 +383,66 @@ while ($true) {
         if ($timestamp -ne 0 -or $forwarder -ne 0) { Fail-PE 'Null import descriptor is not fully zeroed.' }
         break
     }
-    if ($nameRva -eq 0 -or $firstThunk -eq 0) {
-        Fail-PE ("Import descriptor index {0} has missing fields: OFT=0x{1:X8}, NameRva=0x{2:X8}, FirstThunk=0x{3:X8}, descriptorOffset=0x{4:X}." -f $descriptorIndex, $oft, $nameRva, $firstThunk, ($descriptorIndex * 20))
-    }
+    if ($oft -eq 0 -or $nameRva -eq 0 -or $firstThunk -eq 0) { Fail-PE ("Import descriptor {0} must supply OriginalFirstThunk, Name, and FirstThunk." -f $descriptorIndex) }
+    if (($oft % 8) -ne 0 -or ($firstThunk % 8) -ne 0) { Fail-PE ("Import descriptor {0} ILT/IAT start is not 8-byte aligned." -f $descriptorIndex) }
+    if ($oft -eq $firstThunk) { Fail-PE ("Import descriptor {0} reuses the ILT as its IAT." -f $descriptorIndex) }
+
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
+    if ([string]::IsNullOrWhiteSpace($dllName) -or $dllName -notin @('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')) { Fail-PE ("Import descriptor {0} names an unsupported DLL." -f $descriptorIndex) }
     $null = $foundDlls.Add($dllName)
-    $lookupRva = if ($oft -ne 0) { $oft } else { $firstThunk }
+    if ($seenDllRvas.Add([UInt64]$nameRva)) {
+        $dllLength = [System.Text.Encoding]::ASCII.GetByteCount($dllName) + 1
+        $null = Convert-RvaToOffset -Rva $nameRva -Size ([UInt64]$dllLength) -Sections $sections.ToArray() -FileSize $bytes.Length
+        $idataRanges.Add([pscustomobject]@{ Start=$nameRva; End=($nameRva+[UInt64]$dllLength); Name=("DLL name "+$dllName) })
+    }
+
     $thunkTerminated = $false
+    $thunkCount = 0
     for ($thunkIndex = 0; $thunkIndex -lt 128; $thunkIndex++) {
-        $thunkRva = $lookupRva + ([UInt64]$thunkIndex * 8)
+        $thunkRva = $oft + ([UInt64]$thunkIndex * 8)
         $thunkOffset = Convert-RvaToOffset -Rva $thunkRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
         $thunkValue = Read-U64 -Bytes $bytes -Offset $thunkOffset
-        if ($thunkValue -eq 0) { $thunkTerminated = $true; break }
-        if ($thunkValue -gt [UInt32]::MaxValue) { Fail-PE 'Ordinal or invalid import entry is unsupported.' }
-        $hintOffset = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size 3 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $iatEntryRva = $firstThunk + ([UInt64]$thunkIndex * 8)
+        $iatEntryOffset = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $iatValue = Read-U64 -Bytes $bytes -Offset $iatEntryOffset
+        if ($thunkValue -eq 0) {
+            if ($iatValue -ne 0) { Fail-PE ("IAT terminator for '$dllName' is nonzero.") }
+            $thunkTerminated = $true
+            $thunkCount = $thunkIndex + 1
+            break
+        }
+        if ($iatValue -ne $thunkValue) { Fail-PE ("IAT/ILT contents differ before loader binding for '$dllName'.") }
+        if ($thunkValue -gt [UInt32]::MaxValue -or ($thunkValue % 2) -ne 0) { Fail-PE 'Import-by-name RVA is invalid or not 2-byte aligned.' }
+        $null = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size 3 -Sections $sections.ToArray() -FileSize $bytes.Length
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
         if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
         $null = $foundImports.Add($importName)
-        $iatEntryRva = $firstThunk + ([UInt64]$thunkIndex * 8)
-        $null = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+        if ($seenNameRvas.Add([UInt64]$thunkValue)) {
+            $nameLength = [System.Text.Encoding]::ASCII.GetByteCount($importName) + 1
+            $recordLength = [UInt64](2 + $nameLength)
+            $null = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size $recordLength -Sections $sections.ToArray() -FileSize $bytes.Length
+            $idataRanges.Add([pscustomobject]@{ Start=[UInt64]$thunkValue; End=([UInt64]$thunkValue+$recordLength); Name=("Hint/Name "+$importName) })
+        }
     }
-    if (-not $thunkTerminated) { Fail-PE "Import lookup table for '$dllName' has no null thunk." }
+    if (-not $thunkTerminated -or $thunkCount -lt 2) { Fail-PE "Import lookup table for '$dllName' has no complete null-terminated thunk array." }
+    $lookupLength = [UInt64]($thunkCount * 8)
+    $iatEnd = $firstThunk + $lookupLength
+    if ($firstThunk -lt $iatRva -or $iatEnd -gt ($iatRva + $iatSize)) { Fail-PE ("IAT table for '$dllName' escapes the declared IAT directory.") }
+    $lookupRanges.Add([pscustomobject]@{ Start=$oft; End=($oft+$lookupLength); Name=("ILT "+$dllName) })
+    $iatRanges.Add([pscustomobject]@{ Start=$firstThunk; End=$iatEnd; Name=("IAT "+$dllName) })
+    if ($firstThunk -lt $minimumIatRva) { $minimumIatRva = $firstThunk }
+    if ($iatEnd -gt $maximumIatEnd) { $maximumIatEnd = $iatEnd }
     $descriptorIndex++
 }
-if ($foundDlls.Count -lt 4) { Fail-PE 'Expected four Windows system DLL import descriptors.' }
+if ($descriptorIndex -ne 9) { Fail-PE ("Expected exactly nine non-null import descriptors, found {0}." -f $descriptorIndex) }
+if ($minimumIatRva -ne $iatRva -or ($maximumIatEnd - $minimumIatRva) -ne $iatSize) { Fail-PE 'IAT directory does not exactly cover the non-overlapping import-address tables.' }
+foreach ($range in @($lookupRanges) + @($iatRanges)) { $idataRanges.Add($range) }
+for ($rangeIndex = 0; $rangeIndex -lt $idataRanges.Count; $rangeIndex++) {
+    for ($otherIndex = $rangeIndex + 1; $otherIndex -lt $idataRanges.Count; $otherIndex++) {
+        $a = $idataRanges[$rangeIndex]; $b = $idataRanges[$otherIndex]
+        if ($a.Start -lt $b.End -and $b.Start -lt $a.End) { Fail-PE ("Import structures overlap: '{0}' and '{1}'." -f $a.Name,$b.Name) }
+    }
+}
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
 foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow', 'GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA')) {
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
@@ -320,12 +450,12 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
 $blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
-if ($blockSize -ne 12 -or $relocSize -ne 12) { Fail-PE 'Expected one 12-byte base-relocation block.' }
+if ($blockSize -ne 12 -or $relocSize -ne 12 -or ($pageRva % 0x1000) -ne 0) { Fail-PE 'Base relocation block size or page alignment is invalid.' }
 $entry = Read-U16 -Bytes $bytes -Offset ($relocOffset + 8)
 $padding = Read-U16 -Bytes $bytes -Offset ($relocOffset + 10)
 $relocType = $entry -shr 12
 $relocTarget = $pageRva + [UInt64]($entry -band 0x0FFF)
-if ($relocType -ne 10 -or $relocTarget -ne $rdata.Rva -or $padding -ne 0) { Fail-PE 'Base relocation does not contain one DIR64 relocation for the .rdata anchor.' }
+if ($relocType -ne 10 -or $pageRva -ne $rdata.Rva -or $relocTarget -ne $rdata.Rva -or $padding -ne 0) { Fail-PE 'Base relocation must contain one page-bounded DIR64 relocation for the .rdata anchor and a zero ABSOLUTE pad.' }
 $anchorOffset = Convert-RvaToOffset -Rva $rdata.Rva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
 $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
