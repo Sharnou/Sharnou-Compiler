@@ -173,7 +173,7 @@ try{
 if($modules.Count -lt 2){
  Record-Stage7D -Name 'mutation prerequisites' -Pass $false -Detail 'Fewer than two valid positive IR modules.'
 }else{
- $control=$modules[0];$struct=$modules[1];$sret=$modules[4]
+ $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4]
  try{$valid=Join-Path $evidenceRoot 'valid-injection.json';$noExe=Join-Path $evidenceRoot 'valid-injection.exe';[IO.File]::WriteAllText($valid,($control|ConvertTo-Json -Depth 80),$encoding);& $compilerPath -VerifyIRJsonPath $valid -Output $noExe;if(Test-Path $noExe){throw 'Valid verifier-only injection created an EXE.'};Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $true}catch{Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $false -Detail $_.Exception.Message}
  $mutations=@(
   [pscustomobject]@{Name='missing terminator';Module=$control;Edit={param($m)$m.Functions[0].Blocks[0].Terminator=$null}},
@@ -218,7 +218,9 @@ if($modules.Count -lt 2){
    [pscustomobject]@{Name='missing virtual-register frame slot';Module=$control;Edit={param($m)$f0=$m.Functions[0];if(@($f0.RegisterSlots).Count -lt 2){throw 'Insufficient register slots.'};$f0.RegisterSlots=@($f0.RegisterSlots|Select-Object -Skip 1)}},
    [pscustomobject]@{Name='missing hidden sret descriptor';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];if($null -eq $fn){throw 'Missing make_pair.'};$fn.PSObject.Properties.Remove('HiddenResultSlot')|Out-Null}},
    [pscustomobject]@{Name='wrong hidden sret register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.HiddenResultSlot.AbiRegister='RDX'}},
-   [pscustomobject]@{Name='wrong shifted sret parameter register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.Parameters[0].Register='RCX'}}
+   [pscustomobject]@{Name='wrong shifted sret parameter register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.Parameters[0].Register='RCX'}},
+   [pscustomobject]@{Name='tampered pooled string byte';Module=$string;Edit={param($m)$item=@($m.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'})[0];if($null -eq $item){throw 'Missing string pool data.'};$item.Bytes[0]=[int]$item.Bytes[0]+1}},
+   [pscustomobject]@{Name='runtime import missing caller cleanup';Module=$control;Edit={param($m)$m.RuntimeImports[0].CallerStackCleanup=$false}}
  )
  for($i=0;$i -lt $mutations.Count;$i++){try{Invoke-Mutation -Baseline $mutations[$i].Module -Name $mutations[$i].Name -Mutation $mutations[$i].Edit -Index ($i+1);Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $true}catch{Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $false -Detail $_.Exception.Message}}
 }
