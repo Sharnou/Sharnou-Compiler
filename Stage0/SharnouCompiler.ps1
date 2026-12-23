@@ -2406,8 +2406,7 @@ function Emit-StructReturn {
 }
 function Emit-StructCallToDestination {
  param([object] $Node,[object] $Destination)
- $fn=$script:Functions[$Node.Name]
- if(-not (Test-StructType -Type $fn.ReturnType)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a struct-returning internal function.'}
+ if(-not (Test-StructType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a struct-returning internal function.'}
  $base=[int]$script:TempDepth
  Emit-StructAddress -Node $Destination;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
  foreach($arg in $Node.Arguments){
@@ -2447,8 +2446,7 @@ function Emit-SliceReturn {
 }
 function Emit-SliceCallToDestination {
  param([object] $Node,[object] $Destination)
- $fn=$script:Functions[$Node.Name]
- if(-not (Test-SliceType -Type $fn.ReturnType)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a Slice<T>-returning internal function.'}
+ if(-not (Test-SliceType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a Slice<T>-returning internal function.'}
  $base=[int]$script:TempDepth
  Emit-DescriptorAddress -Node $Destination
  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
