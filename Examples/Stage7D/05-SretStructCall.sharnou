@@ -1,0 +1,13 @@
+struct Pair {
+    x: Int32;
+    y: Int32;
+}
+
+fn make_pair(left: Int32, right: Int32): Pair {
+    let result: Pair = Pair { x: left, y: right };
+    return result;
+}
+
+let pair: Pair = make_pair(17 as Int32, 29 as Int32);
+print(pair.x);
+print(pair.y);
