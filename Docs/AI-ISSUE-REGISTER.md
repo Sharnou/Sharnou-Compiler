@@ -797,3 +797,18 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - The compiler preserves the existing six-section AMD64 PE32+ layout, chkstk stack probing, 32-byte shadow store and 16-byte stack alignment. No external compiler/assembler/linker was introduced.
 
 **Disposition: exact-head CI and raw executable evidence PASS; acceptance remains DEFERRED for owner review.** Do not merge/promote or start 7D based solely on candidate qualification. Default branch and PRs #270–#275 remain untouched.
+
+
+
+## Increment 7D-1 — Typed CFG IR / pre-codegen verifier (2026-12-23)
+
+- **Candidate:** `milestone-7d-typed-ir-verifier-20261223`; implementation revision `2bee297ae89d98e21e3ca3dafa9350974e82e055`; exact parent `749fb7ab51dbc1f4352376cff3d8bb29c5650951` on `milestone-7c-pointers-slices-ownership-20261223`.
+- **PR #277:** OPEN / DRAFT / UNMERGED; target remains the exact 7C-2B branch above.
+- `ConvertTo-SharnouIR` produces typed ModuleIR / FunctionIR / BasicBlockIR records with explicit CFG blocks, terminators, `%vN` SSA-style virtual registers, typed frame slots, memory/pointer/field/index operations, guards, calls and epilogue return merges. `-EmitIRPath` serializes the IR; `-VerifyIRJsonPath` injects JSON into the same verifier without codegen.
+- Mandatory `Verify-SharnouIR` is called before machine-code buffer initialization and x64 emission. Nine malformed-IR mutations fail closed and assert no EXE is left behind.
+- New examples: `Examples/Stage7D/01-NestedControlFlow.sharnou`, `02-StructPointerCalls.sharnou`, `03-SliceTypedCalls.sharnou`. New test: `Tests/Test-Stage7D.ps1`; invoked from `Test.ps1` and both Windows Server 2022 workflows.
+- Exact-head workflows on implementation SHA `2bee297ae89d98e21e3ca3dafa9350974e82e055`: push Stage 7A run 51327753609 SUCCESS; PR Stage 7A run 51327764438 SUCCESS; push cumulative M1–M6/ABI/7A–7D run 51327753629 SUCCESS; PR cumulative run 51327764548 SUCCESS.
+- Counts: M1–M6 83/83; stack/unwind 6/6; RBX runtime ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 15/15; source encoding 6/6. Functional checks 321/321 + 6 encoding meta-tests = 327/327 across the full cumulative suites.
+- Stage 7D push evidence artifact ID 17661170267, ZIP 44,052 bytes, SHA-256 `c3b616ba925ef6114869b4d8c46757d59f3ac965f0f3928223ad62d85d01b69f`. It contains 3 PEs, 3 IR dumps, 9 mutation JSONs, valid injection and manifest (15/15). All three PEs were independently inspected: AMD64 PE32+, exact six sections, populated 12-byte RUNTIME_FUNCTION rows, native runtime outputs and PE verifier pass; EXE hashes match manifest.
+- **Architectural boundary:** the current x64 backend still reuses preserved AST instruction-selection actions within IR blocks. CFG and terminators are IR-driven and verification is pre-codegen, but this is not yet per-op typed-IR-native code generation. Keep this limitation visible; it is not qualified by the current tests.
+- **Disposition: DEFER / NOT OWNER-ACCEPTED.** Automated technical checks pass on the implementation SHA, but owner acceptance remains pending. Keep PR #277 DRAFT / OPEN / UNMERGED. No merge, promotion, release or default-branch modification. The later explicit owner authorization of 7D-1 supersedes the pre-7D prohibition in the previous 7C-2B entry; it did not authorize acceptance or promotion. See the latest Issue #8 comment for the exact final documentation-bearing head and its own four Windows Server 2022 workflow results.
