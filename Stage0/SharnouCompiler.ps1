@@ -146,8 +146,8 @@ function New-AstNode {
     return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference; BorrowOrigin=$BorrowOrigin; BorrowOwner=$BorrowOwner; Symbol=$Symbol }
 }
 function New-Statement {
-    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; IndexExpression = $IndexExpression; ValueExpression = $ValueExpression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object] $Target = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; IndexExpression = $IndexExpression; ValueExpression = $ValueExpression; Target = $Target; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([object] $Value, [int] $Line, [int] $Column, [string] $Type = 'Integer') return (New-AstNode -Kind 'Integer' -Type $Type -Value $Value -Line $Line -Column $Column) }
 function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
@@ -2201,7 +2201,7 @@ function Emit-ArrayIndexAssignment {
 
 function Emit-DescriptorExpression {
  param([object] $Node)
- if(Test-ArrayType -Type $Node.Type -or Test-SliceType -Type $Node.Type){
+ if((Test-ArrayType -Type $Node.Type) -or (Test-SliceType -Type $Node.Type)){
   if($Node.Kind -eq 'NewArray'){Emit-ArrayExpression -Node $Node;return}
   if($Node.Kind -eq 'SliceRange'){Emit-SliceRangeExpression -Node $Node;return}
   if($Node.Kind -eq 'Variable'){
