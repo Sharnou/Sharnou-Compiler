@@ -231,16 +231,19 @@ function Collect-StructDeclarations {
  }
 }
 function Parse-StructFieldSuffix {
- param([object] $BaseNode)
- $type=[string]$BaseNode.Type;$offset=0;$last=$null
- while(Test-CurrentText '.'){
-  $dot=Move-NextToken;$ft=Get-CurrentToken
-  if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $dot.Line -Column $dot.Column -Message ("Type '{0}' has no fields; cannot access '{1}'." -f $type,$ft.Text)}
-  $layout=$script:StructTypes[$type];if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)}
-  $field=$layout.Fields[[string]$ft.Text];$offset += [int]$field.Offset;$type=[string]$field.Type;$last=Move-NextToken
+ param([object] $BaseNode,[bool] $FirstDotConsumed = $false)
+ $current=$BaseNode;$first=$FirstDotConsumed
+ while($first -or (Test-CurrentText '.')){
+  if(-not $first){Move-NextToken|Out-Null};$first=$false
+  $ft=Get-CurrentToken;$type=[string]$current.Type
+  if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Type '{0}' has no fields; cannot access '{1}'." -f $type,$ft.Text)}
+  $layout=$script:StructTypes[$type]
+  if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)}
+  $field=$layout.Fields[[string]$ft.Text]
+  $current=New-AstNode -Kind 'StructField' -Type ([string]$field.Type) -Name $current.Name -Slot $current.Slot -Value ([int]$field.Offset) -ByReference ([bool]$current.ByReference) -BorrowOrigin $current.BorrowOrigin -BorrowOwner $current.BorrowOwner -Left $current -Symbol $current.Symbol -Line $ft.Line -Column $ft.Column
+  Move-NextToken|Out-Null
  }
- if($null -eq $last){return $BaseNode}
- return (New-AstNode -Kind 'StructField' -Type $type -Name $BaseNode.Name -Slot $BaseNode.Slot -Value $offset -ByReference ([bool]$BaseNode.ByReference) -BorrowOrigin $BaseNode.BorrowOrigin -BorrowOwner $BaseNode.BorrowOwner -Left $BaseNode -Symbol $BaseNode.Symbol -Line $last.Line -Column $last.Column)
+ return $current
 }
 function Parse-StructLiteral {
  param([string] $TypeName,[object] $TypeToken)
@@ -426,6 +429,7 @@ function Parse-Primary {
         return (New-IntegerNode -Value $literalValue -Type $literalType -Line $token.Line -Column $token.Column)
     }
     if ($token.Kind -eq 'String') { Move-NextToken | Out-Null; return (New-StringNode -Value ([string]$token.Value) -Line $token.Line -Column $token.Column) }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'null') { Move-NextToken | Out-Null; return (New-AstNode -Kind 'Null' -Type 'Null' -Value 0 -Line $token.Line -Column $token.Column) }
     if ($token.Kind -eq 'Identifier' -and ($token.Text -ceq 'true' -or $token.Text -ceq 'false')) {
         Move-NextToken | Out-Null
         return (New-BooleanNode -Value ([bool]($token.Text -ceq 'true')) -Line $token.Line -Column $token.Column)
@@ -465,10 +469,22 @@ function Parse-Primary {
             }
             $null = Expect-Text -Text ')' -Description "')' after function arguments"
             if ($name -ceq 'len') {
-                if ($callArguments.Count -ne 1 -or ($callArguments[0].Type -ne 'String' -and -not (Test-ArrayType -Type $callArguments[0].Type))) {
-                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'len expects exactly one String, Byte[], or Int64[] argument.'
+                if ($callArguments.Count -ne 1 -or ($callArguments[0].Type -ne 'String' -and -not (Test-ArrayType -Type $callArguments[0].Type) -and -not (Test-SliceType -Type $callArguments[0].Type))) {
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'len expects exactly one String, Byte[], Int64[], or Slice<T> argument.'
                 }
                 return (New-AstNode -Kind 'Length' -Type 'Integer' -Operand $callArguments[0] -Line $token.Line -Column $token.Column)
+            }
+            if($name -ceq 'slice'){
+                if($callArguments.Count -ne 3 -or (-not (Test-ArrayType -Type $callArguments[0].Type) -and -not (Test-SliceType -Type $callArguments[0].Type))){
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'slice expects (Byte[]/Int64[]/Slice<T>, start, end).'
+                }
+                foreach($bound in @($callArguments[1],$callArguments[2])){
+                    if(-not (Test-NumericType -Type $bound.Type) -or (Get-PrimitiveTypeInfo -Type $bound.Type).Size -eq 8){
+                        Throw-SourceError -Line $bound.Line -Column $bound.Column -Message 'Slice start and end must be 32-bit integer expressions.'
+                    }
+                }
+                $element=Get-DescriptorElementType -Type $callArguments[0].Type
+                return (New-AstNode -Kind 'SliceRange' -Type ("Slice<{0}>" -f $element) -Left $callArguments[0] -Arguments @($callArguments[1],$callArguments[2]) -BorrowOrigin $callArguments[0].BorrowOrigin -BorrowOwner $(if(Test-ArrayType -Type $callArguments[0].Type){$callArguments[0].Symbol}else{$callArguments[0].BorrowOwner}) -Line $token.Line -Column $token.Column)
             }
             if ($name -ceq 'char_at') {
                 if ($callArguments.Count -ne 2 -or $callArguments[0].Type -ne 'String' -or -not (Test-NumericType -Type $callArguments[1].Type) -or (Get-PrimitiveTypeInfo -Type $callArguments[1].Type).Size -eq 8) {
@@ -495,8 +511,10 @@ function Parse-Primary {
                 if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
+                if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
                 if($isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type)){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Struct type '{0}' cannot cross the external/native Win64 ABI boundary for '{1}' by value." -f $callArguments[$argIndex].Type,$name)}
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
+                if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
@@ -509,7 +527,8 @@ function Parse-Primary {
         if((Test-StructType -Type $name) -and (Test-CurrentText '{')){return (Parse-StructLiteral -TypeName $name -TypeToken $token)}
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
-        $v=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $token.Line -Column $token.Column
+        Assert-VariableUsable -Symbol $symbol -Line $token.Line -Column $token.Column
+        $v=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Symbol $symbol -Line $token.Line -Column $token.Column
         if(Test-CurrentText '.'){return (Parse-StructFieldSuffix -BaseNode $v)}
         return $v
     }
@@ -518,6 +537,19 @@ function Parse-Primary {
 }
 function Parse-Unary {
     $token = Get-CurrentToken
+    if ($token.Text -ceq '&') {
+        $operator=Move-NextToken;$target=Parse-Unary
+        if($target.Kind -notin @('Variable','StructField','Index','Dereference')){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of requires an addressable local variable, struct field, or indexed heap-array element; rvalues and temporaries cannot be addressed.'}
+        if((Test-DescriptorType -Type $target.Type) -or $target.Type -eq 'String' -or $target.Type -eq 'Null'){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of requires a concrete scalar or struct lvalue.'}
+        $borrow=Get-ExpressionBorrowInfo -Node $target
+        return (New-AstNode -Kind 'AddressOf' -Type ("Ptr<{0}>" -f $target.Type) -Operand $target -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $operator.Line -Column $operator.Column)
+    }
+    if ($token.Text -ceq '*') {
+        $operator=Move-NextToken;$pointer=Parse-Unary
+        if(-not (Test-PointerType -Type $pointer.Type)){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Pointer dereference requires Ptr<T>; received {0}." -f $pointer.Type)}
+        $borrow=Get-ExpressionBorrowInfo -Node $pointer
+        return (New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $pointer.Type) -Operand $pointer -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $operator.Line -Column $operator.Column)
+    }
     if ($token.Text -ceq '!') {
         $operator = Move-NextToken
         $operand = Parse-Unary
@@ -537,14 +569,38 @@ function Parse-Unary {
         if (Test-CurrentText '[') {
             $openIndex = Move-NextToken
             $indexExpression = Parse-Expression
-            if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
-                Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Collection indices must be 32-bit numeric expressions.'
+            if(-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8){
+                Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Collection indices and slice bounds must be 32-bit integer expressions.'
+            }
+            if(Test-CurrentText '..'){
+                if(-not (Test-ArrayType -Type $value.Type) -and -not (Test-SliceType -Type $value.Type)){Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Range slicing requires a Byte[], Int64[], or Slice<T> descriptor.'}
+                Move-NextToken|Out-Null;$endExpression=Parse-Expression;$null=Expect-Text -Text ']' -Description "']' after slice range"
+                if(-not (Test-NumericType -Type $endExpression.Type) -or (Get-PrimitiveTypeInfo -Type $endExpression.Type).Size -eq 8){Throw-SourceError -Line $endExpression.Line -Column $endExpression.Column -Message 'Slice start and end must be 32-bit integer expressions.'}
+                $element=Get-DescriptorElementType -Type $value.Type;$borrow=Get-ExpressionBorrowInfo -Node $value
+                if(Test-ArrayType -Type $value.Type){$borrow.Owner=$value.Symbol}
+                $value=New-AstNode -Kind 'SliceRange' -Type ("Slice<{0}>" -f $element) -Left $value -Arguments @($indexExpression,$endExpression) -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $openIndex.Line -Column $openIndex.Column
+                continue
             }
             $null = Expect-Text -Text ']' -Description "']' after collection index"
             if ($value.Type -eq 'String') { $elementType = 'UInt8' }
-            elseif (Test-ArrayType -Type $value.Type) { $elementType = Get-ArrayElementType -Type $value.Type }
-            else { Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
-            $value = New-AstNode -Kind 'Index' -Type $elementType -Left $value -Right $indexExpression -Line $openIndex.Line -Column $openIndex.Column
+            elseif (Test-DescriptorType -Type $value.Type) { $elementType = Get-DescriptorElementType -Type $value.Type }
+            else { Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Indexing requires a String, Byte[], Int64[], or Slice<T> value.' }
+            $borrow=Get-ExpressionBorrowInfo -Node $value
+            $value = New-AstNode -Kind 'Index' -Type $elementType -Left $value -Right $indexExpression -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $openIndex.Line -Column $openIndex.Column
+            continue
+        }
+        if(Test-CurrentText '.'){
+            if(-not (Test-StructType -Type $value.Type)){ $dot=Get-CurrentToken;Throw-SourceError -Line $dot.Line -Column $dot.Column -Message ("Type '{0}' has no fields." -f $value.Type) }
+            $value=Parse-StructFieldSuffix -BaseNode $value
+            continue
+        }
+        if(Test-CurrentText '->'){
+            $arrow=Move-NextToken
+            if(-not (Test-PointerType -Type $value.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires a typed Ptr<T> value.'}
+            $borrow=Get-ExpressionBorrowInfo -Node $value
+            $deref=New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $value.Type) -Operand $value -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $arrow.Line -Column $arrow.Column
+            if(-not (Test-StructType -Type $deref.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires Ptr<Struct>.'}
+            $value=Parse-StructFieldSuffix -BaseNode $deref -FirstDotConsumed $true
             continue
         }
         if (-not (Test-CurrentText 'as')) { break }
