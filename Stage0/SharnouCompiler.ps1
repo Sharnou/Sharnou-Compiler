@@ -1959,6 +1959,110 @@ function Emit-ArrayIndexAssignment {
     else { Emit-LoadEdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x88,0x14,0x01)) }
     $script:TempDepth = $baseDepth
 }
+
+function Emit-StructAddress {
+ param([object] $Node)
+ if($Node.Kind -notin @('Variable','StructField') -or ($Node.Kind -eq 'Variable' -and -not (Test-StructType -Type $Node.Type))){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected an addressable struct variable or field.'}
+ if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}else{Emit-LeaRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
+ $off=if($Node.Kind -eq 'StructField'){[int]$Node.Value}else{0}
+ if($off -ne 0){Emit-Bytes -Bytes ([byte[]]@(0x48,0x05));Emit-I32 -Value $off}
+}
+function Emit-StructFieldRead {
+ param([object] $Node)
+ $info=Get-PrimitiveTypeInfo -Type $Node.Type
+ if($null -eq $info){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Struct field read requires a primitive leaf field.'}
+ Emit-StructAddress -Node $Node;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02))}
+ elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02))}
+ elseif($info.Size -eq 2){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBF,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x02))}}
+ else{if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBE,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB6,0x02))}}
+}
+function Emit-StoreRaxAtStructAddress {
+ param([object] $Target,[string] $Type,[int] $ValueTempPosition)
+ $info=Get-PrimitiveTypeInfo -Type $Type
+ if($null -eq $info){Throw-SourceError -Line $Target.Line -Column $Target.Column -Message 'Struct field assignment target must be primitive.'}
+ Emit-StructAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $ValueTempPosition
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))}
+ elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x02))}
+ elseif($info.Size -eq 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x02))}
+ else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x88,0x02))}
+}
+function Emit-StructZeroAtAddress {
+ param([object] $Target,[int] $Size)
+ Emit-StructAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));$off=0;$left=$Size
+ while($left -gt 0){
+  if($left -ge 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0xC7,0x82));Emit-I32 -Value $off;Emit-I32 -Value 0;$off+=8;$left-=8}
+  elseif($left -ge 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0xC7,0x82));Emit-I32 -Value $off;Emit-I32 -Value 0;$off+=4;$left-=4}
+  elseif($left -ge 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0xC7,0x82));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0,0));$off+=2;$left-=2}
+  else{Emit-Bytes -Bytes ([byte[]]@(0x41,0xC6,0x82));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0));$off++;$left--}
+ }
+}
+function Emit-StructCopyPointers {
+ param([int] $Size,[int] $DestinationTemp,[int] $SourceTemp)
+ Emit-LoadRaxFrame -SlotPosition $DestinationTemp;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $SourceTemp;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC3))
+ $off=0;$left=$Size
+ while($left -gt 0){
+  if($left -ge 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x83));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x82));Emit-I32 -Value $off;$off+=8;$left-=8}
+  elseif($left -ge 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x83));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x82));Emit-I32 -Value $off;$off+=4;$left-=4}
+  elseif($left -ge 2){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x83));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x82));Emit-I32 -Value $off;$off+=2;$left-=2}
+  else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB6,0x83));Emit-I32 -Value $off;Emit-Bytes -Bytes ([byte[]]@(0x41,0x88,0x82));Emit-I32 -Value $off;$off++;$left--}
+ }
+}
+function Emit-StructCopy {
+ param([object] $Destination,[object] $Source,[string] $Type)
+ $layout=$script:StructTypes[$Type];$base=[int]$script:TempDepth
+ Emit-StructAddress -Node $Destination;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
+ Emit-StructAddress -Node $Source;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+ Emit-StructCopyPointers -Size ([int]$layout.Size) -DestinationTemp (Get-TempSlotPosition -Depth $base) -SourceTemp (Get-TempSlotPosition -Depth ($base+1))
+ $script:TempDepth=$base
+}
+function Emit-StructInitialize {
+ param([object] $Target,[object] $Literal)
+ $layout=$script:StructTypes[$Target.Type];Emit-StructZeroAtAddress -Target $Target -Size ([int]$layout.Size)
+ foreach($item in $Literal.Arguments){
+  $parentOffset=0;if($Target.Kind -eq 'StructField'){$parentOffset=[int]$Target.Value}
+  $fieldTarget=New-AstNode -Kind 'StructField' -Type $item.Type -Name $Target.Name -Slot $Target.Slot -Value ([int]($parentOffset+[int]$item.Offset)) -ByReference ([bool]$Target.ByReference) -Line $item.Line -Column $item.Column
+  if(Test-StructType -Type $item.Type){
+   if($item.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $fieldTarget -Literal $item.Expression}
+   else{Emit-StructCopy -Destination $fieldTarget -Source $item.Expression -Type $item.Type}
+  }else{
+   $temp=Get-TempSlotPosition -Depth $script:TempDepth
+   Emit-IntegerExpression -Node $item.Expression;Emit-StoreRaxFrame -SlotPosition $temp
+   Emit-StoreRaxAtStructAddress -Target $fieldTarget -Type $item.Type -ValueTempPosition $temp
+  }
+ }
+}
+function Emit-StructReturn {
+ param([object] $Source,[string] $Type)
+ $layout=$script:StructTypes[$Type];$base=[int]$script:TempDepth
+ Emit-StructAddress -Node $Source;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
+ Emit-LoadRaxFrame -SlotPosition 0x80;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+ Emit-StructCopyPointers -Size ([int]$layout.Size) -DestinationTemp (Get-TempSlotPosition -Depth ($base+1)) -SourceTemp (Get-TempSlotPosition -Depth $base)
+ Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+1));$script:TempDepth=$base
+}
+function Emit-StructCallToDestination {
+ param([object] $Node,[object] $Destination)
+ $fn=$script:Functions[$Node.Name]
+ if(-not (Test-StructType -Type $fn.ReturnType)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a struct-returning internal function.'}
+ $base=[int]$script:TempDepth
+ Emit-StructAddress -Node $Destination;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
+ foreach($arg in $Node.Arguments){
+  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}else{Emit-IntegerExpression -Node $arg}
+  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+ }
+ $total=$Node.Arguments.Count+1
+ if($total -gt 16){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Struct-returning calls support at most 15 explicit arguments.'}
+ $stack=[Math]::Max(0,$total-4);$frame=Align-Up -Value (0x20+($stack*8)) -Alignment 0x10
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $frame
+ for($i=0;$i -lt $total;$i++){
+  Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+$i))
+  if($i -lt 4){switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}
+  }else{Emit-StackArgumentRax -Offset (0x20+(($i-4)*8))}
+ }
+ Emit-CallFunction -Name $Node.Name;Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame;$script:TempDepth=$base
+}
+
 function Emit-IntegerExpression {
     param([object] $Node)
     $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
@@ -2068,6 +2172,7 @@ function Emit-IntegerExpression {
             Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
             return
         }
+        'StructField' {if(Test-StructType -Type $Node.Type){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Nested struct field is an aggregate address; select a primitive leaf.'};Emit-StructFieldRead -Node $Node;return}
         'Unary' {
             Emit-IntegerExpression -Node $Node.Operand
             if ($Node.Operator -eq '-') {
@@ -2187,10 +2292,8 @@ function Emit-IntegerExpression {
             $argumentCount = [int]$Node.Arguments.Count
             if ($argumentCount -gt 16) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 primitive arguments under the current Windows x64 ABI subset." }
             for ($i = 0; $i -lt $argumentCount; $i++) {
-                Emit-IntegerExpression -Node $Node.Arguments[$i]
-                $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ($null -ne $argInfo -and $argInfo.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth) }
-                else { Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth) }
+                if(Test-StructType -Type $Node.Arguments[$i].Type){Emit-StructAddress -Node $Node.Arguments[$i];Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}
+                else{Emit-IntegerExpression -Node $Node.Arguments[$i];$argInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type;if($null -ne $argInfo -and $argInfo.Size -eq 8){Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}else{Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}}
                 $script:TempDepth++
             }
             $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
@@ -2198,7 +2301,7 @@ function Emit-IntegerExpression {
             Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC)); Emit-I32 -Value $callFrameSize
             for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ($null -ne $argInfo -and $argInfo.Size -eq 8) {
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) {
                     Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
                     switch ($i) {
                         0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
@@ -2457,6 +2560,7 @@ function Emit-Statement {
     switch ($Statement.Kind) {
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}elseif(Test-StructLValue -Node $Statement.Expression){Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type}else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'};return}
             if (Test-ArrayType -Type $Statement.Type) {
                 Emit-ArrayExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
@@ -2472,8 +2576,10 @@ function Emit-Statement {
             return
         }
         'IndexAssign' { Emit-ArrayIndexAssignment -Statement $Statement; return }
+        'StructFieldAssign' {$target=$Statement.IndexExpression;if(Test-StructType -Type $Statement.Type){if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}}else{$temp=Get-TempSlotPosition -Depth $script:TempDepth;Emit-IntegerExpression -Node $Statement.Expression;Emit-StoreRaxFrame -SlotPosition $temp;Emit-StoreRaxAtStructAddress -Target $target -Type $Statement.Type -ValueTempPosition $temp};return}
         'Assign' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}else{Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type};return}
             if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
                 Emit-IntegerExpression -Node $Statement.Expression
                 $info = Get-PrimitiveTypeInfo -Type $Statement.Type
@@ -2486,7 +2592,7 @@ function Emit-Statement {
         }
         'Print' { if ($Statement.Expression.Type -eq 'String') { Emit-PrintString -Node $Statement.Expression } else { Emit-PrintInteger -Node $Statement.Expression }; return }
         'Return' {
-            Emit-IntegerExpression -Node $Statement.Expression
+            if(Test-StructType -Type $Statement.Expression.Type){Emit-StructReturn -Source $Statement.Expression -Type $Statement.Expression.Type}else{Emit-IntegerExpression -Node $Statement.Expression}
             if ([string]::IsNullOrEmpty([string]$script:ActiveFunctionEpilogueLabel)) { throw 'Internal code-generation error: nested return has no active function epilogue.' }
             Emit-Jump -Label $script:ActiveFunctionEpilogueLabel
             return
@@ -2575,39 +2681,35 @@ function Emit-Prologue {
         if ($Function.Parameters.Count -gt 16) {
             throw "Function '$($Function.Name)' exceeds the supported Windows x64 integer-argument limit of 16."
         }
-        for ($i = 0; $i -lt [Math]::Min(4, $Function.Parameters.Count); $i++) {
-            $slotPosition = 0x80 + ($i * 16)
-            $parameterInfo = Get-PrimitiveTypeInfo -Type $Function.Parameters[$i].Type
-            if ($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) {
-                switch ($i) {
-                    0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
-                    1 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x95)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
-                    2 { Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
-                    3 { Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition) }
+
+        $abiShift=if(Test-StructType -Type $Function.ReturnType){1}else{0}
+        if($abiShift -eq 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition 0x80)}
+        for($i=0;$i -lt $Function.Parameters.Count;$i++){
+            $abiIndex=$i+$abiShift
+            $slotPosition=0x80+(($i+$abiShift)*16)
+            $parameterType=[string]$Function.Parameters[$i].Type
+            $parameterInfo=Get-PrimitiveTypeInfo -Type $parameterType
+            $isQword=($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) -or (Test-StructType -Type $parameterType)
+            if($abiIndex -lt 4){
+                if($isQword){
+                    switch($abiIndex){
+                        0 {Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)}
+                        1 {Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x95));Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)}
+                        2 {Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)}
+                        3 {Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)}
+                    }
+                }else{
+                    switch($abiIndex){
+                        0 {Emit-StoreEcxFrame -SlotPosition $slotPosition}
+                        1 {Emit-StoreEdxFrame -SlotPosition $slotPosition}
+                        2 {Emit-StoreR8dFrame -SlotPosition $slotPosition}
+                        3 {Emit-StoreR9dFrame -SlotPosition $slotPosition}
+                    }
                 }
-            } else {
-                switch ($i) {
-                    0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
-                    1 { Emit-StoreEdxFrame -SlotPosition $slotPosition }
-                    2 { Emit-StoreR8dFrame -SlotPosition $slotPosition }
-                    3 { Emit-StoreR9dFrame -SlotPosition $slotPosition }
-                }
-            }
-        }
-        # Windows x64 arguments 5..16 are passed in 8-byte stack slots.
-        # After PUSH RBP, the first stack argument is at [RBP+0x30].
-        for ($i = 4; $i -lt $Function.Parameters.Count; $i++) {
-            $slotPosition = 0x80 + ($i * 16)
-            $incomingOffset = 0x30 + (($i - 4) * 8)
-            $parameterInfo = Get-PrimitiveTypeInfo -Type $Function.Parameters[$i].Type
-            if ($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) {
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x85)) # mov rax,qword ptr [rbp+disp32]
-                Emit-I32 -Value $incomingOffset
-                Emit-StoreRaxFrame -SlotPosition $slotPosition
-            } else {
-                Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)) # mov eax,dword ptr [rbp+disp32]
-                Emit-I32 -Value $incomingOffset
-                Emit-StoreEaxFrame -SlotPosition $slotPosition
+            }else{
+                $incomingOffset=0x30+(($abiIndex-4)*8)
+                if($isQword){Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x85));Emit-I32 -Value $incomingOffset;Emit-StoreRaxFrame -SlotPosition $slotPosition}
+                else{Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85));Emit-I32 -Value $incomingOffset;Emit-StoreEaxFrame -SlotPosition $slotPosition}
             }
         }
     }
