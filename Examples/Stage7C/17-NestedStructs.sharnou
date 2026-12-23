@@ -9,7 +9,7 @@ struct Outer {
     tail: Int64;
 }
 
-let value: Outer = Outer { tag: 3 as Int8, inner: Inner { x: 41 as Int16, y: 9001 }, tail: 7000000000 as Int64 };
+let value: Outer = Outer { tag: 3 as Int8, inner: Inner { x: 41 as Int16, y: 9001 as Int32 }, tail: 7000000000 as Int64 };
 print(sizeof(Inner));
 print(sizeof(Outer));
 print(offsetof(Outer, inner));
