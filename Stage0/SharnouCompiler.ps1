@@ -2251,7 +2251,7 @@ function Emit-CreateFileForPath {
     param([int] $PathSlot)
     Emit-Win64ExternalCall -Name 'CreateFileA' -Arguments @(
         @{Kind='FrameQword';Type='Ptr<UInt8>';SlotPosition=$PathSlot},
-        @{Kind='Immediate';Type='UInt32';Value=[UInt64]0x80000000},
+        @{Kind='Immediate';Type='UInt32';Value=[UInt64]2147483648},
         @{Kind='Immediate';Type='UInt32';Value=1},
         @{Kind='Null';Type='Ptr<UInt8>'},
         @{Kind='Immediate';Type='UInt32';Value=3},
