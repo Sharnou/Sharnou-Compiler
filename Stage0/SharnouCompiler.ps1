@@ -1849,7 +1849,10 @@ function Verify-SharnouIR { param([object]$Module)
         if([string]$m.Constant -cne '0'){throw 'IR Null constant must be the canonical zero value.'}
        }elseif($i.Type -ceq 'String'){
         if([string]::IsNullOrWhiteSpace([string]$m.PoolId)){throw 'IR String constant is missing its read-only pool identifier.'}
-       }elseif([string]$i.Type -match '^Ptr<.+>
+       }elseif([regex]::IsMatch([string]$i.Type,'^Ptr<.+>\z')){
+        # Typed null pointers are valid zero-valued pointer constants; reject all non-zero literals.
+        if([string]$m.Constant -cne '0'){throw 'IR typed pointer constant must be the canonical null value 0.'}
+       }else{
         $constantInfo=Get-PrimitiveTypeInfo -Type ([string]$i.Type)
         if($null -eq $constantInfo -or -not [bool]$constantInfo.Numeric){throw "IR Const type $($i.Type) is not a supported scalar constant type."}
         try{$constantValue=[System.Numerics.BigInteger]::Parse([string]$m.Constant,[System.Globalization.NumberStyles]::Integer,[System.Globalization.CultureInfo]::InvariantCulture)}catch{throw "IR $($i.Type) constant is not a canonical integer."}
