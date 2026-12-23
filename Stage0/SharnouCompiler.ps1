@@ -146,8 +146,8 @@ function New-AstNode {
     return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
 }
 function New-Statement {
-    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; ValueExpression = $ValueExpression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; IndexExpression = $IndexExpression; ValueExpression = $ValueExpression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([object] $Value, [int] $Line, [int] $Column, [string] $Type = 'Integer') return (New-AstNode -Kind 'Integer' -Type $Type -Value $Value -Line $Line -Column $Column) }
 function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
@@ -741,9 +741,26 @@ function Parse-Statement {
     }
     if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'true', 'false', 'break', 'continue') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
-    if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
+    if (Test-CurrentText '[') {
+        if (-not (Test-ArrayType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[] or Int64[] array.' }
+        Move-NextToken | Out-Null
+        $indexExpression = Parse-Expression
+        if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
+            Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Array indices must be 32-bit numeric expressions.'
+        }
+        $null = Expect-Text -Text ']' -Description "']' after array assignment index"
+        $null = Expect-Text -Text '=' -Description "'=' after array index"
+        $valueExpression = Parse-Expression
+        Validate-ConstantArithmetic -Node $valueExpression
+        $null = Expect-Text -Text ';' -Description "';' after array element assignment"
+        $elementType = Get-ArrayElementType -Type $symbol.Type
+        if ($valueExpression.Type -ne $elementType) { Throw-SourceError -Line $valueExpression.Line -Column $valueExpression.Column -Message ("Array element assignment requires {0}; received {1}." -f $elementType, $valueExpression.Type) }
+        $arrayNode = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $nameToken.Line -Column $nameToken.Column
+        return (New-Statement -Kind 'IndexAssign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $arrayNode -IndexExpression $indexExpression -ValueExpression $valueExpression -Line $nameToken.Line -Column $nameToken.Column)
+    }
+    if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' or '[' after variable name '{0}'." -f $name) }
     Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after assignment"
     if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
     return (New-Statement -Kind 'Assign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
@@ -840,9 +857,9 @@ function Get-ExpressionNodeCount {
     param([object] $Node)
     if ($null -eq $Node) { return 0 }
     $count = 1
-    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison' -or $Node.Kind -eq 'Logical') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
-    elseif ($Node.Kind -eq 'Unary' -or $Node.Kind -eq 'Not') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
-    elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
+    if ($Node.Kind -in @('Binary','Comparison','Logical','Concat','Index')) { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
+    elseif ($Node.Kind -in @('Unary','Not','Cast','Length','NewArray')) { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
+    elseif ($Node.Kind -in @('Call','Substring')) { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     return [int]$count
 }
 function Get-StatementsNodeCount {
@@ -850,6 +867,8 @@ function Get-StatementsNodeCount {
     $count = 0
     foreach ($statement in $Statements) {
         if ($null -ne $statement.Expression) { $count += (Get-ExpressionNodeCount -Node $statement.Expression) }
+        if ($null -ne $statement.IndexExpression) { $count += (Get-ExpressionNodeCount -Node $statement.IndexExpression) }
+        if ($null -ne $statement.ValueExpression) { $count += (Get-ExpressionNodeCount -Node $statement.ValueExpression) }
         if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.Statements) }
         if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.ElseStatements) }
     }
@@ -1644,6 +1663,94 @@ function Emit-CastExpression {
     }
     Emit-ExtendPrimitiveToRax -Type $targetType
 }
+function Emit-HeapBufferAllocation {
+    param([int] $ByteCountSlot)
+    Emit-Win64CallIat -TargetRva ([UInt32]0x3178) # GetProcessHeap
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1,0xBA,0x08,0x00,0x00,0x00))
+    Emit-LoadRaxFrame -SlotPosition $ByteCountSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))
+    Emit-Win64CallIat -TargetRva ([UInt32]0x3180) # HeapAlloc
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+}
+function Emit-ArrayExpression {
+    param([object] $Node)
+    if ($Node.Kind -ne 'NewArray' -or -not (Test-ArrayType -Type $Node.Type)) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal array allocation node is invalid.' }
+    $baseDepth = [int]$script:TempDepth
+    $lengthSlot = Get-TempSlotPosition -Depth $baseDepth
+    $sizeSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+    $script:TempDepth = $baseDepth + 2
+    Emit-IntegerExpression -Node $Node.Operand
+    $lengthInfo = Get-PrimitiveTypeInfo -Type $Node.Operand.Type
+    if ($lengthInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
+    Emit-StoreEaxFrame -SlotPosition $lengthSlot
+    if ((Get-ArrayElementType -Type $Node.Type) -eq 'Int64') { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0xC1,0xE0,0x03)) }
+    else { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) }
+    $nonZero = New-UniqueLabel -Prefix 'array_nonzero_size'
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $nonZero
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0xC7,0xC0,0x01,0x00,0x00,0x00))
+    Mark-CodeLabel -Label $nonZero
+    Emit-StoreRaxFrame -SlotPosition $sizeSlot
+    Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+    Emit-LoadEdxFrame -SlotPosition $lengthSlot
+    $script:TempDepth = $baseDepth
+}
+function Emit-IndexExpression {
+    param([object] $Node)
+    $baseDepth = [int]$script:TempDepth
+    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
+    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+    $script:TempDepth = $baseDepth + 3
+    if ($Node.Left.Type -eq 'String') { Emit-StringExpression -Node $Node.Left }
+    elseif (Test-ArrayType -Type $Node.Left.Type) {
+        if ($Node.Left.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Left }
+        else { $slot = 0x80 + ([int]$Node.Left.Slot * 16); Emit-LoadRaxFrame -SlotPosition $slot; Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
+    } else { Throw-SourceError -Line $Node.Line -Column $Node.Line -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
+    Emit-StoreRaxFrame -SlotPosition $pointerSlot
+    Emit-StoreEdxFrame -SlotPosition $lengthSlot
+    Emit-IntegerExpression -Node $Node.Right
+    $indexInfo = Get-PrimitiveTypeInfo -Type $Node.Right.Type
+    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
+    Emit-StoreEaxFrame -SlotPosition $indexSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
+    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+    Emit-LoadRcxFrame -SlotPosition $pointerSlot
+    Emit-LoadEaxFrame -SlotPosition $indexSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+    if ((Test-ArrayType -Type $Node.Left.Type) -and (Get-ArrayElementType -Type $Node.Left.Type) -eq 'Int64') { Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x04,0xC1)) }
+    else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0x04,0x01)) }
+    $script:TempDepth = $baseDepth
+}
+function Emit-ArrayIndexAssignment {
+    param([object] $Statement)
+    $baseDepth = [int]$script:TempDepth
+    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
+    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
+    $script:TempDepth = $baseDepth + 4
+    $arraySlot = 0x80 + ([int]$Statement.Slot * 16)
+    Emit-LoadRaxFrame -SlotPosition $arraySlot
+    Emit-LoadEdxFrame -SlotPosition ($arraySlot + 8)
+    Emit-StoreRaxFrame -SlotPosition $pointerSlot
+    Emit-StoreEdxFrame -SlotPosition $lengthSlot
+    Emit-IntegerExpression -Node $Statement.IndexExpression
+    $indexInfo = Get-PrimitiveTypeInfo -Type $Statement.IndexExpression.Type
+    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
+    Emit-StoreEaxFrame -SlotPosition $indexSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
+    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+    Emit-IntegerExpression -Node $Statement.ValueExpression
+    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-StoreRaxFrame -SlotPosition $valueSlot } else { Emit-StoreEaxFrame -SlotPosition $valueSlot }
+    Emit-LoadRcxFrame -SlotPosition $pointerSlot
+    Emit-LoadEaxFrame -SlotPosition $indexSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-LoadRdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x14,0xC1)) }
+    else { Emit-LoadEdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x88,0x14,0x01)) }
+    $script:TempDepth = $baseDepth
+}
 function Emit-IntegerExpression {
     param([object] $Node)
     $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
@@ -1732,6 +1839,16 @@ function Emit-IntegerExpression {
         return
     }
     switch ($Node.Kind) {
+        'Index' { Emit-IndexExpression -Node $Node; return }
+        'Length' {
+            if ($Node.Operand.Type -eq 'String') { Emit-StringExpression -Node $Node.Operand }
+            elseif (Test-ArrayType -Type $Node.Operand.Type) {
+                if ($Node.Operand.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Operand }
+                else { $slot = 0x80 + ([int]$Node.Operand.Slot * 16); Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
+            } else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'len received an unsupported expression type.' }
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xD0))
+            return
+        }
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Boolean' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([int]([bool]$Node.Value)); return }
         'Variable' {
@@ -2011,7 +2128,11 @@ function Emit-Statement {
     switch ($Statement.Kind) {
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
-            if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
+            if (Test-ArrayType -Type $Statement.Type) {
+                Emit-ArrayExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            } elseif ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
                 Emit-IntegerExpression -Node $Statement.Expression
                 $info = Get-PrimitiveTypeInfo -Type $Statement.Type
                 if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
@@ -2021,6 +2142,7 @@ function Emit-Statement {
             }
             return
         }
+        'IndexAssign' { Emit-ArrayIndexAssignment -Statement $Statement; return }
         'Assign' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
             if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
