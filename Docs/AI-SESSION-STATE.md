@@ -1545,3 +1545,14 @@ The owner reports a local Windows verification pass at exact branch head `milest
 - PE inspection: AMD64 PE32+ with six sections (`.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata`); x64 unwind metadata and stack probing verified.
 
 This report is retained separately from the exact-head Windows Server 2022 CI evidence. It is not an owner acceptance, merge, or promotion disposition. The source branch and PR #273 remain unchanged.
+
+
+## Milestone 7C execution status — 2026-12-23
+
+**Disposition: DEFER / NOT ACCEPTED. No Draft PR has been opened; no merge or promotion has occurred.**
+
+The isolated branch `milestone-7c-explicit-primitives-20261223` is stacked on Milestone 7B `e79f298db8a0782b608614a3faf6e61874ed6005`. Work-in-progress source changes cover explicit primitive widths and casts, typed Sharnou-internal Boolean parameters/returns, Byte[]/Int64[] allocation and indexing, string concatenation/indexing/substrings, and Win32 command-line/file I/O helpers. Standalone Stage7C examples and a Windows test suite have been added and wired into the combined Windows workflows.
+
+The current Stage7C implementation has not yet met its full qualification gate. Earlier Windows CI attempts exposed runtime/formatting defects in signed Int64 handling; subsequent fixes and expanded array/string/file-I/O cases require fresh exact-head Windows Server 2022 push and PR workflow evidence and raw artifact inspection. Therefore, do not infer acceptance from source changes or intermediate workflow results. Reconcile all current-head failures, re-run the complete baseline/ABI/7A/7B/7C suites, and inspect the final AMD64 PE32+ artifacts before opening a Draft PR.
+
+Milestones 7D, 7E, and 7F remain **BLOCKED** until 7C is fully Windows-CI-verified and its Draft PR is open. The user-reported local B7 62/62 verification remains separately recorded above and is not represented as an independently executed result in this session.
