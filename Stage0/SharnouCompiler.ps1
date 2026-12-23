@@ -1253,7 +1253,7 @@ function Add-IRVoid { param([object]$B,[string]$Op,[Alias('Args')][object[]]$Ope
 }
 function New-IRBlock { param([object]$Builder,[string]$Label)
  if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
- $blockNode=[pscustomobject]@{Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
+ $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
  $null=$Builder.Blocks.Add($blockNode);return $blockNode
 }
 function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
@@ -1372,14 +1372,14 @@ function New-IRFunction { param([string]$Name,[object[]]$Params,[string]$ReturnT
   $returnValue=New-IRValue -B $B -Type $ReturnType -Op 'Phi' -Args $incomingValues -Meta ([pscustomobject]@{IncomingBlocks=$incomingBlocks})
  }
  Set-IRTerm -B $B -Op 'Ret' -Value $returnValue;$B.Current=$null
- return [pscustomobject]@{Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
+ return [pscustomobject]@{IRKind='FunctionIR';Name=$Name;ReturnType=$ReturnType;EntryBlock='entry';Parameters=$pr.ToArray();LocalSlots=$locals;Blocks=$B.Blocks.ToArray();IsEntry=$IsEntry;Index=$Index}
 }
-function New-SharnouIR {
+function ConvertTo-SharnouIR {
  $f=[System.Collections.Generic.List[object]]::new();$f.Add((New-IRFunction -Name '__entry' -Params @() -ReturnType 'Void' -Statements $script:MainStatements.ToArray() -IsEntry $true -Index -1))
  foreach($fn in ($script:Functions.Values|Sort-Object Index)){$f.Add((New-IRFunction -Name $fn.Name -Params @($fn.Parameters) -ReturnType $fn.ReturnType -Statements @($fn.BodyStatements) -Index $fn.Index))}
  $structs=[System.Collections.Generic.List[object]]::new()
  foreach($s in ($script:StructTypes.Values|Sort-Object Name)){$fields=[System.Collections.Generic.List[object]]::new();foreach($e in ($s.Fields.GetEnumerator()|Sort-Object{$_.Value.Offset})){$fields.Add([pscustomobject]@{Name=$e.Key;Type=$e.Value.Type;Offset=$e.Value.Offset;Size=$e.Value.Size})};$structs.Add([pscustomobject]@{Name=$s.Name;Size=$s.Size;Alignment=$s.Alignment;Fields=$fields.ToArray()})}
- return [pscustomobject]@{Schema='SharnouIR.v1';Functions=$f.ToArray();Structs=$structs.ToArray()}
+ return [pscustomobject]@{IRKind='ModuleIR';Schema='SharnouIR.v1';Functions=$f.ToArray();Structs=$structs.ToArray()}
 }
 function Get-IRDump { param([object]$Module)
  $f=[System.Collections.Generic.List[object]]::new()
@@ -3545,7 +3545,7 @@ foreach ($functionObject in $script:Functions.Values) {
 
 
 try {
- $script:SharnouIR=New-SharnouIR
+ $script:SharnouIR=ConvertTo-SharnouIR
  $null=Verify-SharnouIR -Module $script:SharnouIR
 } catch {
  Write-Host ("SharnouIR construction/verifier stack: " + [string]$_.ScriptStackTrace)

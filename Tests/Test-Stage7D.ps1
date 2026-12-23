@@ -37,14 +37,16 @@ function Get-IRBlockWithTerminator {
 }
 function Assert-IRShape {
  param([object]$Module,[string]$Fixture)
- if([string]$Module.Schema -cne 'SharnouIR.v1'){throw 'Unexpected SharnouIR schema.'}
+ if([string]$Module.IRKind -cne 'ModuleIR' -or [string]$Module.Schema -cne 'SharnouIR.v1'){throw 'Unexpected SharnouIR module schema/kind.'}
  if(@($Module.Functions).Count -lt 2 -or @($Module.Functions|Where-Object{$_.Name -ceq '__entry'}).Count -ne 1){throw 'IR must contain __entry and at least one declared function.'}
  $registers=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  $sawAlloca=$false;$sawLoad=$false;$sawStore=$false
  foreach($f in @($Module.Functions)){
+  if([string]$f.IRKind -cne 'FunctionIR'){throw "Expected FunctionIR for $($f.Name)."}
   if([string]$f.EntryBlock -cne 'entry'){throw "Missing entry block in $($f.Name)."}
   $labels=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
   foreach($b in @($f.Blocks)){
+   if([string]$b.IRKind -cne 'BasicBlockIR'){throw "Expected BasicBlockIR for $($b.Label)."}
    if(-not $labels.Add([string]$b.Label)){throw "Duplicate block label in $($f.Name)."}
    if($null -eq $b.Terminator -or [string]$b.Terminator.Op -notin @('Br','CondBr','Ret')){throw "Block $($b.Label) has no unique terminator."}
    foreach($i in @($b.Instructions)){
