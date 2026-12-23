@@ -1,0 +1,15 @@
+struct Point {
+    x: Int32;
+    y: Int32;
+}
+
+fn translate(point: Point, dx: Int32, dy: Int32): Int32 {
+    point.x = point.x + dx;
+    point.y = point.y + dy;
+    return point.x + point.y;
+}
+
+let point: Point = Point { x: 10, y: 20 };
+print(translate(point, 3, 7));
+print(point.x);
+print(point.y);
