@@ -2447,6 +2447,7 @@ function Emit-SliceReturn {
 function Emit-SliceCallToDestination {
  param([object] $Node,[object] $Destination)
  if(-not (Test-SliceType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a Slice<T>-returning internal function.'}
+ if([string]::IsNullOrWhiteSpace([string]$Node.Name)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Slice-return Call AST is missing callee name (kind={0}, builtin={1}, arguments={2})." -f $Node.Kind,$Node.Builtin,$Node.Arguments.Count)}
  $base=[int]$script:TempDepth
  Emit-DescriptorAddress -Node $Destination
  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
@@ -2984,7 +2985,7 @@ function Emit-Statement {
                 else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'}
                 return
             }
-            if(Test-SliceType -Type $Statement.Type -and $Statement.Expression.Kind -eq 'Call'){
+            if((Test-SliceType -Type $Statement.Type) -and $Statement.Expression.Kind -eq 'Call'){
                 Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
                 return
             }
@@ -3036,7 +3037,7 @@ function Emit-Statement {
                 else{Emit-StructCopy -Destination $destination -Source $Statement.Expression -Type $Statement.Type}
                 return
             }
-            if(Test-SliceType -Type $Statement.Type -and $Statement.Expression.Kind -eq 'Call'){
+            if((Test-SliceType -Type $Statement.Type) -and $Statement.Expression.Kind -eq 'Call'){
                 Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
                 return
             }
