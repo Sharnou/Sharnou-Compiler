@@ -1593,6 +1593,17 @@ function Verify-SharnouIR { param([object]$Module)
  if($null -eq $Module -or $Module.IRKind -cne 'ModuleIR' -or $Module.Schema -cne 'SharnouIR.v2'){throw 'SharnouIR verifier: invalid module schema.'}
  if($null -eq $Module.StructLayouts -or $null -eq $Module.StringLiterals -or $null -eq $Module.ReadOnlyData -or $null -eq $Module.RuntimeImports){throw 'SharnouIR verifier: v2 module is missing a required self-contained data table.'}
  if(@($Module.StructLayouts).Count -ne @($Module.Structs).Count){throw 'SharnouIR verifier: StructLayouts and compatibility Structs tables differ in count.'}
+ foreach($layout in @($Module.StructLayouts)){
+  $canonical=@($Module.Structs|Where-Object{$_.Name -ceq [string]$layout.Name})
+  if($canonical.Count -ne 1 -or [int]$canonical[0].Size -ne [int]$layout.Size -or [int]$canonical[0].Alignment -ne [int]$layout.Alignment){throw "SharnouIR verifier: StructLayouts header differs from Structs for $($layout.Name)."}
+  if(@($layout.Fields).Count -ne @($canonical[0].Fields).Count){throw "SharnouIR verifier: StructLayouts field count differs for $($layout.Name)."}
+  foreach($field in @($layout.Fields)){
+   $canonicalField=@($canonical[0].Fields|Where-Object{$_.Name -ceq [string]$field.Name})
+   if($canonicalField.Count -ne 1 -or [string]$canonicalField[0].Type -cne [string]$field.Type -or [int]$canonicalField[0].Offset -ne [int]$field.Offset -or [int]$canonicalField[0].Size -ne [int]$field.Size -or [int]$canonicalField[0].Alignment -ne [int]$field.Alignment){
+    throw "SharnouIR verifier: StructLayouts field $($layout.Name).$($field.Name) differs from canonical struct layout."
+   }
+  }
+ }
  $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($import in @($Module.RuntimeImports)){
   if([string]::IsNullOrWhiteSpace([string]$import.Name) -or -not $importNames.Add([string]$import.Name)){throw 'SharnouIR verifier: duplicate or empty runtime import descriptor.'}
@@ -1600,6 +1611,14 @@ function Verify-SharnouIR { param([object]$Module)
  }
  $literalIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($literal in @($Module.StringLiterals)){if([string]::IsNullOrWhiteSpace([string]$literal.PoolId) -or -not $literalIds.Add([string]$literal.PoolId) -or [string]$literal.Encoding -cne 'ASCII' -or -not [bool]$literal.NullTerminated){throw 'SharnouIR verifier: malformed string literal pool entry.'}}
+ foreach($literal in @($Module.StringLiterals)){
+  $matchingData=@($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq [string]$literal.PoolId})
+  if($matchingData.Count -ne 1 -or [string]$matchingData[0].Kind -cne 'StringLiteral' -or [string]$matchingData[0].Value -cne [string]$literal.Value){throw "SharnouIR verifier: string literal $($literal.PoolId) has no matching read-only-data payload."}
+ }
+ $iatOffsets=[System.Collections.Generic.HashSet[int]]::new()
+ foreach($import in @($Module.RuntimeImports)){
+  if(-not $iatOffsets.Add([int]$import.IatOffset) -or [int]$import.IatOffset -lt 0x70 -or ([int]$import.IatOffset%8) -ne 0 -or [string]::IsNullOrWhiteSpace([string]$import.Dll)){throw "SharnouIR verifier: overlapping or invalid IAT slot for $($import.Name)."}
+ }
  foreach($dataItem in @($Module.ReadOnlyData)){
   if([string]::IsNullOrWhiteSpace([string]$dataItem.PoolId) -or @($dataItem.Bytes).Count -lt 1){throw 'SharnouIR verifier: malformed read-only-data pool entry.'}
   foreach($value in @($dataItem.Bytes)){if([int]$value -lt 0 -or [int]$value -gt 255){throw 'SharnouIR verifier: read-only-data byte is out of range.'}}
