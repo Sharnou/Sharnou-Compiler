@@ -1,0 +1,8 @@
+let maximum: Int64 = 9223372036854775807;
+let minimum: Int64 = -9223372036854775808;
+let negativeOne: Int64 = -1;
+let zero: Int64 = 0;
+print(maximum);
+print(minimum);
+print(negativeOne);
+print(zero);

@@ -1,0 +1,2 @@
+let bytes: Byte[] = new Byte[2];
+print(bytes[2]);

@@ -1,0 +1,5 @@
+fn add64(left: Int64, right: Int64): Int64 {
+    return left + right;
+}
+let result: Int64 = add64(5000000000 as Int64, 7000000000 as Int64);
+print(result);

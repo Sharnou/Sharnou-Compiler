@@ -618,3 +618,139 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Push Stage 7B artifact [17605148490](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17605148490), 6,748 bytes, ZIP SHA-256 `8cb2c76b89794984af6ed5a29d913859b7d051c4f004c52382fc9b2bedbad68b`. PR equivalent artifact [17607205190](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17607205190) has the same five executable payload hashes and JSON test manifest, ZIP SHA-256 `273f3247974c033cc2f6338b6e0a8232e30bb748bbc1ff784a33f3ca7cf887c3`. All five PE files were independently inspected as AMD64 PE32+ with six sections and populated exception directories.
 - Push Win64 artifact [17606222916](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197179830/artifacts/17606222916): 59,003 bytes, SHA-256 `fef88462392a73dadfe9594188d1542accc17f232890c56680494e571f03151e`. PR artifact [17606291552](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51197196627/artifacts/17606291552): 59,003 bytes, SHA-256 `aed849c7880751293b05da2c961bf9bb6f0633f70359ac5b0eef2a21cb4228b0`. Both contain byte-identical StackProbeMultiPage and RuntimeABICalls executables.
 - Known boundary: no OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` qualification; Boolean ABI parameters/returns remain intentionally rejected; no owner acceptance or default integration. Keep issue open and PR #273 Draft/unmerged.
+
+
+## Owner-reported local Windows verification — Milestone 7B — 2026-12-23
+
+**Evidence classification: USER-REPORTED WINDOWS PASS (owner report; not independently executed by this session).**
+
+The owner reports a local Windows verification pass at exact branch head `milestone-7b-boolean-control-flow-20261223` / `e79f298db8a0782b608614a3faf6e61874ed6005`:
+
+- Stage 7A: **23/23 PASS**.
+- Stage 7B: **39/39 PASS**.
+- Combined Stage 7A + Stage 7B: **62/62 PASS**.
+- PE inspection: AMD64 PE32+ with six sections (`.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata`); x64 unwind metadata and stack probing verified.
+
+This report is retained separately from the exact-head Windows Server 2022 CI evidence. It is not an owner acceptance, merge, or promotion disposition. The source branch and PR #273 remain unchanged.
+
+
+## Milestone 7C execution status — 2026-12-23
+
+**Disposition: IMPLEMENTATION QUALIFIED ON EXACT HEAD `53ece2635e116d9c08770a25e1811f7a07629f7a`; PR #274 OPEN / DRAFT / UNMERGED; OWNER ACCEPTANCE PENDING.**
+
+The isolated branch `milestone-7c-explicit-primitives-20261223` is stacked on the Milestone 7B branch at `e79f298db8a0782b608614a3faf6e61874ed6005`. PR [#274](https://github.com/Sharnou/Sharnou-Compiler/pull/274) already exists and targets that B7 branch. Its head is this 7C branch; it remains Draft and unmerged. The verified implementation covers explicit primitive widths and casts, typed internal Boolean signatures, Byte[]/Int64[] allocation and indexing, strings, and Win32 command-line/file I/O.
+
+The initial Windows failure on `c532f4f174bb969e644023bdbb3cb0053ba9f192` (run [51204761187](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51204761187)) was fully investigated. Five failed outputs all traced to `Emit-PrintInteger` overwriting the live RAX value while setting the sign flag via EAX. Commit `25e659f4b2aeda26f08b855afa3938985b2f4d80` writes the sign flag directly to its frame slot and preserves the Int64 magnitude. A separate checked-cast defect was corrected at `282acf51f67f49e0333d61a6b603b32a9f960476`: representability guards now run only when narrowing is required, and unsigned upper-exclusive comparisons correctly use unsigned condition codes. The boundary fixture was expanded to assert Int64.MaxValue, Int64.MinValue, -1, and 0; the expected-output assertion was corrected to match those four required values, not weakened. Expected non-zero runtime-failure probes reset the enclosing PowerShell native exit status only after exit code 1 is asserted.
+
+All four exact-head Windows Server 2022 runs on `53ece2635e116d9c08770a25e1811f7a07629f7a` completed SUCCESS. The final requalification record below supersedes the earlier code-head record. This remains a candidate CI qualification, not owner acceptance, merge, promotion, or release. Milestones 7D–7F remain BLOCKED pending owner review and explicit acceptance of 7C.
+
+## Milestone 7C earlier code-bearing HEAD qualification record (superseded by the final-head record below) - 2026-12-23
+
+**Historical code-bearing-head record: Windows Server 2022 CI PASS on `a4dc700d88952c4bac1740d536a3296c34320291`. This record is retained for provenance; exact-head qualification on `53ece2635e116d9c08770a25e1811f7a07629f7a` is recorded in the session state.**
+
+- Branch: `milestone-7c-explicit-primitives-20261223`.
+- Required base: Milestone 7B `milestone-7b-boolean-control-flow-20261223` at `e79f298db8a0782b608614a3faf6e61874ed6005`.
+- Draft PR: [#274](https://github.com/Sharnou/Sharnou-Compiler/pull/274), targeting that exact B7 base.
+- The stale 7C reference branch was inspected only. No blind transplant was used.
+- The final signed-Int64 test covers `Int64.MaxValue`, `Int64.MinValue`, `-1`, and `0`. Checked narrowing still fails closed at runtime; width conversions and ABI transfers are separately exercised. The previous failure caused by treating the signed upper-exclusive `2^63` bound as a signed comparison was fixed in the representability-aware cast emitter. The final mismatch in the four-value fixture was corrected in the test's expected-output assertion, not by weakening the assertion.
+- The Stage 7C suite executes primitive widths, UInt64 maximum, checked/truncating casts, Int64 arithmetic, register and fifth stack arguments/returns, signed/unsigned comparisons, Byte[] and Int64[] heap arrays, bounds checks, string concatenation/indexing/character extraction/substrings, Win32 file read/write round-trip, GetCommandLineA, source-located rejections, runtime guard failures, and PE/machine-code checks.
+
+### Exact-head Windows Server 2022 workflows
+
+All four workflows completed **SUCCESS** on the exact implementation head `a4dc700d88952c4bac1740d536a3296c34320291`:
+
+- Push Stage 7A / 7B / 7C combined entry workflow: [51207266690](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207266690).
+- Push full M1-M6 + Win64 ABI + Stage 7A / 7B / 7C workflow: [51207266630](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207266630).
+- Pull-request Stage 7A / 7B / 7C combined entry workflow: [51207275785](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207275785).
+- Pull-request full M1-M6 + Win64 ABI + Stage 7A / 7B / 7C workflow: [51207275794](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207275794).
+
+The pull-request runs identify PR #274's head as the same exact branch SHA `a4dc700d88952c4bac1740d536a3296c34320291` and base as `e79f298db8a0782b608614a3faf6e61874ed6005`.
+
+### Exact test totals
+
+- Source encoding: **6/6** independent validator self-tests; **81 tracked repository text/source files** valid UTF-8 without BOM and with zero NUL bytes.
+- Frozen M1-M6 baseline: **83/83** (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9).
+- Stack probe and unwind metadata: **6/6**.
+- RBX/nonvolatile Win64 runtime ABI: **24/24**.
+- Typed Win64 ABI planner: **61/61**.
+- Combined Win64 ABI qualification: **91/91** (6 + 24 + 61).
+- Stage 7A: **23/23**.
+- Stage 7B: **39/39**.
+- Stage 7C: **26/26**.
+- Functional regression checks: **262/262** (83 + 91 + 23 + 39 + 26). Encoding meta-tests are separate: **6/6**. Total reported check records: **268/268**.
+
+### Downloaded artifact archives and SHA-256
+
+The following raw Actions artifacts were downloaded and independently inspected.
+
+Push artifacts from run `51207266630`:
+- [Win64 ABI PE evidence, artifact 17608574359](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207266630/artifacts/17608574359), 59,196 bytes; ZIP SHA-256 `31f2d25d6c9ae00fec5322f85d8bebef4d7f450350016bc887897898e4bd6107`.
+- [Stage 7B branch evidence, artifact 17611070279](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207266630/artifacts/17611070279), 7,170 bytes; ZIP SHA-256 `0c97d1cb641079d64b32918d7a3caafc55e376f5cad47a0042a574c7cefa9fed`.
+- [Stage 7C primitive evidence, artifact 17610167130](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207266630/artifacts/17610167130), 24,895 bytes; ZIP SHA-256 `1c475f182177431d29eee3d112d462680cf048d8f1ae4606836752b0b7a4abe1`.
+
+Pull-request artifacts from run `51207275794`:
+- [Win64 ABI PE evidence, artifact 17610231698](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207275794/artifacts/17610231698), 59,196 bytes; ZIP SHA-256 `81ce7ea3790a1d1a24850d15e3eed6dcc806ae506aaf835c63536f474646226e`.
+- [Stage 7B branch evidence, artifact 17609408175](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207275794/artifacts/17609408175), 7,170 bytes; ZIP SHA-256 `a6b7940649301bf4d8dcd6cbe68c1b80753e3d059a0a32f33dc52a7b3298a7a1`.
+- [Stage 7C primitive evidence, artifact 17608254966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51207275794/artifacts/17608254966), 24,895 bytes; ZIP SHA-256 `f6472a1a4cb91d098191cea3b13b1683a97d6887c0e8ebf21624c4e6b9730b3d`.
+
+The push and PR artifact ZIP wrappers have different hashes, but every corresponding executable/manifest/text payload compared byte-identical.
+
+### Individually inspected executable SHA-256
+
+Stage 7C generated PE files (push and PR payload hashes identical):
+- `positive-01.exe` (signed widths): `66bd8dd6d3ada248479d0070d9d99c14b61f274b5a39634dd1f2cf736acc0fcb`.
+- `positive-02.exe` (unsigned widths): `45bd6d9e3a21283201d46d7d5d79deb9cb56bd0ad5e438b31928a2b3e6ad5c11`.
+- `positive-03.exe` (Int64 boundaries): `dee1b5531c05806bea5f85f8c3582752dc50dfec6e33ee4234484ea1d40b61d5`.
+- `positive-04.exe` (UInt64 maximum): `829b26bb2373cc6090a6abc05a6d09709e082e2676907bdca253f1fee9b9a5e6`.
+- `positive-05.exe` (checked/truncating casts): `c388f7ef6163667d364204f25814e66ccfc5a9b4a845ba805fe62fa59be5bdef`.
+- `positive-06.exe` (Int64 arithmetic): `3be10b40eaec587634eb40e126fbe5064d714dfd443cb1feb7f27a4ec3ae20fa`.
+- `positive-07.exe` (64-bit register argument/return): `2a9303c43221d35f82e6401f03d60f5d8cd993ebb8ce81c4512d66e0ba2947a7`.
+- `positive-08.exe` (64-bit fifth stack argument): `9ad1c81a5f95f3f04ed5c50fb7beb4c16d9588429646c7c210339d71d2c8574c`.
+- `positive-09.exe` (signed/unsigned comparisons): `c407e99b0d0d1419f9c876535f255777784013da15c5e4bb5fffe0efbea0882b`.
+- `positive-10.exe` (Byte[]): `e525b10ff014601a9343195c5e09447e3e0390d7a6d98e9be72cb9238660c843`.
+- `positive-11.exe` (Int64[]): `638ad0cb807b8c3eab15edfa3ebd18aea1820c5a1bd42c27d2786e8496072ba6`.
+- `positive-12.exe` (string operations): `a05295b487c09319a8d650309b4b9307f4d99cd4463cbe071da6b3e97ac5c925`.
+- `positive-13.exe` (Win32 file round-trip): `d0d0d505ac36048865df1ebdaace129e59ac1cfbad073163ecdb1cbf6bb88b1c`.
+- `positive-14.exe` (GetCommandLineA): `815df703d2da1a857de477d433fd0af0fa1989516cf89f449c49cb472dd13943`.
+- `runtime-fail-01.exe` (checked narrowing guard): `c2743cb4c6c29138e910509ae601a83aa36c55f11e4e5b3f31c0566601257fcd`.
+- `runtime-fail-02.exe` (array bounds guard): `b3ce12908bf8d603374e770816bff1faf731bef5dbdcfb364cb13e4cc09da40c`.
+- `pe-machine-code-probe.exe`: `829b26bb2373cc6090a6abc05a6d09709e082e2676907bdca253f1fee9b9a5e6`.
+
+Stage 7B branch-destination PE files:
+- `05-AndSkipRight.exe`: `eb0802a5f0e933243234b8256452fb939178fafe3686bcba13c77129e9d59985`.
+- `07-OrSkipRight.exe`: `677703a323d54bf8a03295325b6e88942ce8f1cf3e291294bf1f795116a144f1`.
+- `12-BreakSingleLoop.exe`: `c9c0c2d89afb3bc6709f7eae385dee6338839b1f12cd75e1883986d2db5f9dca`.
+- `13-ContinueSingleLoop.exe`: `591045371c9469835ba611b0917b7b96fa1debba4b446acd2ba464ba8f809ab3`.
+- `19-ReturnInsideNestedBlock.exe`: `48941ba38ed23d03189f26886b97824828e692f358af1beacdc99ec6b917266a`.
+
+Win64 ABI and stack-probe PE files:
+- `RuntimeABICalls.exe`: `6cc57871c3b500645b4e6451d99e4b5985b88318711c3fe59d81478681aedf27`.
+- `StackProbeMultiPage.exe`: `06c0d7ee0cd279483be5ab4520c8b935015e50e6a22b4faeae4eb6a14ef7c873`.
+
+### Independent PE inspection
+
+All extracted PE executables were independently parsed after download. Each is AMD64 PE32+ and retains exactly `.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, and `.xdata`. Every inspected image has a populated exception directory, correctly bounded 12-byte `RUNTIME_FUNCTION` rows, and unwind-RVA references into `.xdata`. The full Windows suites also ran `Tools/SharnouPEVerify.ps1` against generated examples and passed its x64 unwind/stack-probe checks.
+
+- `RuntimeABICalls.exe`: exception directory RVA `0x7000`, size 96 (8 runtime-function rows).
+- `StackProbeMultiPage.exe`: exception directory RVA `0x32000`, size 24 (2 runtime-function rows).
+- Stage 7C samples: exception directory RVA `0x5000`; 12- or 24-byte `.pdata` tables depending on function count.
+- Stage 7B samples: exception directory RVA `0x5000`; 12- or 24-byte `.pdata` tables depending on function count.
+- Stage 7C JSON manifest records `passed=26`, `failed=0`, `total=26`; Stage 7B JSON records `testCount=39`, `passed=39`, `failed=0`.
+
+### Acceptance boundary
+
+This is the exact implementation-head Windows Server 2022 CI and PE-artifact qualification candidate PASS. It is **not** owner acceptance, default-branch integration, merge/promotion authorization, or authorization to begin Milestone 7D. PR #274 must remain OPEN / DRAFT / UNMERGED pending owner review. The historical deferred entry above is superseded by this exact-head qualification record. Milestones 7D, 7E, and 7F remain blocked until owner review accepts 7C.
+
+## Milestone 7C final exact-head qualification — 2026-12-23
+
+**Exact tested branch HEAD:** `53ece2635e116d9c08770a25e1811f7a07629f7a`. Draft PR [#274](https://github.com/Sharnou/Sharnou-Compiler/pull/274) targets B7 HEAD `e79f298db8a0782b608614a3faf6e61874ed6005` and remains OPEN / DRAFT / UNMERGED. The four exact-head Windows Server 2022 workflows all succeeded: push runs [51208313122](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51208313122) and [51208313139](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51208313139); pull_request runs [51208321386](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51208321386) and [51208321372](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51208321372).
+
+- Encoding: 6/6 self-tests; 81 tracked text/source files strict UTF-8/no-BOM/NUL-clean; 2 manifest/schema/hash/Base64 files strict ASCII.
+- M1–M6: 83/83. Win64 ABI: 91/91 (stack/unwind 6 + nonvolatile runtime ABI 24 + typed ABI planner 61). Stage 7A: 23/23. Stage 7B: 39/39. Stage 7C: 26/26. Functional total: 262/262; plus encoding meta-tests 6/6 = 268/268 records.
+- Stage 7C raw archive SHA-256: push artifact 17609494001, `839b8b5bc743a299b9643045d930755656c17b60978f71922c9105955cddc0e2`; PR artifact 17609788254, `9536029689ccd7b0a42aae2d829577e1da784bbff6e6a3a5b6222ee3e7e78482`.
+- Stage 7B raw archive SHA-256: push artifact 17611360292, `e42f6b202663dfd56f85a243779dd7087462acffae11bce5f2e21a533fb95ccb`; PR artifact 17611002481, `87fbbd4905d9bc3e8de100961e9734d8375bea8ea4c1156775bd3a783ca5e2d7`.
+- Win64 ABI raw archive SHA-256: push artifact 17609069268, `1b95a2f070ab9ca85092ffe388570f1901c064108ee6344003351c9da1e4c6d9`; PR artifact 17611336315, `c169abb8cec1d3f003514258a03b0d8fb5b7f72833d06f174e158e529292693b`.
+
+All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sections and populated exception metadata; the archive manifest records 26/26 and 14 positive executables. Push/PR payloads compare byte-identical. The initial failing run 51204761187 on `c532f4f...` was traced to sign-flag setup clobbering RAX in `Emit-PrintInteger`; the fix preserves the Int64 magnitude. The checked-cast upper-bound bug was separately fixed using representability-aware guards and unsigned condition codes. The complete four-value signed Int64 assertion remains in place; no test was weakened.
+
+**Disposition:** exact-head candidate qualification PASS; owner acceptance remains PENDING. No merge, promotion, release, or default-branch change. PRs #270–#273 remain untouched; PR #274 remains Draft/unmerged; 7D–7F blocked pending owner acceptance.

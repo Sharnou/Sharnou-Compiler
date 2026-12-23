@@ -1,0 +1,6 @@
+let path = "Build/Stage7CEvidence/stage7c-roundtrip.txt";
+let written = write_file(path, "hello stage7c");
+let content = read_file(path);
+print(written);
+print(content);
+print(len(content));

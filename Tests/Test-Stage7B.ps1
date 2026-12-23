@@ -33,7 +33,9 @@ $positiveCases = @(
     [pscustomobject]@{ Name='nested return in arbitrarily nested if/else'; File='17-DeepNestedReturn.sharnou'; Expected=('30'+$nl+'20'+$nl+'10') },
     [pscustomobject]@{ Name='return inside while with a fallthrough return'; File='18-ReturnInsideWhile.sharnou'; Expected=('42'+$nl+'99') },
     [pscustomobject]@{ Name='return inside nested lexical block'; File='19-ReturnInsideNestedBlock.sharnou'; Expected=('77'+$nl+'88') },
-    [pscustomobject]@{ Name='Boolean short-circuit loop condition'; File='20-BooleanLoopCondition.sharnou'; Expected=('2'+$nl+'0') }
+    [pscustomobject]@{ Name='Boolean short-circuit loop condition'; File='20-BooleanLoopCondition.sharnou'; Expected=('2'+$nl+'0') },
+    [pscustomobject]@{ Name='Sharnou Boolean parameter and return ABI'; File='21-BooleanFunctionParameterReturn.sharnou'; Expected=('1'+$nl+'1') },
+    [pscustomobject]@{ Name='Boolean function call chain and logical result'; File='22-BooleanFunctionCallChain.sharnou'; Expected=('0'+$nl+'1') }
 )
 
 $negativeCases = @(
@@ -46,9 +48,7 @@ $negativeCases = @(
     [pscustomobject]@{ Name='logical NOT rejects an integer operand'; Source='let ok = !1;'; ExpectedLine=1; ExpectedColumn=10; Fragment='Boolean operand' },
     [pscustomobject]@{ Name='integer assignment to Boolean variable rejected'; Source=("let flag = true;"+$nl+"flag = 1;"); ExpectedLine=2; ExpectedColumn=1; Fragment='changes variable' },
     [pscustomobject]@{ Name='Boolean assignment to integer variable rejected'; Source=("let count = 1;"+$nl+"count = false;"); ExpectedLine=2; ExpectedColumn=1; Fragment='changes variable' },
-    [pscustomobject]@{ Name='Boolean return in nested block rejected at Win64 ABI boundary'; Source=("fn bad() {"+$nl+"    if (true) {"+$nl+"        return false;"+$nl+"    } else {"+$nl+"        return true;"+$nl+"    }"+$nl+"}"+$nl+"print(bad());"); ExpectedLine=3; ExpectedColumn=9; Fragment='Boolean return values' },
-    [pscustomobject]@{ Name='Boolean argument to Sharnou function rejected at ABI boundary'; Source=("fn identity(value) { return value; }"+$nl+"let flag = true;"+$nl+"print(identity(flag));"); ExpectedLine=3; ExpectedColumn=16; Fragment='Boolean arguments are not supported' },
-    [pscustomobject]@{ Name='Boolean argument to native Win64 import rejected'; Source=("let flag = true;"+$nl+"print(sh_string_length(flag));"); ExpectedLine=2; ExpectedColumn=24; Fragment='Boolean arguments are not supported' },
+    [pscustomobject]@{ Name='Boolean argument to native Win64 import rejected'; Source=("let flag = true;"+$nl+"print(sh_string_length(flag));"); ExpectedLine=2; ExpectedColumn=24; Fragment='not supported at the native Win64 ABI boundary' },
     [pscustomobject]@{ Name='Boolean native import return type rejected'; Source='print(sh_string_length("x"));'; ExpectedLine=1; ExpectedColumn=7; Fragment='Boolean return values are not supported'; MutateNativeReturn=$true },
     [pscustomobject]@{ Name='relational operator on Boolean values rejected'; Source='let invalid = true < false;'; ExpectedLine=1; ExpectedColumn=20; Fragment='only == and !=' },
     [pscustomobject]@{ Name='mixed Integer/Boolean comparison rejected'; Source='let invalid = true == 1;'; ExpectedLine=1; ExpectedColumn=20; Fragment='matching Integer or Boolean' }
@@ -273,7 +273,7 @@ try {
     if (Test-Path -LiteralPath $evidenceDirectory) { Remove-Item -LiteralPath $evidenceDirectory -Recurse -Force }
     $null = New-Item -ItemType Directory -Path $evidenceDirectory -Force
 
-    Write-Host '=== Milestone 7B positive runtime tests (20) ==='
+    Write-Host '=== Milestone 7B positive runtime tests (22) ==='
     $positiveIndex = 0
     foreach ($case in $positiveCases) {
         $positiveIndex++
@@ -283,7 +283,7 @@ try {
     }
 
     Write-Host ''
-    Write-Host '=== Milestone 7B negative diagnostic and ABI tests (15) ==='
+    Write-Host '=== Milestone 7B negative diagnostic and ABI tests (13) ==='
     $booleanReturnCompiler = New-NativeBooleanReturnCompiler
     $negativeIndex = 0
     foreach ($case in $negativeCases) {
