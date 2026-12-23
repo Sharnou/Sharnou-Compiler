@@ -76,13 +76,13 @@ function Assert-IRShape {
   if(@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CheckedCast'}).Count -lt 1 -or @($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'TruncCast'}).Count -lt 1){throw 'IR checked and truncating casts were not both preserved.'}
  }
  if($Fixture -ceq '09-StructByReference.sharnou'){
-  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Metadata.Callee -ceq 'translate' -and $_.Op -ceq 'CallDirect'})
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$meta=$_.Metadata;$null -ne $meta -and $null -ne $meta.PSObject.Properties['Callee'] -and [string]$meta.Callee -ceq 'translate' -and $_.Op -ceq 'CallDirect'})
   if($call.Count -ne 1 -or @($call[0].Metadata.ByRefParameterIndices|Where-Object{[int]$_ -eq 0}).Count -ne 1 -or $call[0].Operands[0].Type -cne 'Ptr<Point>'){throw 'Struct call must preserve a typed by-reference Ptr<Point> operand.'}
  }
  if($Fixture -ceq '10-SliceHiddenReturn.sharnou'){
   $fn=@($Module.Functions|Where-Object{$_.Name -ceq 'makeWindow'}|Select-Object -First 1)
-  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CallSRet' -and $_.Metadata.Callee -ceq 'makeWindow'})
-  if($fn.Count -ne 1 -or -not [bool]$fn[0].HasHiddenResultSlot -or [string]$fn[0].HiddenResultSlot.Kind -cne 'SliceResult' -or $call.Count -ne 1 -or $call[0].Type -cne 'Slice<Int64>'){throw 'Slice return must use a typed caller-provided hidden result slot and CallSRet.'}
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$meta=$_.Metadata;$null -ne $meta -and $null -ne $meta.PSObject.Properties['Callee'] -and $_.Op -ceq 'CallSRet' -and [string]$meta.Callee -ceq 'makeWindow'})
+  if($fn.Count -ne 1 -or -not [bool]$fn[0].HasHiddenResultSlot -or $null -eq $fn[0].HiddenResultSlot -or [string]$fn[0].HiddenResultSlot.Kind -cne 'SliceResult' -or $call.Count -ne 1 -or $call[0].Type -cne 'Slice<Int64>'){throw 'Slice return must use a typed caller-provided hidden result slot and CallSRet.'}
  }
  if($Fixture -ceq '11-UInt64Maximum.sharnou'){
   $literal=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Const' -and $_.Type -ceq 'UInt64' -and [string]$_.Metadata.Constant -ceq '18446744073709551615'})
