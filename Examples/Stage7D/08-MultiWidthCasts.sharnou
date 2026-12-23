@@ -1,0 +1,11 @@
+fn identity(value: Int32): Int32 {
+    return value;
+}
+
+let source: Int32 = 255;
+let checked: UInt16 = source as UInt16;
+let wrapped: Int8 = source as trunc Int8;
+let extended: Int16 = wrapped as Int16;
+print(checked);
+print(wrapped);
+print(extended);

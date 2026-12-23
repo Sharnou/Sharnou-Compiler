@@ -63,6 +63,31 @@ function Assert-IRShape {
   $nullChecks=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'NullCheck'})
   if($pairYFields.Count -lt 4 -or $pairFieldStores.Count -lt 2 -or $nullChecks.Count -lt 2){throw 'Struct direct field write and Ptr<Struct> arrow field read/write with NullCheck are not fully represented in IR.'}
  }
+ if($Fixture -ceq '06-HeapByteInt64Arrays.sharnou'){
+  $allocs=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'ArrayAlloc'})
+  if($allocs.Count -ne 2 -or @($allocs|Where-Object{$_.Type -match '^Array<'}).Count -ne 2){throw 'IR must retain both Byte[] and Int64[] heap allocations.'}
+  if(@($Module.RuntimeImports|Where-Object{$_.Name -ceq 'HeapAlloc'}).Count -ne 1 -or @($Module.RuntimeImports|Where-Object{$_.Name -ceq 'GetProcessHeap'}).Count -ne 1){throw 'Heap runtime imports are missing.'}
+ }
+ if($Fixture -ceq '07-StringOperations.sharnou'){
+  foreach($op in @('StringConcat','Substring','StringRangeCheck','StringIndex','RuntimeBuiltin')){if(@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq $op}).Count -eq 0){throw "IR string/runtime opcode $op is absent."}}
+  if(@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'RuntimeBuiltin' -and $_.Metadata.Builtin -ceq 'StringEqual'}).Count -ne 1){throw 'StringEqual is not a typed RuntimeBuiltin.'}
+ }
+ if($Fixture -ceq '08-MultiWidthCasts.sharnou'){
+  if(@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'CheckedCast'}).Count -lt 1 -or @($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'TruncCast'}).Count -lt 1){throw 'IR checked and truncating casts were not both preserved.'}
+ }
+ if($Fixture -ceq '09-StructByReference.sharnou'){
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$meta=$_.Metadata;$null -ne $meta -and $null -ne $meta.PSObject.Properties['Callee'] -and [string]$meta.Callee -ceq 'translate' -and $_.Op -ceq 'CallDirect'})
+  if($call.Count -ne 1 -or @($call[0].Metadata.ByRefParameterIndices|Where-Object{[int]$_ -eq 0}).Count -ne 1 -or $call[0].Operands[0].Type -cne 'Ptr<Point>'){throw 'Struct call must preserve a typed by-reference Ptr<Point> operand.'}
+ }
+ if($Fixture -ceq '10-SliceHiddenReturn.sharnou'){
+  $fn=@($Module.Functions|Where-Object{$_.Name -ceq 'makeWindow'}|Select-Object -First 1)
+  $call=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$meta=$_.Metadata;$null -ne $meta -and $null -ne $meta.PSObject.Properties['Callee'] -and $_.Op -ceq 'CallSRet' -and [string]$meta.Callee -ceq 'makeWindow'})
+  if($fn.Count -ne 1 -or -not [bool]$fn[0].HasHiddenResultSlot -or $null -eq $fn[0].HiddenResultSlot -or [string]$fn[0].HiddenResultSlot.Kind -cne 'SliceResult' -or $call.Count -ne 1 -or $call[0].Type -cne 'Slice<Int64>'){throw 'Slice return must use a typed caller-provided hidden result slot and CallSRet.'}
+ }
+ if($Fixture -ceq '11-UInt64Maximum.sharnou'){
+  $literal=@($Module.Functions|ForEach-Object{$_.BasicBlocks}|ForEach-Object{$_.Instructions}|Where-Object{$_.Op -ceq 'Const' -and $_.Type -ceq 'UInt64' -and [string]$_.Metadata.Constant -ceq '18446744073709551615'})
+  if($literal.Count -ne 1){throw 'UInt64.MaxValue must survive IR constant serialization exactly.'}
+ }
  if($Fixture -ceq '05-SretStructCall.sharnou'){
   $sretFunction=@($Module.Functions|Where-Object{$_.Name -ceq 'make_pair'}|Select-Object -First 1)
   $sretCall=Get-IRInstruction -Module $Module -Opcode 'CallSRet'
@@ -235,7 +260,13 @@ $cases=@(
  [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'22'+$nl+'35'+$nl+'13');Name='struct field read/write, Ptr<Struct> arrow access, null guards and calls'},
  [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'},
  [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'},
- [pscustomobject]@{File='05-SretStructCall.sharnou';Expected=('17'+$nl+'29');Name='sret struct-returning call and hidden-result ABI'}
+ [pscustomobject]@{File='05-SretStructCall.sharnou';Expected=('17'+$nl+'29');Name='sret struct-returning call and hidden-result ABI'},
+ [pscustomobject]@{File='06-HeapByteInt64Arrays.sharnou';Expected=('4'+$nl+'65'+$nl+'90'+$nl+'0'+$nl+'2'+$nl+'5000000000'+$nl+'-7000000000');Name='heap Byte[] and Int64[] allocation, indexed access, stores and lengths'},
+ [pscustomobject]@{File='07-StringOperations.sharnou';Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou'+$nl+'1');Name='String concatenation, substring, char_at, length and runtime StringEqual'},
+ [pscustomobject]@{File='08-MultiWidthCasts.sharnou';Expected=('255'+$nl+'-1'+$nl+'-1');Name='checked/truncating multi-width casts and signed widening'},
+ [pscustomobject]@{File='09-StructByReference.sharnou';Expected=('40'+$nl+'13'+$nl+'27');Name='mutating internal struct parameter preserves caller-owned object storage'},
+ [pscustomobject]@{File='10-SliceHiddenReturn.sharnou';Expected=('2'+$nl+'20'+$nl+'30');Name='Slice<T> hidden-result ABI transfers descriptor from callee to caller'},
+ [pscustomobject]@{File='11-UInt64Maximum.sharnou';Expected='18446744073709551615';Name='UInt64.MaxValue literal survives AST, SharnouIR.v2 and native print'}
 )
 $modules=@()
 for($i=0;$i -lt $cases.Count;$i++){try{$modules+=(Invoke-Positive -Case $cases[$i] -Index ($i+1));Record-Stage7D -Name $cases[$i].Name -Pass $true}catch{Record-Stage7D -Name $cases[$i].Name -Pass $false -Detail $_.Exception.Message}}
@@ -255,13 +286,22 @@ try{
   if($selectorStart -lt 0 -or $selectorEnd -le $selectorStart){throw 'Dedicated AST-free IR function selector is missing.'}
   $selectorText=$compilerText.Substring($selectorStart,$selectorEnd-$selectorStart)
   if($selectorText -match 'Emit-IRAction|Emit-Statement|Emit-IntegerExpression|AstCondition|\.Actions'){throw 'AST/action fallback leaked into the dedicated IR-native selector.'}
-  if($compilerText.IndexOf('-CompileIRJsonPath',[StringComparison]::Ordinal) -lt 0 -or $compilerText.IndexOf('Emit-IRModuleFromInstructions -Module $script:SharnouIR',[StringComparison]::Ordinal) -lt 0){throw 'Source-free IR compile dispatch is missing.'}
-  Record-Stage7D -Name 'AST-free selector and CompileIRJsonPath dispatch' -Pass $true
+  if($compilerText -match '(?im)^function\s+Emit-IRAction\b|(?im)^function\s+Emit-IRFunction\s*\{'){throw 'Legacy Emit-IRAction/Emit-IRFunction code generators were not retired.'}
+  $codegenStart=$compilerText.IndexOf('function Emit-IRInstruction',[StringComparison]::Ordinal)
+  $codegenStop=$compilerText.IndexOf('if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath))',[StringComparison]::Ordinal)
+  if($codegenStart -lt 0 -or $codegenStop -le $codegenStart){throw 'Cannot isolate native IR codegen region.'}
+  $codegenText=$compilerText.Substring($codegenStart,$codegenStop-$codegenStart)
+  if($codegenText -match 'Emit-IRAction|Emit-Statement|Emit-IntegerExpression|AstCondition|\.Actions'){throw 'AST/Action/AstCondition references remain in native IR codegen.'}
+  $sourceLower=$compilerText.IndexOf('$script:SharnouIR=ConvertTo-SharnouIR',[StringComparison]::Ordinal)
+  $sourceMode=$compilerText.IndexOf('$script:IRCompileMode=$true',$sourceLower,[StringComparison]::Ordinal)
+  $backendCall=$compilerText.IndexOf('Emit-IRModuleFromInstructions -Module $script:SharnouIR',[StringComparison]::Ordinal)
+  if($compilerText.IndexOf('-CompileIRJsonPath',[StringComparison]::Ordinal) -lt 0 -or $sourceLower -lt 0 -or $sourceMode -lt $sourceLower -or $backendCall -lt $sourceMode){throw 'Source and JSON modes do not converge on the verified AST-free backend.'}
+  Record-Stage7D -Name 'unified source/IR AST-free codegen; legacy action emitter retired' -Pass $true
 }catch{Record-Stage7D -Name 'mandatory pre-codegen verifier placement' -Pass $false -Detail $_.Exception.Message}
 if($modules.Count -lt 2){
  Record-Stage7D -Name 'mutation prerequisites' -Pass $false -Detail 'Fewer than two valid positive IR modules.'
 }else{
- $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4]
+ $control=$modules[0];$struct=$modules[1];$string=$modules[3];$sret=$modules[4];$heap=$modules[5];$strings=$modules[6];$casts=$modules[7];$structByRef=$modules[8];$sliceRet=$modules[9];$uint64=$modules[10]
  try{$valid=Join-Path $evidenceRoot 'valid-injection.json';$noExe=Join-Path $evidenceRoot 'valid-injection.exe';[IO.File]::WriteAllText($valid,($control|ConvertTo-Json -Depth 80),$encoding);& $compilerPath -VerifyIRJsonPath $valid -Output $noExe;if(Test-Path $noExe){throw 'Valid verifier-only injection created an EXE.'};Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $true}catch{Record-Stage7D -Name 'valid injected IR passes without code generation' -Pass $false -Detail $_.Exception.Message}
  $mutations=@(
   [pscustomobject]@{Name='missing terminator';Module=$control;Edit={param($m)$m.Functions[0].BasicBlocks[0].Terminator=$null}},
@@ -305,10 +345,20 @@ if($modules.Count -lt 2){
    [pscustomobject]@{Name='duplicate runtime IAT offset';Module=$control;Edit={param($m)if(@($m.RuntimeImports).Count -lt 2){throw 'Insufficient runtime imports.'};$m.RuntimeImports[1].IatOffset=$m.RuntimeImports[0].IatOffset}},
    [pscustomobject]@{Name='missing virtual-register frame slot';Module=$control;Edit={param($m)$f0=$m.Functions[0];if(@($f0.RegisterSlots).Count -lt 2){throw 'Insufficient register slots.'};$f0.RegisterSlots=@($f0.RegisterSlots|Select-Object -Skip 1)}},
    [pscustomobject]@{Name='missing hidden sret descriptor';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];if($null -eq $fn){throw 'Missing make_pair.'};$fn.PSObject.Properties.Remove('HiddenResultSlot')|Out-Null}},
+   [pscustomobject]@{Name='unsupported indirect function call opcode';Module=$sret;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallSRet';if($null -eq $i){throw 'No struct-returning call.'};$i.Op='CallIndirect'}},
+   [pscustomobject]@{Name='struct by-reference argument loses pointer metadata';Module=$structByRef;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallDirect'|Where-Object{$_.Metadata.Callee -ceq 'translate'}|Select-Object -First 1;if($null -eq $i){throw 'No translate call.'};$i.Metadata.ByRefParameterIndices=@()}},
+   [pscustomobject]@{Name='Slice hidden result changed to direct call';Module=$sliceRet;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'CallSRet'|Where-Object{$_.Metadata.Callee -ceq 'makeWindow'}|Select-Object -First 1;if($null -eq $i){throw 'No Slice CallSRet.'};$i.Op='CallDirect'}},
+   [pscustomobject]@{Name='UInt64 maximum literal truncated in IR';Module=$uint64;Edit={param($m)$i=$null;foreach($f in $m.Functions){foreach($b in $f.BasicBlocks){$i=@($b.Instructions|Where-Object{$_.Op -ceq 'Const' -and $_.Type -ceq 'UInt64'}|Select-Object -First 1)[0];if($null -ne $i){break}};if($null -ne $i){break}};if($null -eq $i){throw 'No UInt64 literal.'};$i.Metadata.Constant='18446744073709551616'}},
    [pscustomobject]@{Name='wrong hidden sret register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.HiddenResultSlot.AbiRegister='RDX'}},
    [pscustomobject]@{Name='wrong shifted sret parameter register';Module=$sret;Edit={param($m)$fn=@($m.Functions|Where-Object{$_.Name -ceq 'make_pair'})[0];$fn.Parameters[0].Register='RCX'}},
    [pscustomobject]@{Name='tampered pooled string byte';Module=$string;Edit={param($m)$item=@($m.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'})[0];if($null -eq $item){throw 'Missing string pool data.'};$item.Bytes[0]=[int]$item.Bytes[0]+1}},
    [pscustomobject]@{Name='runtime import missing caller cleanup';Module=$control;Edit={param($m)$m.RuntimeImports[0].CallerStackCleanup=$false}},
+   [pscustomobject]@{Name='tampered canonical runtime import DLL';Module=$control;Edit={param($m)$m.RuntimeImports[0].Dll='USER32.dll'}},
+   [pscustomobject]@{Name='tampered RuntimeBuiltin signature';Module=$strings;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'RuntimeBuiltin';if($null -eq $i){throw 'No RuntimeBuiltin.'};$i.Metadata.ParameterTypes=@('Int32')}},
+   [pscustomobject]@{Name='tampered RuntimeBuiltin import closure';Module=$strings;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'RuntimeBuiltin';if($null -eq $i){throw 'No RuntimeBuiltin.'};$i.Metadata.RuntimeImports=@('HeapAlloc')}},
+   [pscustomobject]@{Name='tampered StringRangeCheck operation';Module=$strings;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'StringRangeCheck';if($null -eq $i){throw 'No StringRangeCheck.'};$i.Metadata.Operation='Index'}},
+   [pscustomobject]@{Name='removed Substring range guard';Module=$strings;Edit={param($m)$done=$false;foreach($f in $m.Functions){foreach($b in $f.BasicBlocks){for($j=0;$j -lt $b.Instructions.Count;$j++){if($b.Instructions[$j].Op -ceq 'StringRangeCheck'){$remaining=@();for($k=0;$k -lt $b.Instructions.Count;$k++){if($k -ne $j){$remaining+=,$b.Instructions[$k]}};$b.Instructions=$remaining;$done=$true;break}};if($done){break}};if($done){break}};if(-not $done){throw 'No StringRangeCheck.'}}},
+   [pscustomobject]@{Name='tampered ArrayAlloc element type';Module=$heap;Edit={param($m)$i=Get-IRInstruction -Module $m -Opcode 'ArrayAlloc';if($null -eq $i){throw 'No ArrayAlloc.'};$i.Metadata.ElementType='String'}},
    [pscustomobject]@{Name='BasicBlocks selector-view divergence';Module=$control;Edit={param($m)$m.Functions[0].BasicBlocks[0].Label='__tampered_selector_only_block'}}
  )
  for($i=0;$i -lt $mutations.Count;$i++){try{Invoke-Mutation -Baseline $mutations[$i].Module -Name $mutations[$i].Name -Mutation $mutations[$i].Edit -Index ($i+1);Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $true}catch{Record-Stage7D -Name "reject $($mutations[$i].Name) before EXE emission" -Pass $false -Detail $_.Exception.Message}}

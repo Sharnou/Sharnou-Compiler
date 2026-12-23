@@ -200,6 +200,24 @@ function Get-Rel32Branches {
     return $branches.ToArray()
 }
 
+function Test-DirectJumpToConstant {
+    param([byte[]] $Bytes, [object] $Text, [int] $TargetOffset, [object[]] $Branches, [int] $ExpectedConstant)
+    # CondBr emits a local edge shim (JMP block-label). The short-circuit
+    # destination block begins with its IR Boolean constant and frame store.
+    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $TargetOffset -Pattern ([byte[]]@(0xE9)))) { return $false }
+    $edgeJumps = @($Branches | Where-Object { $_.Kind -eq 'JMP' -and $_.SourceOffset -eq $TargetOffset })
+    if ($edgeJumps.Count -ne 1) { return $false }
+    $constantBytes = [byte[]]@(0xB8, [byte]$ExpectedConstant, 0x00, 0x00, 0x00)
+    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $edgeJumps[0].TargetOffset -Pattern $constantBytes)) { return $false }
+    return (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset ($edgeJumps[0].TargetOffset + 5) -Pattern ([byte[]]@(0x48,0x89,0x85)))
+}
+
+function Test-DirectJumpShim {
+    param([byte[]] $Bytes, [object] $Text, [int] $TargetOffset, [object[]] $Branches)
+    if (-not (Test-PatternAt -Bytes $Bytes -Text $Text -TargetOffset $TargetOffset -Pattern ([byte[]]@(0xE9)))) { return $false }
+    return (@($Branches | Where-Object { $_.Kind -eq 'JMP' -and $_.SourceOffset -eq $TargetOffset }).Count -eq 1)
+}
+
 function Invoke-BranchDestinationChecks {
     $andPath = [string]$script:Outputs['05-AndSkipRight.sharnou']
     $orPath = [string]$script:Outputs['07-OrSkipRight.sharnou']
@@ -210,20 +228,23 @@ function Invoke-BranchDestinationChecks {
         if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required branch destination executable is missing: $path" }
     }
 
-    # Check 1: AND's JZ skips the RHS to the false normalization block; OR's
-    # JNZ skips the RHS to the true normalization block. Decode each rel32.
+    # Check 1: decode the new IR CFG edge shims. For AND, JZ enters the
+    # false Phi-edge shim and then the false constant block. For OR, JZ enters
+    # the RHS edge (left=false), while the fallthrough Phi-edge shim enters
+    # the true constant block (left=true), so the RHS is bypassed.
     $andBytes = [IO.File]::ReadAllBytes($andPath)
     $andText = Get-TextSection -Bytes $andBytes
     $andBranches = Get-Rel32Branches -Bytes $andBytes -Text $andText
-    $andSkip = @($andBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-PatternAt -Bytes $andBytes -Text $andText -TargetOffset $_.TargetOffset -Pattern ([byte[]]@(0x31,0xC0))) })
-    if ($andSkip.Count -lt 1) { throw 'No decoded JZ rel32 branch targets the AND false-normalization instruction (XOR EAX,EAX).' }
+    $andSkip = @($andBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpToConstant -Bytes $andBytes -Text $andText -TargetOffset $_.TargetOffset -Branches $andBranches -ExpectedConstant 0) })
+    if ($andSkip.Count -lt 1) { throw 'No decoded AND JZ rel32 target traverses a Phi-edge shim into the false constant block.' }
 
     $orBytes = [IO.File]::ReadAllBytes($orPath)
     $orText = Get-TextSection -Bytes $orBytes
     $orBranches = Get-Rel32Branches -Bytes $orBytes -Text $orText
-    $orSkip = @($orBranches | Where-Object { $_.Kind -eq 'JNZ' -and (Test-PatternAt -Bytes $orBytes -Text $orText -TargetOffset $_.TargetOffset -Pattern ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))) })
-    if ($orSkip.Count -lt 1) { throw 'No decoded JNZ rel32 branch targets the OR true-normalization instruction (MOV EAX,1).' }
-    Record-Result -Name 'Decoded JZ/JNZ rel32 destinations prove both short-circuit skip paths' -Passed $true
+    $orBranch = @($orBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpShim -Bytes $orBytes -Text $orText -TargetOffset $_.TargetOffset -Branches $orBranches) })
+    $orTrueFallthrough = @($orBranches | Where-Object { $_.Kind -eq 'JZ' -and (Test-DirectJumpToConstant -Bytes $orBytes -Text $orText -TargetOffset ($_.SourceOffset + 6) -Branches $orBranches -ExpectedConstant 1) })
+    if ($orBranch.Count -lt 1 -or $orTrueFallthrough.Count -lt 1) { throw 'Decoded OR JZ does not route false to RHS while its true fallthrough Phi edge bypasses RHS.' }
+    Record-Result -Name 'Decoded AND/OR JZ rel32 targets and Phi-edge copies prove short-circuit CFG destinations' -Passed $true
 
     # Check 2: break's JMP must land on the unique MOV EAX,99 instruction
     # emitted for the statement immediately following the loop.
@@ -236,33 +257,60 @@ function Invoke-BranchDestinationChecks {
     if ($breakTargets.Count -lt 1) { throw 'No decoded break JMP rel32 targets the exact post-loop instruction offset.' }
     Record-Result -Name 'Decoded break JMP rel32 destination is the exact loop-exit instruction' -Passed $true
 
-    # Check 3: continue and the normal loop back-edge both target the loop
-    # condition's first real variable load, not the loop body or an outer loop.
+    # Check 3: the loop preheader, explicit continue, and natural loop-back
+    # edges must converge on the same exact IR condition-header block label.
+    # Unlike the former AST backend, an IR block may begin with a spill reload,
+    # constant, address computation, or parameter load; the CFG label, not a
+    # particular MOV encoding, is the stable machine-code contract.
     $continueBytes = [IO.File]::ReadAllBytes($continuePath)
     $continueText = Get-TextSection -Bytes $continueBytes
     $continueBranches = Get-Rel32Branches -Bytes $continueBytes -Text $continueText
-    $headerCandidates = @(Find-PatternOffsets -Bytes $continueBytes -Text $continueText -Pattern ([byte[]]@(0x8B,0x85)))
+    $headerCandidates = @(
+        $continueBranches |
+            Where-Object { $_.Kind -eq 'JMP' } |
+            Group-Object TargetOffset |
+            Where-Object { $_.Count -ge 3 }
+    )
     $headerTarget = -1
     foreach ($candidate in $headerCandidates) {
-        $toHeader = @($continueBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate -and $_.SourceOffset -gt $candidate })
-        if ($toHeader.Count -ge 2) { $headerTarget = $candidate; break }
+        $edges = @($candidate.Group)
+        $preheaderEdges = @($edges | Where-Object { $_.SourceOffset -lt [int]$candidate.Name })
+        $loopBodyEdges = @($edges | Where-Object { $_.SourceOffset -gt [int]$candidate.Name })
+        if ($preheaderEdges.Count -eq 1 -and $loopBodyEdges.Count -ge 2) {
+            $headerTarget = [int]$candidate.Name
+            break
+        }
     }
-    if ($headerTarget -lt 0) { throw 'Could not prove that continue and loop-back JMP rel32 branches both target the innermost condition-header load.' }
-    Record-Result -Name 'Decoded continue JMP rel32 destination is the innermost loop condition header' -Passed $true
+    if ($headerTarget -lt 0) { throw 'Could not prove the loop preheader, continue, and loop-back JMP rel32 edges converge on one innermost condition-header block.' }
+    Record-Result -Name 'Decoded continue and natural loop-back JMP rel32 destinations converge on the exact IR condition-header block' -Passed $true
 
-    # Check 4: a nested return and the function's fallback return must target
-    # the same exact LEA RSP,[RBP+0]; POP RBP; RET epilogue instruction.
+    # Check 4: IR return predecessors converge on one epilogue block. The
+    # block first restores the shared return-value Phi into RAX, then falls
+    # through to LEA RSP,[RBP+0]; POP RBP; RET. Branches therefore target the
+    # first instruction of the return block, not the later epilogue opcode.
     $returnBytes = [IO.File]::ReadAllBytes($returnPath)
     $returnText = Get-TextSection -Bytes $returnBytes
     $returnBranches = Get-Rel32Branches -Bytes $returnBytes -Text $returnText
     $epilogues = @(Find-PatternOffsets -Bytes $returnBytes -Text $returnText -Pattern ([byte[]]@(0x48,0x8D,0x65,0x00,0x5D,0xC3)))
-    $sharedEpilogue = -1
-    foreach ($candidate in $epilogues) {
-        $toEpilogue = @($returnBranches | Where-Object { $_.Kind -eq 'JMP' -and $_.TargetOffset -eq $candidate })
-        if ($toEpilogue.Count -ge 2) { $sharedEpilogue = $candidate; break }
+    $sharedReturnBlocks = @()
+    $returnTargets = @(
+        $returnBranches |
+            Where-Object { $_.Kind -eq 'JMP' } |
+            Group-Object TargetOffset |
+            Where-Object { $_.Count -eq 2 }
+    )
+    foreach ($epilogue in $epilogues) {
+        foreach ($candidate in $returnTargets) {
+            $target = [int]$candidate.Name
+            $distance = [int]$epilogue - $target
+            if ($distance -gt 0 -and $distance -le 32 -and
+                (Test-PatternAt -Bytes $returnBytes -Text $returnText -TargetOffset $target -Pattern ([byte[]]@(0x48,0x8B,0x85)))) {
+                $sharedReturnBlocks += [pscustomobject]@{Target=$target;Epilogue=$epilogue;Edges=$candidate.Count;Distance=$distance}
+            }
+        }
     }
-    if ($sharedEpilogue -lt 0) { throw 'Nested returns do not both branch to the exact shared function epilogue offset.' }
-    Record-Result -Name 'Decoded nested-return JMP rel32 destinations converge on the exact function epilogue' -Passed $true
+    if ($sharedReturnBlocks.Count -ne 1) { throw "Expected one shared return-value/epilogue block with two decoded incoming JMP rel32 edges; found $($sharedReturnBlocks.Count)." }
+    Record-Result -Name 'Decoded nested-return JMP rel32 destinations converge on the shared return-value block and its exact epilogue' -Passed $true
 }
 
 try {
@@ -319,8 +367,8 @@ try {
                 'AND JZ rel32 destination lands on XOR EAX,EAX false normalization',
                 'OR JNZ rel32 destination lands on MOV EAX,1 true normalization',
                 'break JMP rel32 destination lands on exact post-loop MOV EAX,99',
-                'continue JMP rel32 destination lands on innermost loop condition load',
-                'nested-return JMP rel32 destinations converge on one exact function epilogue'
+                'preheader, continue, and loop-back JMP rel32 edges converge on innermost IR condition block',
+                'nested-return JMP rel32 destinations converge on shared return-value block before exact epilogue'
             )
             executables = $evidenceExecutables
         }

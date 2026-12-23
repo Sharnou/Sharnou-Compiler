@@ -1255,13 +1255,13 @@ function Add-IRVoid { param([object]$B,[string]$Op,[Alias('Args')][object[]]$Ope
 }
 function New-IRBlock { param([object]$Builder,[string]$Label)
  if(@($Builder.Blocks|Where-Object{$_.Label -ceq $Label}).Count -gt 0){throw "Duplicate IR label $Label."}
- $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null;Actions=[System.Collections.Generic.List[object]]::new()}
+ $blockNode=[pscustomobject]@{IRKind='BasicBlockIR';Label=$Label;Instructions=[System.Collections.Generic.List[object]]::new();Terminator=$null}
  $null=$Builder.Blocks.Add($blockNode);return $blockNode
 }
 function New-IRLabel { param([object]$B,[string]$Prefix) $s="{0}_{1:D3}" -f $Prefix,$B.BlockNumber;$B.BlockNumber++;return $s }
-function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null,[object]$AstCondition=$null)
+function Set-IRTerm { param([object]$B,[string]$Op,[string]$Target='',[Alias('True')][string]$TrueBlock='',[Alias('False')][string]$FalseBlock='', [object]$Condition=$null,[object]$Value=$null)
  if($null -eq $B.Current -or $null -ne $B.Current.Terminator){throw 'Invalid IR block termination.'}
- $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value;AstCondition=$AstCondition}
+ $B.Current.Terminator=[pscustomobject]@{Op=$Op;Target=$Target;TrueTarget=$TrueBlock;FalseTarget=$FalseBlock;Condition=$Condition;Operand=$Value}
 }
 function Add-IRLocal { param([hashtable]$Map,[int]$Slot,[string]$Name,[string]$Type,[bool]$Parameter=$false)
  $k=[string]$Slot;if($Map.ContainsKey($k)){if($Map[$k].Type -cne $Type){throw "IR slot $Slot type conflict."};return}
@@ -1307,7 +1307,7 @@ function Lower-IRBranchCondition {
  }
  $condition=Lower-IRExpr -B $B -N $Node
  if($condition.Type -cne 'Boolean'){$condition=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($condition)}
- Set-IRTerm -B $B -Op 'CondBr' -True $TrueTarget -False $FalseTarget -Condition $condition -AstCondition $Node
+ Set-IRTerm -B $B -Op 'CondBr' -True $TrueTarget -False $FalseTarget -Condition $condition
 }
 function Lower-IRLogicalValue {
  param([object]$B,[object]$N)
@@ -1318,9 +1318,9 @@ function Lower-IRLogicalValue {
  $left=Lower-IRExpr -B $B -N $N.Left
  if($left.Type -cne 'Boolean'){$left=New-IRValue -B $B -Op 'ToBoolean' -Type 'Boolean' -Args @($left)}
  if([string]$N.Operator -ceq '&&'){
-  Set-IRTerm -B $B -Op 'CondBr' -True $rightLabel -False $shortLabel -Condition $left -AstCondition $N.Left
+  Set-IRTerm -B $B -Op 'CondBr' -True $rightLabel -False $shortLabel -Condition $left
  }else{
-  Set-IRTerm -B $B -Op 'CondBr' -True $shortLabel -False $rightLabel -Condition $left -AstCondition $N.Left
+  Set-IRTerm -B $B -Op 'CondBr' -True $shortLabel -False $rightLabel -Condition $left
  }
  $shortBlock=New-IRBlock -Builder $B -Label $shortLabel;$B.Current=$shortBlock
  $shortValue=New-IRValue -B $B -Op 'Const' -Type 'Boolean' -Meta ([pscustomobject]@{Constant=([string]$N.Operator -ceq '||')})
@@ -1333,6 +1333,29 @@ function Lower-IRLogicalValue {
  Set-IRTerm -B $B -Op 'Br' -Target $mergeLabel
  $mergeBlock=New-IRBlock -Builder $B -Label $mergeLabel;$B.Current=$mergeBlock
  return (New-IRValue -B $B -Op 'Phi' -Type 'Boolean' -Args @($shortValue,$rightValue) -Meta ([pscustomobject]@{IncomingBlocks=@($shortLabel,$rightEnd);ShortCircuit=$true;Operator=[string]$N.Operator}))
+}
+function Get-IRBuiltinSpec {
+ param([string]$Builtin)
+ switch -CaseSensitive ($Builtin) {
+ 'AbiNonvolatileProbe' { return [pscustomobject]@{Name='sh_abi_nonvolatile_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@()} }
+ 'StringLength' { return [pscustomobject]@{Name='sh_string_length';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@()} }
+ 'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
+ 'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
+ 'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
+ 'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
+ 'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
+ 'MemoryFill' { return [pscustomobject]@{Name='sh_memory_fill';ParameterTypes=@('Integer','Integer');ReturnType='Integer';RuntimeImports=@()} }
+ 'MemoryByteAt' { return [pscustomobject]@{Name='sh_memory_byte_at';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@()} }
+ 'FileExists' { return [pscustomobject]@{Name='sh_file_exists';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','CloseHandle')} }
+ 'FileSize' { return [pscustomobject]@{Name='sh_file_size';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','GetFileSizeEx','CloseHandle')} }
+ 'AssetReadCount' { return [pscustomobject]@{Name='sh_asset_read_count';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('CreateFileA','ReadFile','CloseHandle')} }
+ 'AssetReadByte' { return [pscustomobject]@{Name='sh_asset_read_byte';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('CreateFileA','ReadFile','CloseHandle')} }
+ 'WindowProbe' { return [pscustomobject]@{Name='sh_window_probe';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow')} }
+ 'WindowPump' { return [pscustomobject]@{Name='sh_window_pump_once';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('PeekMessageA','TranslateMessage','DispatchMessageA')} }
+ 'ThreadSyncProbe' { return [pscustomobject]@{Name='sh_thread_sync_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('CreateThread','WaitForSingleObject','CloseHandle','CreateMutexA','ReleaseMutex')} }
+ 'D3D11RenderDemo' { return [pscustomobject]@{Name='sh_d3d11_render_demo';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','D3D11CreateDeviceAndSwapChain','CreateDXGIFactory','QueryPerformanceCounter','QueryPerformanceFrequency','IsWindow','GetStdHandle','WriteFile','wsprintfA')} }
+ default { return $null }
+ }
 }
 function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
  switch([string]$Node.Kind){
@@ -1352,10 +1375,28 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
   'Unary' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $Node.Type -Args @($a))}
   'Cast' {$a=Lower-IRExpr -B $B -N $Node.Operand;$op=if($Node.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a))}
   'Call' {
-   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
    $callee=[string]$Node.Name
-   if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
-   if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];return (New-IRValue -B $B -Op 'CallDirect' -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=@($f.ParameterTypes);ReturnType=$f.ReturnType;Intrinsic=$true;CallingConvention='NativeBuiltin'}))}
+   if($script:Functions.ContainsKey($callee)){
+    $f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type})
+    if($Node.Arguments.Count -ne $pt.Count){throw "IR call '$callee' argument count differs from its declared signature."}
+    $argValues=[System.Collections.Generic.List[object]]::new();$byRef=[System.Collections.Generic.List[int]]::new()
+    for($ai=0;$ai -lt $Node.Arguments.Count;$ai++){
+     $argNode=$Node.Arguments[$ai]
+     if(Test-StructType -Type ([string]$pt[$ai])){
+      if([string]$argNode.Type -cne [string]$pt[$ai]){throw "IR call '$callee' struct argument $ai has a mismatched source type."}
+      $argValues.Add((Lower-IRAddress -B $B -N $argNode));$byRef.Add($ai)
+     }else{$argValues.Add((Lower-IRExpr -B $B -N $argNode))}
+    }
+    $op=if((Test-StructType -Type $f.ReturnType) -or (Test-SliceType -Type $f.ReturnType)){'CallSRet'}else{'CallDirect'}
+    return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ByRefParameterIndices=$byRef.ToArray();ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))
+   }
+   if($script:Builtins.ContainsKey($callee)){
+    $f=$script:Builtins[$callee];$spec=Get-IRBuiltinSpec -Builtin ([string]$f.Builtin)
+    if($null -eq $spec -or $spec.Name -cne $callee){throw "IR builtin registry mismatch for '$callee'."}
+    $argValues=[System.Collections.Generic.List[object]]::new()
+    foreach($builtinArg in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $builtinArg))}
+    return (New-IRValue -B $B -Op 'RuntimeBuiltin' -Type $spec.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;Builtin=$f.Builtin;ParameterTypes=@($spec.ParameterTypes);ReturnType=$spec.ReturnType;RuntimeImports=@($spec.RuntimeImports);Intrinsic=$true;CallingConvention='Win64RuntimeBuiltin'}))
+   }
    throw "IR call target $callee is not declared."
   }
   'NewArray' {$arrayLength=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'ArrayAlloc' -Type $Node.Type -Args @($arrayLength) -Meta ([pscustomobject]@{ElementType=(Get-ArrayElementType -Type $Node.Type)}))}
@@ -1363,7 +1404,7 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
   'Length' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Len' -Type 'Integer' -Args @($a))}
   'StructLiteral' {$argValues=[System.Collections.Generic.List[object]]::new();$fields=[System.Collections.Generic.List[object]]::new();foreach($f in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $f.Expression));$fields.Add([pscustomobject]@{Name=$f.Name;Type=$f.Type;Offset=$f.Offset})};return (New-IRValue -B $B -Op 'AggregateInit' -Type $Node.Type -Args $argValues.ToArray() -Meta ([pscustomobject]@{Fields=$fields.ToArray()}))}
   'Concat' {$a=Lower-IRExpr -B $B -N $Node.Left;$z=Lower-IRExpr -B $B -N $Node.Right;return (New-IRValue -B $B -Op 'StringConcat' -Type 'String' -Args @($a,$z))}
-  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray())}
+  'Substring' {$argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))};Add-IRVoid -B $B -Op 'StringRangeCheck' -Args $argValues.ToArray() -Meta ([pscustomobject]@{Guard='Bounds';Operation='Substring'});return (New-IRValue -B $B -Op 'Substring' -Type 'String' -Args $argValues.ToArray() -Meta ([pscustomobject]@{BoundsGuard=$true}))}
   default {throw "IR expression kind '$($Node.Kind)' is not supported."}
  }
 }
@@ -1407,13 +1448,13 @@ function Lower-IRStmt { param([object]$B,[Alias('S')][object]$Statement)
   }
   'Break' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Break;$B.Current=$null;return}
   'Continue' {$loop=$B.Loops[$B.Loops.Count-1];Set-IRTerm -B $B -Op 'Br' -Target $loop.Continue;$B.Current=$null;return}
-  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
-  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});$null=$B.Current.Actions.Add($Statement);return}
-  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});$null=$B.Current.Actions.Add($Statement);return}
-  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});$null=$B.Current.Actions.Add($Statement);return}
-  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$null=$B.Current.Actions.Add($Statement);$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
+  'Let' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});return}
+  'Assign' {$v=Lower-IRExpr -B $B -N $Statement.Expression;$p=$B.Pointers[[string]$Statement.Slot];Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{LocalSlot=$Statement.Slot});return}
+  'LValueAssign' {$p=Lower-IRAddress -B $B -N $Statement.Target;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});return}
+  'StructFieldAssign' {$p=Lower-IRAddress -B $B -N $Statement.IndexExpression;$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{PointeeStore=$true;Guarded=$true});return}
+  'IndexAssign' {$n=[pscustomobject]@{Kind='Index';Left=$Statement.Expression;Right=$Statement.IndexExpression};$p=Lower-IRIndexAddr -B $B -N $n;$v=Lower-IRExpr -B $B -N $Statement.ValueExpression;Add-IRVoid -B $B -Op 'Store' -Args @($p,$v) -Meta ([pscustomobject]@{IndexedWrite=$true;BoundsGuard=$true;NullGuard=$true});return}
+  'Print' {$v=Lower-IRExpr -B $B -N $Statement.Expression;Add-IRVoid -B $B -Op 'Print' -Args @($v) -Meta ([pscustomobject]@{ValueType=$Statement.Expression.Type});return}
+  'Return' {$v=$null;if($null -ne $Statement.Expression){$v=Lower-IRExpr -B $B -N $Statement.Expression};$B.Returns.Add([pscustomobject]@{Block=[string]$B.Current.Label;Value=$v});Set-IRTerm -B $B -Op 'Br' -Target 'epilogue';$B.Current=$null;return}
   default {throw "IR statement kind '$($Statement.Kind)' is not supported."}
  }
 }
@@ -1569,7 +1610,7 @@ function New-IRReadOnlyPools {
  foreach($function in $Functions){
   foreach($block in $function.Blocks){
    foreach($instruction in $block.Instructions){
-    if($instruction.Op -ceq 'Print'){$hasPrint=$true}
+    if($instruction.Op -ceq 'Print' -or ($instruction.Op -ceq 'RuntimeBuiltin' -and [string]$instruction.Metadata.Builtin -ceq 'Log')){$hasPrint=$true}
     if($instruction.Op -cne 'Const' -or [string]$instruction.Type -cne 'String'){continue}
     $value=[string]$instruction.Metadata.Constant
     if(-not $stringMap.ContainsKey($value)){
@@ -1702,6 +1743,9 @@ function Verify-SharnouIR { param([object]$Module)
    }
   }
  }
+ $expectedImportTable=@(Get-IRRuntimeImportTable)
+ if(@($Module.RuntimeImports).Count -ne $expectedImportTable.Count){throw 'SharnouIR verifier: runtime import descriptor set is incomplete.'}
+ foreach($expectedImport in $expectedImportTable){$actualImport=@($Module.RuntimeImports|Where-Object{$_.Name -ceq $expectedImport.Name});if($actualImport.Count -ne 1 -or [string]$actualImport[0].Dll -cne [string]$expectedImport.Dll -or [int]$actualImport[0].IatOffset -ne [int]$expectedImport.IatOffset -or [int]$actualImport[0].CanonicalIatRva -ne [int]$expectedImport.CanonicalIatRva){throw "SharnouIR verifier: runtime import descriptor differs from canonical Win64 table for $($expectedImport.Name)."}}
  $importNames=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  foreach($import in @($Module.RuntimeImports)){
   if([string]::IsNullOrWhiteSpace([string]$import.Name) -or -not $importNames.Add([string]$import.Name)){throw 'SharnouIR verifier: duplicate or empty runtime import descriptor.'}
@@ -1785,7 +1829,7 @@ function Verify-SharnouIR { param([object]$Module)
   foreach($b in $blocks){
    $ix=0
    foreach($i in $b.Instructions){
-     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallIndirect','CallSRet','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
+     $op=[string]$i.Op;$a=@($i.Operands);$m=$i.Metadata;$allow=@('Const','Param','Alloca','Load','Store','Phi','Add','Subtract','Multiply','Divide','Compare','ToBoolean','CheckedCast','TruncCast','FieldAddr','IndexAddr','NullCheck','BoundsCheck','CallDirect','CallSRet','RuntimeBuiltin','StringRangeCheck','Not','Negate','ArrayAlloc','SliceMake','Len','AggregateInit','StringConcat','Substring','Print','StringIndex')
     if($op -notin $allow){throw "SharnouIR verifier: unknown opcode '$op'."}
      if($op -eq 'Phi'){
       $incoming=@($m.IncomingBlocks);$predLabels=@($pred[$b.Label])
@@ -1797,6 +1841,29 @@ function Verify-SharnouIR { param([object]$Module)
      }
     $pm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');$pt='';if($pm.Success){$pt=$pm.Groups[1].Value}
     switch($op){
+      'Const' {
+       if($a.Count -ne 0){throw 'IR Const must not have operands.'}
+       if($i.Type -ceq 'Boolean'){
+        if($m.Constant -isnot [bool]){throw 'IR Boolean constant must retain a JSON Boolean value.'}
+       }elseif($i.Type -ceq 'Null'){
+        if([string]$m.Constant -cne '0'){throw 'IR Null constant must be the canonical zero value.'}
+       }elseif($i.Type -ceq 'String'){
+        if([string]::IsNullOrWhiteSpace([string]$m.PoolId)){throw 'IR String constant is missing its read-only pool identifier.'}
+       }elseif([regex]::IsMatch([string]$i.Type,'^Ptr<.+>\z')){
+        # Typed null pointers are valid zero-valued pointer constants; reject all non-zero literals.
+        if([string]$m.Constant -cne '0'){throw 'IR typed pointer constant must be the canonical null value 0.'}
+       }else{
+        $constantInfo=Get-PrimitiveTypeInfo -Type ([string]$i.Type)
+        if($null -eq $constantInfo -or -not [bool]$constantInfo.Numeric){throw "IR Const type $($i.Type) is not a supported scalar constant type."}
+        try{$constantValue=[System.Numerics.BigInteger]::Parse([string]$m.Constant,[System.Globalization.NumberStyles]::Integer,[System.Globalization.CultureInfo]::InvariantCulture)}catch{throw "IR $($i.Type) constant is not a canonical integer."}
+        $two=[System.Numerics.BigInteger]::Parse('2',[Globalization.CultureInfo]::InvariantCulture)
+        $power=[System.Numerics.BigInteger]::Pow($two,[int]$constantInfo.Size*8)
+        if([bool]$constantInfo.Signed){$half=[System.Numerics.BigInteger]::Divide($power,$two);$minimum=[System.Numerics.BigInteger]::Negate($half);$maximum=$half-[System.Numerics.BigInteger]::One}
+        else{$minimum=[System.Numerics.BigInteger]::Zero;$maximum=$power-[System.Numerics.BigInteger]::One}
+        if($constantValue -lt $minimum -or $constantValue -gt $maximum){throw "IR $($i.Type) constant is outside [$minimum,$maximum]."}
+       }
+      }
+
       'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
@@ -1811,15 +1878,43 @@ function Verify-SharnouIR { param([object]$Module)
       'BoundsCheck' {if($a.Count -lt 2 -or $a.Count -gt 3 -or $m.Guard -cne 'Bounds'){throw 'IR BoundsCheck guard invalid.'};if($a[0].Type -notmatch '^(Array|Slice)<.+>$' -and $a[0].Type -cne 'String'){throw 'IR BoundsCheck container is not indexable.'};if(-not (Test-NumericType -Type $a[1].Type) -or ($a.Count -eq 3 -and -not (Test-NumericType -Type $a[2].Type))){throw 'IR BoundsCheck indices must be numeric.'}}
       'IndexAddr' {$cm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^(Array|Slice)<(.+)>$');if($a.Count -ne 2 -or -not $cm.Success -or $i.Type -cne ("Ptr<{0}>" -f $m.ElementType) -or -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR IndexAddr type/bounds invalid.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR IndexAddr is missing matching BoundsCheck.'}}
      'FieldAddr' {$sm=[regex]::Match([string]$a[0].Type,'^Ptr<(.+)>$');$st=@($Module.Structs|Where-Object{$_.Name -ceq $m.StructType}|Select-Object -First 1);if($a.Count -ne 1 -or -not $sm.Success -or $sm.Groups[1].Value -cne $m.StructType -or $st.Count -ne 1){throw 'IR FieldAddr base struct invalid.'};$field=@($st[0].Fields|Where-Object{$_.Name -ceq $m.FieldName}|Select-Object -First 1);if($field.Count -ne 1 -or [int]$field[0].Offset -ne [int]$m.Offset -or $field[0].Type -cne $m.FieldType -or $i.Type -cne ("Ptr<{0}>" -f $m.FieldType)){throw 'IR FieldAddr differs from struct registry offset/type.'}}
-      {$_ -in @('CallDirect','CallIndirect','CallSRet')} {if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."};for($j=0;$j -lt $a.Count;$j++){if($a[$j].Type -cne $m.ParameterTypes[$j]){throw ("IR {0} argument {1} type mismatch: actual=[{2}], declared=[{3}]." -f $op,$j,$a[$j].Type,$m.ParameterTypes[$j])}};if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."};if($op -ne 'CallIndirect' -and -not $m.Intrinsic -and -not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'};if($op -eq 'CallSRet' -and @($Module.Structs|Where-Object{$_.Name -ceq $i.Type}).Count -ne 1){throw 'IR sret result must be a registered struct.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic){$target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type});if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'};for($j=0;$j -lt $expected.Count;$j++){if($expected[$j] -cne $a[$j].Type){throw "IR call argument $j differs from declared parameter type."}}}}
-     'ArrayAlloc' {if($a.Count -ne 1 -or $i.Type -notmatch '^Array<.+>$'){throw 'IR ArrayAlloc signature invalid.'}}
+      {$_ -in @('CallDirect','CallSRet')} {
+       if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."}
+       if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."}
+       if([bool]$m.Intrinsic){throw 'IR intrinsic calls must use the typed RuntimeBuiltin opcode.'}
+       if(-not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'}
+       $target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type})
+       if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'}
+       $byRef=@($m.ByRefParameterIndices)
+       for($j=0;$j -lt $a.Count;$j++){
+        $expectsByRef=Test-StructType -Type ([string]$expected[$j])
+        if([bool]$expectsByRef -ne [bool]($j -in $byRef)){throw "IR call argument $j has an incomplete struct by-reference contract."}
+        if($expected[$j] -cne $a[$j].Type -and -not ($j -in $byRef -and $a[$j].Type -ceq ("Ptr<{0}>" -f $expected[$j]))){throw "IR call argument $j differs from declared parameter/reference type."}
+        if($j -in $byRef -and -not (Test-StructType -Type ([string]$expected[$j]))){throw "IR call by-reference argument $j must target a struct parameter."}
+       }
+       foreach($j in $byRef){if([int]$j -lt 0 -or [int]$j -ge $a.Count -or $a[[int]$j].Type -cne ("Ptr<{0}>" -f $expected[[int]$j])){throw "IR call by-reference index $j has no matching typed pointer operand."}}
+       $needsHidden=(Test-StructType -Type ([string]$i.Type)) -or (Test-SliceType -Type ([string]$i.Type))
+       if(($op -ceq 'CallSRet') -ne [bool]$needsHidden){throw "IR call opcode $op does not match hidden-result ABI for $($i.Type)."}
+       if($op -ceq 'CallSRet' -and $needsHidden -and $null -eq (Get-LanguageTypeInfo -Type ([string]$i.Type))){throw 'IR hidden result type is not registered.'}
+      }
+      'RuntimeBuiltin' {
+       $spec=Get-IRBuiltinSpec -Builtin ([string]$m.Builtin)
+       if($null -eq $spec -or [string]$m.Callee -cne [string]$spec.Name -or [string]$m.ReturnType -cne [string]$spec.ReturnType -or $i.Type -cne [string]$spec.ReturnType -or -not [bool]$m.Intrinsic -or [string]$m.CallingConvention -cne 'Win64RuntimeBuiltin'){throw 'IR RuntimeBuiltin identity/return/calling-convention mismatch.'}
+       if($a.Count -ne @($spec.ParameterTypes).Count -or $a.Count -ne @($m.ParameterTypes).Count){throw 'IR RuntimeBuiltin argument count mismatch.'}
+       for($j=0;$j -lt $a.Count;$j++){if([string]$a[$j].Type -cne [string]$spec.ParameterTypes[$j] -or [string]$m.ParameterTypes[$j] -cne [string]$spec.ParameterTypes[$j]){throw "IR RuntimeBuiltin argument $j type mismatch."}}
+       $expectedNames=@($spec.RuntimeImports|Sort-Object);$actualNames=@($m.RuntimeImports|Sort-Object)
+       if(($expectedNames -join ',') -cne ($actualNames -join ',')){throw 'IR RuntimeBuiltin import closure mismatch.'}
+       foreach($api in $expectedNames){if(-not $importNames.Contains([string]$api)){throw "IR RuntimeBuiltin requires absent import $api."}}
+      }
+      'StringRangeCheck' {if($a.Count -ne 3 -or [string]$a[0].Type -cne 'String' -or -not (Test-NumericType -Type ([string]$a[1].Type)) -or -not (Test-NumericType -Type ([string]$a[2].Type)) -or [string]$m.Guard -cne 'Bounds' -or [string]$m.Operation -cne 'Substring' -or $null -ne $i.Result){throw 'IR StringRangeCheck signature invalid.'}}
+     'ArrayAlloc' {$arrayType=[regex]::Match([string]$i.Type,'^Array<(.+)>$');$elementInfo=Get-LanguageTypeInfo -Type ([string]$m.ElementType);if($a.Count -ne 1 -or -not $arrayType.Success -or [string]$m.ElementType -cne [string]$arrayType.Groups[1].Value -or $null -eq $elementInfo -or [int]$elementInfo.Size -lt 1){throw 'IR ArrayAlloc element type/layout mismatch.'}}
       'SliceMake' {if($a.Count -ne 3 -or $i.Type -notmatch '^Slice<.+>$' -or -not $m.BoundsGuard){throw 'IR SliceMake missing bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR SliceMake is missing matching BoundsCheck.'}}
-     'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer'){throw 'IR Len signature invalid.'}}
+      'Len' {if($a.Count -ne 1 -or $i.Type -cne 'Integer' -or ($a[0].Type -cne 'String' -and $a[0].Type -notmatch '^(Array|Slice)<.+>$')){throw 'IR Len signature invalid.'}}
      'AggregateInit' {if(@($Module.Structs|Where-Object{$_.Name -ceq [string]$i.Type}).Count -ne 1){throw 'IR AggregateInit target is not a registered struct.'}}
      'StringConcat' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $a[1].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR StringConcat type mismatch.'}}
-     'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or $i.Type -cne 'String'){throw 'IR Substring type mismatch.'}}
+      'Substring' {if($a.Count -ne 3 -or $a[0].Type -cne 'String' -or -not (Test-NumericType -Type ([string]$a[1].Type)) -or -not (Test-NumericType -Type ([string]$a[2].Type)) -or $i.Type -cne 'String' -or -not [bool]$m.BoundsGuard){throw 'IR Substring type/bounds metadata mismatch.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -ceq 'StringRangeCheck' -and @($prior.Operands).Count -eq 3 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id -and $prior.Operands[2].Id -ceq $a[2].Id){$guard=$true}};if(-not $guard){throw 'IR Substring is missing a matching StringRangeCheck.'}}
       'StringIndex' {if($a.Count -ne 2 -or $a[0].Type -cne 'String' -or $i.Type -cne 'UInt8' -or -not $m.BoundsGuard){throw 'IR StringIndex needs bounds metadata.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR StringIndex is missing matching BoundsCheck.'}}
-     'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType){throw 'IR Print value type mismatch.'}}
+     'Print' {if($a.Count -ne 1 -or $a[0].Type -cne $m.ValueType -or ($a[0].Type -cne 'String' -and $null -eq (Get-PrimitiveTypeInfo -Type ([string]$a[0].Type)))){throw 'IR Print value type mismatch.'}}
     }
     $ix++
    }
@@ -1830,21 +1925,6 @@ function Verify-SharnouIR { param([object]$Module)
  }
  return $true
 }
-function Emit-IRAction { param([object]$S)
- if($S.Kind -eq 'Return'){if(Test-StructType -Type $S.Expression.Type){Emit-StructReturn -Source $S.Expression -Type $S.Expression.Type}elseif(Test-SliceType -Type $S.Expression.Type){Emit-SliceReturn -Source $S.Expression}else{Emit-IntegerExpression -Node $S.Expression};return}
- Emit-Statement -Statement $S
-}
-function Emit-IRFunction { param([object]$IR,[string]$Prefix,[bool]$Entry=$false)
- if($env:SHARNOU_IR_TRACE -eq '1'){foreach($traceBlock in $IR.Blocks){$traceActions=@($traceBlock.Actions|ForEach-Object{$_.Kind}) -join ',';$traceTerm=if($null -ne $traceBlock.Terminator){$traceBlock.Terminator.Op+':'+$traceBlock.Terminator.TrueTarget+':'+$traceBlock.Terminator.FalseTarget+':'+$traceBlock.Terminator.Target}else{'<null>'};Write-Host ("IRTRACE fn={0} block={1} actions=[{2}] term=[{3}]" -f $IR.Name,$traceBlock.Label,$traceActions,$traceTerm)}}
- $labels=@{};foreach($b in $IR.Blocks){if($b.Label -eq 'entry'){$labels[$b.Label]=if($Entry){'__entry'}else{$script:Functions[$IR.Name].Label}}else{$labels[$b.Label]=('{0}_{1}' -f $Prefix,$b.Label)}}
- foreach($b in $IR.Blocks){if($b.Label -ne 'entry'){Mark-CodeLabel -Label $labels[$b.Label]};foreach($a in $b.Actions){Emit-IRAction -S $a};$t=$b.Terminator;switch($t.Op){
-  'Br' {Emit-Jump -Label $labels[$t.Target]}
-  'CondBr' {Emit-IntegerExpression -Node $t.AstCondition;Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x84 -Label $labels[$t.FalseTarget];Emit-Jump -Label $labels[$t.TrueTarget]}
-  'Ret' {if($Entry){Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))}else{Emit-Epilogue}}
-  default {throw "IR backend received unknown terminator $($t.Op)."}
- }}
-}
-
 function Align-Up {
     param([int] $Value, [int] $Alignment)
     if ($Value -lt 0 -or $Alignment -le 0) { throw 'Invalid alignment request.' }
@@ -1857,6 +1937,10 @@ function Emit-CallIat {
     # Call sites pass the stable Milestone 4 import RVA (base 0x3000).
     # Defer the displacement until the linker has selected the final .idata RVA.
     if ($TargetRva -lt 0x3000 -or $TargetRva -ge 0x4000) { throw ("Invalid canonical IAT target RVA: 0x{0:X8}." -f $TargetRva) }
+    if($script:IRCompileMode -and $null -ne $script:IRRuntimeImportByName){
+     $matching=@($script:IRRuntimeImportByName.Values|Where-Object{[int]$_.CanonicalIatRva -eq [int]$TargetRva})
+     if($matching.Count -ne 1){throw ("Native IR selector referenced unresolved Win64 import RVA 0x{0:X4}." -f $TargetRva)}
+    }
     Emit-Bytes -Bytes ([byte[]]@(0xFF, 0x15))
     $dispOffset = $script:Code.Count
     Emit-I32 -Value 0
@@ -3916,7 +4000,7 @@ function Emit-IRLoadValueRax {
  $slot=Get-IRSlotPosition -Value $Value
  $type=[string]$Value.Type
  if(Test-StructType -Type $type){Emit-LeaRaxFrame -SlotPosition $slot}
- else{Emit-LoadRaxFrame -SlotPosition $slot}
+ else{Emit-LoadRaxFrame -SlotPosition $slot;$primitive=Get-PrimitiveTypeInfo -Type $type;if($null -ne $primitive -and -not [bool]$primitive.Boolean -and [int]$primitive.Size -lt 8){Emit-NormalizePrimitiveEax -Type $type;Emit-ExtendPrimitiveToRax -Type $type}}
 }
 function Emit-IRLoadDescriptor {
  param([object]$Value)
@@ -4030,6 +4114,18 @@ function Emit-IRStoreInstruction {
  param([object]$Instruction)
  $operands=@($Instruction.Operands)
  if($operands.Count -ne 2){throw 'IR Store selector requires exactly two operands.'}
+ # The entry Store for an indirect struct parameter initializes an alias,
+ # not a new aggregate object. The prologue already preserved the caller's
+ # object address in the parameter slot; copying the Param pointer as bytes
+ # would overwrite the first eight bytes of the caller's struct.
+ if($null -ne $Instruction.Metadata.PSObject.Properties['ParameterSlot']){
+  $destinationDefinition=Get-IRDefinition -Value $operands[0]
+  $sourceDefinition=Get-IRDefinition -Value $operands[1]
+  if([string]$destinationDefinition.Op -ceq 'Alloca' -and [string]$sourceDefinition.Op -ceq 'Param'){
+   $local=Get-IRLocalSlot -Slot ([int]$destinationDefinition.Metadata.Slot)
+   if([string]$local.StorageMode -ceq 'IndirectParameter' -and (Test-StructType -Type ([string]$local.Type))){return}
+  }
+ }
  $base=[int]$script:TempDepth
  $destTemp=Get-TempSlotPosition -Depth $base
  $script:TempDepth=$base+1
@@ -4096,12 +4192,18 @@ function Emit-IRConst {
   $n=[int]([bool]$value);Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
   Emit-StoreRaxFrame -SlotPosition $slot;return
  }
- if($null -eq $value){$n=[Int64]0}else{$n=[Int64]$value}
  $info=Get-PrimitiveTypeInfo -Type $type
- if($type -eq 'Integer' -or ($null -ne $info -and $info.Size -le 4)){
-  Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
+ if($type -ceq 'UInt64'){
+  # Parse the unsigned domain without first narrowing through Int64.
+  $u=[UInt64]::Parse([string]$value,[Globalization.NumberStyles]::Integer,[Globalization.CultureInfo]::InvariantCulture)
+  Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$u))
  }else{
-  Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$n))
+  if($null -eq $value){$n=[Int64]0}else{$n=[Int64]$value}
+  if($type -eq 'Integer' -or ($null -ne $info -and $info.Size -le 4)){
+   Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
+  }else{
+   Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$n))
+  }
  }
  Emit-StoreRaxFrame -SlotPosition $slot
 }
@@ -4115,12 +4217,11 @@ function Emit-IRParam {
  $type=[string]$Instruction.Type
  if([bool]$parameter[0].Indirect){
   if(Test-StructType -Type $type){
-   $base=[int]$script:TempDepth;$dstTemp=Get-TempSlotPosition -Depth $base;$srcTemp=Get-TempSlotPosition -Depth ($base+1)
-   $script:TempDepth=$base+2
-   Emit-LeaRaxFrame -SlotPosition $dest;Emit-StoreRaxFrame -SlotPosition $dstTemp
-   Emit-LoadRaxFrame -SlotPosition $sourceSlot;Emit-StoreRaxFrame -SlotPosition $srcTemp
-   Emit-IRCopyMemory -DestinationTemp $dstTemp -SourceTemp $srcTemp -Size (Get-IRTypeSize -Type $type)
-   $script:TempDepth=$base;return
+   # Sharnou internal struct parameters are by-reference. The incoming ABI
+   # qword is the caller's object address; preserve it as the Param value.
+   Emit-LoadRaxFrame -SlotPosition $sourceSlot
+   Emit-StoreRaxFrame -SlotPosition $dest
+   return
   }
   if(Test-IRFatValueType -Type $type){
    Emit-LoadRaxFrame -SlotPosition $sourceSlot
@@ -4152,11 +4253,11 @@ function Emit-IRAddressInstruction {
    $script:TempDepth=$base+2
    Emit-IRLoadDescriptor -Value $ops[0]
    Emit-StoreRaxFrame -SlotPosition $ptr
-   Emit-IRLoadValueRax -Value $ops[1]
+   Emit-IRLoadCheckedIndex32 -Value $ops[1]
    Emit-StoreEaxFrame -SlotPosition $idx
    Emit-LoadRaxFrame -SlotPosition $ptr
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idx)
-   if((Get-IRTypeSize -Type ([string]$Instruction.Metadata.ElementType)) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+   $elementSize=Get-IRTypeSize -Type ([string]$Instruction.Metadata.ElementType);if($elementSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC9));Emit-I32 -Value $elementSize}
    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
    Emit-StoreRaxFrame -SlotPosition $slot
    $script:TempDepth=$base
@@ -4174,19 +4275,33 @@ function Emit-IRBinary {
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $left}
  else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC1));Emit-LoadEaxFrame -SlotPosition $left}
  switch([string]$Instruction.Op){
-  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8))}}
-  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8))}}
-  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1))}}
+  'Add' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x01,0xC8))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
+  'Subtract' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x29,0xD0))}else{Emit-Bytes -Bytes ([byte[]]@(0x29,0xC8))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
+  'Multiply' {if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xAF,0xC2))}else{Emit-Bytes -Bytes ([byte[]]@(0x0F,0xAF,0xC1))};if($type -ceq 'Integer'){Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}}
   'Divide' {
    if($info.Size -eq 8){
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1,0x48,0x85,0xC9));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-    if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9))}else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1))}
+    if($info.Signed){
+     $divideSafe=New-UniqueLabel -Prefix 'ir_div64_safe'
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]::MinValue))
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xD0));Emit-JumpConditional -ConditionCode 0x85 -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF9,0xFF));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+     Mark-CodeLabel -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x48,0x99,0x48,0xF7,0xF9))
+    }else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0x48,0xF7,0xF1))}
    }else{
     Emit-Bytes -Bytes ([byte[]]@(0x85,0xC9));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-    if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x99,0xF7,0xF9))}else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0xF7,0xF1))}
+    if($info.Signed){
+     $divideSafe=New-UniqueLabel -Prefix 'ir_div32_safe'
+     Emit-Bytes -Bytes ([byte[]]@(0x3D,0x00,0x00,0x00,0x80));Emit-JumpConditional -ConditionCode 0x85 -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x83,0xF9,0xFF));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+     Mark-CodeLabel -Label $divideSafe
+     Emit-Bytes -Bytes ([byte[]]@(0x99,0xF7,0xF9))
+    }else{Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2,0xF7,0xF1))}
    }
   }
  }
+ if($info.Size -lt 8 -and -not [bool]$info.Boolean){Emit-NormalizePrimitiveEax -Type $type;Emit-ExtendPrimitiveToRax -Type $type}
  Emit-IRSaveResult -Instruction $Instruction
  $script:TempDepth=$base
 }
@@ -4220,6 +4335,7 @@ function Emit-IRCast {
  $source=$Instruction.Operands[0];$srcInfo=Get-PrimitiveTypeInfo -Type ([string]$source.Type);$dstInfo=Get-PrimitiveTypeInfo -Type ([string]$Instruction.Type)
  if($null -eq $srcInfo -or $null -eq $dstInfo){throw 'IR cast selector requires primitive numeric source and target.'}
  Emit-IRLoadValueRax -Value $source
+ if($srcInfo.Size -lt 8 -and -not [bool]$srcInfo.Boolean){Emit-NormalizePrimitiveEax -Type ([string]$source.Type);Emit-ExtendPrimitiveToRax -Type ([string]$source.Type)}
  if([string]$Instruction.Op -ceq 'CheckedCast' -and $srcInfo.Size -gt $dstInfo.Size){
   if($dstInfo.Signed){
    if($srcInfo.Signed){
@@ -4246,29 +4362,36 @@ function Emit-IRBoundsCheck {
  $script:TempDepth=$base+3
  Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreEdxFrame -SlotPosition $len
  if($ops.Count -eq 2){
-  Emit-IRLoadValueRax -Value $ops[1]
-  $info=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type)
-  if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+  Emit-IRLoadCheckedIndex32 -Value $ops[1]
   Emit-StoreEaxFrame -SlotPosition $a
   Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $len)
   Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
  }else{
-  Emit-IRLoadValueRax -Value $ops[1];$info=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'};Emit-StoreEaxFrame -SlotPosition $a
-  Emit-IRLoadValueRax -Value $ops[2];$info=Get-PrimitiveTypeInfo -Type ([string]$ops[2].Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'};Emit-StoreEaxFrame -SlotPosition $z
+  Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $a
+  Emit-IRLoadCheckedIndex32 -Value $ops[2];Emit-StoreEaxFrame -SlotPosition $z
   Emit-LoadEaxFrame -SlotPosition $a;Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $z);Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
   Emit-LoadEaxFrame -SlotPosition $z;Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $len);Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  }
  $script:TempDepth=$base
 }
+function Emit-IRLoadCheckedIndex32 {
+ param([object]$Value)
+ $info=Get-PrimitiveTypeInfo -Type ([string]$Value.Type)
+ if($null -eq $info -or [bool]$info.Boolean){throw "IR index/length must be numeric, got $($Value.Type)."}
+ Emit-IRLoadValueRax -Value $Value
+ if([bool]$info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ if([int]$info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2,0x48,0xC1,0xEA,0x20,0x48,0x85,0xD2));Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'}
+}
 function Emit-IRArrayAlloc {
  param([object]$Instruction)
  $operand=$Instruction.Operands[0];$base=[int]$script:TempDepth;$length=Get-TempSlotPosition -Depth $base;$size=Get-TempSlotPosition -Depth ($base+1)
  $script:TempDepth=$base+2
- Emit-IRLoadValueRax -Value $operand
- $info=Get-PrimitiveTypeInfo -Type ([string]$operand.Type);if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $operand
+ Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  Emit-StoreEaxFrame -SlotPosition $length
  $element=[string]$Instruction.Metadata.ElementType;$elSize=Get-IRTypeSize -Type $element
- if($elSize -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x48,0xC1,0xE0,0x03))}else{Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+ if($elSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC0));Emit-I32 -Value $elSize;Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail'}
  $nz=New-UniqueLabel -Prefix 'ir_array_nonzero';Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0));Emit-JumpConditional -ConditionCode 0x85 -Label $nz;Emit-Bytes -Bytes ([byte[]]@(0x48,0xC7,0xC0,0x01,0x00,0x00,0x00));Mark-CodeLabel -Label $nz
  Emit-StoreRaxFrame -SlotPosition $size
  Emit-HeapBufferAllocation -ByteCountSlot $size
@@ -4287,18 +4410,14 @@ function Emit-IRSliceMake {
  Emit-IRLoadDescriptor -Value $ops[0]
  Emit-StoreRaxFrame -SlotPosition $ptr
  Emit-StoreEdxFrame -SlotPosition $len
- Emit-IRLoadValueRax -Value $ops[1]
- $startInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[1].Type)
- if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $ops[1]
  Emit-StoreEaxFrame -SlotPosition $start
- Emit-IRLoadValueRax -Value $ops[2]
- $endInfo=Get-PrimitiveTypeInfo -Type ([string]$ops[2].Type)
- if($endInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-IRLoadCheckedIndex32 -Value $ops[2]
  Emit-StoreEaxFrame -SlotPosition $end
  $element=Get-SliceElementType -Type ([string]$Instruction.Type)
  Emit-LoadEaxFrame -SlotPosition $start
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
- if((Get-IRTypeSize -Type $element) -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE0,0x03))}
+ $elementSize=Get-IRTypeSize -Type $element;if($elementSize -gt 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x69,0xC0));Emit-I32 -Value $elementSize}
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x03,0x85))
  Emit-I32 -Value (Get-FrameDisp -SlotPosition $ptr)
  $dest=Get-IRSlotPosition -Value $Instruction
@@ -4369,6 +4488,314 @@ function Emit-IRPrintInteger {
  Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02,0x41,0x89,0xC0));Emit-LeaR9Frame -SlotPosition 0x70
  Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(@{Kind='Immediate';Value=0})
  Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+}
+function Emit-IRBuiltinArguments {
+ param([object[]]$Values,[int]$BaseDepth)
+ for($i=0;$i -lt $Values.Count;$i++){
+  $value=$Values[$i];$slot=Get-TempSlotPosition -Depth ($BaseDepth+$i)
+  if(Test-IRFatValueType -Type ([string]$value.Type)){Emit-IRLoadDescriptor -Value $value;Emit-StoreRaxFrame -SlotPosition $slot;Emit-StoreEdxFrame -SlotPosition ($slot+8)}
+  else{Emit-IRLoadValueRax -Value $value;Emit-StoreRaxFrame -SlotPosition $slot}
+  $script:TempDepth=$BaseDepth+$i+1
+ }
+}
+function Emit-IRBuiltinCall {
+    param([object]$Instruction)
+    $Node=[pscustomobject]@{Builtin=[string]$Instruction.Metadata.Builtin;Arguments=@($Instruction.Operands);Line=0;Column=0}
+    $baseDepth = [int]$script:TempDepth
+    $argSlots = [System.Collections.Generic.List[int]]::new()
+    switch ($Node.Builtin) {
+        'AbiNonvolatileProbe' {
+            Emit-NonvolatileRegisterProbe -Node $Node -BaseDepth $baseDepth
+            $script:TempDepth = $baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'StringLength' {
+            Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'CommandLine' {
+            $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
+            $script:TempDepth=$baseDepth+1
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3190) # GetCommandLineA
+            Emit-StoreRaxFrame -SlotPosition $pointerSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) # RCX = command line
+            Emit-Win64CallIat -TargetRva ([UInt32]0x31A0) # lstrlenA
+            Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2)) # EDX = byte length
+            Emit-LoadRaxFrame -SlotPosition $pointerSlot
+            $script:TempDepth=$baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'Log' {
+            Emit-IRPrintString -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'StringEqual' {
+            Emit-IRBuiltinArguments -Values @($Instruction.Operands) -BaseDepth $baseDepth
+            $leftSlot = Get-TempSlotPosition -Depth $baseDepth
+            $rightSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+            $saveRsiSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $saveRdiSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
+            $notEqual = New-UniqueLabel -Prefix 'string_equal_false'
+            $emptyEqual = New-UniqueLabel -Prefix 'string_equal_empty'
+            $done = New-UniqueLabel -Prefix 'string_equal_done'
+            Emit-LoadEaxFrame -SlotPosition ($leftSlot + 8)
+            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($rightSlot + 8))
+            Emit-Bytes -Bytes ([byte[]]@(0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x85 -Label $notEqual
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $emptyEqual
+            Emit-StoreRsiFrame -SlotPosition $saveRsiSlot; Emit-StoreRdiFrame -SlotPosition $saveRdiSlot
+            Emit-LoadRsiFrame -SlotPosition $leftSlot; Emit-LoadRdiFrame -SlotPosition $rightSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($leftSlot + 8))
+            Emit-Bytes -Bytes ([byte[]]@(0xF3, 0xA6, 0x0F, 0x94, 0xC0, 0x0F, 0xB6, 0xC0)) # REPE CMPSB; SETE AL; MOVZX EAX,AL
+            Emit-LoadRdiFrame -SlotPosition $saveRdiSlot; Emit-LoadRsiFrame -SlotPosition $saveRsiSlot
+            Emit-Jump -Label $done
+            Mark-CodeLabel -Label $emptyEqual; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $done
+            Mark-CodeLabel -Label $notEqual; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+            Mark-CodeLabel -Label $done
+            $script:TempDepth = $baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+    }
+    Emit-IRBuiltinArguments -Values @($Instruction.Operands) -BaseDepth $baseDepth
+    for ($i = 0; $i -lt $Instruction.Operands.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
+    switch ($Node.Builtin) {
+        'ReadFile' {
+            $pathSlot=$argSlots[0]
+            $handleSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+            $lengthSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $sizeSlot=Get-TempSlotPosition -Depth ($baseDepth+3)
+            $bufferSlot=Get-TempSlotPosition -Depth ($baseDepth+4)
+            $fileSizeScratch=$script:ActiveContext.ScratchPosition
+            $readCountScratch=$script:ActiveContext.ScratchPosition+0x1000
+            $script:TempDepth=$baseDepth+5
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LeaRdxFrame -SlotPosition $fileSizeScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
+            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
+            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
+            Emit-StoreEaxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
+            Emit-StoreRaxFrame -SlotPosition $sizeSlot
+            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            Emit-StoreRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LoadRdxFrame -SlotPosition $bufferSlot
+            Emit-LoadEaxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-LeaR9Frame -SlotPosition $readCountScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(@{Kind='Immediate';Value=0}) # ReadFile
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $readCountScratch)
+            Emit-StoreEaxFrame -SlotPosition $lengthSlot
+            Emit-LoadRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadEdxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-LoadRaxFrame -SlotPosition $bufferSlot
+            Emit-LoadEdxFrame -SlotPosition $lengthSlot
+            $script:TempDepth=$baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'WriteFile' {
+            $pathSlot=$argSlots[0]; $contentSlot=$argSlots[1]
+            $handleSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+            $writtenScratch=$script:ActiveContext.ScratchPosition+0x1000
+            $script:TempDepth=$baseDepth+3
+            Emit-LoadRaxFrame -SlotPosition $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1,0xBA,0x00,0x00,0x00,0x40,0x45,0x33,0xC0,0x45,0x33,0xC9))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30A0) -StackArguments @(
+                @{Kind='Immediate';Value=2},
+                @{Kind='Immediate';Value=0x80},
+                @{Kind='Immediate';Value=0}
+            ) # CreateFileA, CREATE_ALWAYS
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-LoadRdxFrame -SlotPosition $contentSlot
+            Emit-LoadEaxFrame -SlotPosition ($contentSlot+8)
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0))
+            Emit-LeaR9Frame -SlotPosition $writtenScratch
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(@{Kind='Immediate';Value=0}) # WriteFile
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-LoadRcxFrame -SlotPosition $handleSlot
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $writtenScratch)
+            $script:TempDepth=$baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'MemoryByteAt' {
+            $indexSlot = $argSlots[0]
+            $invalidLabel = New-UniqueLabel -Prefix 'memory_byte_invalid'
+            $doneLabel = New-UniqueLabel -Prefix 'memory_byte_done'
+            Emit-LoadEaxFrame -SlotPosition $indexSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x3D, 0x00, 0x10, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8D -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0x84, 0x05)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $script:ActiveContext.ScratchPosition) # movzx eax, byte ptr [rbp + rax + scratch_disp]
+            Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $invalidLabel; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'MemoryFill' {
+            $lengthSlot = $argSlots[0]; $valueSlot = $argSlots[1]
+            $invalidLabel = New-UniqueLabel -Prefix 'memory_fill_invalid'
+            $doneLabel = New-UniqueLabel -Prefix 'memory_fill_done'
+            Emit-LoadEaxFrame -SlotPosition $lengthSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x3D, 0x00, 0x10, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8F -Label $invalidLabel
+            Emit-LoadEaxFrame -SlotPosition $valueSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x3D, 0xFF, 0x00, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8F -Label $invalidLabel
+            Emit-StoreRdiFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + 2)) # preserve nonvolatile RDI
+            Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC7)) # RDI = scratch buffer
+            Emit-LoadEaxFrame -SlotPosition $lengthSlot; Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # ECX = length
+            Emit-LoadEaxFrame -SlotPosition $valueSlot
+            Emit-Bytes -Bytes ([byte[]]@(0xF3, 0xAA)) # REP STOSB; runtime memory fill
+            Emit-LoadRdiFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + 2))
+            Emit-LoadEaxFrame -SlotPosition $lengthSlot
+            Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)) # -1 invalid request
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'FileExists' {
+            $pathSlot = $argSlots[0]; $handleSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+            $failLabel = New-UniqueLabel -Prefix 'file_exists_fail'; $doneLabel = New-UniqueLabel -Prefix 'file_exists_done'
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'FileSize' {
+            $pathSlot = $argSlots[0]; $handleSlot = Get-TempSlotPosition -Depth ($baseDepth + 1); $sizeSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $failOpen = New-UniqueLabel -Prefix 'file_size_open_fail'; $failHandle = New-UniqueLabel -Prefix 'file_size_read_fail'; $doneLabel = New-UniqueLabel -Prefix 'file_size_done'
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failHandle
+            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 4)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x85 -Label $failHandle
+            Emit-LoadEaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failHandle
+            Emit-StoreEaxFrame -SlotPosition $sizeSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-LoadEaxFrame -SlotPosition $sizeSlot; Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failHandle; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'AssetReadCount' {
+            $pathSlot = $argSlots[0]; $capacitySlot = $argSlots[1]; $handleSlot = Get-TempSlotPosition -Depth ($baseDepth + 2); $countSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
+            $invalid = New-UniqueLabel -Prefix 'asset_read_invalid'; $failOpen = New-UniqueLabel -Prefix 'asset_read_open_fail'; $failRead = New-UniqueLabel -Prefix 'asset_read_fail'; $doneLabel = New-UniqueLabel -Prefix 'asset_read_done'
+            Emit-LoadEaxFrame -SlotPosition $capacitySlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalid
+            Emit-Bytes -Bytes ([byte[]]@(0x3D, 0x00, 0x10, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8F -Label $invalid
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
+            Emit-LoadEaxFrame -SlotPosition $capacitySlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
+            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
+                @{ Kind = 'Immediate'; Value = 0 }
+            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)); Emit-StoreEaxFrame -SlotPosition $countSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'AssetReadByte' {
+            $pathSlot = $argSlots[0]; $indexSlot = $argSlots[1]
+            $handleSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $byteSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
+            $invalid = New-UniqueLabel -Prefix 'asset_byte_invalid'
+            $failOpen = New-UniqueLabel -Prefix 'asset_byte_open_fail'
+            $failRead = New-UniqueLabel -Prefix 'asset_byte_read_fail'
+            $doneLabel = New-UniqueLabel -Prefix 'asset_byte_done'
+            Emit-LoadEaxFrame -SlotPosition $indexSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalid
+            Emit-Bytes -Bytes ([byte[]]@(0x3D, 0xFF, 0x0F, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8F -Label $invalid # index must be <= 4095
+            Emit-CreateFileForPath -PathSlot $pathSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
+            Emit-StoreRaxFrame -SlotPosition $handleSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
+            Emit-LoadEaxFrame -SlotPosition $indexSlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x01, 0x41, 0x89, 0xC0)) # read index + 1 bytes
+            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
+                @{ Kind = 'Immediate'; Value = 0 }
+            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            Emit-LoadEaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)
+            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $indexSlot); Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC1, 0x01, 0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x82 -Label $failRead # fail if read count < index + 1
+            Emit-LoadEaxFrame -SlotPosition $indexSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0x84, 0x05)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $script:ActiveContext.ScratchPosition)
+            Emit-StoreEaxFrame -SlotPosition $byteSlot
+            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-LoadEaxFrame -SlotPosition $byteSlot; Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'D3D11RenderDemo' { Emit-D3D11RenderDemo -BaseDepth $baseDepth -ArgumentSlots $argSlots }
+        'WindowProbe' {
+            $titleSlot = $argSlots[0]; $instanceSlot = Get-TempSlotPosition -Depth ($baseDepth + 1); $windowSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $failLabel = New-UniqueLabel -Prefix 'window_create_fail'; $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
+            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-CallIat -TargetRva ([UInt32]0x30C0) # GetModuleHandleA(NULL)
+            Emit-StoreRaxFrame -SlotPosition $instanceSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # class name -> RDX
+            Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # title -> R8
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x00)) # hidden WS_OVERLAPPEDWINDOW
+            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
+                @{ Kind = 'Immediate'; Value = -2147483648 },
+                @{ Kind = 'Immediate'; Value = -2147483648 },
+                @{ Kind = 'Immediate'; Value = 320 },
+                @{ Kind = 'Immediate'; Value = 240 },
+                @{ Kind = 'Immediate'; Value = 0 },
+                @{ Kind = 'Immediate'; Value = 0 },
+                @{ Kind = 'FrameQword'; SlotPosition = $instanceSlot },
+                @{ Kind = 'Immediate'; Value = 0 }
+            ) # CreateWindowExA; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+            Emit-StoreRaxFrame -SlotPosition $windowSlot
+            # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
+            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
+            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3100) # UpdateWindow
+            Emit-WindowPumpCore
+            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3120) # DestroyWindow
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+            Mark-CodeLabel -Label $doneLabel
+        }
+        'WindowPump' { Emit-WindowPumpCore }
+        'ThreadSyncProbe' { Emit-ThreadSyncCore -BaseDepth $baseDepth }
+        default { throw "Unsupported verified IR runtime builtin '$($Instruction.Metadata.Builtin)' ." }
+    }
+    $script:TempDepth = $baseDepth
+    Emit-IRSaveResult -Instruction $Instruction
 }
 function Emit-IRCall {
  param([object]$Instruction,[bool]$Sret=$false)
@@ -4448,6 +4875,94 @@ function Emit-IRReturn {
  }
  Emit-Epilogue
 }
+function Emit-IRStringConcat {
+ param([object]$Instruction)
+ $ops=@($Instruction.Operands);if($ops.Count -ne 2){throw 'IR StringConcat requires two operands.'}
+ $base=[int]$script:TempDepth
+ $leftPtr=Get-TempSlotPosition -Depth $base;$leftLen=Get-TempSlotPosition -Depth ($base+1)
+ $rightPtr=Get-TempSlotPosition -Depth ($base+2);$rightLen=Get-TempSlotPosition -Depth ($base+3)
+ $totalLen=Get-TempSlotPosition -Depth ($base+4);$allocSize=Get-TempSlotPosition -Depth ($base+5)
+ $script:TempDepth=$base+6
+ Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $leftPtr;Emit-StoreEdxFrame -SlotPosition $leftLen
+ Emit-IRLoadDescriptor -Value $ops[1];Emit-StoreRaxFrame -SlotPosition $rightPtr;Emit-StoreEdxFrame -SlotPosition $rightLen
+ Emit-LoadEaxFrame -SlotPosition $leftLen
+ Emit-Bytes -Bytes ([byte[]]@(0x03,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $rightLen)
+ Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+ Emit-StoreEaxFrame -SlotPosition $totalLen
+ Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01));Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+ Emit-StoreRaxFrame -SlotPosition $allocSize
+ Emit-HeapBufferAllocation -ByteCountSlot $allocSize
+ $dest=Get-TempSlotPosition -Depth ($base+6);Emit-StoreRaxFrame -SlotPosition $dest
+ Emit-LoadRcxFrame -SlotPosition $dest;Emit-LoadRdxFrame -SlotPosition $leftPtr
+ Emit-LoadEaxFrame -SlotPosition $leftLen;Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0));Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+ Emit-LoadRaxFrame -SlotPosition $dest;Emit-LoadEdxFrame -SlotPosition $leftLen
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xC2,0x48,0x89,0xD1))
+ Emit-LoadRdxFrame -SlotPosition $rightPtr;Emit-LoadEaxFrame -SlotPosition $rightLen
+ Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0));Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+ Emit-LoadRaxFrame -SlotPosition $dest;Emit-LoadEdxFrame -SlotPosition $totalLen
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+ Emit-LoadRaxFrame -SlotPosition $dest;Emit-LoadEdxFrame -SlotPosition $totalLen
+ Emit-IRSaveResult -Instruction $Instruction
+ $script:TempDepth=$base
+}
+function Emit-IRStringRangeCheck {
+ param([object]$Instruction)
+ $ops=@($Instruction.Operands);if($ops.Count -ne 3){throw 'IR StringRangeCheck requires string, start and length.'}
+ $base=[int]$script:TempDepth;$len=Get-TempSlotPosition -Depth $base;$start=Get-TempSlotPosition -Depth ($base+1);$count=Get-TempSlotPosition -Depth ($base+2)
+ $script:TempDepth=$base+3
+ Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreEdxFrame -SlotPosition $len
+ Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $start
+ Emit-IRLoadCheckedIndex32 -Value $ops[2];Emit-StoreEaxFrame -SlotPosition $count
+ Emit-LoadEaxFrame -SlotPosition $start
+ Emit-Bytes -Bytes ([byte[]]@(0x03,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $count)
+ Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $len)
+ Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ $script:TempDepth=$base
+}
+function Emit-IRSubstring {
+ param([object]$Instruction)
+ $ops=@($Instruction.Operands);if($ops.Count -ne 3){throw 'IR Substring requires string, start and length.'}
+ $base=[int]$script:TempDepth
+ $srcPtr=Get-TempSlotPosition -Depth $base;$srcLen=Get-TempSlotPosition -Depth ($base+1)
+ $start=Get-TempSlotPosition -Depth ($base+2);$count=Get-TempSlotPosition -Depth ($base+3)
+ $size=Get-TempSlotPosition -Depth ($base+4);$dest=Get-TempSlotPosition -Depth ($base+5)
+ $script:TempDepth=$base+6
+ Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $srcPtr;Emit-StoreEdxFrame -SlotPosition $srcLen
+ Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $start
+ Emit-IRLoadCheckedIndex32 -Value $ops[2];Emit-StoreEaxFrame -SlotPosition $count
+ Emit-LoadEaxFrame -SlotPosition $count
+ Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01));Emit-JumpConditional -ConditionCode 0x82 -Label '__runtime_fail'
+ Emit-StoreRaxFrame -SlotPosition $size
+ Emit-HeapBufferAllocation -ByteCountSlot $size
+ Emit-StoreRaxFrame -SlotPosition $dest
+ Emit-LoadRaxFrame -SlotPosition $srcPtr;Emit-LoadEdxFrame -SlotPosition $start
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xC2,0x48,0x89,0xD2))
+ Emit-LoadRcxFrame -SlotPosition $dest;Emit-LoadEaxFrame -SlotPosition $count
+ Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0xC0));Emit-Win64CallIat -TargetRva ([UInt32]0x3198)
+ Emit-LoadRaxFrame -SlotPosition $dest;Emit-LoadEdxFrame -SlotPosition $count
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xD2,0x48,0x01,0xD0,0xC6,0x00,0x00))
+ Emit-LoadRaxFrame -SlotPosition $dest;Emit-LoadEdxFrame -SlotPosition $count
+ Emit-IRSaveResult -Instruction $Instruction
+ $script:TempDepth=$base
+}
+function Emit-IRStringIndex {
+ param([object]$Instruction)
+ $ops=@($Instruction.Operands);if($ops.Count -ne 2){throw 'IR StringIndex requires string and index.'}
+ $base=[int]$script:TempDepth
+ $ptr=Get-TempSlotPosition -Depth $base;$length=Get-TempSlotPosition -Depth ($base+1);$index=Get-TempSlotPosition -Depth ($base+2)
+ $script:TempDepth=$base+3
+ Emit-IRLoadDescriptor -Value $ops[0];Emit-StoreRaxFrame -SlotPosition $ptr;Emit-StoreEdxFrame -SlotPosition $length
+ Emit-IRLoadCheckedIndex32 -Value $ops[1];Emit-StoreEaxFrame -SlotPosition $index
+ Emit-LoadEaxFrame -SlotPosition $index
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $length)
+ Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+ Emit-LoadEaxFrame -SlotPosition $index;Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
+ Emit-LoadRdxFrame -SlotPosition $ptr;Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xD0,0x0F,0xB6,0x00))
+ Emit-IRSaveResult -Instruction $Instruction
+ $script:TempDepth=$base
+}
 function Emit-IRInstruction {
  param([object]$Instruction)
  switch([string]$Instruction.Op){
@@ -4476,6 +4991,11 @@ function Emit-IRInstruction {
   'SliceMake' {Emit-IRSliceMake -Instruction $Instruction}
   'Len' {Emit-IRLoadDescriptor -Value $Instruction.Operands[0];Emit-Bytes -Bytes ([byte[]]@(0x89,0xD0));Emit-IRSaveResult -Instruction $Instruction}
   'AggregateInit' {Emit-IRAggregateInit -Instruction $Instruction}
+  'StringConcat' {Emit-IRStringConcat -Instruction $Instruction}
+  'StringRangeCheck' {Emit-IRStringRangeCheck -Instruction $Instruction}
+  'Substring' {Emit-IRSubstring -Instruction $Instruction}
+  'StringIndex' {Emit-IRStringIndex -Instruction $Instruction}
+  'RuntimeBuiltin' {Emit-IRBuiltinCall -Instruction $Instruction}
   'CallDirect' {Emit-IRCall -Instruction $Instruction}
   'CallSRet' {Emit-IRCall -Instruction $Instruction -Sret $true}
   'Print' {if([string]$Instruction.Metadata.ValueType -ceq 'String'){Emit-IRPrintString -Value $Instruction.Operands[0]}else{Emit-IRPrintInteger -Value $Instruction.Operands[0]}}
@@ -4545,6 +5065,8 @@ function Emit-IRModuleFromInstructions {
  $script:Modules=[System.Collections.Generic.List[object]]::new();$script:Modules.Add([pscustomobject]@{Path=$CompileIRJsonPath})
  $script:DataItems=[System.Collections.Generic.List[object]]::new();$script:DataMap=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
  $script:IRDataByPool=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+ $script:IRRuntimeImportByName=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+ foreach($runtimeImport in @($Module.RuntimeImports)){$script:IRRuntimeImportByName.Add([string]$runtimeImport.Name,$runtimeImport)}
  $script:DataLength=8
  foreach($entryData in @($Module.ReadOnlyData)){
   $bytes=[byte[]]@($entryData.Bytes|ForEach-Object{[byte]$_})
@@ -4563,6 +5085,8 @@ function Emit-IRModuleFromInstructions {
  foreach($function in @($Module.Functions|Where-Object{-not [bool]$_.IsEntry}|Sort-Object Index)){
   $descriptor=$script:Functions[[string]$function.Name]
   Mark-CodeLabel -Label $descriptor.Label
+  $script:ActiveContext=$descriptor.Context
+  $script:TempDepth=0
   Emit-Prologue -Context $descriptor.Context -Function $function
   Emit-IRFunctionFromInstructions -Function $function -Prefix ("__ir_fn_{0}" -f $function.Index) -Entry $false
  }
@@ -4680,6 +5204,8 @@ if(-not [string]::IsNullOrWhiteSpace($EmitIRPath)){
 }
 
 
+ $script:IRCompileMode=$true
+ $script:SourceDisplay=$sourceFullPath
 }
 $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
@@ -4691,25 +5217,8 @@ $script:UniqueLabel = 0
 $script:EmitLoopStack = [System.Collections.Generic.List[object]]::new()
 $script:ActiveFunctionEpilogueLabel = ''
 
-if($script:IRCompileMode){
- try{Emit-IRModuleFromInstructions -Module $script:SharnouIR}
- catch{Write-Host ("AST-free IR selector stack: "+[string]$_.ScriptStackTrace);throw}
-}else{
-# The mandatory verified CFG drives x64 block layout and control-flow emission.
-$entryIR=$script:SharnouIR.Functions[0]
-Mark-CodeLabel -Label '__entry';Emit-Prologue -Context $script:MainContext
-Emit-IRFunction -IR $entryIR -Prefix '__ir_main' -Entry $true
-Mark-CodeLabel -Label '__runtime_fail'
-Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
-foreach($functionObject in ($script:Functions.Values|Sort-Object Index)){
- Mark-CodeLabel -Label $functionObject.Label;Emit-Prologue -Context $functionObject.Context -Function $functionObject
- $irFunction=@($script:SharnouIR.Functions|Where-Object{$_.Name -ceq $functionObject.Name}|Select-Object -First 1)[0]
- if($null -eq $irFunction){throw "Verified IR function $($functionObject.Name) missing from backend."}
- $script:ActiveContext=$functionObject.Context;$script:TempDepth=0
- Emit-IRFunction -IR $irFunction -Prefix ("__ir_fn_{0}" -f $functionObject.Index)
-}
-
-}
+try{Emit-IRModuleFromInstructions -Module $script:SharnouIR}
+catch{Write-Host ("Verified SharnouIR native selector stack: "+[string]$_.ScriptStackTrace);throw}
 # Windows x64 stack-probe helper. This is a leaf routine using only R10/R11
 # and flags; RAX (the requested allocation size), argument registers, RSP, and
 # all nonvolatile registers are preserved. Leaf routines require no .pdata row.

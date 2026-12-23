@@ -13,6 +13,7 @@ on:
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
       - milestone-7d-ir-native-codegen-20261223
+      - milestone-7d-ir-complete-backend-20261223
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
@@ -23,6 +24,7 @@ on:
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
       - milestone-7d-ir-native-codegen-20261223
+      - milestone-7d-ir-complete-backend-20261223
   workflow_dispatch:
 
 permissions:

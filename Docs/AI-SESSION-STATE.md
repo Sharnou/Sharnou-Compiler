@@ -2282,3 +2282,57 @@ Exact fixture outputs: nested/short-circuit/pointer calls 1\n33; struct/pointer-
 ### Disposition
 
 Technical qualification PASS for the five-fixture 7D-2A scope on exact code/test head b601c40af0a9d0b3c9a83fd71ad914621ecf03bf; owner acceptance remains PENDING. The selector-view mismatch bypass is closed by verification of the actual canonical selector input and a negative compile-path mutation. This is not a claim of universal IR-native coverage for every builtin/intrinsic or arbitrary Win64 runtime call; explicitly unsupported or unexercised operations remain follow-on scope. Keep PR #278 OPEN / DRAFT / UNMERGED. No successor milestone, merge, promotion, release, default-branch change or PR #270–#277 modification is authorized.
+
+
+## Increment 7D-2B — complete AST-free SharnouIR backend (2026-12-23)
+
+- Owner authorization received for Issue #279. Execution branch: `milestone-7d-ir-complete-backend-20261223`; parent: 7D-2A exact HEAD `42f2ab788ef3e1cefeac71223a7636caccf68bd1`; current implementation/test/workflow HEAD at this documentation update: `e9a901662a0a57686741373f50ff59276c42d501`.
+- Implemented initial source/IR convergence on `SharnouIR.v2 → Verify-SharnouIR → Emit-IRModuleFromInstructions`, typed `RuntimeBuiltin` instructions with exact Win64 import closure, AST-free string concat/substring/index and runtime builtin selectors, typed heap array allocation/index scaling, slice index/range validation, narrow primitive normalization, and new Stage 7D source/IR fixture and mutation coverage.
+- `Emit-IRAction` and `Emit-IRFunction` definitions have been removed; AST Actions/AstCondition storage was removed from the canonical IR builder. Static source inspection is not runtime qualification.
+- CI qualification and raw PE inspection are pending. Do not infer correctness or acceptance from this implementation description or from a green status label alone.
+- Disposition: **IN PROGRESS / NOT ACCEPTED / OWNER REVIEW REQUIRED**. Keep the successor PR draft and unmerged until four exact-head Windows Server 2022 push/pull_request workflow runs, full regression results, raw PE artifact inspection, and owner review are complete.
+
+
+## Increment 7D-2B — exact-head Windows qualification and independent PE audit (2026-12-23)
+
+**Qualified code/test/workflow head:** `ab113d01cbb9ea8ed01e000eda4aadc4eddbb7dd` on `milestone-7d-ir-complete-backend-20261223`, directly descended from 7D-2A parent `42f2ab788ef3e1cefeac71223a7636caccf68bd1`. The four exact-head Windows Server 2022 lanes all completed SUCCESS and each logged the exact checkout SHA:
+
+| Event | Workflow | Run / job | Result |
+|---|---|---|---|
+| push | Stage 7A–7D | 51439714674 / 158953591004 | SUCCESS |
+| push | Cumulative M1–M6 / ABI / 7A–7D | 51439714650 / 158953590752 | SUCCESS |
+| pull_request | Stage 7A–7D | 51439724171 / 158953622443 | SUCCESS |
+| pull_request | Cumulative M1–M6 / ABI / 7A–7D | 51439724210 / 158953623120 | SUCCESS |
+
+All lanes had zero failed steps. Exact logged suite totals in both cumulative lanes: M1–M6 83/83; stack probe/unwind 6/6; RBX/nonvolatile Win64 ABI 24/24; typed Win64 ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 57/57; source-encoding self-tests 6/6. This is **363 functional/regression assertions plus 6 source-encoding checks (369 total)**. The Stage workflow logs independently report Stage 7A/7B/7C/7D as 23/23, 39/39, 70/70 and 57/57.
+
+### Final-head artifact inventory
+
+All artifact ZIPs below are from the exact code/test head `ab113d01cbb9ea8ed01e000eda4aadc4eddbb7dd`; the byte sizes and SHA-256 values below were recomputed locally and match the GitHub artifact digests.
+
+| Evidence | Event | Artifact ID | ZIP bytes | ZIP SHA-256 |
+|---|---|---:|---:|---|
+| Stage 7D — direct Stage workflow | push | 17708935800 | 445,455 | `b0a4d4a606623ff518b27b507729daccaf42ff5dbeb732bc6d76997d51b14d34` |
+| Stage 7D — direct Stage workflow | pull_request | 17708001525 | 445,455 | `e19a30f859ae9c375052b99b1e0fde3822c78ec86d5c54093dc3765469cf5316` |
+| Stage 7D — cumulative workflow | push | 17708520849 | 445,455 | `6c0a594c6e2a133f79a5a54eef8978d595117f77fb98f12be449a95d4a2afd08` |
+| Stage 7D — cumulative workflow | pull_request | 17708102632 | 445,455 | `be4b9efefca4a242752c11ba9d3f0b87b1d4e5cd4c7e9c8e5bda4945f0884cea` |
+| Stage 7B | push | 17707991510 | 7,704 | `69ad0d7ccd63d907a4cd08acae3f88823c21f46844c27647a8c82f204879bed4` |
+| Stage 7B | pull_request | 17708762633 | 7,704 | `78f203162ef81538034346e663d9a737d3c0640028a495d78aefa07ad9cf23bb` |
+| Stage 7C | push | 17707157939 | 71,716 | `be245e9026ab9c97c202cf8bf779b8cb8b5037334ba719c3bdd8ea985c9439ac` |
+| Stage 7C | pull_request | 17708218891 | 71,716 | `48de237a48887c9e149e5e45fb88812af0384ab72a41958831eef93737bd0fa8` |
+| Win64 ABI | push | 17705989784 | 136,199 | `d456beea2e89dfbe5df36c0d14a97b282a8b9cd2c0ac954c16f5d090c1029e1d` |
+| Win64 ABI | pull_request | 17709165510 | 136,199 | `868c6ddb1f126ab95537ca616f48ffd896e4577965b72bb711e47a6e033c110d` |
+
+Push/PR member payload comparisons passed for every evidence pair: Stage 7D cumulative 66/66, Stage 7B 6/6, Stage 7C 70/70, Win64 ABI 2/2. The direct Stage 7D push/PR pair was also 66/66 byte-identical. Within each event, direct-vs-cumulative Stage 7D archives were 66/66 byte-identical.
+
+### Independent raw PE examination
+
+An independent bounds-checked raw parser inspected every executable in the requested final-head evidence archives: 71 PE files from the push set and 71 from the pull-request set (142 PE outputs). The two direct Stage 7D archives contributed 44 additional duplicate-payload PE parses; **186 PE parse operations passed**. Each image is AMD64 PE32+ (`0x8664` / `0x20B`) with exactly `.text`, `.rdata`, `.idata`, `.reloc`, `.pdata`, `.xdata` in that order. Import, IAT, relocation and exception data-directory ranges are file-backed and bounded; the 9 import descriptors resolve to 4 DLL names and 31 named APIs, with 40 IAT thunk slots. Every descriptor's IAT matches its ILT and terminates within the IAT directory. Relocation blocks are bounded and contain DIR64 type-10 relocations targeting file-backed `.rdata`. Every `.pdata` RUNTIME_FUNCTION range is sorted, non-overlapping and contained within file-backed `.text`; each referenced `.xdata` UNWIND_INFO is Version 1 with bounded unwind-code and optional handler/chain data.
+
+The Stage 7D manifest is 57 passed / 0 failed / 57 total and binds 11 source-mode PEs, 11 separate-process IR-only PEs and 11 IR JSON files. All 11 corresponding source-mode and IR-only executables have matching byte size and SHA-256. The archive contains 31 malformed-IR mutation inputs; the Stage 7D run logs show the malformed CompileIR paths fail closed before executable emission.
+
+### Disposition and documentation-head gate
+
+Technical qualification is **PASS for the declared Increment 7D-2B coverage and the final code/test head above**. This is not owner acceptance. PR #280 must remain OPEN / DRAFT / UNMERGED; do not merge, promote or release. Default `Sharnou-Compiler` and PRs #270–#278 remain outside scope and unchanged.
+
+This appended documentation creates a new documentation-bearing commit. The four exact-head Windows Server 2022 workflows must run again on that new HEAD; the results above do not qualify a later commit by inheritance. Keep Increment 7D-2B **IN PROGRESS / NOT ACCEPTED / OWNER REVIEW REQUIRED** until all four new-head runs and their artifact checks succeed and the owner explicitly accepts.
