@@ -1,0 +1,3 @@
+let values: Byte[] = new Byte[2];
+let view: Slice<UInt8> = values[0..3];
+print(len(view));

@@ -773,3 +773,27 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Stage 7C adds 5 positive examples/cases and 5 source-located negative cases (recursive struct, duplicate field, unknown field, field type mismatch, external/native ABI struct rejection). Stage 7C manifest reports 36/36.
 - **Disposition: 7C-2A technical CI/output qualification PASS on code/test head; owner acceptance pending.** PR #275 remains draft/unmerged. This does not close full Milestone 7C; pointers, slices and ownership/lifetime work remain outstanding. No 7D implementation is authorized by this candidate pass.
 - Final documentation-bearing HEAD requalification is a separate gate; final run IDs and final artifact digests are added to Issue #8 when known. Default branch and PRs #270–#274 remain untouched.
+
+
+## Milestone 7C-2B — typed pointers, checked slices and ownership/lifetime (2026-12-23)
+
+**Technical qualification: PASS on code/test head `117b7231710ff7b509d1b21c6979e3aead6cb412`. Owner acceptance: PENDING. PR #276 remains OPEN / DRAFT / UNMERGED.**
+
+- Branch `milestone-7c-pointers-slices-ownership-20261223` and PR #276 were already present at session start; candidate retained, not recreated/replaced. Compare confirms exact merge-base `53e8d29490b942f9cb27bb3352932f66eee1f1bd`, zero behind. Code/test head before workflow-only exact checkout hardening: `9a2c8c4b9b9a9672254f6c9c4a881762ee385a5d`. Final tested exact source SHA: `117b7231710ff7b509d1b21c6979e3aead6cb412`.
+- Implemented typed Ptr for supported primitive/struct pointees, lvalue address-of, checked read/write dereference, null guards (exit 1), struct pointer fields, typed null, and pointer arithmetic rejection. Implemented fat Slice descriptors, heap Byte/UInt8 and Int64 source arrays, range/factory/nested slicing, len and bounds-checked indexing (exit 1). Lexical escape checks cover stack locals and inner blocks; owned-buffer moves are tracked and use-after-move plus mutation/move during a live pointer/slice borrow are rejected.
+- Current boundaries: slices only over Byte/UInt8 and Int64 arrays; pointer/slice descriptors remain internal Sharnou-call-convention values and are not supported across external/native Win64 builtin ABI. Raw pointer arithmetic is rejected; no pinning contract is claimed.
+- Standalone additions: `31-TypedPointerBoolean.sharnou`, `32-StructFieldPointer.sharnou`, `33-HeapArrayPointerBorrow.sharnou`; five negative runtime fixtures `34`–`38` cover negative start/end, reversed range, negative index, and null pointer write.
+- Stage 7C: **70/70** = 29 positive runtime + 26 source-located compile rejection + 10 fail-closed runtime + 5 PE/machine-code/verifier assertions. Negative compile harness requires exact line/column and zero output executable. Stage 7C manifest is `sharnou.stage7c.pointer-slice-ownership.v1`, 70 passed/0 failed; all 29 positive executable hashes matched when recomputed from raw ZIP bytes.
+- Final exact-source Windows Server 2022 workflows, each success and each with exact checkout SHA verification:
+  - Push Stage 7A: run 51238845858 / job 158270055669.
+  - Push full M1–M6/Win64 ABI/7A/7B/7C: run 51238845931 / job 158270116177.
+  - PR Stage 7A: run 51238855432 / job 158270087049.
+  - PR full M1–M6/Win64 ABI/7A/7B/7C: run 51238855449 / job 158270150711.
+- Full workflow totals: source encoding 6/6 (104 tracked text/source files clean); M1–M6 83/83; stack/unwind 6/6; RBX/nonvolatile ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70. Functional/regression subtotal **306/306**, plus 6/6 encoding meta-tests = **312/312** records.
+- Raw push artifacts: Win64 ABI ID 17624185402, 59,196 B, SHA-256 `e52f5f478fecf7ba8db0a44d1227f498cd8eee9bae4a6e565cdb1588b1872561`; Stage 7C ID 17623473614, 64,319 B, SHA-256 `482078a3aec8f14813674003add498209f0f8edcd3f50ee869426a75521206db`; Stage 7B ID 17622993251, 7,170 B, SHA-256 `eacdad5e589c35d0c16789487d41abe3c564a50b914b3d5c9fb8d096cccdb552`.
+- Raw PR artifacts: Win64 ABI ID 17623217230, 59,196 B, SHA-256 `6e094ba21eb454b72bf96eecb291a01321504225540fba9e307e5256154b852f`; Stage 7C ID 17623731129, 64,319 B, SHA-256 `223372c0750764379f449a3cb0633f7ba7bfa67c5a9e125303fb605220a91328`; Stage 7B ID 17623311922, 7,170 B, SHA-256 `1857b3503f0ffdf0da42e822325c0e5bc5b40b25592db20822ee4413916953fd`.
+- Independent raw PE audit parsed 49 files: 42 Stage 7C + 5 Stage 7B + 2 ABI. Every file is AMD64 PE32+ with exact six sections, import directory mapped to .idata, relocation directory mapped to .reloc, populated 12-byte RUNTIME_FUNCTION rows in .pdata, code ranges in .text, and Version 1 unwind-info references in .xdata. Push/PR artifact entries and all corresponding PE payloads are byte-identical.
+- Workflows now explicitly checkout `github.event.pull_request.head.sha || github.sha`, verify `git rev-parse HEAD`, and name artifacts using the source head SHA. This corrects synthetic pull-request merge-commit checkout ambiguity observed in the first run set; the final runs above are the qualifying records.
+- The compiler preserves the existing six-section AMD64 PE32+ layout, chkstk stack probing, 32-byte shadow store and 16-byte stack alignment. No external compiler/assembler/linker was introduced.
+
+**Disposition: exact-head CI and raw executable evidence PASS; acceptance remains DEFERRED for owner review.** Do not merge/promote or start 7D based solely on candidate qualification. Default branch and PRs #270–#275 remain untouched.

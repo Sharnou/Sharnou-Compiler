@@ -119,12 +119,12 @@ function Initialize-Tokens {
         }
         if (($i + 1) -lt $Text.Length) {
             $pair = $Text.Substring($i, 2)
-            if (@('<=', '>=', '==', '!=', '&&', '||') -contains $pair) {
+            if (@('<=', '>=', '==', '!=', '&&', '||', '->', '..') -contains $pair) {
                 Add-Token -Kind 'Symbol' -Text $pair -Value $pair -Line $line -Column $column
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>!:[] .'.Contains([string]$ch) -and $ch -ne ' ') {
+        if ('+-*/=();{},<>!:[] .&'.Contains([string]$ch) -and $ch -ne ' ') {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
             $i++; $column++; continue
         }
@@ -142,12 +142,12 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1, [bool] $ByReference = $false)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1, [bool] $ByReference = $false, [object] $BorrowOrigin = $null, [object] $BorrowOwner = $null, [object] $Symbol = $null)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column; ByReference=$ByReference; BorrowOrigin=$BorrowOrigin; BorrowOwner=$BorrowOwner; Symbol=$Symbol }
 }
 function New-Statement {
-    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; IndexExpression = $IndexExpression; ValueExpression = $ValueExpression; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object] $IndexExpression = $null, [object] $ValueExpression = $null, [object] $Target = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Name = $Name; Type = $Type; Slot = $Slot; Expression = $Expression; IndexExpression = $IndexExpression; ValueExpression = $ValueExpression; Target = $Target; Statements = $Statements; ElseStatements = $ElseStatements; Line = $Line; Column = $Column }
 }
 function New-IntegerNode { param([object] $Value, [int] $Line, [int] $Column, [string] $Type = 'Integer') return (New-AstNode -Kind 'Integer' -Type $Type -Value $Value -Line $Line -Column $Column) }
 function New-BooleanNode { param([bool] $Value, [int] $Line, [int] $Column) return (New-AstNode -Kind 'Boolean' -Type 'Boolean' -Value $Value -Line $Line -Column $Column) }
@@ -193,8 +193,8 @@ function Test-NumericType {
 }
 
 function Test-StructType { param([string] $Type) return ($null -ne $script:StructTypes -and $script:StructTypes.ContainsKey($Type) -and $script:StructTypes[$Type].State -eq 'Complete') }
-function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if($Type -eq 'String' -or (Test-ArrayType -Type $Type)){return [pscustomobject]@{Size=16;Alignment=8;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
-function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField') -and (Test-StructType -Type $Node.Type)) }
+function Get-LanguageTypeInfo { param([string] $Type) $p=Get-PrimitiveTypeInfo -Type $Type;if($null -ne $p){return [pscustomobject]@{Size=[int]$p.Size;Alignment=[int]$p.Size;IsStruct=$false}};if($Type -eq 'String' -or (Test-DescriptorType -Type $Type)){return [pscustomobject]@{Size=16;Alignment=8;IsStruct=$false}};if(Test-PointerType -Type $Type){return [pscustomobject]@{Size=8;Alignment=8;IsStruct=$false}};if(Test-StructType -Type $Type){$l=$script:StructTypes[$Type];return [pscustomobject]@{Size=[int]$l.Size;Alignment=[int]$l.Alignment;IsStruct=$true}};return $null }
+function Test-StructLValue { param([object] $Node) return ($null -ne $Node -and $Node.Kind -in @('Variable','StructField','Dereference') -and (Test-StructType -Type $Node.Type)) }
 function Collect-StructDeclarations {
  param([object] $Module)
  $tokens=$Module.Tokens;$i=[int]$Module.BodyStartIndex;$depth=0
@@ -231,16 +231,19 @@ function Collect-StructDeclarations {
  }
 }
 function Parse-StructFieldSuffix {
- param([object] $BaseNode)
- $type=[string]$BaseNode.Type;$offset=0;$last=$null
- while(Test-CurrentText '.'){
-  $dot=Move-NextToken;$ft=Get-CurrentToken
-  if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $dot.Line -Column $dot.Column -Message ("Type '{0}' has no fields; cannot access '{1}'." -f $type,$ft.Text)}
-  $layout=$script:StructTypes[$type];if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)}
-  $field=$layout.Fields[[string]$ft.Text];$offset += [int]$field.Offset;$type=[string]$field.Type;$last=Move-NextToken
+ param([object] $BaseNode,[bool] $FirstDotConsumed = $false)
+ $current=$BaseNode;$first=$FirstDotConsumed
+ while($first -or (Test-CurrentText '.')){
+  if(-not $first){Move-NextToken|Out-Null};$first=$false
+  $ft=Get-CurrentToken;$type=[string]$current.Type
+  if(-not (Test-StructType -Type $type)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Type '{0}' has no fields; cannot access '{1}'." -f $type,$ft.Text)}
+  $layout=$script:StructTypes[$type]
+  if($ft.Kind -ne 'Identifier' -or -not $layout.Fields.ContainsKey([string]$ft.Text)){Throw-SourceError -Line $ft.Line -Column $ft.Column -Message ("Unknown field '{0}' on struct '{1}'." -f $ft.Text,$type)}
+  $field=$layout.Fields[[string]$ft.Text]
+  $current=New-AstNode -Kind 'StructField' -Type ([string]$field.Type) -Name $current.Name -Slot $current.Slot -Value ([int]$field.Offset) -ByReference ([bool]$current.ByReference) -BorrowOrigin $current.BorrowOrigin -BorrowOwner $current.BorrowOwner -Left $current -Symbol $current.Symbol -Line $ft.Line -Column $ft.Column
+  Move-NextToken|Out-Null
  }
- if($null -eq $last){return $BaseNode}
- return (New-AstNode -Kind 'StructField' -Type $type -Name $BaseNode.Name -Slot $BaseNode.Slot -Value $offset -ByReference ([bool]$BaseNode.ByReference) -Line $last.Line -Column $last.Column)
+ return $current
 }
 function Parse-StructLiteral {
  param([string] $TypeName,[object] $TypeToken)
@@ -260,10 +263,11 @@ function Parse-StructLiteral {
  return (New-AstNode -Kind 'StructLiteral' -Type $TypeName -Arguments ($values.ToArray()) -Line $TypeToken.Line -Column $TypeToken.Column)
 }
 
-function Test-ArrayType {
-    param([string] $Type)
-    return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>')
-}
+function Test-ArrayType { param([string] $Type) return ($Type -ceq 'Array<UInt8>' -or $Type -ceq 'Array<Int64>') }
+function Test-PointerType { param([string] $Type) return ($Type -match '^Ptr<([^<>]+)>$') }
+function Test-SliceType { param([string] $Type) return ($Type -match '^Slice<([^<>]+)>$') }
+function Get-PointerElementType { param([string] $Type) if(Test-PointerType -Type $Type){return $Type.Substring(4,$Type.Length-5)};return $null }
+function Get-SliceElementType { param([string] $Type) if(Test-SliceType -Type $Type){return $Type.Substring(6,$Type.Length-7)};return $null }
 function Get-ArrayElementType {
     param([string] $Type)
     switch -CaseSensitive ($Type) {
@@ -272,19 +276,48 @@ function Get-ArrayElementType {
         default { return $null }
     }
 }
-function Resolve-DeclaredTypeFromCurrent {
-    $typeToken = Get-CurrentToken
-    if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive, array, or previously defined struct type name.' }
-    $baseType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-    Move-NextToken | Out-Null
-    if (Test-CurrentText '[') {
-        Move-NextToken | Out-Null
-        $null = Expect-Text -Text ']' -Description "']' after array type"
-        if ($baseType -eq 'UInt8') { return 'Array<UInt8>' }
-        if ($baseType -eq 'Int64') { return 'Array<Int64>' }
-        Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Only Byte[]/UInt8[] and Int64[] array element types are supported.'
+function Test-DescriptorType { param([string] $Type) return ((Test-ArrayType -Type $Type) -or (Test-SliceType -Type $Type)) }
+function Get-DescriptorElementType {
+    param([string] $Type)
+    if(Test-ArrayType -Type $Type){return (Get-ArrayElementType -Type $Type)}
+    if(Test-SliceType -Type $Type){return (Get-SliceElementType -Type $Type)}
+    return $null
+}
+function Resolve-TypeFromTokenArray {
+    param([object[]] $Tokens,[int] $Index,[string] $Path = '')
+    $t=$Tokens[$Index]
+    if($t.Kind -ne 'Identifier'){ $script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message 'Expected a type name.' }
+    $name=[string]$t.Text
+    if($name -ceq 'Ptr' -or $name -ceq 'Slice'){
+        if(($Index+3) -ge $Tokens.Length -or $Tokens[$Index+1].Text -cne '<' -or $Tokens[$Index+2].Kind -ne 'Identifier' -or $Tokens[$Index+3].Text -cne '>'){
+            $script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message ("Expected {0}<PrimitiveOrStruct>." -f $name)
+        }
+        $element=[string]$Tokens[$Index+2].Text
+        $script:SourceDisplay=$Path
+        $resolved=Resolve-TypeName -Name $element -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column
+        if($resolved -eq 'String'){
+            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Ptr<T> and Slice<T> require a concrete primitive or a defined struct element type.'
+        }
+        if($name -ceq 'Slice' -and $resolved -notin @('UInt8','Int64')){
+            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Slice<T> currently requires Byte/UInt8 or Int64 heap-array elements.'
+        }
+        return [pscustomobject]@{Type=("{0}<{1}>" -f $name,$resolved);NextIndex=($Index+4)}
     }
-    return $baseType
+    $base=Resolve-TypeName -Name $name -Line $t.Line -Column $t.Column
+    $next=$Index+1
+    if($next -lt $Tokens.Length -and $Tokens[$next].Text -ceq '['){
+        if(($next+1) -ge $Tokens.Length -or $Tokens[$next+1].Text -cne ']'){
+            $script:SourceDisplay=$Path;Throw-SourceError -Line $Tokens[$next].Line -Column $Tokens[$next].Column -Message "Expected ']' in array type."
+        }
+        if($base -notin @('UInt8','Int64')){$script:SourceDisplay=$Path;Throw-SourceError -Line $t.Line -Column $t.Column -Message 'Only Byte[]/UInt8[] and Int64[] array element types are supported.'}
+        return [pscustomobject]@{Type=("Array<{0}>" -f $base);NextIndex=($next+2)}
+    }
+    return [pscustomobject]@{Type=$base;NextIndex=$next}
+}
+function Resolve-DeclaredTypeFromCurrent {
+    $parsed=Resolve-TypeFromTokenArray -Tokens $script:Tokens -Index $script:TokenIndex -Path $script:SourceDisplay
+    $script:TokenIndex=[int]$parsed.NextIndex
+    return [string]$parsed.Type
 }
 function Convert-ConstantToPrimitive {
     param([object] $Value, [string] $TargetType, [bool] $Truncate, [int] $Line, [int] $Column)
@@ -314,8 +347,93 @@ function Normalize-PrimitiveType {
     param([string] $Type)
     return (Resolve-TypeName -Name $Type)
 }
-function Push-Scope { $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)) }
-function Pop-Scope { if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }; $script:Scopes.RemoveAt($script:Scopes.Count - 1) }
+function Push-Scope {
+    $script:Scopes.Add([System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal))
+    if($null -eq $script:ScopeBorrowStack){$script:ScopeBorrowStack=[System.Collections.Generic.List[object]]::new()}
+    $script:ScopeBorrowStack.Add([System.Collections.Generic.List[object]]::new())
+}
+function Pop-Scope {
+    if ($script:Scopes.Count -le 0) { throw 'Internal scope underflow.' }
+    if($null -ne $script:ScopeBorrowStack -and $script:ScopeBorrowStack.Count -gt 0){
+        $registrations=$script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1]
+        foreach($borrowSymbol in $registrations){
+            if($null -ne $borrowSymbol.BorrowOwner -and [int]$borrowSymbol.BorrowOwner.BorrowCount -gt 0){$borrowSymbol.BorrowOwner.BorrowCount--}
+        }
+        $script:ScopeBorrowStack.RemoveAt($script:ScopeBorrowStack.Count-1)
+    }
+    $script:Scopes.RemoveAt($script:Scopes.Count - 1)
+}
+function Register-BorrowBinding {
+    param([object] $BorrowSymbol)
+    if($null -ne $BorrowSymbol.BorrowOwner -and -not [bool]$BorrowSymbol.BorrowRegistered){
+        $BorrowSymbol.BorrowOwner.BorrowCount=[int]$BorrowSymbol.BorrowOwner.BorrowCount+1
+        if($script:ScopeBorrowStack.Count -gt 0){
+            $script:ScopeBorrowStack[$script:ScopeBorrowStack.Count-1].Add($BorrowSymbol)
+            $BorrowSymbol.BorrowRegistrationDepth=$script:ScopeBorrowStack.Count-1
+        }
+        $BorrowSymbol.BorrowRegistered=$true
+    }
+}
+function Unregister-BorrowBinding {
+    param([object] $BorrowSymbol)
+    if($null -ne $BorrowSymbol -and [bool]$BorrowSymbol.BorrowRegistered){
+        if($null -ne $BorrowSymbol.BorrowOwner -and [int]$BorrowSymbol.BorrowOwner.BorrowCount -gt 0){$BorrowSymbol.BorrowOwner.BorrowCount--}
+        $depth=[int]$BorrowSymbol.BorrowRegistrationDepth
+        if($depth -ge 0 -and $depth -lt $script:ScopeBorrowStack.Count){$null=$script:ScopeBorrowStack[$depth].Remove($BorrowSymbol)}
+        $BorrowSymbol.BorrowRegistered=$false;$BorrowSymbol.BorrowOwner=$null
+    }
+}
+function Assert-BorrowScope {
+    param([object] $BorrowInfo,[int] $DestinationScopeDepth,[int] $Line,[int] $Column,[bool] $Returning = $false)
+    if($null -ne $BorrowInfo.Origin){
+        $origin=$BorrowInfo.Origin
+        if($Returning -or [int]$origin.ScopeDepth -gt $DestinationScopeDepth){
+            Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes stack-local '{0}' lifetime." -f $origin.Name)
+        }
+    }
+    if($null -ne $BorrowInfo.Owner -and [int]$BorrowInfo.Owner.ScopeDepth -gt $DestinationScopeDepth){
+        if(-not ($Returning -and [bool]$BorrowInfo.Owner.OwnedBuffer)){
+            Throw-SourceError -Line $Line -Column $Column -Message ("Pointer or Slice borrow escapes owned buffer '{0}' lexical lifetime." -f $BorrowInfo.Owner.Name)
+        }
+    }
+}
+function Assert-VariableUsable {
+    param([object] $Symbol,[int] $Line,[int] $Column)
+    if($null -ne $Symbol -and [bool]$Symbol.Moved){Throw-SourceError -Line $Line -Column $Column -Message ("Owned buffer '{0}' was moved and cannot be used again." -f $Symbol.Name)}
+}
+function Assert-OwnerNotBorrowed {
+    param([object] $Symbol,[int] $Line,[int] $Column)
+    if($null -ne $Symbol -and [int]$Symbol.BorrowCount -gt 0){
+        Throw-SourceError -Line $Line -Column $Column -Message ("Owned buffer '{0}' cannot be mutated or moved while a Ptr<T> or Slice<T> borrow is live." -f $Symbol.Name)
+    }
+}
+function Get-ExpressionBorrowInfo {
+    param([object] $Node)
+    if($null -eq $Node){return [pscustomobject]@{Origin=$null;Owner=$null}}
+    if($null -ne $Node.BorrowOrigin -or $null -ne $Node.BorrowOwner){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+    if($Node.Kind -eq 'AddressOf'){
+        $target=$Node.Operand
+        if($target.Kind -eq 'Variable'){return [pscustomobject]@{Origin=$target.Symbol;Owner=$null}}
+        if($target.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $target.Left)}
+        if($target.Kind -eq 'Index'){
+            if($target.Left.Kind -eq 'Variable' -and (Test-ArrayType -Type $target.Left.Type)){return [pscustomobject]@{Origin=$null;Owner=$target.Left.Symbol}}
+            return (Get-ExpressionBorrowInfo -Node $target.Left)
+        }
+        if($target.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $target.Operand)}
+    }
+    if($Node.Kind -eq 'SliceRange'){
+        if($Node.Left.Kind -eq 'Variable' -and (Test-ArrayType -Type $Node.Left.Type)){return [pscustomobject]@{Origin=$null;Owner=$Node.Left.Symbol}}
+        return (Get-ExpressionBorrowInfo -Node $Node.Left)
+    }
+    if($Node.Kind -eq 'Variable'){
+        if(Test-ArrayType -Type $Node.Type){return [pscustomobject]@{Origin=$null;Owner=$Node.Symbol}}
+        if((Test-PointerType -Type $Node.Type) -or (Test-SliceType -Type $Node.Type)){return [pscustomobject]@{Origin=$Node.BorrowOrigin;Owner=$Node.BorrowOwner}}
+        return [pscustomobject]@{Origin=$Node.Symbol;Owner=$null}
+    }
+    if($Node.Kind -eq 'StructField'){return (Get-ExpressionBorrowInfo -Node $Node.Left)}
+    if($Node.Kind -eq 'Dereference'){return (Get-ExpressionBorrowInfo -Node $Node.Operand)}
+    return [pscustomobject]@{Origin=$null;Owner=$null}
+}
 function Find-Variable {
     param([string] $Name)
     for ($i = $script:Scopes.Count - 1; $i -ge 0; $i--) { if ($script:Scopes[$i].ContainsKey($Name)) { return $script:Scopes[$i][$Name] } }
@@ -329,7 +447,7 @@ function Declare-Variable {
     $slot = [int]$script:ActiveContext.SlotCount; $info=Get-LanguageTypeInfo -Type $Type
     if($null -eq $info){Throw-SourceError -Line $Line -Column $Column -Message ("Unknown variable type '{0}'." -f $Type)}
     $units=1;if($info.IsStruct -and -not $ByReference){$units=[Math]::Max(1,[int][Math]::Ceiling([double]$info.Size/16.0))}
-    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units }
+    $symbol = [pscustomobject]@{ Name = $Name; Type = $Type; Slot = $slot; ByReference=$ByReference; Size=[int]$info.Size; Alignment=[int]$info.Alignment; Units=$units; BorrowOrigin=$null; BorrowOwner=$null; BorrowCount=0; BorrowRegistered=$false; BorrowRegistrationDepth=-1; OwnedBuffer=$false; Moved=$false; IsParameter=$false; BlockDepth=[int]$script:BlockDepth; ScopeDepth=[int]$script:Scopes.Count }
     $scope.Add($Name, $symbol);$script:ActiveContext.SlotCount = [int]($script:ActiveContext.SlotCount + $units);return $symbol
 }
 function Parse-Primary {
@@ -345,6 +463,7 @@ function Parse-Primary {
         return (New-IntegerNode -Value $literalValue -Type $literalType -Line $token.Line -Column $token.Column)
     }
     if ($token.Kind -eq 'String') { Move-NextToken | Out-Null; return (New-StringNode -Value ([string]$token.Value) -Line $token.Line -Column $token.Column) }
+    if ($token.Kind -eq 'Identifier' -and $token.Text -ceq 'null') { Move-NextToken | Out-Null; return (New-AstNode -Kind 'Null' -Type 'Null' -Value 0 -Line $token.Line -Column $token.Column) }
     if ($token.Kind -eq 'Identifier' -and ($token.Text -ceq 'true' -or $token.Text -ceq 'false')) {
         Move-NextToken | Out-Null
         return (New-BooleanNode -Value ([bool]($token.Text -ceq 'true')) -Line $token.Line -Column $token.Column)
@@ -384,10 +503,22 @@ function Parse-Primary {
             }
             $null = Expect-Text -Text ')' -Description "')' after function arguments"
             if ($name -ceq 'len') {
-                if ($callArguments.Count -ne 1 -or ($callArguments[0].Type -ne 'String' -and -not (Test-ArrayType -Type $callArguments[0].Type))) {
-                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'len expects exactly one String, Byte[], or Int64[] argument.'
+                if ($callArguments.Count -ne 1 -or ($callArguments[0].Type -ne 'String' -and -not (Test-ArrayType -Type $callArguments[0].Type) -and -not (Test-SliceType -Type $callArguments[0].Type))) {
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'len expects exactly one String, Byte[], Int64[], or Slice<T> argument.'
                 }
                 return (New-AstNode -Kind 'Length' -Type 'Integer' -Operand $callArguments[0] -Line $token.Line -Column $token.Column)
+            }
+            if($name -ceq 'slice'){
+                if($callArguments.Count -ne 3 -or (-not (Test-ArrayType -Type $callArguments[0].Type) -and -not (Test-SliceType -Type $callArguments[0].Type))){
+                    Throw-SourceError -Line $token.Line -Column $token.Column -Message 'slice expects (Byte[]/Int64[]/Slice<T>, start, end).'
+                }
+                foreach($bound in @($callArguments[1],$callArguments[2])){
+                    if(-not (Test-NumericType -Type $bound.Type) -or (Get-PrimitiveTypeInfo -Type $bound.Type).Size -eq 8){
+                        Throw-SourceError -Line $bound.Line -Column $bound.Column -Message 'Slice start and end must be 32-bit integer expressions.'
+                    }
+                }
+                $element=Get-DescriptorElementType -Type $callArguments[0].Type
+                return (New-AstNode -Kind 'SliceRange' -Type ("Slice<{0}>" -f $element) -Left $callArguments[0] -Arguments @($callArguments[1],$callArguments[2]) -BorrowOrigin $callArguments[0].BorrowOrigin -BorrowOwner $(if(Test-ArrayType -Type $callArguments[0].Type){$callArguments[0].Symbol}else{$callArguments[0].BorrowOwner}) -Line $token.Line -Column $token.Column)
             }
             if ($name -ceq 'char_at') {
                 if ($callArguments.Count -ne 2 -or $callArguments[0].Type -ne 'String' -or -not (Test-NumericType -Type $callArguments[1].Type) -or (Get-PrimitiveTypeInfo -Type $callArguments[1].Type).Size -eq 8) {
@@ -414,8 +545,17 @@ function Parse-Primary {
                 if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
+                if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
                 if($isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type)){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Struct type '{0}' cannot cross the external/native Win64 ABI boundary for '{1}' by value." -f $callArguments[$argIndex].Type,$name)}
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
+                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or (Test-DescriptorType -Type $callArguments[$argIndex].Type))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
+                if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
+                if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
+                    $owner=$callArguments[$argIndex].Symbol
+                    if($null -eq $owner -or -not [bool]$owner.OwnedBuffer){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array arguments transfer ownership and require a named owned heap buffer.'}
+                    Assert-OwnerNotBorrowed -Symbol $owner -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column
+                    $owner.Moved=$true
+                }
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
@@ -428,7 +568,8 @@ function Parse-Primary {
         if((Test-StructType -Type $name) -and (Test-CurrentText '{')){return (Parse-StructLiteral -TypeName $name -TypeToken $token)}
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
-        $v=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $token.Line -Column $token.Column
+        Assert-VariableUsable -Symbol $symbol -Line $token.Line -Column $token.Column
+        $v=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Symbol $symbol -Line $token.Line -Column $token.Column
         if(Test-CurrentText '.'){return (Parse-StructFieldSuffix -BaseNode $v)}
         return $v
     }
@@ -437,6 +578,19 @@ function Parse-Primary {
 }
 function Parse-Unary {
     $token = Get-CurrentToken
+    if ($token.Text -ceq '&') {
+        $operator=Move-NextToken;$target=Parse-Unary
+        if($target.Kind -notin @('Variable','StructField','Index','Dereference')){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of requires an addressable local variable, struct field, or indexed heap-array element; rvalues and temporaries cannot be addressed.'}
+        if((Test-DescriptorType -Type $target.Type) -or $target.Type -eq 'String' -or $target.Type -eq 'Null'){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message 'Address-of requires a concrete scalar or struct lvalue.'}
+        $borrow=Get-ExpressionBorrowInfo -Node $target
+        return (New-AstNode -Kind 'AddressOf' -Type ("Ptr<{0}>" -f $target.Type) -Operand $target -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $operator.Line -Column $operator.Column)
+    }
+    if ($token.Text -ceq '*') {
+        $operator=Move-NextToken;$pointer=Parse-Unary
+        if(-not (Test-PointerType -Type $pointer.Type)){Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Pointer dereference requires Ptr<T>; received {0}." -f $pointer.Type)}
+        $borrow=Get-ExpressionBorrowInfo -Node $pointer
+        return (New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $pointer.Type) -Operand $pointer -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $operator.Line -Column $operator.Column)
+    }
     if ($token.Text -ceq '!') {
         $operator = Move-NextToken
         $operand = Parse-Unary
@@ -456,14 +610,38 @@ function Parse-Unary {
         if (Test-CurrentText '[') {
             $openIndex = Move-NextToken
             $indexExpression = Parse-Expression
-            if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
-                Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Collection indices must be 32-bit numeric expressions.'
+            if(-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8){
+                Throw-SourceError -Line $indexExpression.Line -Column $indexExpression.Column -Message 'Collection indices and slice bounds must be 32-bit integer expressions.'
+            }
+            if(Test-CurrentText '..'){
+                if(-not (Test-ArrayType -Type $value.Type) -and -not (Test-SliceType -Type $value.Type)){Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Range slicing requires a Byte[], Int64[], or Slice<T> descriptor.'}
+                Move-NextToken|Out-Null;$endExpression=Parse-Expression;$null=Expect-Text -Text ']' -Description "']' after slice range"
+                if(-not (Test-NumericType -Type $endExpression.Type) -or (Get-PrimitiveTypeInfo -Type $endExpression.Type).Size -eq 8){Throw-SourceError -Line $endExpression.Line -Column $endExpression.Column -Message 'Slice start and end must be 32-bit integer expressions.'}
+                $element=Get-DescriptorElementType -Type $value.Type;$borrow=Get-ExpressionBorrowInfo -Node $value
+                if(Test-ArrayType -Type $value.Type){$borrow.Owner=$value.Symbol}
+                $value=New-AstNode -Kind 'SliceRange' -Type ("Slice<{0}>" -f $element) -Left $value -Arguments @($indexExpression,$endExpression) -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $openIndex.Line -Column $openIndex.Column
+                continue
             }
             $null = Expect-Text -Text ']' -Description "']' after collection index"
             if ($value.Type -eq 'String') { $elementType = 'UInt8' }
-            elseif (Test-ArrayType -Type $value.Type) { $elementType = Get-ArrayElementType -Type $value.Type }
-            else { Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
-            $value = New-AstNode -Kind 'Index' -Type $elementType -Left $value -Right $indexExpression -Line $openIndex.Line -Column $openIndex.Column
+            elseif (Test-DescriptorType -Type $value.Type) { $elementType = Get-DescriptorElementType -Type $value.Type }
+            else { Throw-SourceError -Line $openIndex.Line -Column $openIndex.Column -Message 'Indexing requires a String, Byte[], Int64[], or Slice<T> value.' }
+            $borrow=Get-ExpressionBorrowInfo -Node $value
+            $value = New-AstNode -Kind 'Index' -Type $elementType -Left $value -Right $indexExpression -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $openIndex.Line -Column $openIndex.Column
+            continue
+        }
+        if(Test-CurrentText '.'){
+            if(-not (Test-StructType -Type $value.Type)){ $dot=Get-CurrentToken;Throw-SourceError -Line $dot.Line -Column $dot.Column -Message ("Type '{0}' has no fields." -f $value.Type) }
+            $value=Parse-StructFieldSuffix -BaseNode $value
+            continue
+        }
+        if(Test-CurrentText '->'){
+            $arrow=Move-NextToken
+            if(-not (Test-PointerType -Type $value.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires a typed Ptr<T> value.'}
+            $borrow=Get-ExpressionBorrowInfo -Node $value
+            $deref=New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $value.Type) -Operand $value -BorrowOrigin $borrow.Origin -BorrowOwner $borrow.Owner -Line $arrow.Line -Column $arrow.Column
+            if(-not (Test-StructType -Type $deref.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires Ptr<Struct>.'}
+            $value=Parse-StructFieldSuffix -BaseNode $deref -FirstDotConsumed $true
             continue
         }
         if (-not (Test-CurrentText 'as')) { break }
@@ -682,11 +860,11 @@ function Collect-FunctionHeaders {
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
                         $i++
                         if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a primitive parameter type after :.' }
-                        $typeToken = $tokens[$i]
                         $script:SourceDisplay = $Module.Path
-                        $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-                        if ($parameterType -eq 'String') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'String function parameters are not yet supported by the generated Win64 function ABI.' }
-                        $i++
+                        $typeInfo = Resolve-TypeFromTokenArray -Tokens $tokens -Index $i -Path $Module.Path
+                        $parameterType = [string]$typeInfo.Type
+                        if ($parameterType -eq 'String') { Throw-SourceError -Line $tokens[$i].Line -Column $tokens[$i].Column -Message 'String function parameters are not yet supported by the generated Win64 function ABI.' }
+                        $i = [int]$typeInfo.NextIndex
                     }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -697,14 +875,14 @@ function Collect-FunctionHeaders {
             if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ':') {
                 $i++
                 if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Expected a primitive return type after :.' }
-                $returnToken = $tokens[$i]
                 $script:SourceDisplay = $Module.Path
-                $functionReturnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
-                if ($functionReturnType -eq 'String') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'String function returns are not yet supported by the generated Win64 function ABI.' }
-                $i++
+                $returnInfo = Resolve-TypeFromTokenArray -Tokens $tokens -Index $i -Path $Module.Path
+                $functionReturnType = [string]$returnInfo.Type
+                if ($functionReturnType -eq 'String') { Throw-SourceError -Line $tokens[$i].Line -Column $tokens[$i].Column -Message 'String function returns are not yet supported by the generated Win64 function ABI.' }
+                $i = [int]$returnInfo.NextIndex
             }
             $legacyBaselineMode = [string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal)
-            $returnShift=if(Test-StructType -Type $functionReturnType){1}else{0}
+            $returnShift=if((Test-StructType -Type $functionReturnType) -or (Test-SliceType -Type $functionReturnType)){1}else{0}
             if (($params.Count+$returnShift) -gt 16 -or ($legacyBaselineMode -and $params.Count -gt 4)) {
                 $script:SourceDisplay = $Module.Path
                 if ($legacyBaselineMode) {
@@ -748,6 +926,14 @@ function Parse-BlockStatement {
 function Parse-Statement {
     $token = Get-CurrentToken
     if ($token.Text -ceq '{') { return (Parse-BlockStatement) }
+    if($token.Text -ceq '*' -or $token.Text -ceq '('){
+        $target=Parse-Unary
+        if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after pointer or field lvalue.'}
+        Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after lvalue assignment"
+        if($target.Type -ne $value.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Lvalue assignment type mismatch: target is {0}, value is {1}." -f $target.Type,$value.Type)}
+        if((Test-StructType -Type $target.Type) -and -not (Test-StructLValue -Node $value) -and $value.Kind -ne 'StructLiteral' -and -not ($value.Kind -eq 'Call' -and (Test-StructType -Type $value.Type))){Throw-SourceError -Line $value.Line -Column $value.Column -Message 'Struct lvalue assignment requires a struct variable, literal or struct-returning function.'}
+        return (New-Statement -Kind 'LValueAssign' -Target $target -Type $target.Type -Expression $value -Line $target.Line -Column $target.Column)
+    }
     if ($token.Kind -ne 'Identifier') { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected a statement; found '{0}'." -f $token.Text) }
     if ($token.Text -ceq 'import' -or $token.Text -ceq 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Imports and function definitions are only valid at module scope.' }
     if ($token.Text -ceq 'if') {
@@ -787,6 +973,7 @@ function Parse-Statement {
     if ($token.Text -ceq 'print') {
         Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
         if(Test-StructType -Type $expression.Type){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct values cannot be printed directly; print a primitive field instead.'}
+        if((Test-PointerType -Type $expression.Type) -or (Test-DescriptorType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Pointer, array and slice descriptors cannot be printed directly; print a primitive value or len(descriptor).'}
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
@@ -802,7 +989,11 @@ function Parse-Statement {
         }
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
-        if ($null -eq $declaredType) { $declaredType = [string]$expression.Type }
+        if ($null -eq $declaredType) {
+            if($expression.Type -eq 'Null'){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'A null pointer literal requires an explicit Ptr<T> destination type.'}
+            $declaredType = [string]$expression.Type
+        }
+        if($expression.Type -eq 'Null' -and (Test-PointerType -Type $declaredType)){$expression.Type=$declaredType}
         if ($expression.Type -ne $declaredType) {
             if ((Test-NumericType -Type $expression.Type) -and (Test-NumericType -Type $declaredType)) {
                 $constant = Get-ConstantValue -Node $expression
@@ -810,18 +1001,42 @@ function Parse-Statement {
                 $null = Convert-ConstantToPrimitive -Value $constant.Value -TargetType $declaredType -Truncate $false -Line $expression.Line -Column $expression.Column
                 $expression = New-AstNode -Kind 'Cast' -Type $declaredType -Operand $expression -Value $false -Line $expression.Line -Column $expression.Column
             } else {
+                if((Test-PointerType -Type $declaredType) -and (Test-PointerType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Pointer type mismatch: expected {0}, received {1}." -f $declaredType,$expression.Type)}
                 Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Initializer type {0} does not match explicitly declared {1}." -f $expression.Type, $declaredType)
             }
         }
         $symbol = Declare-Variable -Name $name -Type $declaredType -Line $nameToken.Line -Column $nameToken.Column
+        if(Test-ArrayType -Type $declaredType){
+            if($expression.Kind -eq 'NewArray'){$symbol.OwnedBuffer=$true}
+            elseif($expression.Kind -eq 'Variable' -and (Test-ArrayType -Type $expression.Type)){
+                Assert-VariableUsable -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+                Assert-OwnerNotBorrowed -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+                $expression.Symbol.Moved=$true;$symbol.OwnedBuffer=$true
+            }else{Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Owned Byte[]/Int64[] bindings require a fresh heap allocation or an explicit move from another owned binding.'}
+        }
+        if((Test-PointerType -Type $declaredType) -or (Test-SliceType -Type $declaredType)){
+            $borrow=Get-ExpressionBorrowInfo -Node $expression
+            Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth ([int]$symbol.ScopeDepth) -Line $expression.Line -Column $expression.Column
+            $symbol.BorrowOrigin=$borrow.Origin;$symbol.BorrowOwner=$borrow.Owner
+            Register-BorrowBinding -BorrowSymbol $symbol
+        }
         return (New-Statement -Kind 'Let' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if ($token.Text -ceq 'return') {
         if ($null -eq $script:CurrentFunction) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return is only valid inside a function.' }
         if ([string]::Equals([Environment]::GetEnvironmentVariable('SHARNOU_BASELINE_M1_M6'), '1', [StringComparison]::Ordinal) -and $script:BlockDepth -ne 0) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'return must appear at the top level of a function body in the current language subset.' }
         Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
+        if($expression.Type -eq 'Null' -and (Test-PointerType -Type $script:CurrentFunction.ReturnType)){$expression.Type=$script:CurrentFunction.ReturnType}
         if ($expression.Type -ne $script:CurrentFunction.ReturnType) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Function '{0}' returns {1}, but this return expression has type {2}." -f $script:CurrentFunction.Name, $script:CurrentFunction.ReturnType, $expression.Type) }
         if((Test-StructType -Type $expression.Type) -and -not (Test-StructLValue -Node $expression)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Struct return requires an addressable local or parameter; returning a temporary struct is unsupported.'}
+        if((Test-PointerType -Type $expression.Type) -or (Test-SliceType -Type $expression.Type)){
+            $borrow=Get-ExpressionBorrowInfo -Node $expression
+            Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth 0 -Line $expression.Line -Column $expression.Column -Returning $true
+            if($null -ne $borrow.Owner){
+                if([int]$borrow.Owner.BorrowCount -gt 1){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Returning this pointer/slice would transfer an owner with other live borrows.'}
+                $borrow.Owner.Moved=$true
+            }
+        }
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
@@ -829,8 +1044,21 @@ function Parse-Statement {
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     $symbol = Find-Variable -Name $name
     if ($null -eq $symbol) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Cannot assign to undefined variable '{0}'. Use let to declare it first." -f $name) }
+    Assert-VariableUsable -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
+    if(Test-CurrentText '->'){
+        $arrow=Move-NextToken
+        if(-not (Test-PointerType -Type $symbol.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires a typed Ptr<T> value.'}
+        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Symbol $symbol -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $nameToken.Line -Column $nameToken.Column
+        $deref=New-AstNode -Kind 'Dereference' -Type (Get-PointerElementType -Type $symbol.Type) -Operand $base -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $arrow.Line -Column $arrow.Column
+        if(-not (Test-StructType -Type $deref.Type)){Throw-SourceError -Line $arrow.Line -Column $arrow.Column -Message 'The -> operator requires Ptr<Struct>.'}
+        $target=Parse-StructFieldSuffix -BaseNode $deref -FirstDotConsumed $true
+        if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after pointer field path.'}
+        Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after pointer field assignment"
+        if($target.Type -ne $value.Type){Throw-SourceError -Line $value.Line -Column $value.Column -Message ("Pointer field assignment type mismatch: expected {0}, received {1}." -f $target.Type,$value.Type)}
+        return (New-Statement -Kind 'LValueAssign' -Target $target -Type $target.Type -Expression $value -Line $target.Line -Column $target.Column)
+    }
     if(Test-CurrentText '.'){
-        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Line $nameToken.Line -Column $nameToken.Column
+        $base=New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -Symbol $symbol -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Line $nameToken.Line -Column $nameToken.Column
         $target=Parse-StructFieldSuffix -BaseNode $base
         if(-not (Test-CurrentText '=')){$next=Get-CurrentToken;Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Expected = after struct field path.'}
         Move-NextToken|Out-Null;$value=Parse-Expression;Validate-ConstantArithmetic -Node $value;$null=Expect-Text -Text ';' -Description "';' after struct field assignment"
@@ -839,7 +1067,8 @@ function Parse-Statement {
         return (New-Statement -Kind 'StructFieldAssign' -Name $name -Type $target.Type -Slot $symbol.Slot -IndexExpression $target -Expression $value -Line $nameToken.Line -Column $nameToken.Column)
     }
     if (Test-CurrentText '[') {
-        if (-not (Test-ArrayType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[] or Int64[] array.' }
+        if (-not (Test-DescriptorType -Type $symbol.Type)) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Indexed assignment requires a mutable Byte[], Int64[] or Slice<T> descriptor.' }
+        if(Test-ArrayType -Type $symbol.Type){Assert-OwnerNotBorrowed -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column}
         Move-NextToken | Out-Null
         $indexExpression = Parse-Expression
         if (-not (Test-NumericType -Type $indexExpression.Type) -or (Get-PrimitiveTypeInfo -Type $indexExpression.Type).Size -eq 8) {
@@ -850,14 +1079,32 @@ function Parse-Statement {
         $valueExpression = Parse-Expression
         Validate-ConstantArithmetic -Node $valueExpression
         $null = Expect-Text -Text ';' -Description "';' after array element assignment"
-        $elementType = Get-ArrayElementType -Type $symbol.Type
+        $elementType = Get-DescriptorElementType -Type $symbol.Type
         if ($valueExpression.Type -ne $elementType) { Throw-SourceError -Line $valueExpression.Line -Column $valueExpression.Column -Message ("Array element assignment requires {0}; received {1}." -f $elementType, $valueExpression.Type) }
-        $arrayNode = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $nameToken.Line -Column $nameToken.Column
+        $arrayNode = New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -ByReference ([bool]$symbol.ByReference) -BorrowOrigin $symbol.BorrowOrigin -BorrowOwner $symbol.BorrowOwner -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
         return (New-Statement -Kind 'IndexAssign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $arrayNode -IndexExpression $indexExpression -ValueExpression $valueExpression -Line $nameToken.Line -Column $nameToken.Column)
     }
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' or '[' after variable name '{0}'." -f $name) }
     Move-NextToken | Out-Null; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after assignment"
-    if ($symbol.Type -ne $expression.Type) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type) }
+    if($expression.Type -eq 'Null' -and (Test-PointerType -Type $symbol.Type)){$expression.Type=$symbol.Type}
+    if ($symbol.Type -ne $expression.Type) {
+        if((Test-PointerType -Type $symbol.Type) -or (Test-PointerType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message ("Pointer type mismatch: cannot assign {0} to {1}." -f $expression.Type,$symbol.Type)}
+        Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Assignment changes variable '{0}' from {1} to {2}; variable types are fixed after declaration." -f $name, $symbol.Type, $expression.Type)
+    }
+    if(Test-ArrayType -Type $symbol.Type){
+        Assert-OwnerNotBorrowed -Symbol $symbol -Line $nameToken.Line -Column $nameToken.Column
+        if($expression.Kind -ne 'Variable' -or -not (Test-ArrayType -Type $expression.Type)){Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'Owned array reassignment requires moving another named owned buffer.'}
+        Assert-VariableUsable -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+        Assert-OwnerNotBorrowed -Symbol $expression.Symbol -Line $expression.Line -Column $expression.Column
+        $expression.Symbol.Moved=$true;$symbol.OwnedBuffer=$true;$symbol.BorrowCount=0
+    }
+    if((Test-PointerType -Type $symbol.Type) -or (Test-SliceType -Type $symbol.Type)){
+        $borrow=Get-ExpressionBorrowInfo -Node $expression
+        Assert-BorrowScope -BorrowInfo $borrow -DestinationScopeDepth ([int]$symbol.ScopeDepth) -Line $expression.Line -Column $expression.Column
+        Unregister-BorrowBinding -BorrowSymbol $symbol
+        $symbol.BorrowOrigin=$borrow.Origin;$symbol.BorrowOwner=$borrow.Owner
+        Register-BorrowBinding -BorrowSymbol $symbol
+    }
     return (New-Statement -Kind 'Assign' -Name $name -Type $symbol.Type -Slot $symbol.Slot -Expression $expression -Line $nameToken.Line -Column $nameToken.Column)
 }
 function Test-StatementsAlwaysReturn {
@@ -889,9 +1136,8 @@ function Parse-FunctionDeclaration {
             if (Test-CurrentText ':') {
                 Move-NextToken | Out-Null
                 $typeToken = Get-CurrentToken
-                if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive parameter type after :.' }
-                $parameterType = Resolve-TypeName -Name ([string]$typeToken.Text) -Line $typeToken.Line -Column $typeToken.Column
-                Move-NextToken | Out-Null
+                if ($typeToken.Kind -ne 'Identifier') { Throw-SourceError -Line $typeToken.Line -Column $typeToken.Column -Message 'Expected a primitive, pointer, slice, array, or struct parameter type after :.' }
+                $parameterType = Resolve-DeclaredTypeFromCurrent
             }
             $paramNames.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column })
             if (Test-CurrentText ',') { Move-NextToken | Out-Null; continue }; break
@@ -902,9 +1148,8 @@ function Parse-FunctionDeclaration {
     if (Test-CurrentText ':') {
         Move-NextToken | Out-Null
         $returnToken = Get-CurrentToken
-        if ($returnToken.Kind -ne 'Identifier') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'Expected a primitive return type after :.' }
-        $returnType = Resolve-TypeName -Name ([string]$returnToken.Text) -Line $returnToken.Line -Column $returnToken.Column
-        Move-NextToken | Out-Null
+        if ($returnToken.Kind -ne 'Identifier') { Throw-SourceError -Line $returnToken.Line -Column $returnToken.Column -Message 'Expected a primitive, pointer, slice, array, or struct return type after :.' }
+        $returnType = Resolve-DeclaredTypeFromCurrent
     }
     if ($paramNames.Count -ne $func.Parameters.Count -or $returnType -ne $func.ReturnType) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function signature changed between declaration scan and parse.' }
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
@@ -912,12 +1157,16 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:LoopDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; SlotCount = $(if(Test-StructType -Type $func.ReturnType){1}else{0}); TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; SlotCount = $(if((Test-StructType -Type $func.ReturnType) -or (Test-SliceType -Type $func.ReturnType)){1}else{0}); TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramNames.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $returnShift=if(Test-StructType -Type $func.ReturnType){1}else{0}
-        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference ([bool](Test-StructType -Type $pt.Type))
+        $returnShift=if((Test-StructType -Type $func.ReturnType) -or (Test-SliceType -Type $func.ReturnType)){1}else{0}
+        $byReference=([bool](Test-StructType -Type $pt.Type) -or [bool](Test-DescriptorType -Type $pt.Type))
+        $symbol = Declare-Variable -Name $paramNames[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column -ByReference $byReference
+        $symbol.IsParameter=$true
+        if(Test-ArrayType -Type $pt.Type){$symbol.OwnedBuffer=$true}
+        if((Test-PointerType -Type $pt.Type) -or (Test-SliceType -Type $pt.Type)){$symbol.BorrowOrigin=$symbol}
         if ($symbol.Slot -ne ($i+$returnShift)) { throw 'Internal parameter slot assignment error.' }
     }
     while (-not (Test-CurrentText '}')) {
@@ -935,6 +1184,7 @@ function Parse-FunctionDeclaration {
         Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must return a {1} on every control-flow path." -f $name, $func.ReturnType)
     }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $null
+    Pop-Scope
     $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction
     $script:BlockDepth = $oldBlockDepth; $script:LoopDepth = $oldLoopDepth
 }
@@ -962,6 +1212,9 @@ function Get-ExpressionNodeCount {
     elseif ($Node.Kind -in @('Unary','Not','Cast','Length','NewArray')) { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
     elseif ($Node.Kind -in @('Call','Substring')) { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
     elseif($Node.Kind -eq 'StructLiteral'){foreach($field in $Node.Arguments){$count += (Get-ExpressionNodeCount -Node $field.Expression)}}
+    elseif($Node.Kind -eq 'AddressOf'){$count += Get-ExpressionNodeCount -Node $Node.Operand}
+    elseif($Node.Kind -eq 'Dereference'){$count += Get-ExpressionNodeCount -Node $Node.Operand}
+    elseif($Node.Kind -eq 'SliceRange'){$count += (Get-ExpressionNodeCount -Node $Node.Left);foreach($arg in $Node.Arguments){$count += Get-ExpressionNodeCount -Node $arg}}
     return [int]$count
 }
 function Get-StatementsNodeCount {
@@ -1906,72 +2159,185 @@ function Emit-ArrayExpression {
 }
 function Emit-IndexExpression {
     param([object] $Node)
-    $baseDepth = [int]$script:TempDepth
-    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
-    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
-    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-    $script:TempDepth = $baseDepth + 3
-    if ($Node.Left.Type -eq 'String') { Emit-StringExpression -Node $Node.Left }
-    elseif (Test-ArrayType -Type $Node.Left.Type) {
-        if ($Node.Left.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Left }
-        else { $slot = 0x80 + ([int]$Node.Left.Slot * 16); Emit-LoadRaxFrame -SlotPosition $slot; Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
-    } else { Throw-SourceError -Line $Node.Line -Column $Node.Line -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
-    Emit-StoreRaxFrame -SlotPosition $pointerSlot
-    Emit-StoreEdxFrame -SlotPosition $lengthSlot
-    Emit-IntegerExpression -Node $Node.Right
-    $indexInfo = Get-PrimitiveTypeInfo -Type $Node.Right.Type
-    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
-    Emit-StoreEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
-    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
-    Emit-LoadRcxFrame -SlotPosition $pointerSlot
-    Emit-LoadEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
-    if ((Test-ArrayType -Type $Node.Left.Type) -and (Get-ArrayElementType -Type $Node.Left.Type) -eq 'Int64') { Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x04,0xC1)) }
-    else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0x04,0x01)) }
-    $script:TempDepth = $baseDepth
+    if($Node.Left.Type -eq 'String'){
+        $baseDepth=[int]$script:TempDepth
+        $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
+        $lengthSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+        $indexSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+        $script:TempDepth=$baseDepth+3
+        Emit-StringExpression -Node $Node.Left
+        Emit-StoreRaxFrame -SlotPosition $pointerSlot;Emit-StoreEdxFrame -SlotPosition $lengthSlot
+        Emit-IntegerExpression -Node $Node.Right
+        $indexInfo=Get-PrimitiveTypeInfo -Type $Node.Right.Type
+        if($indexInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+        Emit-StoreEaxFrame -SlotPosition $indexSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
+        Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+        Emit-LoadRcxFrame -SlotPosition $pointerSlot;Emit-LoadEaxFrame -SlotPosition $indexSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0,0x0F,0xB6,0x04,0x01))
+        $script:TempDepth=$baseDepth
+        return
+    }
+    $elementType=Get-DescriptorElementType -Type $Node.Left.Type
+    if($null -eq $elementType){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Index expression requires an array or slice descriptor.'}
+    Emit-IndexAddress -Node $Node
+    Emit-LoadPrimitiveAtAddress -Type $elementType
 }
 function Emit-ArrayIndexAssignment {
     param([object] $Statement)
-    $baseDepth = [int]$script:TempDepth
-    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
-    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
-    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
-    $script:TempDepth = $baseDepth + 4
-    $arraySlot = 0x80 + ([int]$Statement.Slot * 16)
-    Emit-LoadRaxFrame -SlotPosition $arraySlot
-    Emit-LoadEdxFrame -SlotPosition ($arraySlot + 8)
-    Emit-StoreRaxFrame -SlotPosition $pointerSlot
-    Emit-StoreEdxFrame -SlotPosition $lengthSlot
-    Emit-IntegerExpression -Node $Statement.IndexExpression
-    $indexInfo = Get-PrimitiveTypeInfo -Type $Statement.IndexExpression.Type
-    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
-    Emit-StoreEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
-    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+    $baseDepth=[int]$script:TempDepth
+    $addressSlot=Get-TempSlotPosition -Depth $baseDepth
+    $valueSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+    $script:TempDepth=$baseDepth+2
+    $indexNode=New-AstNode -Kind 'Index' -Type (Get-DescriptorElementType -Type $Statement.Type) -Left $Statement.Expression -Right $Statement.IndexExpression -Line $Statement.Line -Column $Statement.Column
+    Emit-IndexAddress -Node $indexNode
+    Emit-StoreRaxFrame -SlotPosition $addressSlot
     Emit-IntegerExpression -Node $Statement.ValueExpression
-    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-StoreRaxFrame -SlotPosition $valueSlot } else { Emit-StoreEaxFrame -SlotPosition $valueSlot }
-    Emit-LoadRcxFrame -SlotPosition $pointerSlot
-    Emit-LoadEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
-    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-LoadRdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x14,0xC1)) }
-    else { Emit-LoadEdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x88,0x14,0x01)) }
-    $script:TempDepth = $baseDepth
+    Emit-StoreRaxFrame -SlotPosition $valueSlot
+    Emit-LoadRaxFrame -SlotPosition $addressSlot
+    Emit-StorePrimitiveAtAddress -Type (Get-DescriptorElementType -Type $Statement.Type) -ValueSlot $valueSlot
+    $script:TempDepth=$baseDepth
 }
 
+function Emit-DescriptorExpression {
+ param([object] $Node)
+ if((Test-ArrayType -Type $Node.Type) -or (Test-SliceType -Type $Node.Type)){
+  if($Node.Kind -eq 'NewArray'){Emit-ArrayExpression -Node $Node;return}
+  if($Node.Kind -eq 'SliceRange'){Emit-SliceRangeExpression -Node $Node;return}
+  if($Node.Kind -eq 'Variable'){
+   $slot=0x80+([int]$Node.Slot*16)
+   if([bool]$Node.ByReference){
+    Emit-LoadRaxFrame -SlotPosition $slot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x08,0x8B,0x50,0x08,0x48,0x89,0xC8))
+   }else{
+    Emit-LoadRaxFrame -SlotPosition $slot;Emit-LoadEdxFrame -SlotPosition ($slot+8)
+   }
+   return
+  }
+ }
+ Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Descriptor expression requires a named array/slice, allocation or slice-range value.'
+}
+function Emit-DescriptorAddress {
+ param([object] $Node)
+ if($Node.Kind -ne 'Variable' -or -not (Test-DescriptorType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal descriptor arguments must be named Byte[], Int64[] or Slice<T> bindings.'}
+ $slot=0x80+([int]$Node.Slot*16)
+ if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition $slot}else{Emit-LeaRaxFrame -SlotPosition $slot}
+}
+function Emit-SliceRangeExpression {
+ param([object] $Node)
+ $baseDepth=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $baseDepth
+ $lenSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+ $startSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+ $endSlot=Get-TempSlotPosition -Depth ($baseDepth+3)
+ $script:TempDepth=$baseDepth+4
+ Emit-DescriptorExpression -Node $Node.Left
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-IntegerExpression -Node $Node.Arguments[0]
+ $startInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[0].Type
+ if($startInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $startSlot
+ Emit-IntegerExpression -Node $Node.Arguments[1]
+ $endInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[1].Type
+ if($endInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $endSlot
+ # Reject start > end (unsigned) and end > source length.
+ Emit-LoadEaxFrame -SlotPosition $startSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $endSlot)
+ Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ Emit-LoadEaxFrame -SlotPosition $endSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lenSlot)
+ Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ # Advance the data pointer by start * element-size and return the subrange length.
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
+ if((Get-SliceElementType -Type $Node.Type) -eq 'Int64'){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
+ # Preserve the adjusted pointer before loading the length into EAX.
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot
+ Emit-LoadEaxFrame -SlotPosition $endSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x2B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $startSlot)
+ Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ $script:TempDepth=$baseDepth
+}
+function Emit-IndexAddress {
+ param([object] $Node)
+ if($Node.Left.Type -eq 'String'){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Strings are immutable and do not expose addressable element storage.'}
+ if(-not (Test-DescriptorType -Type $Node.Left.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Addressable indexing requires a Byte[], Int64[] or Slice<T> descriptor.'}
+ $baseDepth=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $baseDepth
+ $lenSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+ $idxSlot=Get-TempSlotPosition -Depth ($baseDepth+2)
+ $script:TempDepth=$baseDepth+3
+ Emit-DescriptorExpression -Node $Node.Left
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-IntegerExpression -Node $Node.Right
+ $indexInfo=Get-PrimitiveTypeInfo -Type $Node.Right.Type
+ if($indexInfo.Signed){Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0));Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail'}
+ Emit-StoreEaxFrame -SlotPosition $idxSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85));Emit-I32 -Value (Get-FrameDisp -SlotPosition $lenSlot)
+ Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition $idxSlot)
+ if((Get-DescriptorElementType -Type $Node.Left.Type) -eq 'Int64'){Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE1,0x03))}
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8))
+ $script:TempDepth=$baseDepth
+}
+function Emit-LValueAddress {
+ param([object] $Node)
+ switch($Node.Kind){
+  'Variable' {
+   if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
+   else{Emit-LeaRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
+   return
+  }
+  'StructField' {
+   Emit-LValueAddress -Node $Node.Left
+   if([int]$Node.Value -ne 0){Emit-Bytes -Bytes ([byte[]]@(0x48,0x05));Emit-I32 -Value ([int]$Node.Value)}
+   return
+  }
+  'Dereference' {
+   Emit-IntegerExpression -Node $Node.Operand
+   Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+   Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+   return
+  }
+  'Index' { Emit-IndexAddress -Node $Node;return }
+  default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Expression kind '{0}' is not an addressable lvalue." -f $Node.Kind) }
+ }
+}
+function Emit-LoadPrimitiveAtAddress {
+ param([string] $Type)
+ $info=Get-PrimitiveTypeInfo -Type $Type
+ if($null -eq $info){Throw-SourceError -Line 1 -Column 1 -Message ("Cannot load non-primitive '{0}' through a scalar pointer." -f $Type)}
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02))}
+ elseif($info.Size -eq 4){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02,0x48,0x63,0xC0))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02))}}
+ elseif($info.Size -eq 2){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBF,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x02))}}
+ else{if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBE,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB6,0x02))}}
+}
+function Emit-StorePrimitiveAtAddress {
+ param([string] $Type,[int] $ValueSlot)
+ $info=Get-PrimitiveTypeInfo -Type $Type
+ if($null -eq $info){Throw-SourceError -Line 1 -Column 1 -Message ("Cannot store non-primitive '{0}' through a scalar pointer." -f $Type)}
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ValueSlot
+ if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))}
+ elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x02))}
+ elseif($info.Size -eq 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x02))}
+ else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x88,0x02))}
+}
 function Emit-StructAddress {
  param([object] $Node)
- if($Node.Kind -notin @('Variable','StructField') -or ($Node.Kind -eq 'Variable' -and -not (Test-StructType -Type $Node.Type))){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected an addressable struct variable or field.'}
- if([bool]$Node.ByReference){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}else{Emit-LeaRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16))}
- $off=if($Node.Kind -eq 'StructField'){[int]$Node.Value}else{0}
- if($off -ne 0){Emit-Bytes -Bytes ([byte[]]@(0x48,0x05));Emit-I32 -Value $off}
+ if(-not (Test-StructType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected an addressable struct lvalue.'}
+ Emit-LValueAddress -Node $Node
 }
 function Emit-StructFieldRead {
  param([object] $Node)
  $info=Get-PrimitiveTypeInfo -Type $Node.Type
  if($null -eq $info){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Struct field read requires a primitive leaf field.'}
- Emit-StructAddress -Node $Node;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LValueAddress -Node $Node;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02))}
  elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02))}
  elseif($info.Size -eq 2){if($info.Signed){Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xBF,0x02))}else{Emit-Bytes -Bytes ([byte[]]@(0x41,0x0F,0xB7,0x02))}}
@@ -1981,7 +2347,7 @@ function Emit-StoreRaxAtStructAddress {
  param([object] $Target,[string] $Type,[int] $ValueTempPosition)
  $info=Get-PrimitiveTypeInfo -Type $Type
  if($null -eq $info){Throw-SourceError -Line $Target.Line -Column $Target.Column -Message 'Struct field assignment target must be primitive.'}
- Emit-StructAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $ValueTempPosition
+ Emit-LValueAddress -Node $Target;Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2));Emit-LoadRaxFrame -SlotPosition $ValueTempPosition
  if($info.Size -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))}
  elseif($info.Size -eq 4){Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x02))}
  elseif($info.Size -eq 2){Emit-Bytes -Bytes ([byte[]]@(0x66,0x41,0x89,0x02))}
@@ -2022,7 +2388,7 @@ function Emit-StructInitialize {
  $layout=$script:StructTypes[$Target.Type];Emit-StructZeroAtAddress -Target $Target -Size ([int]$layout.Size)
  foreach($item in $Literal.Arguments){
   $parentOffset=0;if($Target.Kind -eq 'StructField'){$parentOffset=[int]$Target.Value}
-  $fieldTarget=New-AstNode -Kind 'StructField' -Type $item.Type -Name $Target.Name -Slot $Target.Slot -Value ([int]($parentOffset+[int]$item.Offset)) -ByReference ([bool]$Target.ByReference) -Line $item.Line -Column $item.Column
+  $fieldTarget=New-AstNode -Kind 'StructField' -Type $item.Type -Name $Target.Name -Slot $Target.Slot -Value ([int]$item.Offset) -ByReference ([bool]$Target.ByReference) -BorrowOrigin $Target.BorrowOrigin -BorrowOwner $Target.BorrowOwner -Left $Target -Symbol $Target.Symbol -Line $item.Line -Column $item.Column
   if(Test-StructType -Type $item.Type){
    if($item.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $fieldTarget -Literal $item.Expression}
    else{Emit-StructCopy -Destination $fieldTarget -Source $item.Expression -Type $item.Type}
@@ -2043,12 +2409,13 @@ function Emit-StructReturn {
 }
 function Emit-StructCallToDestination {
  param([object] $Node,[object] $Destination)
- $fn=$script:Functions[$Node.Name]
- if(-not (Test-StructType -Type $fn.ReturnType)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a struct-returning internal function.'}
+ if(-not (Test-StructType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a struct-returning internal function.'}
  $base=[int]$script:TempDepth
  Emit-StructAddress -Node $Destination;Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
  foreach($arg in $Node.Arguments){
-  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}else{Emit-IntegerExpression -Node $arg}
+  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}
+  elseif(Test-DescriptorType -Type $arg.Type){Emit-DescriptorAddress -Node $arg}
+  else{Emit-IntegerExpression -Node $arg}
   Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
  }
  $total=$Node.Arguments.Count+1
@@ -2063,9 +2430,61 @@ function Emit-StructCallToDestination {
  Emit-CallFunction -Name $Node.Name;Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame;$script:TempDepth=$base
 }
 
+function Emit-SliceReturn {
+ param([object] $Source)
+ $base=[int]$script:TempDepth
+ $ptrSlot=Get-TempSlotPosition -Depth $base
+ $lenSlot=Get-TempSlotPosition -Depth ($base+1)
+ $script:TempDepth=$base+2
+ Emit-DescriptorExpression -Node $Source
+ Emit-StoreRaxFrame -SlotPosition $ptrSlot;Emit-StoreEdxFrame -SlotPosition $lenSlot
+ Emit-LoadRaxFrame -SlotPosition 0x80
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2))
+ Emit-LoadRaxFrame -SlotPosition $ptrSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0x02))
+ Emit-LoadEaxFrame -SlotPosition $lenSlot
+ Emit-Bytes -Bytes ([byte[]]@(0x41,0x89,0x42,0x08))
+ Emit-LoadRaxFrame -SlotPosition 0x80
+ $script:TempDepth=$base
+}
+function Emit-SliceCallToDestination {
+ param([object] $Node,[object] $Destination)
+ if(-not (Test-SliceType -Type $Node.Type)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Expected a Slice<T>-returning internal function.'}
+ if([string]::IsNullOrWhiteSpace([string]$Node.Name)){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Slice-return Call AST is missing callee name (kind={0}, builtin={1}, arguments={2})." -f $Node.Kind,$Node.Builtin,$Node.Arguments.Count)}
+ $base=[int]$script:TempDepth
+ Emit-DescriptorAddress -Node $Destination
+ Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $base);$script:TempDepth++
+ foreach($arg in $Node.Arguments){
+  if(Test-StructType -Type $arg.Type){Emit-StructAddress -Node $arg}
+  elseif(Test-DescriptorType -Type $arg.Type){Emit-DescriptorAddress -Node $arg}
+  else{Emit-IntegerExpression -Node $arg}
+  Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+ }
+ $total=$Node.Arguments.Count+1
+ if($total -gt 16){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Slice-returning calls support at most 15 explicit arguments.'}
+ $stack=[Math]::Max(0,$total-4);$frame=Align-Up -Value (0x20+($stack*8)) -Alignment 0x10
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $frame
+ for($i=0;$i -lt $total;$i++){
+  Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+$i))
+  if($i -lt 4){switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}
+  }else{Emit-StackArgumentRax -Offset (0x20+(($i-4)*8))}
+ }
+ Emit-CallFunction -Name $Node.Name
+ Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame
+ $script:TempDepth=$base
+}
 function Emit-IntegerExpression {
     param([object] $Node)
     $nodeInfo = Get-PrimitiveTypeInfo -Type ([string]$Node.Type)
+    if($Node.Kind -eq 'AddressOf'){Emit-LValueAddress -Node $Node.Operand;return}
+    if($Node.Kind -eq 'Dereference'){
+        if(Test-StructType -Type $Node.Type){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'A dereferenced struct is an aggregate lvalue; use it as a struct value or select a field.'}
+        Emit-LValueAddress -Node $Node
+        Emit-LoadPrimitiveAtAddress -Type $Node.Type
+        return
+    }
+    if($Node.Kind -eq 'Null'){Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0));return}
+    if((Test-PointerType -Type $Node.Type) -and $Node.Kind -eq 'Variable'){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16));return}
     if ($Node.Kind -eq 'Cast') { Emit-CastExpression -Node $Node; return }
     if ($Node.Kind -eq 'Comparison' -and (Get-PrimitiveTypeInfo -Type $Node.Left.Type).Size -eq 8) {
         $leftSlot = Get-TempSlotPosition -Depth $script:TempDepth
@@ -2158,16 +2577,15 @@ function Emit-IntegerExpression {
         'Index' { Emit-IndexExpression -Node $Node; return }
         'Length' {
             if ($Node.Operand.Type -eq 'String') { Emit-StringExpression -Node $Node.Operand }
-            elseif (Test-ArrayType -Type $Node.Operand.Type) {
-                if ($Node.Operand.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Operand }
-                else { $slot = 0x80 + ([int]$Node.Operand.Slot * 16); Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
-            } else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'len received an unsupported expression type.' }
+            elseif (Test-DescriptorType -Type $Node.Operand.Type) { Emit-DescriptorExpression -Node $Node.Operand }
+            else { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'len received an unsupported expression type.' }
             Emit-Bytes -Bytes ([byte[]]@(0x89,0xD0))
             return
         }
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Boolean' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([int]([bool]$Node.Value)); return }
         'Variable' {
+            if(Test-PointerType -Type $Node.Type){Emit-LoadRaxFrame -SlotPosition (0x80+([int]$Node.Slot*16));return}
             if (-not (Test-NumericType -Type $Node.Type) -and $Node.Type -ne 'Boolean') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: numeric primitive or Boolean expression expected.' }
             Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
             return
@@ -2288,12 +2706,14 @@ function Emit-IntegerExpression {
         }
         'Call' {
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
+            if(Test-SliceType -Type $Node.Type){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Slice-returning calls must initialize a named Slice<T> destination.'}
             $baseDepth = [int]$script:TempDepth
             $argumentCount = [int]$Node.Arguments.Count
             if ($argumentCount -gt 16) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 primitive arguments under the current Windows x64 ABI subset." }
             for ($i = 0; $i -lt $argumentCount; $i++) {
                 if(Test-StructType -Type $Node.Arguments[$i].Type){Emit-StructAddress -Node $Node.Arguments[$i];Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}
-                else{Emit-IntegerExpression -Node $Node.Arguments[$i];$argInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type;if($null -ne $argInfo -and $argInfo.Size -eq 8){Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}else{Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}}
+                elseif(Test-DescriptorType -Type $Node.Arguments[$i].Type){Emit-DescriptorAddress -Node $Node.Arguments[$i];Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}
+                else{Emit-IntegerExpression -Node $Node.Arguments[$i];$argInfo=Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type;if(($null -ne $argInfo -and $argInfo.Size -eq 8) -or (Test-PointerType -Type $Node.Arguments[$i].Type)){Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}else{Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)}}
                 $script:TempDepth++
             }
             $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
@@ -2301,7 +2721,7 @@ function Emit-IntegerExpression {
             Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC)); Emit-I32 -Value $callFrameSize
             for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) {
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or (Test-PointerType -Type $Node.Arguments[$i].Type) -or (Test-DescriptorType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) {
                     Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
                     switch ($i) {
                         0 { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
@@ -2321,7 +2741,7 @@ function Emit-IntegerExpression {
             }
             for ($i = 4; $i -lt $argumentCount; $i++) {
                 $argInfo = Get-PrimitiveTypeInfo -Type $Node.Arguments[$i].Type
-                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
+                if ((Test-StructType -Type $Node.Arguments[$i].Type) -or (Test-PointerType -Type $Node.Arguments[$i].Type) -or (Test-DescriptorType -Type $Node.Arguments[$i].Type) -or ($null -ne $argInfo -and $argInfo.Size -eq 8)) { Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 else { Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i)) }
                 Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
             }
@@ -2560,18 +2980,52 @@ function Emit-Statement {
     switch ($Statement.Kind) {
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
-            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}elseif(Test-StructLValue -Node $Statement.Expression){Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type}else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'};return}
-            if (Test-ArrayType -Type $Statement.Type) {
-                Emit-ArrayExpression -Node $Statement.Expression
+            $destination=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -ByReference $false -Line $Statement.Line -Column $Statement.Column
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $destination -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $destination}
+                elseif(Test-StructLValue -Node $Statement.Expression){Emit-StructCopy -Destination $destination -Source $Statement.Expression -Type $Statement.Type}
+                else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'}
+                return
+            }
+            if((Test-SliceType -Type $Statement.Type) -and $Statement.Expression.Kind -eq 'Call'){
+                Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
+                return
+            }
+            if(Test-DescriptorType -Type $Statement.Type){
+                Emit-DescriptorExpression -Node $Statement.Expression
                 Emit-StoreRaxFrame -SlotPosition $slot
-                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
-            } elseif ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
+                Emit-StoreEdxFrame -SlotPosition ($slot+8)
+                return
+            }
+            if(Test-PointerType -Type $Statement.Type){
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                return
+            }
+            if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
                 Emit-IntegerExpression -Node $Statement.Expression
                 $info = Get-PrimitiveTypeInfo -Type $Statement.Type
                 if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
             } else {
                 Emit-StringExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            }
+            return
+        }
+        'LValueAssign' {
+            $target=$Statement.Target
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}
+                else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}
+            }else{
+                $valueSlot=Get-TempSlotPosition -Depth $script:TempDepth
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $valueSlot
+                Emit-LValueAddress -Node $target
+                Emit-StorePrimitiveAtAddress -Type $Statement.Type -ValueSlot $valueSlot
             }
             return
         }
@@ -2579,20 +3033,44 @@ function Emit-Statement {
         'StructFieldAssign' {$target=$Statement.IndexExpression;if(Test-StructType -Type $Statement.Type){if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}}else{$temp=Get-TempSlotPosition -Depth $script:TempDepth;Emit-IntegerExpression -Node $Statement.Expression;Emit-StoreRaxFrame -SlotPosition $temp;Emit-StoreRaxAtStructAddress -Target $target -Type $Statement.Type -ValueTempPosition $temp};return}
         'Assign' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
-            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}else{Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type};return}
+            $destination=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -ByReference $false -Line $Statement.Line -Column $Statement.Column
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $destination -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $destination}
+                else{Emit-StructCopy -Destination $destination -Source $Statement.Expression -Type $Statement.Type}
+                return
+            }
+            if((Test-SliceType -Type $Statement.Type) -and $Statement.Expression.Kind -eq 'Call'){
+                Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
+                return
+            }
+            if(Test-DescriptorType -Type $Statement.Type){
+                Emit-DescriptorExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot+8)
+                return
+            }
+            if(Test-PointerType -Type $Statement.Type){
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                return
+            }
             if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
                 Emit-IntegerExpression -Node $Statement.Expression
                 $info = Get-PrimitiveTypeInfo -Type $Statement.Type
                 if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
             } else {
                 Emit-StringExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
             }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'String') { Emit-PrintString -Node $Statement.Expression } else { Emit-PrintInteger -Node $Statement.Expression }; return }
         'Return' {
-            if(Test-StructType -Type $Statement.Expression.Type){Emit-StructReturn -Source $Statement.Expression -Type $Statement.Expression.Type}else{Emit-IntegerExpression -Node $Statement.Expression}
+            if(Test-StructType -Type $Statement.Expression.Type){Emit-StructReturn -Source $Statement.Expression -Type $Statement.Expression.Type}
+            elseif(Test-SliceType -Type $Statement.Expression.Type){Emit-SliceReturn -Source $Statement.Expression}
+            else{Emit-IntegerExpression -Node $Statement.Expression}
             if ([string]::IsNullOrEmpty([string]$script:ActiveFunctionEpilogueLabel)) { throw 'Internal code-generation error: nested return has no active function epilogue.' }
             Emit-Jump -Label $script:ActiveFunctionEpilogueLabel
             return
@@ -2682,14 +3160,14 @@ function Emit-Prologue {
             throw "Function '$($Function.Name)' exceeds the supported Windows x64 integer-argument limit of 16."
         }
 
-        $abiShift=if(Test-StructType -Type $Function.ReturnType){1}else{0}
+        $abiShift=if((Test-StructType -Type $Function.ReturnType) -or (Test-SliceType -Type $Function.ReturnType)){1}else{0}
         if($abiShift -eq 1){Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x8D));Emit-I32 -Value (Get-FrameDisp -SlotPosition 0x80)}
         for($i=0;$i -lt $Function.Parameters.Count;$i++){
             $abiIndex=$i+$abiShift
             $slotPosition=0x80+(($i+$abiShift)*16)
             $parameterType=[string]$Function.Parameters[$i].Type
             $parameterInfo=Get-PrimitiveTypeInfo -Type $parameterType
-            $isQword=($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) -or (Test-StructType -Type $parameterType)
+            $isQword=($null -ne $parameterInfo -and $parameterInfo.Size -eq 8) -or (Test-StructType -Type $parameterType) -or (Test-PointerType -Type $parameterType) -or (Test-DescriptorType -Type $parameterType)
             if($abiIndex -lt 4){
                 if($isQword){
                     switch($abiIndex){
@@ -2775,6 +3253,7 @@ $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetF
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
 if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
 
+$script:ScopeBorrowStack = [System.Collections.Generic.List[object]]::new()
 $script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)

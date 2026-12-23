@@ -84,7 +84,17 @@ $positiveCases=@(
     [pscustomobject]@{ Name='nested struct layout and field reads'; File='17-NestedStructs.sharnou'; Expected=('8'+$nl+'24'+$nl+'4'+$nl+'16'+$nl+'41'+$nl+'9001'+$nl+'7000000000') },
     [pscustomobject]@{ Name='primitive and nested struct field mutation'; File='18-StructFieldMutation.sharnou'; Expected=('99'+$nl+'17'+$nl+'12345'+$nl+'1') },
     [pscustomobject]@{ Name='internal by-reference struct argument'; File='19-StructArgumentByReference.sharnou'; Expected=('40'+$nl+'13'+$nl+'27') },
-    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') }
+    [pscustomobject]@{ Name='internal struct return through hidden sret pointer'; File='20-StructReturnByHiddenSret.sharnou'; Expected=('7'+$nl+'8'+$nl+'9'+$nl+'2') },
+    [pscustomobject]@{ Name='typed Ptr<Int32> read/write and address-of local'; File='21-TypedPointerPrimitive.sharnou'; Expected=('10'+$nl+'42'+$nl+'42') },
+    [pscustomobject]@{ Name='typed Ptr<Struct> field read/write through arrow and dereference'; File='22-TypedPointerStruct.sharnou'; Expected=('35'+$nl+'47'+$nl+'35') },
+    [pscustomobject]@{ Name='Slice<T> creation, sub-slicing, length, indexing and mutation'; File='23-BoundsCheckedSlices.sharnou'; Expected=('5'+$nl+'3'+$nl+'20'+$nl+'40'+$nl+'333') },
+    [pscustomobject]@{ Name='valid pointer borrow contained within inner lexical scope'; File='24-LexicalPointerBorrow.sharnou'; Expected=('12'+$nl+'12') },
+    [pscustomobject]@{ Name='owned heap buffer moved into another binding and callee'; File='25-OwnershipMoveTransfer.sharnou'; Expected='13' },
+    [pscustomobject]@{ Name='owned heap buffer and slice transferred through hidden sret return'; File='26-SliceReturnTransfer.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') },
+    [pscustomobject]@{ Name='slice(array,start,end) factory overload'; File='30-SliceFactoryFunction.sharnou'; Expected=('2'+$nl+'20'+$nl+'30') },
+    [pscustomobject]@{ Name='Ptr<Boolean> and Ptr<Integer> read/write'; File='31-TypedPointerBoolean.sharnou'; Expected=('1'+$nl+'0'+$nl+'9') },
+    [pscustomobject]@{ Name='address-of struct field and typed scalar dereference'; File='32-StructFieldPointer.sharnou'; Expected=('12'+$nl+'33') },
+    [pscustomobject]@{ Name='heap-array element pointer borrow ends at lexical scope'; File='33-HeapArrayPointerBorrow.sharnou'; Expected=('65'+$nl+'66'+$nl+'67') }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -98,14 +108,36 @@ $negativeCases=@(
     [pscustomobject]@{ Name='duplicate struct field rejected'; Source=('struct Duplicate {'+$nl+'    value: Int32;'+$nl+'    value: Int64;'+$nl+'}'+$nl+'let done = 0;'); Line=3; Column=5; Fragment='Duplicate field' },
     [pscustomobject]@{ Name='unknown struct field rejected'; Source=('struct Point {'+$nl+'    x: Int32;'+$nl+'}'+$nl+'let point: Point = Point {};'+$nl+'print(point.missing);'); Line=5; Column=13; Fragment='Unknown field' },
     [pscustomobject]@{ Name='struct field type mismatch rejected'; Source=('struct Point { x: Int32; }'+$nl+'let point: Point = Point {};'+$nl+'point.x = true;'); Line=3; Column=11; Fragment='Struct field assignment requires Int32' },
-    [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' }
+    [pscustomobject]@{ Name='struct rejected at external Win64 ABI boundary'; Source=('struct Payload { value: Int32; }'+$nl+'let payload: Payload = Payload {};'+$nl+'let result = sh_string_length(payload);'); Line=3; Column=31; Fragment='external/native Win64 ABI boundary' },
+    [pscustomobject]@{ Name='address-of rvalue rejected'; Source='let pointer: Ptr<Int32> = &(42 as Int32);'; Line=1; Column=27; Fragment='Address-of requires an addressable' },
+    [pscustomobject]@{ Name='mismatched typed pointer assignment rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let pointer: Ptr<Int32> = &value;'+$nl+'let wrong: Ptr<UInt8> = pointer;'); Line=3; Column=25; Fragment='Pointer type mismatch' },
+    [pscustomobject]@{ Name='stack-local pointer return escape rejected'; Source=('fn escape(): Ptr<Int32> {'+$nl+'    let local: Int32 = 7 as Int32;'+$nl+'    let pointer: Ptr<Int32> = &local;'+$nl+'    return pointer;'+$nl+'}'); Line=4; Column=12; Fragment='escapes stack-local' },
+    [pscustomobject]@{ Name='borrowed slice parameter return escape rejected'; Source=('fn escapeSlice(source: Slice<UInt8>): Slice<UInt8> {'+$nl+'    return source;'+$nl+'}'); Line=2; Column=12; Fragment='escapes stack-local' },
+    [pscustomobject]@{ Name='inner lexical block pointer escape rejected'; Source=('let outer: Ptr<Int32> = null;'+$nl+'if (true) {'+$nl+'    let inner: Int32 = 8 as Int32;'+$nl+'    outer = &inner;'+$nl+'}'); Line=4; Column=13; Fragment='escapes stack-local' },
+    [pscustomobject]@{ Name='owned buffer use-after-move rejected'; Source=('let source: Byte[] = new Byte[2];'+$nl+'let moved: Byte[] = source;'+$nl+'print(len(source));'); Line=3; Column=11; Fragment='was moved' },
+    [pscustomobject]@{ Name='owned array mutation while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='owned array move while slice borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let view: Slice<UInt8> = data[0..2];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='dereference of a non-pointer rejected'; Source=('let value: Int32 = 4 as Int32;'+$nl+'let bad = *value;'); Line=2; Column=11; Fragment='Pointer dereference requires Ptr<T>' },
+    [pscustomobject]@{ Name='raw pointer arithmetic rejected'; Source=('let scalar: Int32 = 4 as Int32;'+$nl+'let pointer: Ptr<Int32> = &scalar;'+$nl+'let offset = pointer + (1 as Int32);'); Line=3; Column=22; Fragment='requires matching numeric primitive' },
+    [pscustomobject]@{ Name='typed pointer dereference result mismatch rejected'; Source=('let byte: UInt8 = 5 as UInt8;'+$nl+'let pointer: Ptr<UInt8> = &byte;'+$nl+'let value: Int32 = *pointer;'); Line=3; Column=20; Fragment='does not match explicitly declared Int32' },
+    [pscustomobject]@{ Name='owned array mutation while Ptr<T> borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let pointer: Ptr<UInt8> = &data[0];'+$nl+'data[0] = 9 as UInt8;'); Line=3; Column=1; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='owned array move while Ptr<T> borrow is live rejected'; Source=('let data: Byte[] = new Byte[3];'+$nl+'let pointer: Ptr<UInt8> = &data[0];'+$nl+'let moved: Byte[] = data;'); Line=3; Column=21; Fragment='cannot be mutated or moved while' },
+    [pscustomobject]@{ Name='owned buffer use-after-move after callee transfer rejected'; Source=('fn consume(items: Byte[]): Int32 {'+$nl+'    return len(items) as Int32;'+$nl+'}'+$nl+'let source: Byte[] = new Byte[2];'+$nl+'let count: Int32 = consume(source);'+$nl+'print(len(source));'); Line=6; Column=11; Fragment='was moved' }
 )
 $runtimeCases=@(
     [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
-    [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'}
+    [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'},
+    [pscustomobject]@{File='27-NullPointerRuntimeFailure.sharnou';Name='null pointer dereference fails closed'},
+    [pscustomobject]@{File='28-SliceCreationBoundsRuntimeFailure.sharnou';Name='slice creation rejects end greater than source length'},
+    [pscustomobject]@{File='29-SliceIndexBoundsRuntimeFailure.sharnou';Name='slice indexing rejects index equal to length'},
+    [pscustomobject]@{File='34-SliceNegativeStartRuntimeFailure.sharnou';Name='slice creation rejects negative start'},
+    [pscustomobject]@{File='35-SliceNegativeEndRuntimeFailure.sharnou';Name='slice creation rejects negative end'},
+    [pscustomobject]@{File='36-SliceStartAfterEndRuntimeFailure.sharnou';Name='slice creation rejects start greater than end'},
+    [pscustomobject]@{File='37-SliceNegativeIndexRuntimeFailure.sharnou';Name='slice indexing rejects negative index'},
+    [pscustomobject]@{File='38-NullPointerWriteRuntimeFailure.sharnou';Name='null pointer dereference write fails closed'}
 )
-Write-Host '=== Stage 7C primitives, structs, aggregate layout, functions and Win32 I/O ==='
-for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
+Write-Host '=== Stage 7C primitives, structs, typed pointers, slices and ownership ==='
+for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail ($_.Exception.Message+' [trace: '+$_.ScriptStackTrace+']')}}
 Write-Host '=== Stage 7C source-located negative tests ==='
 for($i=0;$i -lt $negativeCases.Count;$i++){try{Invoke-Negative -Case $negativeCases[$i] -Index ($i+1);Record-Stage7C -Name $negativeCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $negativeCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
 Write-Host '=== Stage 7C runtime-fail-closed tests ==='
@@ -115,7 +147,9 @@ try{
     $probeExe=Join-Path $buildRoot 'pe-machine-code-probe.exe'
     & $compilerPath -Source $probe -Output $probeExe
     $bytes=[IO.File]::ReadAllBytes($probeExe)
-    $pe=[BitConverter]::ToInt32($bytes,0x3C); $sections=[BitConverter]::ToUInt16($bytes,$pe+6)
+    $pe=[BitConverter]::ToInt32($bytes,0x3C); $machine=[BitConverter]::ToUInt16($bytes,$pe+4); $sections=[BitConverter]::ToUInt16($bytes,$pe+6); $magic=[BitConverter]::ToUInt16($bytes,$pe+24)
+    if($machine -ne 0x8664){throw ('Expected AMD64 machine 0x8664, got 0x{0:X4}.' -f $machine)}
+    if($magic -ne 0x20B){throw ('Expected PE32+ optional header 0x20B, got 0x{0:X4}.' -f $magic)}
     if($sections -ne 6){throw "Expected six PE sections, got $sections."}
     $names=for($i=0;$i -lt $sections;$i++){[Text.Encoding]::ASCII.GetString($bytes,$pe+24+[BitConverter]::ToUInt16($bytes,$pe+20)+($i*40),8).Trim([char]0)}
     if(($names -join ',') -cne '.text,.rdata,.idata,.reloc,.pdata,.xdata'){throw "Unexpected section list: $($names -join ',')."}
@@ -143,12 +177,55 @@ try{
     & $verifierPath -Path $probeExe
     Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $true
 }catch{Record-Stage7C -Name 'Independent PE verifier accepts unwind and stack-probe metadata' -Pass $false -Detail $_.Exception.Message}
-$manifest=[pscustomobject]@{schema='sharnou.stage7c.struct-layout-evidence.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
+try{
+    $pointerSource=Join-Path $exampleRoot '21-TypedPointerPrimitive.sharnou'
+    $pointerExe=Join-Path $buildRoot 'pointer-null-guard-probe.exe'
+    & $compilerPath -Source $pointerSource -Output $pointerExe
+    & $verifierPath -Path $pointerExe
+    $bytes=[IO.File]::ReadAllBytes($pointerExe);$pe=[BitConverter]::ToInt32($bytes,0x3C);$opt=$pe+24
+    $sectionTable=$opt+[BitConverter]::ToUInt16($bytes,$pe+20);$textOffset=$null;$textSize=0
+    for($i=0;$i -lt 6;$i++){
+        $h=$sectionTable+($i*40);$name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char]0)
+        if($name -eq '.text'){$textSize=[BitConverter]::ToUInt32($bytes,$h+16);$textOffset=[BitConverter]::ToUInt32($bytes,$h+20);break}
+    }
+    if($null -eq $textOffset){throw 'Pointer probe PE does not contain .text.'}
+    $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
+    $guardCount=0
+    for($i=0;$i -le ($code.Length-5);$i++){
+        if($code[$i]-eq 0x48 -and $code[$i+1]-eq 0x85 -and $code[$i+2]-eq 0xC0 -and $code[$i+3]-eq 0x0F -and $code[$i+4]-eq 0x84){$guardCount++}
+    }
+    if($guardCount -lt 3){throw "Expected separate null guards for pointer read/write/read; found $guardCount."}
+    Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $true
+}catch{Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $false -Detail $_.Exception.Message}
+try{
+    $sliceSource=Join-Path $exampleRoot '23-BoundsCheckedSlices.sharnou'
+    $sliceExe=Join-Path $buildRoot 'slice-range-guard-probe.exe'
+    & $compilerPath -Source $sliceSource -Output $sliceExe
+    & $verifierPath -Path $sliceExe
+    $bytes=[IO.File]::ReadAllBytes($sliceExe);$pe=[BitConverter]::ToInt32($bytes,0x3C);$opt=$pe+24
+    $sectionTable=$opt+[BitConverter]::ToUInt16($bytes,$pe+20);$textOffset=$null;$textSize=0
+    for($i=0;$i -lt 6;$i++){
+        $h=$sectionTable+($i*40);$name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char]0)
+        if($name -eq '.text'){$textSize=[BitConverter]::ToUInt32($bytes,$h+16);$textOffset=[BitConverter]::ToUInt32($bytes,$h+20);break}
+    }
+    if($null -eq $textOffset){throw 'Slice probe PE does not contain .text.'}
+    $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
+    $jaCount=0;$jaeCount=0;$jsCount=0
+    for($i=0;$i -lt ($code.Length-1);$i++){
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x87){$jaCount++}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x83){$jaeCount++}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x88){$jsCount++}
+    }
+    if($jaCount -lt 2 -or $jaeCount -lt 1 -or $jsCount -lt 4){throw "Expected JA start/end ordering, JAE indexing, and signed-negative guards; observed JA=$jaCount JAE=$jaeCount JS=$jsCount."}
+    Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $true
+}catch{Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $false -Detail $_.Exception.Message}
+
+$manifest=[pscustomobject]@{schema='sharnou.stage7c.pointer-slice-ownership.v1';passed=$script:Passed;failed=$script:Failed;total=($script:Passed+$script:Failed);executables=$script:Evidence.ToArray()}
 $manifestPath=Join-Path $buildRoot 'stage7c-primitive-evidence.json'
 [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 6),$encoding)
 Write-Host ("Stage 7C tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){throw 'One or more Stage 7C tests failed.'}
-Write-Host 'Stage 7C primitive and struct-layout test result: PASS' -ForegroundColor Green
+Write-Host 'Stage 7C pointer, slice and ownership test result: PASS' -ForegroundColor Green
 # Leave the enclosing Windows PowerShell workflow with a successful native
 # process status after the expected non-zero runtime-failure probes.
 $global:LASTEXITCODE = 0

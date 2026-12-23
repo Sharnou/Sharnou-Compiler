@@ -10,6 +10,7 @@ on:
       - milestone-7b-boolean-control-flow-20261223
       - milestone-7c-explicit-primitives-20261223
       - milestone-7c-structs-layout-20261223
+      - milestone-7c-pointers-slices-ownership-20261223
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -19,6 +20,7 @@ on:
       - fix/win64-abi-unwind-stackprobe-20261222
       - milestone-7b-boolean-control-flow-20261223
       - milestone-7c-explicit-primitives-20261223
+      - milestone-7c-structs-layout-20261223
 
 permissions:
   contents: read
@@ -28,8 +30,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - name: Checkout
+      - name: Checkout exact PR head / pushed commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact source commit
+        shell: powershell
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Expected exact source SHA $env:EXPECTED_SOURCE_SHA but checked out $actual." }
+          Write-Host "Verified exact source commit: $actual"
 
       - name: Verify source encoding
         shell: powershell

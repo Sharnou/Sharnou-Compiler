@@ -1,0 +1,10 @@
+let data: Byte[] = new Byte[2];
+data[0] = 65 as UInt8;
+{
+    let pointer: Ptr<UInt8> = &data[0];
+    print(*pointer);
+    *pointer = 66 as UInt8;
+    print(*pointer);
+}
+data[0] = 67 as UInt8;
+print(data[0]);

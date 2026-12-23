@@ -1,0 +1,6 @@
+let value: Int32 = 10 as Int32;
+let pointer: Ptr<Int32> = &value;
+print(*pointer);
+*pointer = 42 as Int32;
+print(value);
+print(*pointer);

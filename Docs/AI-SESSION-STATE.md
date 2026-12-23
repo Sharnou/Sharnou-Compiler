@@ -1785,3 +1785,83 @@ The push and PR ZIP archives have identical entry sets and byte-identical corres
 **7C-2A STRUCTS/LAYOUT: WINDOWS CI PASS ON EXACT CODE/TEST HEAD; OWNER ACCEPTANCE PENDING. PR #275 remains OPEN / DRAFT / UNMERGED.** This does not complete all of Milestone 7C: typed language-level pointers, slices, and explicit ownership/lifetime analysis remain outside this increment and are not claimed implemented or qualified. No 7D work is started.
 
 The only source/test/workflow changes are on this isolated candidate branch. The default branch and PRs #270–#274 were not modified. The final documentation-bearing branch head receives a separate same-head Windows requalification; its run IDs and artifact digests are recorded in Issue #8 after that check completes.
+
+
+## Milestone 7C-2B — typed pointers, bounds-checked slices and lexical ownership (2026-12-23)
+
+**Disposition: technical candidate qualification PASS on exact source/test head; owner acceptance PENDING. Keep PR #276 OPEN / DRAFT / UNMERGED. No merge, promotion, default-branch change, or 7D work is authorized by these results.**
+
+### Branch provenance and exact source identity
+
+- The requested branch name `milestone-7c-pointers-slices-ownership-20261223` and Draft PR #276 were already present when this session began; this session continued that existing candidate rather than creating or replacing a branch/PR. The branch's merge base is exactly the requested 7C-2A commit `53e8d29490b942f9cb27bb3352932f66eee1f1bd`, with zero commits behind it. The 7C-2A parent branch is `milestone-7c-structs-layout-20261223`.
+- Initial inspected candidate head: `306b75d76321b538576591a1f4f4bc2459a66d44`.
+- Code/test implementation head after compiler and Stage 7C test changes: `9a2c8c4b9b9a9672254f6c9c4a881762ee385a5d`.
+- Final exact-source checkout-hardening head used by the four qualification workflows: **`117b7231710ff7b509d1b21c6979e3aead6cb412`**. This commit includes the 7C-2B code/tests and both workflow changes that explicitly check out `github.event.pull_request.head.sha || github.sha` and verify the resulting `git rev-parse HEAD` against that expected SHA. The PR synthetic merge commit is therefore not substituted for the tested source head.
+- At the 117b head, `Stage0/SharnouCompiler.ps1` blob is `51c334b40b932504756d8d92c0fd151c0745f1f0`; `Tests/Test-Stage7C.ps1` blob is `d694bd2cecd61e784261eb655b5cf37601acdbcb`; `.github/workflows/stage7a-control-flow.yml` blob is `038b108b950ea4c939459921e90cae30e251461b`; `.github/workflows/milestone6-baseline.yml` blob is `ff12fb7697ea2f78e68e43fca636c373cc655c1c`.
+- Draft PR [#276](https://github.com/Sharnou/Sharnou-Compiler/pull/276) targets `milestone-7c-structs-layout-20261223` at the exact base SHA above. It remains OPEN / DRAFT / UNMERGED.
+
+### Implemented language/compiler behavior
+
+- Typed `Ptr<T>` values support the existing concrete primitive types, including Boolean and Integer, and defined struct pointees. `&` accepts addressable variables, fields and supported indexed lvalues; address-of rvalues, literals and temporaries is rejected. `*ptr` supports read and write; pointer-to-struct field access supports `(*ptr).field` and `ptr->field`. `null` is supported in a typed pointer context. Pointer type mismatches and invalid dereferences produce source-located diagnostics.
+- The generated dereference path emits a null guard before each access; the fail path exits with code 1. The final machine-code probe counts separate null guards for the pointer example's read/write/read sites. Raw pointer arithmetic is rejected; no pinned/raw arithmetic capability is claimed.
+- `Slice<T>` uses a fat descriptor (data pointer plus length), supports array range construction `arr[start..end]`, `slice(arr,start,end)`, `len(s)`, nested sub-slicing and checked indexed read/write. Current heap element families are intentionally bounded to `Byte[]`/`UInt8` and `Int64[]`. Creation checks negative start/end, start greater than end and end beyond source length; indexing rejects negative indices and indices greater than or equal to length. Runtime failure exits code 1.
+- Lexical lifetime checks reject returning a pointer/slice to a stack-local binding or inner lexical block. Owned heap-array moves transfer ownership; later reads of the moved binding are rejected. Mutation or another move while a live pointer/slice borrow exists is rejected. Scope teardown unregisters lexical borrows.
+- The internal Sharnou calling convention carries these descriptors. Pointer/slice descriptors are not accepted at external/native Win64 builtin boundaries in this increment; no native-ABI descriptor marshalling is claimed.
+- Existing PE/ABI invariants remain in force: AMD64 PE32+, exact six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, exception/unwind metadata, `__sharnou_chkstk` probing, 32-byte Win64 shadow store and 16-byte stack alignment. No external compiler, assembler, linker or SDK was added.
+
+### Examples and test coverage
+
+Added standalone examples:
+- `Examples/Stage7C/31-TypedPointerBoolean.sharnou`
+- `Examples/Stage7C/32-StructFieldPointer.sharnou`
+- `Examples/Stage7C/33-HeapArrayPointerBorrow.sharnou`
+
+Added fail-closed runtime fixtures:
+- `34-SliceNegativeStartRuntimeFailure.sharnou`
+- `35-SliceNegativeEndRuntimeFailure.sharnou`
+- `36-SliceStartAfterEndRuntimeFailure.sharnou`
+- `37-SliceNegativeIndexRuntimeFailure.sharnou`
+- `38-NullPointerWriteRuntimeFailure.sharnou`
+
+The final Stage 7C harness reports **70 passed, 0 failed, 70 total**: 29 positive runtime cases, 26 negative compile/diagnostic cases (source line/column pinned, with no executable retained), 10 fail-closed runtime cases, and 5 PE/machine-code/verifier checks. Added negative cases include raw pointer arithmetic, mismatched dereference result typing, mutation and move while a Ptr borrow is live, and use-after-move following callee transfer; the inherited cases cover rvalue address-of, typed pointer mismatch, stack-local and inner-block escape, borrowed-slice return escape, and slice-borrow exclusivity. The guard probes require at least three distinct `TEST RAX,RAX / JZ` null checks and unsigned/signed branch families for slice creation/index checks.
+
+### Exact-head Windows Server 2022 workflows
+
+All four final workflows completed SUCCESS. The full workflows explicitly log `Verified exact source commit: 117b7231710ff7b509d1b21c6979e3aead6cb412` on Microsoft Windows Server 2022 / `windows-2022`:
+
+| Event | Workflow | Run | Job | Result |
+|---|---|---:|---:|---|
+| push | Stage 7A entry | [51238845858](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51238845858) | 158270055669 | SUCCESS |
+| push | M1–M6 + Win64 ABI + Stage 7A/B/C | [51238845931](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51238845931) | 158270116177 | SUCCESS |
+| pull_request | Stage 7A entry | [51238855432](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51238855432) | 158270087049 | SUCCESS |
+| pull_request | M1–M6 + Win64 ABI + Stage 7A/B/C | [51238855449](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51238855449) | 158270150711 | SUCCESS |
+
+Exact full-workflow totals on both push and PR:
+- Source encoding: 6/6 self-tests; 104 tracked repository text/source files UTF-8 without BOM or NUL.
+- Frozen M1–M6 regression: 83/83.
+- Stack-probe and unwind: 6/6.
+- RBX/nonvolatile Win64 ABI: 24/24.
+- Typed Win64 ABI planner: 61/61.
+- Stage 7A: 23/23; Stage 7B: 39/39; Stage 7C: 70/70.
+- Functional/regression subtotal: **306/306** (83 + 6 + 24 + 61 + 23 + 39 + 70); encoding meta-tests are separate **6/6**, total reported records **312/312**.
+
+### Raw artifacts, archive digests and PE inspection
+
+Each full run uploaded Win64 ABI, Stage 7B branch and Stage 7C evidence. All six exact-head ZIP files were downloaded. SHA-256 below is computed over the raw ZIP archive bytes:
+
+| Event | Evidence | Run / artifact ID | Size | ZIP SHA-256 |
+|---|---|---|---:|---|
+| push | Win64 ABI PE | 51238845931 / 17624185402 | 59,196 B | `e52f5f478fecf7ba8db0a44d1227f498cd8eee9bae4a6e565cdb1588b1872561` |
+| push | Stage 7C PE | 51238845931 / 17623473614 | 64,319 B | `482078a3aec8f14813674003add498209f0f8edcd3f50ee869426a75521206db` |
+| push | Stage 7B PE | 51238845931 / 17622993251 | 7,170 B | `eacdad5e589c35d0c16789487d41abe3c564a50b914b3d5c9fb8d096cccdb552` |
+| pull_request | Win64 ABI PE | 51238855449 / 17623217230 | 59,196 B | `6e094ba21eb454b72bf96eecb291a01321504225540fba9e307e5256154b852f` |
+| pull_request | Stage 7C PE | 51238855449 / 17623731129 | 64,319 B | `223372c0750764379f449a3cb0633f7ba7bfa67c5a9e125303fb605220a91328` |
+| pull_request | Stage 7B PE | 51238855449 / 17623311922 | 7,170 B | `1857b3503f0ffdf0da42e822325c0e5bc5b40b25592db20822ee4413916953fd` |
+
+The Stage 7C manifest declares 70 passed / 0 failed and contains hashes for 29 positive PE executables; all 29 hashes were recomputed from the ZIP payloads and matched the manifest. The Stage 7B manifest declares 39/39 and all five PE executable hashes match. The Win64 ABI archive contains `RuntimeABICalls.exe` and `StackProbeMultiPage.exe`. Push/PR archives have matching member sets and byte-identical corresponding payloads.
+
+Independent raw parsing covered **49 PE files** (42 Stage 7C, 5 Stage 7B, 2 Win64 ABI). Every image has valid MZ/PE signatures, AMD64 machine `0x8664`, PE32+ magic `0x20B`, exactly `.text/.rdata/.idata/.reloc/.pdata/.xdata`, import directory bounded in `.idata`, relocation directory mapped to `.reloc`, populated exception directory mapped to `.pdata` with 12-byte RUNTIME_FUNCTION records, function code ranges inside `.text`, and unwind-info RVAs inside `.xdata` with Version 1 UNWIND_INFO. No PE-layout, import-directory, relocation-directory or unwind mapping defect was found.
+
+### Governance and next action
+
+The exact-head CI and artifact audit are technical qualification evidence, not owner acceptance. PR #276 remains OPEN / DRAFT / UNMERGED for owner review. Default branch and PRs #270–#275 were not modified by this work. Keep disposition **DEFER / owner review pending**; do not promote or begin 7D until the owner inspects and explicitly accepts the candidate.

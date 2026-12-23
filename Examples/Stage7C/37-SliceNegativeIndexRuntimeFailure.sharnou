@@ -1,0 +1,2 @@
+let values: Int64[] = new Int64[3];
+print(values[-1 as Int32]);
