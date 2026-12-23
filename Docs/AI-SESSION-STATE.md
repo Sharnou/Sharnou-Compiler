@@ -2041,3 +2041,57 @@ All cumulative push and pull_request artifact archives were downloaded and indep
 **DEFER / PARTIAL FOUNDATION ONLY / NOT 7D-2 QUALIFIED / NOT OWNER-ACCEPTED.** The successful Windows runs and PE audit qualify the current SharnouIR.v2 serialization/verifier additions as regression-safe on the code-bearing revision; they do not qualify the requested pure IR backend. Still required: true short-circuit CFG lowering; complete typed operation coverage without AST replay; an instruction selector that only consumes `BasicBlockIR.Instructions` and terminators; `-CompileIRJsonPath` with type/layout/runtime reconstruction and mandatory verification before PE emission; positive source-free compile/run tests and malformed compile-from-IR rejection; then exact-final-head four-workflow CI and raw IR-only PE inspection. Keep PR #278 OPEN / DRAFT / UNMERGED. Do not create/promote the next milestone until these gates are met.
 
 The documentation-only follow-up head is requalified separately; its exact SHA, four run IDs and artifact digests are recorded in the latest PR #278 / Issue #8 status update.
+
+
+## Increment 7D-2 — SharnouIR v2 metadata foundation / implementation boundary (2026-12-23)
+
+**Branch:** milestone-7d-ir-native-codegen-20261223  
+**Exact 7D-1 parent:** milestone-7d-typed-ir-verifier-20261223 at 23c248dd575bcd12c8018003e638385d59951143  
+**Draft PR:** #278, OPEN / DRAFT / UNMERGED; target remains the exact parent above.  
+**Code-bearing head audited:** dfa3525b20306657dc88342e27403af1b2fa507a.  
+**Same-tree CI-lane fix head:** 89b5670c373fc7177daee804189307f36807db40 (only .github/workflows/milestone6-baseline.yml changes after the code-bearing head).
+
+### Delivered Phase A metadata foundation
+
+- ModuleIR serialization is now SharnouIR.v2 and includes a target descriptor (AMD64 / Windows / PE32+ / Microsoft-x64 / 8-byte little-endian pointers), StructLayouts, StringLiterals, ReadOnlyData, and 31 Win64 runtime/API descriptors with DLL, IAT offset/RVA, register, shadow-space, stack-alignment and caller-cleanup fields.
+- StructLayouts records struct name, size, alignment and each field's name, type, offset, size and alignment.
+- Serialized FunctionIR now includes Name, IsEntry, Parameters, ReturnType, HasSret, HasHiddenResultSlot, HiddenResultSlot, FrameSize, LocalSlots, RegisterSlots, BasicBlocks and the compatibility Blocks alias. Parameter records include Win64 register/stack ABI position and local-frame mapping; virtual-register records map %vN identifiers to types and frame offsets.
+- The mandatory verifier checks target ABI, canonical struct-layout agreement, unique/valid runtime-import slots, exact NUL-terminated ASCII literal payload bytes, read-only-data payload bounds, frame/register mapping coverage, Win64 incoming parameter locations, and hidden-result/sret descriptors.
+- Added five Stage 7D positive fixtures for nested control flow, struct/pointer operations and calls, slices and bounds checks, string-literal pools, and a struct-returning CallSRet with the hidden result in RCX and user parameters shifted to RDX/R8.
+- Expanded the pre-codegen mutation suite to 20 malformed-IR mutations, including frame/register maps, struct layout, string bytes, runtime import calling convention, and sret/hidden-result ABI corruption. The mutations currently exercise -VerifyIRJsonPath; they do not exercise a -CompileIRJsonPath mode.
+- The final Stage 7D test output on code-bearing head 89b5670c373fc7177daee804189307f36807db40 was 28 passed / 0 failed / 28 total on both Stage 7A push and pull_request Windows Server 2022 jobs.
+
+### Exact-head Windows Server 2022 evidence for code-bearing head
+
+The same source head 89b5670c373fc7177daee804189307f36807db40 was checked out and verified by each job. All four required workflow events completed with SUCCESS:
+
+- Stage 7A–7D push: run 51349125161, job 158639865860.
+- Stage 7A–7D pull_request: run 51349136021, job 158639900316.
+- Cumulative M1–M6 / Win64 ABI / Stage 7A–7D push: run 51349125054, job 158639865695.
+- Cumulative M1–M6 / Win64 ABI / Stage 7A–7D pull_request: run 51349136391, job 158639905754.
+
+Cumulative logs report successful Stage 2 (25), Stage 4 (20), PE verifier (4), Stage 5 (25), Stage 6 (9), stack-probe/unwind (6), RBX/nonvolatile ABI (24), typed Win64 ABI planner (61), Stage 7A (23), Stage 7B (39), Stage 7C (70), Stage 7D (28), and source-encoding (6) tests. No failed steps were reported.
+
+### Raw artifact inspection
+
+- Direct Stage 7D push artifact ID 17669556713 and PR artifact ID 17669413258; each ZIP is 199,606 bytes and contains 32 members: five source-mode PEs, five IR JSON dumps, 20 mutation JSON files, valid-injection JSON and the evidence manifest. Manifest: 28/28.
+- Cumulative Stage 7D artifacts: push ID 17669926163, PR ID 17670461052. Their member payloads are byte-identical to the corresponding direct Stage 7A Stage 7D artifacts. Push/PR pairs for all four cumulative artifact families (Win64 ABI, Stage 7B, Stage 7C, Stage 7D) have identical member names and byte-identical member payloads.
+- Independently parsed every executable in the downloaded cumulative artifacts: 42 Stage 7C PEs, five Stage 7B PEs, five Stage 7D PEs, and two Win64 ABI PEs. All are AMD64 PE32+ images with the expected six-section layout .text/.rdata/.idata/.reloc/.pdata/.xdata and populated exception metadata; no structural parse failures were found.
+- Stage 7D's five PE SHA-256 values: positive-01 b0d184e073d47959726a92e2adad0bd557ec127ef31c77f59d6dcfd3cd63fbe0; positive-02 b1db28ea2a7e038bbad689093de9f8282b2ba67a5af0a34aef2ecf1c4dcb5412; positive-03 45f67c69cd5a426d1b0bcad8a66bcce2d8b34faa5caf77b491ae9e70b245dd83; positive-04 b7544ef7a39a860ca5d6d6d7c75da99c2cc67ef8cbf464492d9c728e35894981; positive-05 d80f20e7b2db6faad7e8e7c3dc443bdbc604935516049a3711a4a74ce50ac3ab.
+- Raw IR review confirmed the serialized JSON contains no Actions or AstCondition properties, carries the required metadata tables, stores the Pair layout and string bytes, and encodes the sret hidden result descriptor / shifted parameter ABI. The positive-01 dump still contains a LogicalAnd instruction.
+
+### Explicit incompleteness — do not qualify 7D-2 as pure IR-native codegen
+
+The preceding results qualify the metadata foundation, verifier hardening and source-mode Stage 7D regression tests only. They do not qualify the requested source-free backend:
+
+- Internal BasicBlockIR objects still retain Actions; terminators still retain AstCondition. Get-IRDump filters those AST properties out, but Emit-IRFunction still iterates $b.Actions, invokes Emit-IRAction / Emit-Statement, and emits CondBr by passing $t.AstCondition to Emit-IntegerExpression. The code-generation path is therefore still AST-dependent.
+- Lower-IRExpr still lowers logical operators eagerly to LogicalAnd / LogicalOr instructions. The && / || expression path has not been converted to explicit short-circuit CondBr edges with verified virtual-register conditions.
+- The current instruction set is not the complete explicit typed vocabulary requested for independent selection. Several semantics remain represented by generic opcodes plus metadata; the full pointee, import/API, intrinsic and copy lowering contract is not complete.
+- RuntimeImports is a fixed runtime/API descriptor table; it is not yet the complete per-module, codegen-consumed import contract.
+- -CompileIRJsonPath is absent. No JSON-only compile process exists, and no IR-only executable has been emitted, run or inspected.
+- Tests/Test-Stage7D.ps1 compiles each positive fixture from its .sharnou source with -Source ... -Output ... -EmitIRPath ..., then runs that source-mode executable. It does not recompile the dumped JSON in a separate process. The mutations use -VerifyIRJsonPath. The five audited PEs are source-mode executables and are not evidence of IR-native compilation.
+- The requested static assertion that Emit-IRFunction has no AST fallback is not present because the AST fallback has not yet been removed.
+
+The workflow concurrency group was also changed on head 89b5670c373fc7177daee804189307f36807db40 to include github.event_name. This keeps push and pull_request cumulative qualification lanes independent; earlier same-ref runs had been cancelled because both events shared one concurrency group.
+
+**Disposition: DEFER / PHASE A METADATA FOUNDATION ONLY / PHASE A SEMANTIC LOWERING INCOMPLETE / PHASE B NOT IMPLEMENTED / NOT OWNER-ACCEPTED.** Keep PR #278 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch change. This section supersedes the earlier 7D-2 preflight note above; the full increment remains incomplete until lossless semantic IR, verified short-circuit CFG lowering, AST-free per-op x64 selection, -CompileIRJsonPath, source-free positive/negative tests, exact-head four-workflow success and raw IR-only PE inspection are delivered.
