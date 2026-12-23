@@ -1858,6 +1858,8 @@ function Verify-SharnouIR { param([object]$Module)
        if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'}
        $byRef=@($m.ByRefParameterIndices)
        for($j=0;$j -lt $a.Count;$j++){
+        $expectsByRef=Test-StructType -Type ([string]$expected[$j])
+        if([bool]$expectsByRef -ne [bool]($j -in $byRef)){throw "IR call argument $j has an incomplete struct by-reference contract."}
         if($expected[$j] -cne $a[$j].Type -and -not ($j -in $byRef -and $a[$j].Type -ceq ("Ptr<{0}>" -f $expected[$j]))){throw "IR call argument $j differs from declared parameter/reference type."}
         if($j -in $byRef -and -not (Test-StructType -Type ([string]$expected[$j]))){throw "IR call by-reference argument $j must target a struct parameter."}
        }
@@ -4083,6 +4085,18 @@ function Emit-IRStoreInstruction {
  param([object]$Instruction)
  $operands=@($Instruction.Operands)
  if($operands.Count -ne 2){throw 'IR Store selector requires exactly two operands.'}
+ # The entry Store for an indirect struct parameter initializes an alias,
+ # not a new aggregate object. The prologue already preserved the caller's
+ # object address in the parameter slot; copying the Param pointer as bytes
+ # would overwrite the first eight bytes of the caller's struct.
+ if($null -ne $Instruction.Metadata.PSObject.Properties['ParameterSlot']){
+  $destinationDefinition=Get-IRDefinition -Value $operands[0]
+  $sourceDefinition=Get-IRDefinition -Value $operands[1]
+  if([string]$destinationDefinition.Op -ceq 'Alloca' -and [string]$sourceDefinition.Op -ceq 'Param'){
+   $local=Get-IRLocalSlot -Slot ([int]$destinationDefinition.Metadata.Slot)
+   if([string]$local.StorageMode -ceq 'IndirectParameter' -and (Test-StructType -Type ([string]$local.Type))){return}
+  }
+ }
  $base=[int]$script:TempDepth
  $destTemp=Get-TempSlotPosition -Depth $base
  $script:TempDepth=$base+1
