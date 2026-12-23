@@ -129,7 +129,12 @@ $runtimeCases=@(
     [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'},
     [pscustomobject]@{File='27-NullPointerRuntimeFailure.sharnou';Name='null pointer dereference fails closed'},
     [pscustomobject]@{File='28-SliceCreationBoundsRuntimeFailure.sharnou';Name='slice creation rejects end greater than source length'},
-    [pscustomobject]@{File='29-SliceIndexBoundsRuntimeFailure.sharnou';Name='slice indexing rejects index equal to length'}
+    [pscustomobject]@{File='29-SliceIndexBoundsRuntimeFailure.sharnou';Name='slice indexing rejects index equal to length'},
+    [pscustomobject]@{File='34-SliceNegativeStartRuntimeFailure.sharnou';Name='slice creation rejects negative start'},
+    [pscustomobject]@{File='35-SliceNegativeEndRuntimeFailure.sharnou';Name='slice creation rejects negative end'},
+    [pscustomobject]@{File='36-SliceStartAfterEndRuntimeFailure.sharnou';Name='slice creation rejects start greater than end'},
+    [pscustomobject]@{File='37-SliceNegativeIndexRuntimeFailure.sharnou';Name='slice indexing rejects negative index'},
+    [pscustomobject]@{File='38-NullPointerWriteRuntimeFailure.sharnou';Name='null pointer dereference write fails closed'}
 )
 Write-Host '=== Stage 7C primitives, structs, typed pointers, slices and ownership ==='
 for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail ($_.Exception.Message+' [trace: '+$_.ScriptStackTrace+']')}}
@@ -185,11 +190,11 @@ try{
     }
     if($null -eq $textOffset){throw 'Pointer probe PE does not contain .text.'}
     $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
-    $guard=$false
+    $guardCount=0
     for($i=0;$i -le ($code.Length-5);$i++){
-        if($code[$i]-eq 0x48 -and $code[$i+1]-eq 0x85 -and $code[$i+2]-eq 0xC0 -and $code[$i+3]-eq 0x0F -and $code[$i+4]-eq 0x84){$guard=$true;break}
+        if($code[$i]-eq 0x48 -and $code[$i+1]-eq 0x85 -and $code[$i+2]-eq 0xC0 -and $code[$i+3]-eq 0x0F -and $code[$i+4]-eq 0x84){$guardCount++}
     }
-    if(-not $guard){throw 'Pointer probe did not contain TEST RAX,RAX followed by a null-failure JZ guard.'}
+    if($guardCount -lt 3){throw "Expected separate null guards for pointer read/write/read; found $guardCount."}
     Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $true
 }catch{Record-Stage7C -Name 'Ptr<T> dereference emits a mandatory machine-code null guard' -Pass $false -Detail $_.Exception.Message}
 try{
@@ -205,12 +210,13 @@ try{
     }
     if($null -eq $textOffset){throw 'Slice probe PE does not contain .text.'}
     $textEnd=[Math]::Min($bytes.Length-1,[int]($textOffset+$textSize-1));$code=$bytes[[int]$textOffset..$textEnd]
-    $ja=$false;$jae=$false
+    $jaCount=0;$jaeCount=0;$jsCount=0
     for($i=0;$i -lt ($code.Length-1);$i++){
-        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x87){$ja=$true}
-        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x83){$jae=$true}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x87){$jaCount++}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x83){$jaeCount++}
+        if($code[$i]-eq 0x0F -and $code[$i+1]-eq 0x88){$jsCount++}
     }
-    if(-not $ja -or -not $jae){throw "Expected unsigned JA slice-creation and JAE index guards; observed JA=$ja JAE=$jae."}
+    if($jaCount -lt 2 -or $jaeCount -lt 1 -or $jsCount -lt 4){throw "Expected JA start/end ordering, JAE indexing, and signed-negative guards; observed JA=$jaCount JAE=$jaeCount JS=$jsCount."}
     Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $true
 }catch{Record-Stage7C -Name 'Slice creation and indexing emit unsigned machine-code range guards' -Pass $false -Detail $_.Exception.Message}
 
