@@ -1536,7 +1536,9 @@ function ConvertTo-SharnouIR {
  }
  $pools=New-IRReadOnlyPools -Functions $f.ToArray()
  return [pscustomobject]@{
-  IRKind='ModuleIR';Schema='SharnouIR.v2';Functions=$f.ToArray()
+  IRKind='ModuleIR';Schema='SharnouIR.v2'
+  Target=[pscustomobject]@{Architecture='AMD64';OperatingSystem='Windows';ObjectFormat='PE32+';CallingConvention='Microsoft-x64';PointerSize=8;Endianness='Little'}
+  Functions=$f.ToArray()
   Structs=$structs.ToArray();StructLayouts=$structs.ToArray()
   StringLiterals=$pools.StringLiterals;ReadOnlyData=$pools.ReadOnlyData
   RuntimeImports=(Get-IRRuntimeImportTable)
@@ -1555,11 +1557,11 @@ function Get-IRDump { param([object]$Module)
    IRKind='FunctionIR';Name=$fn.Name;ReturnType=$fn.ReturnType;EntryBlock=$fn.EntryBlock
    Parameters=@($fn.Parameters);LocalSlots=@($fn.LocalSlots);RegisterSlots=@($fn.RegisterSlots)
    FrameSize=$fn.FrameSize;HasSret=$fn.HasSret;HasHiddenResultSlot=$fn.HasHiddenResultSlot
-   Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index
+   BasicBlocks=$bs.ToArray();Blocks=$bs.ToArray();IsEntry=$fn.IsEntry;Index=$fn.Index
   })
  }
  return [pscustomobject]@{
-  IRKind='ModuleIR';Schema=$Module.Schema;Functions=$f.ToArray()
+  IRKind='ModuleIR';Schema=$Module.Schema;Target=$Module.Target;Functions=$f.ToArray()
   Structs=@($Module.Structs);StructLayouts=@($Module.StructLayouts)
   StringLiterals=@($Module.StringLiterals);ReadOnlyData=@($Module.ReadOnlyData)
   RuntimeImports=@($Module.RuntimeImports)
@@ -1591,6 +1593,7 @@ function Test-IRAddressHasGuard {
 }
 function Verify-SharnouIR { param([object]$Module)
  if($null -eq $Module -or $Module.IRKind -cne 'ModuleIR' -or $Module.Schema -cne 'SharnouIR.v2'){throw 'SharnouIR verifier: invalid module schema.'}
+ if($null -eq $Module.Target -or [string]$Module.Target.Architecture -cne 'AMD64' -or [string]$Module.Target.OperatingSystem -cne 'Windows' -or [string]$Module.Target.ObjectFormat -cne 'PE32+' -or [string]$Module.Target.CallingConvention -cne 'Microsoft-x64' -or [int]$Module.Target.PointerSize -ne 8 -or [string]$Module.Target.Endianness -cne 'Little'){throw 'SharnouIR verifier: unsupported or missing target ABI descriptor.'}
  if($null -eq $Module.StructLayouts -or $null -eq $Module.StringLiterals -or $null -eq $Module.ReadOnlyData -or $null -eq $Module.RuntimeImports){throw 'SharnouIR verifier: v2 module is missing a required self-contained data table.'}
  if(@($Module.StructLayouts).Count -ne @($Module.Structs).Count){throw 'SharnouIR verifier: StructLayouts and compatibility Structs tables differ in count.'}
  foreach($layout in @($Module.StructLayouts)){
