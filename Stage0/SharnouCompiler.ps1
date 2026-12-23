@@ -2955,44 +2955,102 @@ function Emit-Statement {
     switch ($Statement.Kind) {
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
-            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}elseif(Test-StructLValue -Node $Statement.Expression){Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type}else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'};return}
-            if (Test-ArrayType -Type $Statement.Type) {
-                Emit-ArrayExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot
-                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
-            } elseif ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
-                Emit-IntegerExpression -Node $Statement.Expression
-                $info = Get-PrimitiveTypeInfo -Type $Statement.Type
-                if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
-            } else {
-                Emit-StringExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            $destination=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -ByReference $false -Line $Statement.Line -Column $Statement.Column
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $destination -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $destination}
+                elseif(Test-StructLValue -Node $Statement.Expression){Emit-StructCopy -Destination $destination -Source $Statement.Expression -Type $Statement.Type}
+                else{Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message 'Invalid struct initializer.'}
+                return
             }
-            return
-        }
-        'IndexAssign' { Emit-ArrayIndexAssignment -Statement $Statement; return }
-        'StructFieldAssign' {$target=$Statement.IndexExpression;if(Test-StructType -Type $Statement.Type){if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}}else{$temp=Get-TempSlotPosition -Depth $script:TempDepth;Emit-IntegerExpression -Node $Statement.Expression;Emit-StoreRaxFrame -SlotPosition $temp;Emit-StoreRaxAtStructAddress -Target $target -Type $Statement.Type -ValueTempPosition $temp};return}
-        'Assign' {
-            $slot = 0x80 + ([int]$Statement.Slot * 16)
-            if(Test-StructType -Type $Statement.Type){$dest=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -Line $Statement.Line -Column $Statement.Column;if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $dest -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $dest}else{Emit-StructCopy -Destination $dest -Source $Statement.Expression -Type $Statement.Type};return}
+            if(Test-SliceType -Type $Statement.Type -and $Statement.Expression.Kind -eq 'Call'){
+                Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
+                return
+            }
+            if(Test-DescriptorType -Type $Statement.Type){
+                Emit-DescriptorExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot+8)
+                return
+            }
+            if(Test-PointerType -Type $Statement.Type){
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                return
+            }
             if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
                 Emit-IntegerExpression -Node $Statement.Expression
                 $info = Get-PrimitiveTypeInfo -Type $Statement.Type
                 if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
             } else {
                 Emit-StringExpression -Node $Statement.Expression
-                Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+            }
+            return
+        }
+        'LValueAssign' {
+            $target=$Statement.Target
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}
+                else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}
+            }else{
+                $valueSlot=Get-TempSlotPosition -Depth $script:TempDepth
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $valueSlot
+                Emit-LValueAddress -Node $target
+                Emit-StorePrimitiveAtAddress -Type $Statement.Type -ValueSlot $valueSlot
+            }
+            return
+        }
+        'IndexAssign' { Emit-ArrayIndexAssignment -Statement $Statement; return }
+        'StructFieldAssign' {        'StructFieldAssign' {$target=$Statement.IndexExpression;if(Test-StructType -Type $Statement.Type){if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $target -Literal $Statement.Expression}elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $target}else{Emit-StructCopy -Destination $target -Source $Statement.Expression -Type $Statement.Type}}else{$temp=Get-TempSlotPosition -Depth $script:TempDepth;Emit-IntegerExpression -Node $Statement.Expression;Emit-StoreRaxFrame -SlotPosition $temp;Emit-StoreRaxAtStructAddress -Target $target -Type $Statement.Type -ValueTempPosition $temp};return}
+        'Assign' {
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            $destination=New-AstNode -Kind 'Variable' -Type $Statement.Type -Name $Statement.Name -Slot $Statement.Slot -ByReference $false -Line $Statement.Line -Column $Statement.Column
+            if(Test-StructType -Type $Statement.Type){
+                if($Statement.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $destination -Literal $Statement.Expression}
+                elseif($Statement.Expression.Kind -eq 'Call' -and (Test-StructType -Type $Statement.Expression.Type)){Emit-StructCallToDestination -Node $Statement.Expression -Destination $destination}
+                else{Emit-StructCopy -Destination $destination -Source $Statement.Expression -Type $Statement.Type}
+                return
+            }
+            if(Test-SliceType -Type $Statement.Type -and $Statement.Expression.Kind -eq 'Call'){
+                Emit-SliceCallToDestination -Node $Statement.Expression -Destination $destination
+                return
+            }
+            if(Test-DescriptorType -Type $Statement.Type){
+                Emit-DescriptorExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot+8)
+                return
+            }
+            if(Test-PointerType -Type $Statement.Type){
+                Emit-IntegerExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                return
+            }
+            if ((Test-NumericType -Type $Statement.Type) -or $Statement.Type -eq 'Boolean') {
+                Emit-IntegerExpression -Node $Statement.Expression
+                $info = Get-PrimitiveTypeInfo -Type $Statement.Type
+                if ($info.Size -eq 8) { Emit-StoreRaxFrame -SlotPosition $slot } else { Emit-StoreEaxFrame -SlotPosition $slot }
+            } else {
+                Emit-StringExpression -Node $Statement.Expression
+                Emit-StoreRaxFrame -SlotPosition $slot
+                Emit-StoreEdxFrame -SlotPosition ($slot + 8)
             }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'String') { Emit-PrintString -Node $Statement.Expression } else { Emit-PrintInteger -Node $Statement.Expression }; return }
         'Return' {
-            if(Test-StructType -Type $Statement.Expression.Type){Emit-StructReturn -Source $Statement.Expression -Type $Statement.Expression.Type}else{Emit-IntegerExpression -Node $Statement.Expression}
+            if(Test-StructType -Type $Statement.Expression.Type){Emit-StructReturn -Source $Statement.Expression -Type $Statement.Expression.Type}
+            elseif(Test-SliceType -Type $Statement.Expression.Type){Emit-SliceReturn -Source $Statement.Expression}
+            else{Emit-IntegerExpression -Node $Statement.Expression}
             if ([string]::IsNullOrEmpty([string]$script:ActiveFunctionEpilogueLabel)) { throw 'Internal code-generation error: nested return has no active function epilogue.' }
             Emit-Jump -Label $script:ActiveFunctionEpilogueLabel
             return
         }
-        'Break' {
+        'Break' {        'Break' {
             if ($script:EmitLoopStack.Count -le 0) { throw 'Internal code-generation error: break has no active loop target.' }
             Emit-Jump -Label $script:EmitLoopStack[$script:EmitLoopStack.Count - 1].Done
             return
