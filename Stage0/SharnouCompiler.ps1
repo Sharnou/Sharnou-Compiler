@@ -1375,9 +1375,21 @@ function Lower-IRExpr { param([object]$B,[Alias('N')][object]$Node)
   'Unary' {$a=Lower-IRExpr -B $B -N $Node.Operand;return (New-IRValue -B $B -Op 'Negate' -Type $Node.Type -Args @($a))}
   'Cast' {$a=Lower-IRExpr -B $B -N $Node.Operand;$op=if($Node.Value){'TruncCast'}else{'CheckedCast'};return (New-IRValue -B $B -Op $op -Type $Node.Type -Args @($a))}
   'Call' {
-   $argValues=[System.Collections.Generic.List[object]]::new();foreach($a in $Node.Arguments){$argValues.Add((Lower-IRExpr -B $B -N $a))}
    $callee=[string]$Node.Name
-   if($script:Functions.ContainsKey($callee)){$f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type});$op=if(Test-StructType -Type $f.ReturnType){'CallSRet'}else{'CallDirect'};return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))}
+   if($script:Functions.ContainsKey($callee)){
+    $f=$script:Functions[$callee];$pt=@($f.Parameters|ForEach-Object{$_.Type})
+    if($Node.Arguments.Count -ne $pt.Count){throw "IR call '$callee' argument count differs from its declared signature."}
+    $argValues=[System.Collections.Generic.List[object]]::new();$byRef=[System.Collections.Generic.List[int]]::new()
+    for($ai=0;$ai -lt $Node.Arguments.Count;$ai++){
+     $argNode=$Node.Arguments[$ai]
+     if(Test-StructType -Type ([string]$pt[$ai])){
+      if([string]$argNode.Type -cne [string]$pt[$ai]){throw "IR call '$callee' struct argument $ai has a mismatched source type."}
+      $argValues.Add((Lower-IRAddress -B $B -N $argNode));$byRef.Add($ai)
+     }else{$argValues.Add((Lower-IRExpr -B $B -N $argNode))}
+    }
+    $op=if((Test-StructType -Type $f.ReturnType) -or (Test-SliceType -Type $f.ReturnType)){'CallSRet'}else{'CallDirect'}
+    return (New-IRValue -B $B -Op $op -Type $f.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;ParameterTypes=$pt;ByRefParameterIndices=$byRef.ToArray();ReturnType=$f.ReturnType;Intrinsic=$false;CallingConvention='SharnouInternal'}))
+   }
    if($script:Builtins.ContainsKey($callee)){$f=$script:Builtins[$callee];$spec=Get-IRBuiltinSpec -Builtin ([string]$f.Builtin);if($null -eq $spec -or $spec.Name -cne $callee){throw "IR builtin registry mismatch for '$callee'."};return (New-IRValue -B $B -Op 'RuntimeBuiltin' -Type $spec.ReturnType -Args $argValues.ToArray() -Meta ([pscustomobject]@{Callee=$callee;Builtin=$f.Builtin;ParameterTypes=@($spec.ParameterTypes);ReturnType=$spec.ReturnType;RuntimeImports=@($spec.RuntimeImports);Intrinsic=$true;CallingConvention='Win64RuntimeBuiltin'}))}
    throw "IR call target $callee is not declared."
   }
@@ -1837,7 +1849,23 @@ function Verify-SharnouIR { param([object]$Module)
       'BoundsCheck' {if($a.Count -lt 2 -or $a.Count -gt 3 -or $m.Guard -cne 'Bounds'){throw 'IR BoundsCheck guard invalid.'};if($a[0].Type -notmatch '^(Array|Slice)<.+>$' -and $a[0].Type -cne 'String'){throw 'IR BoundsCheck container is not indexable.'};if(-not (Test-NumericType -Type $a[1].Type) -or ($a.Count -eq 3 -and -not (Test-NumericType -Type $a[2].Type))){throw 'IR BoundsCheck indices must be numeric.'}}
       'IndexAddr' {$cm=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^(Array|Slice)<(.+)>$');if($a.Count -ne 2 -or -not $cm.Success -or $i.Type -cne ("Ptr<{0}>" -f $m.ElementType) -or -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR IndexAddr type/bounds invalid.'};$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'BoundsCheck' -and @($prior.Operands).Count -ge 2 -and $prior.Operands[0].Id -ceq $a[0].Id -and $prior.Operands[1].Id -ceq $a[1].Id){$guard=$true}};if(-not $guard){throw 'IR IndexAddr is missing matching BoundsCheck.'}}
      'FieldAddr' {$sm=[regex]::Match([string]$a[0].Type,'^Ptr<(.+)>$');$st=@($Module.Structs|Where-Object{$_.Name -ceq $m.StructType}|Select-Object -First 1);if($a.Count -ne 1 -or -not $sm.Success -or $sm.Groups[1].Value -cne $m.StructType -or $st.Count -ne 1){throw 'IR FieldAddr base struct invalid.'};$field=@($st[0].Fields|Where-Object{$_.Name -ceq $m.FieldName}|Select-Object -First 1);if($field.Count -ne 1 -or [int]$field[0].Offset -ne [int]$m.Offset -or $field[0].Type -cne $m.FieldType -or $i.Type -cne ("Ptr<{0}>" -f $m.FieldType)){throw 'IR FieldAddr differs from struct registry offset/type.'}}
-      {$_ -in @('CallDirect','CallSRet')} {if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."};for($j=0;$j -lt $a.Count;$j++){if($a[$j].Type -cne $m.ParameterTypes[$j]){throw ("IR {0} argument {1} type mismatch: actual=[{2}], declared=[{3}]." -f $op,$j,$a[$j].Type,$m.ParameterTypes[$j])}};if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."};if([bool]$m.Intrinsic){throw 'IR intrinsic calls must use the typed RuntimeBuiltin opcode.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic -and -not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'};if($op -eq 'CallSRet' -and @($Module.Structs|Where-Object{$_.Name -ceq $i.Type}).Count -ne 1){throw 'IR sret result must be a registered struct.'};if($op -ne 'CallIndirect' -and -not $m.Intrinsic){$target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type});if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'};for($j=0;$j -lt $expected.Count;$j++){if($expected[$j] -cne $a[$j].Type){throw "IR call argument $j differs from declared parameter type."}}}}
+      {$_ -in @('CallDirect','CallSRet')} {
+       if($a.Count -ne @($m.ParameterTypes).Count){throw "IR $op argument count mismatch."}
+       if($i.Type -cne $m.ReturnType){throw "IR $op result signature mismatch."}
+       if([bool]$m.Intrinsic){throw 'IR intrinsic calls must use the typed RuntimeBuiltin opcode.'}
+       if(-not $sigs.ContainsKey([string]$m.Callee)){throw 'IR call target missing from module.'}
+       $target=$sigs[[string]$m.Callee];$expected=@($target.Parameters|ForEach-Object{$_.Type})
+       if($expected.Count -ne $a.Count -or $target.ReturnType -cne $m.ReturnType){throw 'IR call metadata differs from declared function signature.'}
+       $byRef=@($m.ByRefParameterIndices)
+       for($j=0;$j -lt $a.Count;$j++){
+        if($expected[$j] -cne $a[$j].Type -and -not ($j -in $byRef -and $a[$j].Type -ceq ("Ptr<{0}>" -f $expected[$j]))){throw "IR call argument $j differs from declared parameter/reference type."}
+        if($j -in $byRef -and -not (Test-StructType -Type ([string]$expected[$j]))){throw "IR call by-reference argument $j must target a struct parameter."}
+       }
+       foreach($j in $byRef){if([int]$j -lt 0 -or [int]$j -ge $a.Count -or $a[[int]$j].Type -cne ("Ptr<{0}>" -f $expected[[int]$j])){throw "IR call by-reference index $j has no matching typed pointer operand."}}
+       $needsHidden=(Test-StructType -Type ([string]$i.Type)) -or (Test-SliceType -Type ([string]$i.Type))
+       if(($op -ceq 'CallSRet') -ne [bool]$needsHidden){throw "IR call opcode $op does not match hidden-result ABI for $($i.Type)."}
+       if($op -ceq 'CallSRet' -and $needsHidden -and $null -eq (Get-LanguageTypeInfo -Type ([string]$i.Type))){throw 'IR hidden result type is not registered.'}
+      }
       'RuntimeBuiltin' {
        $spec=Get-IRBuiltinSpec -Builtin ([string]$m.Builtin)
        if($null -eq $spec -or [string]$m.Callee -cne [string]$spec.Name -or [string]$m.ReturnType -cne [string]$spec.ReturnType -or $i.Type -cne [string]$spec.ReturnType -or -not [bool]$m.Intrinsic -or [string]$m.CallingConvention -cne 'Win64RuntimeBuiltin'){throw 'IR RuntimeBuiltin identity/return/calling-convention mismatch.'}
@@ -4121,12 +4149,18 @@ function Emit-IRConst {
   $n=[int]([bool]$value);Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
   Emit-StoreRaxFrame -SlotPosition $slot;return
  }
- if($null -eq $value){$n=[Int64]0}else{$n=[Int64]$value}
  $info=Get-PrimitiveTypeInfo -Type $type
- if($type -eq 'Integer' -or ($null -ne $info -and $info.Size -le 4)){
-  Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
+ if($type -ceq 'UInt64'){
+  # Parse the unsigned domain without first narrowing through Int64.
+  $u=[UInt64]::Parse([string]$value,[Globalization.NumberStyles]::Integer,[Globalization.CultureInfo]::InvariantCulture)
+  Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$u))
  }else{
-  Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$n))
+  if($null -eq $value){$n=[Int64]0}else{$n=[Int64]$value}
+  if($type -eq 'Integer' -or ($null -ne $info -and $info.Size -le 4)){
+   Emit-Bytes -Bytes ([byte[]]@(0xB8));Emit-I32 -Value $n
+  }else{
+   Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8));Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$n))
+  }
  }
  Emit-StoreRaxFrame -SlotPosition $slot
 }
@@ -4140,12 +4174,11 @@ function Emit-IRParam {
  $type=[string]$Instruction.Type
  if([bool]$parameter[0].Indirect){
   if(Test-StructType -Type $type){
-   $base=[int]$script:TempDepth;$dstTemp=Get-TempSlotPosition -Depth $base;$srcTemp=Get-TempSlotPosition -Depth ($base+1)
-   $script:TempDepth=$base+2
-   Emit-LeaRaxFrame -SlotPosition $dest;Emit-StoreRaxFrame -SlotPosition $dstTemp
-   Emit-LoadRaxFrame -SlotPosition $sourceSlot;Emit-StoreRaxFrame -SlotPosition $srcTemp
-   Emit-IRCopyMemory -DestinationTemp $dstTemp -SourceTemp $srcTemp -Size (Get-IRTypeSize -Type $type)
-   $script:TempDepth=$base;return
+   # Sharnou internal struct parameters are by-reference. The incoming ABI
+   # qword is the caller's object address; preserve it as the Param value.
+   Emit-LoadRaxFrame -SlotPosition $sourceSlot
+   Emit-StoreRaxFrame -SlotPosition $dest
+   return
   }
   if(Test-IRFatValueType -Type $type){
    Emit-LoadRaxFrame -SlotPosition $sourceSlot
