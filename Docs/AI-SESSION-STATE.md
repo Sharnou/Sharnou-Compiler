@@ -1707,3 +1707,81 @@ The Stage 7C archives each contain 26 entries and a manifest declaring 26 passed
 The failed initial run [51204761187](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51204761187) on earlier head `c532f4f174bb969e644023bdbb3cb0053ba9f192` is retained as failure history, not counted in the final gate. Its five Stage 7C failures were addressed by the preserved-RAX signed-printer fix and representability-aware cast guards described above. The final exact-head runs repeat the complete tests successfully without removing or weakening any Stage 7C assertion.
 
 No merge, default-branch promotion, release, or milestone acceptance is authorized by these CI results. The default branch remains unchanged. PRs #270–#273 remain untouched and open. PR #274 remains OPEN / DRAFT / UNMERGED for owner review. Milestones 7D–7F remain BLOCKED until the owner explicitly reviews and accepts 7C.
+
+
+## 2026-12-23 — Milestone 7C-2A: structs and deterministic field layout
+
+**Candidate branch:** \`milestone-7c-structs-layout-20261223\`  
+**Base:** \`milestone-7c-explicit-primitives-20261223\` at exact SHA \`0e30d19c3d11b969d878b93f1183c75b2a7ef0a7\`  
+**Code/test candidate head:** \`01225521241a0aa935c894f6c7c9d3375c823d8a\`  
+**Draft PR:** [#275](https://github.com/Sharnou/Sharnou-Compiler/pull/275), OPEN / DRAFT / UNMERGED, base SHA \`0e30d19c3d11b969d878b93f1183c75b2a7ef0a7\`.
+
+### Implemented scope
+
+- Top-level \`struct Name { field: Type; ... }\` declaration collection and a compiler type-registry layout table.
+- Primitive field types and previously-defined nested structs; direct recursive/self-containing and not-yet-complete field types fail closed.
+- Natural field alignment, per-field byte offsets, inter-field padding, tail padding and total size.
+- \`sizeof(Type)\`, \`offsetof(Type, field)\`, struct literals with omitted fields zero-initialized, stack-frame aggregate local storage, nested field reads/writes and aggregate value copies.
+- Internal struct parameters are passed by pointer/reference. Struct returns use a hidden structure-return destination pointer (sret), shifting the explicit internal argument registers/stack positions.
+- External/native builtin calls reject struct-by-value arguments with source-located diagnostics.
+- Existing frame allocation remains in 16-byte slot units and the inherited stack-probe/Win64 ABI checks pass.
+
+### Source identity at code-bearing head
+
+- \`Stage0/SharnouCompiler.ps1\` blob: \`1e09ff5cecf5267bd5c5576eae246c0cf3b64458\`.
+- \`Tests/Test-Stage7C.ps1\` blob: \`d908cd64e4142d7fdf55a77d66c23ae5cdd5ce20\`.
+- \`.github/workflows/stage7a-control-flow.yml\` blob: \`4a05554e9ca515b82c35afb44a47dffab2ca1b03\`.
+- \`.github/workflows/milestone6-baseline.yml\` blob: \`7ea424a252b5a217918544c476adc8f18cf264fa\`.
+- Added examples:
+  - \`16-StructLayout.sharnou\` blob \`a75d1446d54a5c7e61f7f090a57de8924673eec5\`.
+  - \`17-NestedStructs.sharnou\` blob \`9a337e1eed565005fbb0a7eada799a502c062f94\`.
+  - \`18-StructFieldMutation.sharnou\` blob \`0ecdaa7ec60f21244ff5540dfdb33e76e0b8086d\`.
+  - \`19-StructArgumentByReference.sharnou\` blob \`833a8058848dbda55a586a5cb6c7594c45677c25\`.
+  - \`20-StructReturnByHiddenSret.sharnou\` blob \`543f5a3eff331c147f1eaa615d4eca148f4b9310\`.
+
+### Exact-head Windows Server 2022 qualification
+
+All four workflows completed SUCCESS on exact code/test head \`01225521241a0aa935c894f6c7c9d3375c823d8a\`; runner image \`windows-2022\` / Microsoft Windows Server 2022:
+
+| Event | Workflow | Run | Job | Result |
+|---|---|---:|---:|---|
+| push | M1-M6 + ABI + Stage 7A/B/C | [51227125092](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51227125092) | 158231182358 | SUCCESS |
+| push | Stage 7A/B/C | [51227125125](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51227125125) | 158231160196 | SUCCESS |
+| pull_request | M1-M6 + ABI + Stage 7A/B/C | [51227127716](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51227127716) | 158231224686 | SUCCESS |
+| pull_request | Stage 7A/B/C | [51227127765](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51227127765) | 158231169139 | SUCCESS |
+
+Observed totals on the full push and PR workflows:
+- Source-encoding validator: 6/6; 86 tracked text/source files valid UTF-8 without BOM and without NUL; 2 manifest/schema/hash/Base64 files also strict ASCII.
+- M1-M6 regression: 83/83 (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9).
+- Stack-probe/unwind: 6/6; RBX/nonvolatile runtime ABI: 24/24; typed Win64 ABI planner: 61/61 (ABI subtotal 91/91).
+- Stage 7A: 23/23; Stage 7B: 39/39; expanded Stage 7C: 36/36.
+- Functional/regression subtotal: **272/272**; separate encoding meta-tests: **6/6**.
+
+Stage 7C's 36 checks are 19 positive runtime cases, 12 compile-time rejection/diagnostic cases, 2 fail-closed runtime cases, and 3 PE/machine-code/verifier checks. The five new rejection cases pin: self-recursive struct at line 2 column 11; duplicate field at line 3 column 5; unknown field read at line 5 column 13; assignment type mismatch at line 3 column 11; and struct passed to an external native builtin at line 3 column 31. The negative harness also asserts that no output executable remains after rejection.
+
+The added positive assertions cover:
+- Mixed-width layout: \`Mixed\` size 24, field offsets 0/8/16/20, signed and 64-bit field values, omitted-field zero defaults and independent aggregate copy.
+- Nested layout: \`Inner\` size 8; \`Outer\` size 24; \`inner\` offset 4 and \`tail\` offset 16; nested leaf field reads.
+- Primitive/nested field mutation.
+- Caller-visible mutation through an internal struct-reference parameter.
+- Internal struct return by hidden sret pointer while preserving the original input value.
+
+### Raw artifact integrity and PE inspection
+
+Push artifacts (all exact head \`01225521241a0aa935c894f6c7c9d3375c823d8a\`):
+- Stage 7C evidence artifact **17619365065**, ZIP SHA-256 \`32bae44f62428a9467d1a292282db0ff3fdee21e490f090f7c3ce592f38c81b4\`.
+- Win64 ABI PE artifact **17617948289**, ZIP SHA-256 \`52b1b1422e06b893af7f763c92d262b01cc41bfc67100f016bac44428ff627e3\`.
+- Stage 7B branch evidence artifact **17619305773**, ZIP SHA-256 \`d9946a262336fc4b2bfc510a396f453ec2fdc16cd8734faf409b1079468c4d30\`.
+
+PR artifacts:
+- Stage 7C **17619021121**, ZIP SHA-256 \`2d3b784b0fbb2bfb10061dbafa4edb924d27680e736dd41d1b288107de4e8053\`.
+- Win64 ABI **17618532237**, ZIP SHA-256 \`f816f8758e629199b167a39fb0f4b4c8e3b5a2abd180a57d0539d640e663297d\`.
+- Stage 7B **17618613448**, ZIP SHA-256 \`12902dca6a1fb458b54c37a0c8f8825d500d3a82d4c2ce5ba3dfecad6acf168a\`.
+
+The push and PR ZIP archives have identical entry sets and byte-identical corresponding payloads in all three evidence packages. Independently parsed **29 PE executables** (22 Stage 7C, 2 ABI, 5 Stage 7B): all have MZ/PE signatures, AMD64 machine \`0x8664\`, PE32+ magic \`0x20B\`, exact six sections \`.text/.rdata/.idata/.reloc/.pdata/.xdata\`, an exception directory in \`.pdata\`, each RUNTIME_FUNCTION code range mapped into \`.text\`, and each unwind-info RVA mapped into \`.xdata\`. Import descriptors were present and bounded in \`.idata\`. The Stage 7C evidence manifest reports 36 passed, 0 failed.
+
+### Disposition and boundary
+
+**7C-2A STRUCTS/LAYOUT: WINDOWS CI PASS ON EXACT CODE/TEST HEAD; OWNER ACCEPTANCE PENDING. PR #275 remains OPEN / DRAFT / UNMERGED.** This does not complete all of Milestone 7C: typed language-level pointers, slices, and explicit ownership/lifetime analysis remain outside this increment and are not claimed implemented or qualified. No 7D work is started.
+
+The only source/test/workflow changes are on this isolated candidate branch. The default branch and PRs #270–#274 were not modified. The final documentation-bearing branch head receives a separate same-head Windows requalification; its run IDs and artifact digests are recorded in Issue #8 after that check completes.
