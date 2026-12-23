@@ -1240,7 +1240,7 @@ function Get-StatementsNodeCount {
     return [int]$count
 }
 
-# SharnouIR.v1: typed basic-block IR, dominance verifier and CFG-driven backend.
+# SharnouIR.v2: typed basic-block IR, dominance verifier and CFG-driven backend.
 function New-IRValue { param([object]$B,[string]$Type,[string]$Op,[Alias('Args')][object[]]$Operands=@(),[object]$Meta=$null)
  if($null -eq $B.Current){throw "IR $Op has no insertion block."};if($null -eq $B.Current.PSObject.Properties['Instructions']){$props=@($B.Current.PSObject.Properties|ForEach-Object{$_.Name}) -join ',';throw "IR $Op insertion block type '$($B.Current.GetType().FullName)' has properties [$props] but no Instructions."};$id='%v{0}' -f $B.Next;$B.Next++
  if($null -eq $Meta){$Meta=[pscustomobject]@{}}
@@ -3795,7 +3795,7 @@ if(-not [string]::IsNullOrWhiteSpace($EmitIRPath)){
  $irDir=[System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($EmitIRPath));if(-not [string]::IsNullOrEmpty($irDir)){[System.IO.Directory]::CreateDirectory($irDir)|Out-Null}
  $irJson=(Get-IRDump -Module $script:SharnouIR)|ConvertTo-Json -Depth 80
  [System.IO.File]::WriteAllText([System.IO.Path]::GetFullPath($EmitIRPath),$irJson,[System.Text.UTF8Encoding]::new($false))
- Write-Host ("SharnouIR.v1 verified: functions={0}; blocks={1}; dump={2}" -f $script:SharnouIR.Functions.Count,(@($script:SharnouIR.Functions|ForEach-Object{$_.Blocks.Count}|Measure-Object -Sum).Sum),[System.IO.Path]::GetFullPath($EmitIRPath))
+ Write-Host ("SharnouIR.v2 verified: functions={0}; blocks={1}; dump={2}" -f $script:SharnouIR.Functions.Count,(@($script:SharnouIR.Functions|ForEach-Object{$_.Blocks.Count}|Measure-Object -Sum).Sum),[System.IO.Path]::GetFullPath($EmitIRPath))
 }
 
 $script:Code = [System.Collections.Generic.List[byte]]::new()
