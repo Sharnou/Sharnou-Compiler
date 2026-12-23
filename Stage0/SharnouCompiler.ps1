@@ -2147,58 +2147,25 @@ function Emit-ArrayExpression {
 }
 function Emit-IndexExpression {
     param([object] $Node)
-    $baseDepth = [int]$script:TempDepth
-    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
-    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
-    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-    $script:TempDepth = $baseDepth + 3
-    if ($Node.Left.Type -eq 'String') { Emit-StringExpression -Node $Node.Left }
-    elseif (Test-ArrayType -Type $Node.Left.Type) {
-        if ($Node.Left.Kind -eq 'NewArray') { Emit-ArrayExpression -Node $Node.Left }
-        else { $slot = 0x80 + ([int]$Node.Left.Slot * 16); Emit-LoadRaxFrame -SlotPosition $slot; Emit-LoadEdxFrame -SlotPosition ($slot + 8) }
-    } else { Throw-SourceError -Line $Node.Line -Column $Node.Line -Message 'Indexing requires a String, Byte[], or Int64[] value.' }
-    Emit-StoreRaxFrame -SlotPosition $pointerSlot
-    Emit-StoreEdxFrame -SlotPosition $lengthSlot
-    Emit-IntegerExpression -Node $Node.Right
-    $indexInfo = Get-PrimitiveTypeInfo -Type $Node.Right.Type
-    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
-    Emit-StoreEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
-    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
-    Emit-LoadRcxFrame -SlotPosition $pointerSlot
-    Emit-LoadEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
-    if ((Test-ArrayType -Type $Node.Left.Type) -and (Get-ArrayElementType -Type $Node.Left.Type) -eq 'Int64') { Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x04,0xC1)) }
-    else { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0x04,0x01)) }
-    $script:TempDepth = $baseDepth
+    $elementType=Get-DescriptorElementType -Type $Node.Left.Type
+    if($null -eq $elementType){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Index expression requires an array or slice descriptor.'}
+    Emit-IndexAddress -Node $Node
+    Emit-LoadPrimitiveAtAddress -Type $elementType
 }
 function Emit-ArrayIndexAssignment {
     param([object] $Statement)
-    $baseDepth = [int]$script:TempDepth
-    $pointerSlot = Get-TempSlotPosition -Depth $baseDepth
-    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
-    $indexSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
-    $script:TempDepth = $baseDepth + 4
-    $arraySlot = 0x80 + ([int]$Statement.Slot * 16)
-    Emit-LoadRaxFrame -SlotPosition $arraySlot
-    Emit-LoadEdxFrame -SlotPosition ($arraySlot + 8)
-    Emit-StoreRaxFrame -SlotPosition $pointerSlot
-    Emit-StoreEdxFrame -SlotPosition $lengthSlot
-    Emit-IntegerExpression -Node $Statement.IndexExpression
-    $indexInfo = Get-PrimitiveTypeInfo -Type $Statement.IndexExpression.Type
-    if ($indexInfo.Signed) { Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label '__runtime_fail' }
-    Emit-StoreEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x3B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $lengthSlot)
-    Emit-JumpConditional -ConditionCode 0x83 -Label '__runtime_fail'
+    $baseDepth=[int]$script:TempDepth
+    $addressSlot=Get-TempSlotPosition -Depth $baseDepth
+    $valueSlot=Get-TempSlotPosition -Depth ($baseDepth+1)
+    $script:TempDepth=$baseDepth+2
+    $indexNode=New-AstNode -Kind 'Index' -Type (Get-DescriptorElementType -Type $Statement.Type) -Left $Statement.Expression -Right $Statement.IndexExpression -Line $Statement.Line -Column $Statement.Column
+    Emit-IndexAddress -Node $indexNode
+    Emit-StoreRaxFrame -SlotPosition $addressSlot
     Emit-IntegerExpression -Node $Statement.ValueExpression
-    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-StoreRaxFrame -SlotPosition $valueSlot } else { Emit-StoreEaxFrame -SlotPosition $valueSlot }
-    Emit-LoadRcxFrame -SlotPosition $pointerSlot
-    Emit-LoadEaxFrame -SlotPosition $indexSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
-    if ((Get-ArrayElementType -Type $Statement.Type) -eq 'Int64') { Emit-LoadRdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x14,0xC1)) }
-    else { Emit-LoadEdxFrame -SlotPosition $valueSlot; Emit-Bytes -Bytes ([byte[]]@(0x88,0x14,0x01)) }
-    $script:TempDepth = $baseDepth
+    Emit-StoreRaxFrame -SlotPosition $valueSlot
+    Emit-LoadRaxFrame -SlotPosition $addressSlot
+    Emit-StorePrimitiveAtAddress -Type (Get-DescriptorElementType -Type $Statement.Type) -ValueSlot $valueSlot
+    $script:TempDepth=$baseDepth
 }
 
 function Emit-DescriptorExpression {
@@ -2387,7 +2354,7 @@ function Emit-StructInitialize {
  $layout=$script:StructTypes[$Target.Type];Emit-StructZeroAtAddress -Target $Target -Size ([int]$layout.Size)
  foreach($item in $Literal.Arguments){
   $parentOffset=0;if($Target.Kind -eq 'StructField'){$parentOffset=[int]$Target.Value}
-  $fieldTarget=New-AstNode -Kind 'StructField' -Type $item.Type -Name $Target.Name -Slot $Target.Slot -Value ([int]($parentOffset+[int]$item.Offset)) -ByReference ([bool]$Target.ByReference) -Line $item.Line -Column $item.Column
+  $fieldTarget=New-AstNode -Kind 'StructField' -Type $item.Type -Name $Target.Name -Slot $Target.Slot -Value ([int]$item.Offset) -ByReference ([bool]$Target.ByReference) -BorrowOrigin $Target.BorrowOrigin -BorrowOwner $Target.BorrowOwner -Left $Target -Symbol $Target.Symbol -Line $item.Line -Column $item.Column
   if(Test-StructType -Type $item.Type){
    if($item.Expression.Kind -eq 'StructLiteral'){Emit-StructInitialize -Target $fieldTarget -Literal $item.Expression}
    else{Emit-StructCopy -Destination $fieldTarget -Source $item.Expression -Type $item.Type}
