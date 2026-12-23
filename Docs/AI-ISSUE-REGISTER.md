@@ -905,3 +905,15 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - The test harness safely probes optional `PointeeStore` metadata under strict mode. The prior missing `if.else` assertion was a follow-on artifact of the earlier shape-check failure preventing the struct module from joining the positive module list.
 - **Failed-run record:** Stage push/PR at `d7250fa...` failed because the optional `PointeeStore` property was accessed without checking property presence. After that harness fix, Stage PR at `5224db...` passed source-mode reference output for the new fixtures but failed JSON-only struct execution with exit `-1073741819` after output `13`; this isolated the Alloca-pointer issue. Neither failed head is acceptance evidence.
 - **Current disposition for the expanded scope: DEFER pending exact-head requalification.** The four Windows Server 2022 workflows and raw artifact audit must run on the final documentation-bearing head after this fix. PR #278 remains OPEN / DRAFT / UNMERGED; no changes to default branch or PRs #270–#277. No successor milestone is generated.
+
+
+## Increment 7D-2A — Alloca pointer loads and pointer-local stores corrected (2026-12-23)
+
+- Current implementation/test head before final documentation updates: `226c32aa59d3f3fdfb37212ae79966f397346021`.
+- Expanded Stage 7D examples test two short-circuit Boolean value expressions with side effects (`false && mark(&sentinel)`, `true || mark(&sentinel)`) and one direct true-path pointer call. Exact output is `1\n33`.
+- The pointer/struct example tests direct `Pair.y` mutation and `Ptr<Pair>` arrow field read/write. Exact output is `13\n22\n35\n13`.
+- A failed JSON-only runtime revealed the Alloca pointer semantic was not preserved on all paths. The first fix routed Alloca-backed pointer expression reads through `Emit-IRAddressRax`; the follow-up at `226c32a...` corrects pointer assignment/copy so an Alloca value copies its local/indirect-parameter address, rather than loading the first bytes at that address. Non-Alloca pointer values still copy from their defined register spill slot.
+- Test strict-mode optional metadata handling was hardened so absent `PointeeStore` does not throw while checking unrelated stores.
+- Heads `d7250fa...` and `5224db...` have recorded Stage push/PR failures. The first was test predicate strict-mode handling; the second exposed the IR-only Pair pointer access violation. These are not qualification evidence.
+- **Disposition for expanded test scope: DEFER pending exact-head requalification.** Four Windows Server 2022 workflows and raw IR-PE inspection must pass after this final pointer-store fix. No technical acceptance is inferred from the prior original-fixture 34/34 run.
+- PR #278 stays OPEN / DRAFT / UNMERGED; default branch and PRs #270–#277 untouched; no successor milestone.
