@@ -59,7 +59,7 @@ function Invoke-RuntimeFailure {
     & $compilerPath -Source $source -Output $exe
     & $verifierPath -Path $exe
     $null=@(& $exe 2>&1); $code=$LASTEXITCODE
-    if ($code -ne 1) { throw "Checked runtime cast should exit 1; got $code." }
+    if ($code -ne 1) { throw "Expected controlled runtime failure exit 1; got $code." }
 }
 $positiveCases=@(
     [pscustomobject]@{ Name='Int8/Int16/Int32 signed extrema'; File='01-SignedWidths.sharnou'; Expected=('-128'+$nl+'127'+$nl+'-32768'+$nl+'32767'+$nl+'-2147483648'+$nl+'2147483647') },
@@ -70,7 +70,12 @@ $positiveCases=@(
     [pscustomobject]@{ Name='Int64 arithmetic'; File='06-Int64Arithmetic.sharnou'; Expected=('7000000000'+$nl+'6000000000') },
     [pscustomobject]@{ Name='64-bit register argument and return'; File='07-Int64FunctionRegisterArgs.sharnou'; Expected='12000000000' },
     [pscustomobject]@{ Name='64-bit fifth stack argument'; File='08-Int64FunctionStackArgs.sharnou'; Expected='9000000001' },
-    [pscustomobject]@{ Name='signed and unsigned comparisons'; File='09-SignedUnsignedComparisons.sharnou'; Expected=('1'+$nl+'1') }
+    [pscustomobject]@{ Name='signed and unsigned comparisons'; File='09-SignedUnsignedComparisons.sharnou'; Expected=('1'+$nl+'1') },
+    [pscustomobject]@{ Name='Byte array allocate, write, read, and len'; File='11-ByteArrayReadWrite.sharnou'; Expected=('4'+$nl+'65'+$nl+'90'+$nl+'0') },
+    [pscustomobject]@{ Name='Int64 array allocate, write, read, and len'; File='12-Int64ArrayReadWrite.sharnou'; Expected=('2'+$nl+'5000000000'+$nl+'-7000000000') },
+    [pscustomobject]@{ Name='String concatenation, indexing, char_at, substring'; File='13-StringOperations.sharnou'; Expected=('Sharnou Compiler'+$nl+'16'+$nl+'83'+$nl+'104'+$nl+'Sharnou') },
+    [pscustomobject]@{ Name='Win32 file write/read round-trip'; File='14-FileReadWriteRoundTrip.sharnou'; Expected=('13'+$nl+'hello stage7c'+$nl+'13') },
+    [pscustomobject]@{ Name='Win32 GetCommandLineA helper'; File='15-CommandLine.sharnou'; Expected='1' }
 )
 $negativeCases=@(
     [pscustomobject]@{ Name='cast to Boolean rejected'; Source='let invalid = 1 as Boolean;'; Line=1; Column=17; Fragment='numeric primitive' },
@@ -81,8 +86,11 @@ $negativeCases=@(
     [pscustomobject]@{ Name='unknown primitive name rejected'; Source='let invalid: Float64 = 1;'; Line=1; Column=14; Fragment='Unknown primitive type' },
     [pscustomobject]@{ Name='invalid arithmetic on Boolean rejected'; Source='let invalid = true + false;'; Line=1; Column=20; Fragment='matching numeric primitive' }
 )
-$runtimeCases=@([pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'})
-Write-Host '=== Stage 7C explicit primitive and width-conversion runtime tests ==='
+$runtimeCases=@(
+    [pscustomobject]@{File='10-CheckedCastRuntimeFailure.sharnou';Name='dynamic checked narrowing fails closed'},
+    [pscustomobject]@{File='16-ArrayBoundsRuntimeFailure.sharnou';Name='array index bounds check fails closed'}
+)
+Write-Host '=== Stage 7C primitive widths, arrays, strings, and Win32 I/O runtime tests ==='
 for($i=0;$i -lt $positiveCases.Count;$i++){try{Invoke-Positive -Case $positiveCases[$i] -Index ($i+1);Record-Stage7C -Name $positiveCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $positiveCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
 Write-Host '=== Stage 7C source-located negative tests ==='
 for($i=0;$i -lt $negativeCases.Count;$i++){try{Invoke-Negative -Case $negativeCases[$i] -Index ($i+1);Record-Stage7C -Name $negativeCases[$i].Name -Pass $true}catch{Record-Stage7C -Name $negativeCases[$i].Name -Pass $false -Detail $_.Exception.Message}}
