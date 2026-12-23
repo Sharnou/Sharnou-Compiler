@@ -48,6 +48,13 @@ function Assert-IRShape {
  foreach($data in @($Module.ReadOnlyData)){if(-not $dataIds.Add([string]$data.PoolId) -or @($data.Bytes).Count -lt 1){throw 'ReadOnlyData has an invalid/duplicate pool entry.'}}
  if(@($Module.RuntimeImports).Count -lt 1){throw 'Runtime import descriptors are absent.'}
  if($Fixture -ceq '04-StringLiteralPool.sharnou'){if(@($Module.StringLiterals).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'str_0000'}).Count -ne 1 -or @($Module.ReadOnlyData|Where-Object{$_.PoolId -ceq 'runtime.print_newline'}).Count -ne 1){throw 'String literal or newline read-only-data pool is incomplete.'}}
+ if($Fixture -ceq '05-SretStructCall.sharnou'){
+  $sretFunction=@($Module.Functions|Where-Object{$_.Name -ceq 'make_pair'}|Select-Object -First 1)
+  $sretCall=Get-IRInstruction -Module $Module -Opcode 'CallSRet'
+  if($sretFunction.Count -ne 1 -or -not [bool]$sretFunction[0].HasSret -or -not [bool]$sretFunction[0].HasHiddenResultSlot -or $null -eq $sretFunction[0].HiddenResultSlot){throw 'FunctionIR is missing explicit sret/hidden-result layout metadata.'}
+  if($null -eq $sretCall -or [string]$sretCall.Type -cne 'Pair'){throw 'Module IR is missing a typed CallSRet instruction.'}
+  if(@($sretFunction[0].Parameters).Count -ne 2 -or $sretFunction[0].Parameters[0].Register -cne 'RDX' -or $sretFunction[0].Parameters[1].Register -cne 'R8'){throw 'Sret hidden RCX argument did not shift user parameters to RDX/R8.'}
+ }
  $registers=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
  $sawAlloca=$false;$sawLoad=$false;$sawStore=$false
  foreach($f in @($Module.Functions)){
@@ -146,7 +153,8 @@ $cases=@(
  [pscustomobject]@{File='01-NestedControlFlow.sharnou';Expected='33';Name='nested while/if/break/continue CFG'},
  [pscustomobject]@{File='02-StructPointerCalls.sharnou';Expected=('13'+$nl+'33'+$nl+'13');Name='struct field addressing, typed pointer mutation and calls'},
  [pscustomobject]@{File='03-SliceTypedCalls.sharnou';Expected=('30'+$nl+'2'+$nl+'20');Name='Slice<Int64> bounds checks, calls and results'},
- [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'}
+ [pscustomobject]@{File='04-StringLiteralPool.sharnou';Expected='IR-native';Name='string literal and read-only data pool'},
+ [pscustomobject]@{File='05-SretStructCall.sharnou';Expected=('17'+$nl+'29');Name='sret struct-returning call and hidden-result ABI'}
 )
 $modules=@()
 for($i=0;$i -lt $cases.Count;$i++){try{$modules+=(Invoke-Positive -Case $cases[$i] -Index ($i+1));Record-Stage7D -Name $cases[$i].Name -Pass $true}catch{Record-Stage7D -Name $cases[$i].Name -Pass $false -Detail $_.Exception.Message}}
