@@ -10,6 +10,8 @@ on:
       - milestone-7b-boolean-control-flow-20261223
       - milestone-7c-explicit-primitives-20261223
       - milestone-7c-structs-layout-20261223
+      - milestone-7c-pointers-slices-ownership-20261223
+      - milestone-7d-typed-ir-verifier-20261223
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
@@ -18,6 +20,7 @@ on:
       - milestone-7c-explicit-primitives-20261223
       - milestone-7c-structs-layout-20261223
       - milestone-7c-pointers-slices-ownership-20261223
+      - milestone-7d-typed-ir-verifier-20261223
   workflow_dispatch:
 
 permissions:
@@ -76,6 +79,10 @@ jobs:
         shell: powershell
         run: .\Tests\Test-Stage7C.ps1
 
+      - name: Verify Stage 7D typed CFG IR and pre-codegen mutations
+        shell: powershell
+        run: .\Tests\Test-Stage7D.ps1
+
       - name: Upload Win64 ABI PE evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,5 +106,14 @@ jobs:
         with:
           name: stage7c-primitive-evidence-${{ github.event.pull_request.head.sha || github.sha }}
           path: Build/Stage7CEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Stage 7D typed CFG IR evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage7d-typed-cfg-ir-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Stage7DEvidence/
           if-no-files-found: ignore
           retention-days: 14
