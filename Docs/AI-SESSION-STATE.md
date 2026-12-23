@@ -1987,3 +1987,57 @@ The serialized IR omits those AST action/condition objects, so the current dump 
 No compiler source, IR schema, selector, or Stage 7D test changes are claimed at this preflight head. In particular, `-CompileIRJsonPath` is **not implemented**, and no IR-only PE has been produced or audited. The four green runs above prove only that branch trigger wiring preserves the existing 7D-1 baseline; they do not qualify pure IR code generation.
 
 **Disposition: DEFER / NOT IMPLEMENTED / NOT OWNER-ACCEPTED.** Keep PR #278 OPEN / DRAFT / UNMERGED. No merge, promotion, release, or default-branch change. Do not describe 7D-2 as technically qualified until the source-free compile, pure selector, expanded mutation/runtime tests, exact-head four-workflow evidence, and raw PE inspection all pass.
+
+
+## Increment 7D-2 — SharnouIR v2 foundation / native backend still deferred (2026-12-23)
+
+**Branch:** `milestone-7d-ir-native-codegen-20261223`  
+**Exact parent/base:** `milestone-7d-typed-ir-verifier-20261223` at `23c248dd575bcd12c8018003e638385d59951143`  
+**Code-bearing revision:** `89b5670c373fc7177daee804189307f36807db40`  
+**PR #278:** OPEN / DRAFT / UNMERGED; 29 commits ahead / 0 behind the exact parent. Default branch and PRs #270–#277 remain untouched.
+
+### Phase A — partial schema and serialization progress
+
+- The branch contains the SharnouIR.v2 module tables: target descriptor, `Structs` / `StructLayouts`, `StringLiterals`, `ReadOnlyData`, and Win64 `RuntimeImports`. Function records carry name/entry flag, parameters and their Win64 register/stack locations, return type, sret flags and hidden-result layout, frame size, local slots, virtual-register frame slots, and basic blocks with typed instructions and terminators.
+- `Get-IRDump` serializes `BasicBlocks` and typed terminators without serializing `BasicBlockIR.Actions` or `AstCondition`. Five standalone source fixtures now exercise nested control flow, structs/fields/pointers, slices and bounds checks, string/read-only-data pooling, and sret struct calls.
+- Fixed a concrete sret serialization defect in commit `17e66f72a91e2a7c06f4112807fc11b1f332669b`: the dump now explicitly materializes the hidden-result ABI descriptor (kind, type, size/alignment, caller slot/frame offset, and RCX passing convention). The fifth positive fixture and the corresponding descriptor mutation now pass.
+- **Phase A is not complete:** the internal builder still retains `Actions` and `AstCondition`; `Lower-IRExpr` still represents logical operators as `LogicalAnd` / `LogicalOr` instructions rather than explicit short-circuit CFG edges. The captured nested-control-flow IR still contains a `LogicalAnd` instruction. The JSON omits AST payloads, but the emitter still depends on them (see Phase B).
+
+### Phase B — not implemented
+
+- `Emit-IRFunction` still loops over `$b.Actions` and calls `Emit-IRAction`; that bridge invokes the AST statement/expression emitters. Its `CondBr` case still evaluates `$t.AstCondition` through `Emit-IntegerExpression`, rather than selecting directly from the verified condition register.
+- The compiler parameter list has no `-CompileIRJsonPath` option and there is no source-free IR-to-six-section-PE path. `-VerifyIRJsonPath` is verifier-only: it reconstructs struct verifier metadata, calls `Verify-SharnouIR`, and explicitly returns before code generation/linking.
+- Accordingly, **none of the five positive executables in this evidence set was compiled from IR JSON**. They were produced by the ordinary `.sharnou` source path while dumping IR. No IR-only executable exists to audit.
+
+### Phase C — exact-head regression evidence (existing source path only)
+
+At code-bearing head `89b5670c373fc7177daee804189307f36807db40`, all four Windows Server 2022 workflows checked out and verified that exact source SHA, then completed SUCCESS:
+
+| Event | Workflow | Run |
+|---|---|---:|
+| push | Stage 7A–7D | 51349125161 |
+| pull_request | Stage 7A–7D | 51349136021 |
+| push | cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D | 51349125054 |
+| pull_request | cumulative M1–M6 / stack-unwind / Win64 ABI / Stage 7A–7D | 51349136391 |
+
+Cumulative Windows logs report M1–M6 83/83, stack/unwind 6/6, RBX/nonvolatile ABI 24/24, typed ABI planner 61/61, Stage 7A 23/23, Stage 7B 39/39, Stage 7C 70/70, Stage 7D 28/28, and source-encoding policy 6/6: **334 functional/regression assertions plus 6 encoding checks (340 total records)**. Stage 7D reports 28/28 in both the standalone and cumulative lanes. Its five positive source cases assert exact stdout and exit status: `33`; `13 / 33 / 13`; `30 / 2 / 20`; `IR-native`; and `17 / 29`. Twenty adversarial JSON mutations reject before an output executable is emitted through the existing verifier-only injection path. These are not compile-from-IR tests.
+
+### Raw artifacts inspected
+
+All cumulative push and pull_request artifact archives were downloaded and independently audited. Each corresponding push/PR archive pair has identical member names and byte-identical member payloads.
+
+| Evidence | Push artifact (ID; ZIP SHA-256) | PR artifact (ID; ZIP SHA-256) |
+|---|---|---|
+| Stage 7D IR + PE | 17669926163; `216233da86cb72949a5476331b45bb599b124289b67cb1d243045971c3d2c60a` | 17670461052; `c7fc62593bf43d576f0a8bd9a15232013ac796bffd39e38d7af673eed26944fc` |
+| Stage 7C PE | 17669896177; `4fa77f8fd29b520f8d3cd0f70f10cf6aea35f0dfbda2b924822073017779f307` | 17668958333; `0663e61c389062c7e69675a58f1338763ccd9196b49022f84a4763302dd6f6b6` |
+| Stage 7B PE | 17669447066; `14ebef770d3e21ca03ef0d128c42a1c5e26a2231e4ee15a24762899297bba477` | 17669477524; `067696300e1ed0d11cd0693836ce1923959c256966a908c0434be7db02fa639f` |
+| Win64 ABI PE | 17668868074; `c50785afd44d60569ac1ccc76795bda75007c2d1ca85f0d70c2d72735bdafb79` | 17669289194; `82caafebd22713d9bb82dfcac09b3c2f43b982d3e4a22ef1125cab9c3f140c9e` |
+
+- Stage 7D archives contain 32 members: five source-compiled PEs, five IR JSON dumps, 20 mutation JSONs, valid injection JSON, and the evidence manifest; manifest = 28 passed / 0 failed. ZIP sizes are 199,606 bytes each.
+- Independently audited **54 raw PE images** across Stage 7D (5), Stage 7C (42), Stage 7B (5), and Win64 ABI/stack-probe (2). Each is AMD64 PE32+ with exactly `.text/.rdata/.idata/.reloc/.pdata/.xdata`; imports map to `.idata`, base relocations map to `.reloc` and include DIR64 entries, and exception-directory records map through `.pdata` to Version 1 unwind records in `.xdata`. The stack-probe image is 193,024 bytes. The PE evidence is from the existing source compiler path, not IR JSON compilation.
+
+### Disposition and remaining gate
+
+**DEFER / PARTIAL FOUNDATION ONLY / NOT 7D-2 QUALIFIED / NOT OWNER-ACCEPTED.** The successful Windows runs and PE audit qualify the current SharnouIR.v2 serialization/verifier additions as regression-safe on the code-bearing revision; they do not qualify the requested pure IR backend. Still required: true short-circuit CFG lowering; complete typed operation coverage without AST replay; an instruction selector that only consumes `BasicBlockIR.Instructions` and terminators; `-CompileIRJsonPath` with type/layout/runtime reconstruction and mandatory verification before PE emission; positive source-free compile/run tests and malformed compile-from-IR rejection; then exact-final-head four-workflow CI and raw IR-only PE inspection. Keep PR #278 OPEN / DRAFT / UNMERGED. Do not create/promote the next milestone until these gates are met.
+
+The documentation-only follow-up head is requalified separately; its exact SHA, four run IDs and artifact digests are recorded in the latest PR #278 / Issue #8 status update.
