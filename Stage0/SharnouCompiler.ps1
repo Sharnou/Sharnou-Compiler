@@ -295,8 +295,8 @@ function Resolve-TypeFromTokenArray {
         $element=[string]$Tokens[$Index+2].Text
         $script:SourceDisplay=$Path
         $resolved=Resolve-TypeName -Name $element -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column
-        if($resolved -eq 'String' -or $resolved -eq 'Integer' -or $resolved -eq 'Boolean'){
-            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Ptr<T> and Slice<T> require a concrete numeric primitive or a defined struct element type.'
+        if($resolved -eq 'String'){
+            Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Ptr<T> and Slice<T> require a concrete primitive or a defined struct element type.'
         }
         if($name -ceq 'Slice' -and $resolved -notin @('UInt8','Int64')){
             Throw-SourceError -Line $Tokens[$Index+2].Line -Column $Tokens[$Index+2].Column -Message 'Slice<T> currently requires Byte/UInt8 or Int64 heap-array elements.'
