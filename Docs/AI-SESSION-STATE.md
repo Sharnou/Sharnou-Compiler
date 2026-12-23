@@ -2336,3 +2336,63 @@ The Stage 7D manifest is 57 passed / 0 failed / 57 total and binds 11 source-mod
 Technical qualification is **PASS for the declared Increment 7D-2B coverage and the final code/test head above**. This is not owner acceptance. PR #280 must remain OPEN / DRAFT / UNMERGED; do not merge, promote or release. Default `Sharnou-Compiler` and PRs #270–#278 remain outside scope and unchanged.
 
 This appended documentation creates a new documentation-bearing commit. The four exact-head Windows Server 2022 workflows must run again on that new HEAD; the results above do not qualify a later commit by inheritance. Keep Increment 7D-2B **IN PROGRESS / NOT ACCEPTED / OWNER REVIEW REQUIRED** until all four new-head runs and their artifact checks succeed and the owner explicitly accepts.
+
+
+---
+
+## Milestone 7E — Win64 ABI and PE32+ hardening candidate (2026-12-24)
+
+**Disposition: DEFER / NOT ACCEPTED.** The scoped implementation and four exact-head Windows Server 2022 lanes pass, and raw PE evidence has been independently inspected. This is technical qualification evidence for the tested surface only; owner acceptance, merge, and promotion remain pending.
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Base: verified Increment 7D-2B commit `3048071eb61636656ffd90848f8b2890431ba193`.
+- Branch: `milestone-7e-abi-pe-hardening-20261223`. This named branch and Draft PR #281 already existed when this execution began; the branch was verified as a direct descendant of the exact base (4 commits ahead, 0 behind). The existing branch was continued rather than recreated or force-updated.
+- Code/test head: `bfd803b87e9e6dee9d35af59c27f041a15bba0bc`. Draft PR [#281](https://github.com/Sharnou/Sharnou-Compiler/pull/281) targets `milestone-7d-ir-complete-backend-20261223` at the exact base SHA and remains OPEN / DRAFT / UNMERGED.
+- Only the requested milestone branch/PR candidate was used. The default branch and PRs #270–#280 were not modified.
+
+### Exact-head Windows Server 2022 CI
+
+All four required lanes checked out and verified code/test HEAD `bfd803b87e9e6dee9d35af59c27f041a15bba0bc`, completed SUCCESS, and had no failed steps:
+
+| Event / workflow | Run | Job |
+|---|---:|---:|
+| push — Stage 7A–7E | [51450247543](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51450247543) | 158989596860 |
+| push — cumulative M1–M6 + Win64 ABI + Stage 7A–7E | [51450247641](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51450247641) | 158989597302 |
+| pull_request — Stage 7A–7E | [51450257759](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51450257759) | 158989630736 |
+| pull_request — cumulative M1–M6 + Win64 ABI + Stage 7A–7E | [51450257703](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51450257703) | 158989631005 |
+
+The cumulative logs report: M1–M6 83/83 (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9); stack-probe/unwind 6/6; RBX/nonvolatile runtime ABI 24/24; typed Win64 ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 57/57; Stage 7E 16/16. Total: **379/379 functional/regression checks**, plus source-encoding 6/6. The encoding scan reported 121 tracked text/source files as UTF-8 without BOM and without NUL bytes.
+
+### Stage 7E raw artifact audit
+
+The four Stage 7E artifact archives were downloaded and independently inspected. Each is 150,749 bytes with 25 entries. Every named member payload is byte-identical across all four archives (25/25), including executables, malformed PE fixtures, IR JSON, and manifest.
+
+| Lane | Artifact ID | ZIP SHA-256 |
+|---|---:|---|
+| push — Stage 7A–7E | 17710729022 | `50481250c0986c85be9a3ad151dabd11e59d92d6a8bad35437ffd88be772f7fd` |
+| push — cumulative | 17712524595 | `04808246792e1b1d11520081ecfff0a30a074d1c919c691e9483c1466261c3b8` |
+| pull_request — Stage 7A–7E | 17712401621 | `05e1b902197faf3d8a1bcdbb6bb91f46cf161bf6a8d2e7438c3acf7939d5ffa7` |
+| pull_request — cumulative | 17711543035 | `23e90c15029502641ba3ba71fa0d601d1e5018f0a971cac747364c30ea890229` |
+
+Independent raw parsing of all eight positive source-mode / IR-only executable entries found four byte-identical source/IR pairs:
+
+| Fixture | PE bytes | SHA-256 |
+|---|---:|---|
+| positive-01 | 7,168 | `731e3ecfaf047c8cfaf4b33c592a2a282b3f415a1b68a2130d09f387a12c0136` |
+| positive-02 | 8,192 | `68b1d76693d577b71a36d761787e51b801216bdb0b170275744cc3eaa7c39664` |
+| positive-03 | 6,656 | `ca26f33da19e304006cead96616c4dcf77f414eb0277875197524a12c6b3d97a` |
+| positive-04 | 29,696 | `87f328625110021a55c96bf200e990011b8ad3b1fadcb553a12d876f18469288` |
+
+All eight positive PEs independently parsed as AMD64 PE32+ with a 240-byte optional header, the exact ordered six-section layout (.text/.rdata/.idata/.reloc/.pdata/.xdata), 0x1000 virtual and 0x200 raw alignment, SizeOfHeaders 0x400, accurate SizeOfImage, and DllCharacteristics 0x8140 (DYNAMIC_BASE | NX_COMPAT | TERMINAL_SERVER_AWARE). The .idata audit found nine import descriptors, 31 named imports, 18 distinct 8-byte-aligned ILT/IAT arrays, 2-byte-aligned Hint/Name records, consistent pre-bind IAT/ILT entries, and non-overlapping import subranges. The relocation directory contains the expected page-bounded DIR64 anchor relocation and ABS padding. The .pdata records were 1, 2, 4, and 2 respectively; each table was strictly BeginAddress-sorted, non-overlapping, and bounded by .text. Each associated .xdata record parsed as Version 1, with the generated RBP frame, UWOP_ALLOC_LARGE, UWOP_SET_FPREG, and UWOP_PUSH_NONVOL records consistent with the prologue and allocation size.
+
+The four negative PE images are preserved in each archive and bind to the manifest's SHA-256 values. They deterministically exercise: missing TERMINAL_SERVER_AWARE (DllCharacteristics 0x0140), unsorted .pdata BeginAddress rows, an out-of-range .xdata UnwindData RVA, and an invalid base-relocation block size. The verifier's recorded diagnostics match the corresponding corruptions. The negative IR cases reject misaligned StackAlignment, invalid 24-byte ShadowSpaceBytes, malformed calling convention, and an unaligned frame descriptor before EXE emission; the source parser also rejects aggregate/array-by-value external imports with no EXE output.
+
+### Implemented scope and retained boundaries
+
+- `Emit-Win64CallIat` reserves the 32-byte shadow space plus stack arguments above it, rounds the outgoing call area to 16 bytes, emits caller cleanup, and checks the canonical import descriptor, Win64 convention, stack alignment, shadow space, IAT offset, and supported stack-argument descriptor kinds. The Stage 7E examples exercise 7-argument CreateFileA and 5-argument ReadFile/WriteFile calls.
+- The nonvolatile stress fixture exercises RBX/RBP/RDI/RSI/R12–R15 across nested/imported calls. Other fixtures cover multi-function .pdata/.xdata and a deep frame (511 locals) using `__sharnou_chkstk`.
+- `Tools/SharnouPEVerify.ps1` checks section/header layout, import and IAT/ILT/Hint-Name bounds and overlaps, relocation structure, sorted .pdata ranges, and Version 1 unwind operations including ALLOC_SMALL, ALLOC_LARGE, PUSH_NONVOL, SET_FPREG, SAVE_NONVOL, and SAVE_NONVOL_FAR.
+- `Tests/Test-Stage7E.ps1` contains 16 checks and is included in `Test.ps1`; both Windows Server 2022 workflows include the Stage 7E suite on push and pull_request for this branch. The cumulative workflow retains the historical M1–M6, stack/unwind, runtime ABI, typed ABI planner, and Stage 7A–7D suites.
+- The validated compiler surface remains the fixed/canonical runtime-import and compiler-owned builtin path exercised by these fixtures. This evidence does not assert a general user-declared arbitrary external FFI, nor OS-level `RtlLookupFunctionEntry`/`RtlVirtualUnwind` execution. The positive corpus currently emits large-allocation unwind records; the verifier's ALLOC_SMALL decoder is implemented but that opcode is not generated by the current >=4 KiB frame policy.
+
+The documentation update that appends this record creates a documentation-only successor to the code/test head. Its exact-head Windows workflows must be checked independently; do not transfer the code/test-head run status to that newer commit. No ACCEPT, merge, promotion, default integration, or next-milestone qualification is authorized by this entry.
