@@ -1,0 +1,23 @@
+struct Pair {
+    x: Int32;
+    y: Int32;
+}
+
+fn bump(pointer: Ptr<Int32>): Int32 {
+    if (*pointer < 0 as Int32) {
+        *pointer = 0 as Int32;
+    } else {
+        *pointer = *pointer + 1 as Int32;
+    }
+    return *pointer;
+}
+
+fn add(left: Int32, right: Int32): Int32 {
+    return left + right;
+}
+
+let pair: Pair = Pair { x: 12 as Int32, y: 20 as Int32 };
+let field: Ptr<Int32> = &pair.x;
+print(bump(field));
+print(add(pair.x, pair.y));
+print(pair.x);
