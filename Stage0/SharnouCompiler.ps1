@@ -3050,7 +3050,7 @@ function Emit-Statement {
             Emit-Jump -Label $script:ActiveFunctionEpilogueLabel
             return
         }
-        'Break' {        'Break' {
+        'Break' {
             if ($script:EmitLoopStack.Count -le 0) { throw 'Internal code-generation error: break has no active loop target.' }
             Emit-Jump -Label $script:EmitLoopStack[$script:EmitLoopStack.Count - 1].Done
             return
