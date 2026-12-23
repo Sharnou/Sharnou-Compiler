@@ -1785,7 +1785,11 @@ function Emit-IntegerExpression {
     }
     if ($Node.Kind -eq 'Integer' -and $null -ne $nodeInfo -and $nodeInfo.Size -eq 8) {
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
-        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$Node.Value))
+        if ($nodeInfo.Signed) {
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$Node.Value))
+        } else {
+            Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$Node.Value))
+        }
         return
     }
     if ($nodeInfo -and $nodeInfo.Size -eq 8 -and $Node.Kind -eq 'Variable') {
