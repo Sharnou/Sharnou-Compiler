@@ -917,3 +917,23 @@ All 17 Stage 7C PE images were raw-parsed as AMD64 PE32+ with the exact six sect
 - Heads `d7250fa...` and `5224db...` have recorded Stage push/PR failures. The first was test predicate strict-mode handling; the second exposed the IR-only Pair pointer access violation. These are not qualification evidence.
 - **Disposition for expanded test scope: DEFER pending exact-head requalification.** Four Windows Server 2022 workflows and raw IR-PE inspection must pass after this final pointer-store fix. No technical acceptance is inferred from the prior original-fixture 34/34 run.
 - PR #278 stays OPEN / DRAFT / UNMERGED; default branch and PRs #270–#277 untouched; no successor milestone.
+
+
+## Increment 7D-2A — final expanded fixture, source-free PE and exact-head CI evidence (2026-12-23)
+
+**Code/test head:** `27c32768055daa383b9a023b44753d2fb91c97e9`. PR #278 remains OPEN / DRAFT / UNMERGED.
+
+- Implemented/verified the lossless SharnouIR.v2 JSON path through `-CompileIRJsonPath`, mandatory `Verify-SharnouIR`, dedicated `Emit-IRModuleFromInstructions` / `Emit-IRFunctionFromInstructions`, and the six-section PE32+ linker. Source-mode remains the compatibility/reference path.
+- Expanded tests now cover short-circuit side effects, direct scalar-pointer calls, struct field assignment, `Ptr<Pair>` arrow field read/write, slice bounds and typed calls, string literals, and sret struct returns. Exact outputs: fixture 01 `1\n33`; fixture 02 `13\n22\n35\n13`; fixture 03 `30\n2\n20`; fixture 04 `IR-native`; fixture 05 `17\n29`.
+- Corrected the Alloca address-value handling in both value-load and pointer-local store paths. Alloca carries an address; it must not be interpreted as the first bytes stored in that local. The former JSON-only access violation in the Pair pointer fixture is resolved on this head.
+- The test suite invokes each JSON-only compile in a separate PowerShell child process without a source path, executes the result and compares exact stdout / exit status to source-mode reference output. All five IR executables also pass the repository's PE verifier. Twenty malformed compile-path mutations reject with nonzero status and leave no EXE.
+- Stage 7D: **34/34**. Four Windows Server 2022 workflows explicitly checked out and verified exact code/test SHA `27c32768055daa383b9a023b44753d2fb91c97e9` and completed SUCCESS:
+  - Stage push 51384000019 / job 158760876786.
+  - Stage pull_request 51384029267 / job 158760974755.
+  - Cumulative push 51383999952 / job 158760878166.
+  - Cumulative pull_request 51384029084 / job 158760975283.
+- Full totals: M1–M6 83/83; stack/unwind 6/6; RBX runtime ABI 24/24; typed ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 34/34; encoding 6/6 = **340 functional assertions + 6 encoding checks**.
+- Direct and cumulative Stage 7D push/PR artifacts each contain 37 entries and are byte-identical in payload (37/37); manifest 34/34; all 15 source-PE / IR-PE / JSON hashes match their manifest bindings. ZIP SHA-256: direct push 17683589901 `c667c6cd3fc4f822539b78dbd5c01dc02b1f17964b678c136d371a06d34f9257`; direct PR 17684243505 `eab9e4b02a9825290a593a6fe99037e2c6307ec0516a52044e5a6748c8ce3633`; cumulative push 17684398566 `4e13a1af316a3ebd04a5a42a76c1660fb5432c23beb9ae725029f22a3e263ee2`; cumulative PR 17684112070 `e68deed42e8c4ddd6b0a997aa979e2a608e786abae9acd2e2096941ef19a37dd`.
+- Raw PE audit: all five IR-only PEs parse as AMD64 PE32+, the expected six sections, 9 import descriptors / 31 names, DIR64 relocation and mapped .pdata/.xdata Version 1 unwind structures. All five pass strict PE verification on Windows. Raw semantic audit: serialized JSON has no `Actions` / `AstCondition`; CondBr conditions are typed Boolean registers; logical control uses Boolean Phi CFG joins.
+- **Disposition: technical qualification PASS for five-fixture 7D-2A scope; owner acceptance PENDING.** No universal selector coverage beyond tested opcodes/builtins is claimed. No successor milestone until owner review. Default branch and PRs #270–#277 untouched.
+- This entry is part of the documentation-only follow-up after the above code/test-head runs. The final documentation-bearing branch head created by this register update requires its own four exact-head workflow rerun; do not claim that rerun in this entry until the runs complete.
