@@ -11,6 +11,9 @@ fn nested(limit: Int32): Int32 {
             if (outer == 2 as Int32 && inner == 3 as Int32) {
                 break;
             }
+            if (outer == 0 as Int32 || inner == 999 as Int32) {
+                total = total + 0 as Int32;
+            }
             total = total + outer + inner;
             inner = inner + 1 as Int32;
         }
@@ -18,4 +21,15 @@ fn nested(limit: Int32): Int32 {
     }
     return total;
 }
+
+fn mark(pointer: Ptr<Int32>): Boolean {
+    *pointer = *pointer + 1 as Int32;
+    return true;
+}
+
+let sentinel: Int32 = 0 as Int32;
+let skippedAnd: Boolean = false && mark(&sentinel);
+let skippedOr: Boolean = true || mark(&sentinel);
+let executed: Boolean = mark(&sentinel);
+print(sentinel);
 print(nested(4 as Int32));

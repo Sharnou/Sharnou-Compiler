@@ -12,6 +12,7 @@ on:
       - milestone-7c-structs-layout-20261223
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
+      - milestone-7d-ir-native-codegen-20261223
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
@@ -21,14 +22,18 @@ on:
       - milestone-7c-structs-layout-20261223
       - milestone-7c-pointers-slices-ownership-20261223
       - milestone-7d-typed-ir-verifier-20261223
+      - milestone-7d-ir-native-codegen-20261223
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: milestone6-baseline-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep push and pull_request qualification lanes independent for the same source branch.
+  # Isolate each source revision/event; stale PR/push runs cannot cancel or block the exact-head qualification run.
+  group: milestone6-baseline-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  # Queue superseding same-event runs instead of terminating an in-flight qualification lane.
+  cancel-in-progress: false
 
 jobs:
   windows-m6-83:

@@ -17,7 +17,11 @@ fn add(left: Int32, right: Int32): Int32 {
 }
 
 let pair: Pair = Pair { x: 12 as Int32, y: 20 as Int32 };
+pair.y = pair.y + 1 as Int32;
 let field: Ptr<Int32> = &pair.x;
 print(bump(field));
+let pairPointer: Ptr<Pair> = &pair;
+pairPointer->y = pairPointer->y + 1 as Int32;
+print(pairPointer->y);
 print(add(pair.x, pair.y));
 print(pair.x);
