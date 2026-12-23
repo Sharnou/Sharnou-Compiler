@@ -121,7 +121,7 @@ function Assert-PEVerifierRejectsDeterministically {
   if([string]::IsNullOrWhiteSpace($message)){throw "PE verifier returned an empty diagnostic for $Name"}
   $messages.Add($message)
  }
- if($messages[0] -cne $messages[1]){throw "PE verifier rejection was not deterministic for $Name: [$($messages[0])] versus [$($messages[1])]."}
+ if($messages[0] -cne $messages[1]){throw "PE verifier rejection was not deterministic for ${Name}: [$($messages[0])] versus [$($messages[1])]."}
  Assert-Pass ("deterministic PE verifier rejection: "+$Name)
 }
 try{

@@ -428,7 +428,7 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
 $blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
-if (($pageRva % 0x1000) -ne 0 -or $pageRva -ne $text.Rva -or $blockSize -ne 12 -or $relocSize -ne 12 -or ($blockSize % 4) -ne 0) { Fail-PE 'Base-relocation block page, size, alignment, or directory length is invalid.' }
+if (($pageRva % 0x1000) -ne 0 -or $pageRva -ne $rdata.Rva -or $blockSize -ne 12 -or $relocSize -ne 12 -or ($blockSize % 4) -ne 0) { Fail-PE 'Base-relocation block page, size, alignment, or directory length is invalid.' }
 $entry = Read-U16 -Bytes $bytes -Offset ($relocOffset + 8)
 $padding = Read-U16 -Bytes $bytes -Offset ($relocOffset + 10)
 $relocType = $entry -shr 12
