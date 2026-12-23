@@ -1,5 +1,5 @@
 let value: Int32 = 11 as Int32;
-if true {
+if (true) {
     let pointer: Ptr<Int32> = &value;
     *pointer = 12 as Int32;
     print(*pointer);
