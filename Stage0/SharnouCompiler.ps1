@@ -3033,7 +3033,7 @@ function Emit-StructCallToDestination {
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $frame
  for($i=0;$i -lt $total;$i++){
   Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+$i))
-  if($i -lt 4){switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}}
+  if($i -lt 4){switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}
   }else{Emit-StackArgumentRax -Offset (0x20+(($i-4)*8))}
  }
  Emit-CallFunction -Name $Node.Name;Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $frame;$script:TempDepth=$base
@@ -4354,7 +4354,7 @@ function Emit-IRCall {
  for($i=0;$i -lt $total;$i++){
   Emit-LoadRaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($base+$i))
   if($i -lt 4){
-   switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}
+   switch($i){0{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}1{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}2{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}3{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}}
   }else{Emit-StackArgumentRax -Offset (0x20+(($i-4)*8))}
  }
  Emit-CallFunction -Name $callee
