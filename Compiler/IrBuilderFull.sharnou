@@ -2319,21 +2319,37 @@ fn Stage8BFullNormalizeInstructions(workspace: Slice<Int64>, en: Ptr<Integer>, e
     return true;
 }
 fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    print("DBG:LB_ENTER");
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1){*en=root;*ec=250;return false;}
+    print("DBG:LB_BEFORE_ALLOC");
     let workspaceStorage: Int64[]=new Int64[134592];
+    print("DBG:LB_AFTER_ALLOC");
     let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
-    if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
-    if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
-    if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    print("DBG:LB_BEFORE_STRUCTS");
+    if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){print("DBG:LB_STRUCTS_FALSE");return false;}
+    print("DBG:LB_AFTER_STRUCTS");
+    if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){print("DBG:LB_FUNCTIONS_FALSE");return false;}
+    print("DBG:LB_AFTER_FUNCTIONS");
+    if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){print("DBG:LB_PREPARE_FALSE");return false;}
+    print("DBG:LB_AFTER_PREPARE");
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0+(0)] as Integer;
     while(functionIndex<functionCount){
-        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
+        print("DBG:LB_BEFORE_FUNCTION");
+        print(functionIndex);
+        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){print("DBG:LB_LOWER_FUNCTION_FALSE");return false;}
+        print("DBG:LB_AFTER_FUNCTION");
         functionIndex=functionIndex+1;
     }
-    if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
+    print("DBG:LB_BEFORE_NORMALIZE");
+    if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){print("DBG:LB_NORMALIZE_FALSE");return false;}
+    print("DBG:LB_AFTER_NORMALIZE");
     let verifyCode: Integer=0;
-    if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=251+verifyCode;return false;}
-    if(!Stage8BFullWriteModule(source,nodes,root,workspace)){*en=root;*ec=252;return false;}
+    print("DBG:LB_BEFORE_VERIFY");
+    if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){print("DBG:LB_VERIFY_FALSE");*ec=251+verifyCode;return false;}
+    print("DBG:LB_AFTER_VERIFY");
+    print("DBG:LB_BEFORE_WRITE");
+    if(!Stage8BFullWriteModule(source,nodes,root,workspace)){print("DBG:LB_WRITE_FALSE");*en=root;*ec=252;return false;}
+    print("DBG:LB_AFTER_WRITE");
     return true;
 }
