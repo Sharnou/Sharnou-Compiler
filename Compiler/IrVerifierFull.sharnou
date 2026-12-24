@@ -308,10 +308,10 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if(opCount!=0 || typeCode<=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,321);}
                 }
                 if(opcode==4){
-                    if(opCount!=1 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=typeCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,322);}
+                    if(opCount!=1 || ta!=10000+typeCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,322);}
                 }
                 if(opcode==5){
-                    if(opCount!=2 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=tc){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,323);}
+                    if(opCount!=2 || ta!=10000+tc){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,323);}
                 }
                 if(opcode>=6 && opcode<=9){
                     if(opCount!=2 || ta!=tc || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,324);}
