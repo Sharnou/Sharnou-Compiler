@@ -55,6 +55,88 @@ fn Stage8BEmitInstrs(values: Slice<Int64>, count: Integer): Integer {
     return 0;
 }
 
+fn Stage8BEmitImports(): Integer {
+    let i: Integer = 0;
+    while (i < 31) {
+        if (i > 0) { print(","); }
+        print("{\"Name\":\"");
+        if (i == 0) { print("GetStdHandle"); }
+        if (i == 1) { print("WriteFile"); }
+        if (i == 2) { print("ExitProcess"); }
+        if (i == 3) { print("wsprintfA"); }
+        if (i == 4) { print("CreateFileA"); }
+        if (i == 5) { print("GetFileSizeEx"); }
+        if (i == 6) { print("ReadFile"); }
+        if (i == 7) { print("CloseHandle"); }
+        if (i == 8) { print("GetModuleHandleA"); }
+        if (i == 9) { print("CreateThread"); }
+        if (i == 10) { print("WaitForSingleObject"); }
+        if (i == 11) { print("CreateMutexA"); }
+        if (i == 12) { print("ReleaseMutex"); }
+        if (i == 13) { print("CreateWindowExA"); }
+        if (i == 14) { print("ShowWindow"); }
+        if (i == 15) { print("UpdateWindow"); }
+        if (i == 16) { print("PeekMessageA"); }
+        if (i == 17) { print("TranslateMessage"); }
+        if (i == 18) { print("DispatchMessageA"); }
+        if (i == 19) { print("DestroyWindow"); }
+        if (i == 20) { print("D3D11CreateDeviceAndSwapChain"); }
+        if (i == 21) { print("CreateDXGIFactory"); }
+        if (i == 22) { print("QueryPerformanceCounter"); }
+        if (i == 23) { print("QueryPerformanceFrequency"); }
+        if (i == 24) { print("IsWindow"); }
+        if (i == 25) { print("GetProcessHeap"); }
+        if (i == 26) { print("HeapAlloc"); }
+        if (i == 27) { print("HeapFree"); }
+        if (i == 28) { print("GetCommandLineA"); }
+        if (i == 29) { print("RtlMoveMemory"); }
+        if (i == 30) { print("lstrlenA"); }
+        print("\",\"Dll\":\"");
+        if (i == 3 || (i >= 13 && i <= 19) || i == 24) { print("USER32.dll"); }
+        else if (i == 20) { print("D3D11.dll"); }
+        else if (i == 21) { print("DXGI.dll"); }
+        else { print("KERNEL32.dll"); }
+        print("\",\"IatOffset\":");
+        let offset: Integer = 112;
+        if (i == 1) { offset=120; }
+        if (i == 2) { offset=128; }
+        if (i == 3) { offset=144; }
+        if (i == 4) { offset=160; }
+        if (i == 5) { offset=168; }
+        if (i == 6) { offset=176; }
+        if (i == 7) { offset=184; }
+        if (i == 8) { offset=192; }
+        if (i == 9) { offset=200; }
+        if (i == 10) { offset=208; }
+        if (i == 11) { offset=216; }
+        if (i == 12) { offset=224; }
+        if (i == 13) { offset=240; }
+        if (i == 14) { offset=248; }
+        if (i == 15) { offset=256; }
+        if (i == 16) { offset=264; }
+        if (i == 17) { offset=272; }
+        if (i == 18) { offset=280; }
+        if (i == 19) { offset=288; }
+        if (i == 20) { offset=304; }
+        if (i == 21) { offset=320; }
+        if (i == 22) { offset=336; }
+        if (i == 23) { offset=344; }
+        if (i == 24) { offset=360; }
+        if (i == 25) { offset=376; }
+        if (i == 26) { offset=384; }
+        if (i == 27) { offset=392; }
+        if (i == 28) { offset=400; }
+        if (i == 29) { offset=408; }
+        if (i == 30) { offset=416; }
+        print(offset);
+        print(",\"CanonicalIatRva\":");
+        print(12288+offset);
+        print(",\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true}");
+        i=i+1;
+    }
+    return 0;
+}
+
 fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if (root < 0 || Stage8BBuilderGet(nodes,root,0) != 1) { *en=root; *ec=94; return false; }
     let valueStorage: Int64[] = new Int64[128];
@@ -83,29 +165,9 @@ fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, 
     let emittedCompatibilityInstructionCount: Integer = Stage8BEmitInstrs(values,count);
     print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
     print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"IsEntry\":true,\"Index\":-1}],\"Structs\":[],\"StructLayouts\":[],\"StringLiterals\":[],\"ReadOnlyData\":[{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssi");
-    print("gned\"}],\"RuntimeImports\":[{\"Name\":\"GetStdHandle\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":112,\"CanonicalIatRva\":12400,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"WriteFile\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":120,\"CanonicalIatR");
-    print("va\":12408,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"ExitProcess\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":128,\"CanonicalIatRva\":12416,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowS");
-    print("paceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"wsprintfA\",\"Dll\":\"USER32.dll\",\"IatOffset\":144,\"CanonicalIatRva\":12432,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"CreateFileA\",\"Dll\":\"KERNEL32.dll");
-    print("\",\"IatOffset\":160,\"CanonicalIatRva\":12448,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"GetFileSizeEx\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":168,\"CanonicalIatRva\":12456,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters");
-    print("\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"ReadFile\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":176,\"CanonicalIatRva\":12464,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name");
-    print("\":\"CloseHandle\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":184,\"CanonicalIatRva\":12472,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"GetModuleHandleA\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":192,\"CanonicalIatRva\":12480,\"CallingConventi");
-    print("on\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"CreateThread\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":200,\"CanonicalIatRva\":12488,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlign");
-    print("ment\":16,\"CallerStackCleanup\":true},{\"Name\":\"WaitForSingleObject\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":208,\"CanonicalIatRva\":12496,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"CreateMutexA\",\"Dll\":\"KERNEL32.dll\",\"IatOffset");
-    print("\":216,\"CanonicalIatRva\":12504,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"ReleaseMutex\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":224,\"CanonicalIatRva\":12512,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX");
-    print("\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"CreateWindowExA\",\"Dll\":\"USER32.dll\",\"IatOffset\":240,\"CanonicalIatRva\":12528,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"ShowW");
-    print("indow\",\"Dll\":\"USER32.dll\",\"IatOffset\":248,\"CanonicalIatRva\":12536,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"UpdateWindow\",\"Dll\":\"USER32.dll\",\"IatOffset\":256,\"CanonicalIatRva\":12544,\"CallingConvention\":\"Microsoft-x6");
-    print("4\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"PeekMessageA\",\"Dll\":\"USER32.dll\",\"IatOffset\":264,\"CanonicalIatRva\":12552,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerSta");
-    print("ckCleanup\":true},{\"Name\":\"TranslateMessage\",\"Dll\":\"USER32.dll\",\"IatOffset\":272,\"CanonicalIatRva\":12560,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"DispatchMessageA\",\"Dll\":\"USER32.dll\",\"IatOffset\":280,\"CanonicalIatRva");
-    print("\":12568,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"DestroyWindow\",\"Dll\":\"USER32.dll\",\"IatOffset\":288,\"CanonicalIatRva\":12576,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpa");
-    print("ceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"D3D11CreateDeviceAndSwapChain\",\"Dll\":\"D3D11.dll\",\"IatOffset\":304,\"CanonicalIatRva\":12592,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"CreateDXGIFacto");
-    print("ry\",\"Dll\":\"DXGI.dll\",\"IatOffset\":320,\"CanonicalIatRva\":12608,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"QueryPerformanceCounter\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":336,\"CanonicalIatRva\":12624,\"CallingConvention\":\"Micr");
-    print("osoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"QueryPerformanceFrequency\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":344,\"CanonicalIatRva\":12632,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackA");
-    print("lignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"IsWindow\",\"Dll\":\"USER32.dll\",\"IatOffset\":360,\"CanonicalIatRva\":12648,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"GetProcessHeap\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":376,\"");
-    print("CanonicalIatRva\":12664,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"HeapAlloc\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":384,\"CanonicalIatRva\":12672,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9");
-    print("\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"HeapFree\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":392,\"CanonicalIatRva\":12680,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"GetCommandLineA\",\"Dl");
-    print("l\":\"KERNEL32.dll\",\"IatOffset\":400,\"CanonicalIatRva\":12688,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"RtlMoveMemory\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":408,\"CanonicalIatRva\":12696,\"CallingConvention\":\"Microsoft-x64\",\"A");
-    print("rgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"lstrlenA\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":416,\"CanonicalIatRva\":12704,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackClean");
-    print("up\":true}]}");
+    print("gned\\\"}],\\\"RuntimeImports\\\":[");
+    let emittedRuntimeImportCount: Integer = Stage8BEmitImports();
+    print("]}");
     return true;
 }
 fn Stage8BVerifierContractSelfTest(errorCode: Ptr<Integer>): Boolean {
