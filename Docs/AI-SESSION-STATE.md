@@ -2479,3 +2479,19 @@ Independent raw PE parsing covered all seven executable files in each archive (S
 - `Compiler/IrBuilder.sharnou` remains a minimal AST dependency module; most current lowering/serialization logic remains in `Compiler/Stage8BMiddleEnd.sharnou`. The current evidence therefore does not qualify the requested complete self-hosting middle-end.
 
 **Disposition: technical qualification PASS only for the explicitly tested narrow slice; overall Stage 8B = DEFER / NOT ACCEPTED.** Do not promote, merge, or integrate to default. Keep PR #284 OPEN / DRAFT / UNMERGED for owner review and further implementation. The documentation-only successor created by this entry requires its own four exact-head Windows Server 2022 workflow runs before that newer HEAD itself is described as CI-qualified.
+
+
+### Documentation-bearing HEAD requalification correction — 2026-12-24
+
+The documentation-bearing HEAD `595fa852a67dee1022a0b0fcb19a2c711a90fefa` has now passed all four exact-head Windows Server 2022 workflows. Each run checked out that exact SHA and completed SUCCESS:
+
+| Event / workflow | Run | Job | Conclusion |
+|---|---:|---:|---|
+| push — Stage 7A–8B | [51585470097](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51585470097) | 159437651147 | SUCCESS |
+| push — cumulative M1–M6 + Win64 ABI + Stage 7A–8B | [51585470139](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51585470139) | 159437651890 | SUCCESS |
+| pull_request — Stage 7A–8B | [51585480027](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51585480027) | 159437682861 | SUCCESS |
+| pull_request — cumulative M1–M6 + Win64 ABI + Stage 7A–8B | [51585480077](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51585480077) | 159437683988 | SUCCESS |
+
+The four documentation-head Stage 8B artifacts (IDs 17766829880, 17768697910, 17768492274, 17767897785; each 132,674 bytes) were downloaded. Their ZIP SHA-256 values are respectively `301c68f13cd9b671c37c524cea646e63f8d8bee08ce77d2d50f92fe2ffc9a818`, `c34b28c36c4aece95b045314aa7233a47be1e0436a965cc054d79be46710c12a`, `fabb4ef1aba46527b8cceab9c6b4097cdf725637fe6e23c7379d34815d16dc4e`, and `d3dddd5862313e2cb6986b63c1c04935efa34caaa29c307fd5a4d4bdd43615c4`. All 19/19 member payloads are byte-identical across the four lanes and also byte-identical to the code/test-head payloads. Strict parsing passes for all three IR JSON files and the Stage 8B evidence manifest. Independent raw PE parsing again passes all seven executable files; Stage1MiddleEnd.exe retains SHA-256 `0643e6e03f2d5e09094aebb0247515d9c96938a944715609f9f48f440c2a2167` with 71 valid unwind records.
+
+This closes the exact-head CI gate for documentation HEAD `595fa852a67dee1022a0b0fcb19a2c711a90fefa`; it does not change the Stage 8B scope limitation or disposition. Overall Stage 8B remains **DEFER / NOT ACCEPTED** pending full CFG/function/struct/pointer/slice/call lowering and actual-module verification. This correction itself creates a new documentation-only HEAD, which must receive its own four exact-head workflow runs before that newer SHA is called qualified.
