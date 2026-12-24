@@ -420,9 +420,10 @@ fn Stage8BFullEmitIndexAddress(workspace: Slice<Int64>, fnIndex: Integer, node: 
     // BoundsCheck and IndexAddr intentionally share one immutable operand span.
     // The IR verifier requires the exact descriptor/index pair to be guarded.
     if(Stage8BFullAppendOperand(workspace,baseReg)<0 || Stage8BFullAppendOperand(workspace,indexReg)<0){*en=node;*ec=158;return -1;}
-    let check: Integer=Stage8BFullAddInstruction(workspace,fnIndex,19,-1,node,0,0,false);
+    let checkIndexBefore: Integer=state[2] as Integer;
+    let unusedCheck: Integer=Stage8BFullAddInstruction(workspace,fnIndex,19,-1,node,0,0,false);
     let checkIndex: Integer=(state[2] as Integer)-1;
-    if(check<0 || checkIndex<0 || !Stage8BFullSetInstructionOperands(workspace,checkIndex,start,2)){*en=node;*ec=159;return -1;}
+    if((state[2] as Integer)!=checkIndexBefore+1 || checkIndex<0 || !Stage8BFullSetInstructionOperands(workspace,checkIndex,start,2)){*en=node;*ec=159;return -1;}
     let address: Integer=Stage8BFullAddInstruction(workspace,fnIndex,17,Stage8BFullPointerTo(elementType),node,elementType,0,true);
     let addressIndex: Integer=(state[2] as Integer)-1;
     if(address<0 || addressIndex<0 || !Stage8BFullSetInstructionOperands(workspace,addressIndex,start,2)){*en=node;*ec=160;return -1;}
