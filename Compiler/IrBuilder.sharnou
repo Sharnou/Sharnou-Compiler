@@ -30,9 +30,9 @@ fn Stage8BEmitRegSlots(values: Slice<Int64>, count: Integer): Integer {
         print("{\"Id\":\"%v");
         print(i);
         print("\",\"Type\":\"Integer\",\"DefinitionOp\":\"Const\",\"SlotPosition\":");
-        print(128+i*8);
+        print(128+i*16);
         print(",\"FrameOffset\":");
-        print(-4272+i*8);
+        print(128+i*16-(4256+count*16));
         print(",\"StorageClass\":\"Spill\"}");
         i=i+1;
     }
@@ -44,7 +44,7 @@ fn Stage8BEmitInstrs(values: Slice<Int64>, count: Integer): Integer {
         if (i > 0) { print(","); }
         print("{\"Op\":\"Const\",\"Result\":\"%v");
         print(i);
-        print("\",\"Type\":\"Integer\",\"Operands\":[],\"Metadata\":{");
+        print("\",\"Type\":\"Integer\",\"Operands\":[],\"Metadata\":{\"Constant\":");
         print(values[i] as Integer);
         print("}},{\"Op\":\"Print\",\"Result\":null,\"Type\":\"Void\",\"Operands\":[{\"Kind\":\"Reg\",\"Id\":\"%v");
         print(i);

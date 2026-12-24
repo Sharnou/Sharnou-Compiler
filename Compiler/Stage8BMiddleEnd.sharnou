@@ -23,7 +23,9 @@ fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, 
     print("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Functions\":[{\"IRKind\":\"FunctionIR\",\"Name\":\"__entry\",\"ReturnType\":\"Void\",\"EntryBlock\":\"entry\",\"Parameters\":[],\"LocalSlots\":[],");
     print("\"RegisterSlots\":[");
     Stage8BEmitRegSlots(values,count);
-    print("],\"FrameSize\":4400,\"HasSret\":false,\"HasHiddenResultSlot\":false,\"HiddenResultSlot\":null,\"BasicBlocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
+    print("],\"FrameSize\":");
+    print(4256+count*16);
+    print(",\"HasSret\":false,\"HasHiddenResultSlot\":false,\"HiddenResultSlot\":null,\"BasicBlocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
     Stage8BEmitInstrs(values,count);
     print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
     print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"Blocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
