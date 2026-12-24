@@ -23,7 +23,7 @@ fn Stage8BBuilderReadInt(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, e
     if (value > 1000000) { *en=n; *ec=93; return -1; }
     return value;
 }
-fn Stage8BBuilderEmitRegisterSlots(values: Slice<Int64>, count: Integer): Integer {
+fn Stage8BEmitRegSlots(values: Slice<Int64>, count: Integer): Integer {
     let i: Integer = 0;
     while (i < count) {
         if (i > 0) { print(","); }
@@ -38,7 +38,7 @@ fn Stage8BBuilderEmitRegisterSlots(values: Slice<Int64>, count: Integer): Intege
     }
     return 0;
 }
-fn Stage8BBuilderEmitInstructions(values: Slice<Int64>, count: Integer): Integer {
+fn Stage8BEmitInstrs(values: Slice<Int64>, count: Integer): Integer {
     let i: Integer = 0;
     while (i < count) {
         if (i > 0) { print(","); }

@@ -22,12 +22,12 @@ fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, 
     if (count <= 0) { *en=root; *ec=97; return false; }
     print("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Functions\":[{\"IRKind\":\"FunctionIR\",\"Name\":\"__entry\",\"ReturnType\":\"Void\",\"EntryBlock\":\"entry\",\"Parameters\":[],\"LocalSlots\":[],");
     print("\"RegisterSlots\":[");
-    Stage8BBuilderEmitRegisterSlots(values,count);
+    Stage8BEmitRegSlots(values,count);
     print("],\"FrameSize\":4400,\"HasSret\":false,\"HasHiddenResultSlot\":false,\"HiddenResultSlot\":null,\"BasicBlocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
-    Stage8BBuilderEmitInstructions(values,count);
+    Stage8BEmitInstrs(values,count);
     print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
     print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"Blocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
-    Stage8BBuilderEmitInstructions(values,count);
+    Stage8BEmitInstrs(values,count);
     print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
     print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"IsEntry\":true,\"Index\":-1}],\"Structs\":[],\"StructLayouts\":[],\"StringLiterals\":[],\"ReadOnlyData\":[{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssi");
     print("gned\"}],\"RuntimeImports\":[{\"Name\":\"GetStdHandle\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":112,\"CanonicalIatRva\":12400,\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true},{\"Name\":\"WriteFile\",\"Dll\":\"KERNEL32.dll\",\"IatOffset\":120,\"CanonicalIatR");
