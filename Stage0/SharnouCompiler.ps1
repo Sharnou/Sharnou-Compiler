@@ -9,7 +9,8 @@ param(
     [Parameter(Mandatory = $false)]
     [string] $VerifyIRJsonPath = '',
     [string] $CompileIRJsonPath = '',
-    [string] $OutputExe = ''
+    [string] $OutputExe = '',
+    [string] $EmitFrontendDumpPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -43,8 +44,8 @@ function Throw-SourceError {
     throw ("{0}({1},{2}): error: {3} (line {1}, column {2})" -f $script:SourceDisplay, $Line, $Column, $Message)
 }
 function Add-Token {
-    param([string] $Kind, [string] $Text, [object] $Value, [int] $Line, [int] $Column)
-    $script:Tokens.Add([pscustomobject]@{ Kind = $Kind; Text = $Text; Value = $Value; Line = $Line; Column = $Column; File = $script:SourceDisplay })
+    param([string] $Kind, [string] $Text, [object] $Value, [int] $Line, [int] $Column, [int] $Start = -1, [int] $Length = 0)
+    $script:Tokens.Add([pscustomobject]@{ Kind = $Kind; Text = $Text; Value = $Value; Line = $Line; Column = $Column; Start = $Start; Length = $Length; File = $script:SourceDisplay })
 }
 function Initialize-Tokens {
     param([string] $Text)
@@ -82,7 +83,7 @@ function Initialize-Tokens {
             continue
         }
         if ($ch -eq '"') {
-            $stringLine = $line; $stringColumn = $column; $i++; $column++; $builder = [System.Text.StringBuilder]::new(); $closed = $false
+            $stringLine = $line; $stringColumn = $column; $stringStart = $i; $i++; $column++; $builder = [System.Text.StringBuilder]::new(); $closed = $false
             while ($i -lt $Text.Length) {
                 $current = $Text[$i]; $currentCode = [int]$current
                 if ($currentCode -gt 127) { Throw-SourceError -Line $line -Column $column -Message 'String literals must use ASCII characters only.' }
@@ -106,14 +107,14 @@ function Initialize-Tokens {
                 $null = $builder.Append($current); $i++; $column++
             }
             if (-not $closed) { Throw-SourceError -Line $stringLine -Column $stringColumn -Message 'Unterminated string literal; expected a closing quote.' }
-            Add-Token -Kind 'String' -Text '<string>' -Value $builder.ToString() -Line $stringLine -Column $stringColumn
+            Add-Token -Kind 'String' -Text '<string>' -Value $builder.ToString() -Line $stringLine -Column $stringColumn -Start $stringStart -Length ($i - $stringStart)
             continue
         }
         if ([char]::IsDigit($ch)) {
             $start = $i; $startColumn = $column
             while ($i -lt $Text.Length -and [char]::IsDigit($Text[$i])) { if ([int]$Text[$i] -gt 127) { Throw-SourceError -Line $line -Column $column -Message 'Integer literals must use ASCII decimal digits.' }; $i++; $column++ }
             $numberText = $Text.Substring($start, $i - $start)
-            Add-Token -Kind 'Integer' -Text $numberText -Value $numberText -Line $line -Column $startColumn
+            Add-Token -Kind 'Integer' -Text $numberText -Value $numberText -Line $line -Column $startColumn -Start $start -Length ($i - $start)
             continue
         }
         if ([char]::IsLetter($ch) -or $ch -eq '_') {
@@ -125,23 +126,23 @@ function Initialize-Tokens {
                 $i++; $column++
             }
             $identifier = $Text.Substring($start, $i - $start)
-            Add-Token -Kind 'Identifier' -Text $identifier -Value $identifier -Line $line -Column $startColumn
+            Add-Token -Kind 'Identifier' -Text $identifier -Value $identifier -Line $line -Column $startColumn -Start $start -Length ($i - $start)
             continue
         }
         if (($i + 1) -lt $Text.Length) {
             $pair = $Text.Substring($i, 2)
             if (@('<=', '>=', '==', '!=', '&&', '||', '->', '..') -contains $pair) {
-                Add-Token -Kind 'Symbol' -Text $pair -Value $pair -Line $line -Column $column
+                Add-Token -Kind 'Symbol' -Text $pair -Value $pair -Line $line -Column $column -Start $i -Length 2
                 $i += 2; $column += 2; continue
             }
         }
         if ('+-*/=();{},<>!:[] .&'.Contains([string]$ch) -and $ch -ne ' ') {
-            Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column
+            Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column -Start $i -Length 1
             $i++; $column++; continue
         }
         Throw-SourceError -Line $line -Column $column -Message ("Unexpected character '{0}'." -f $ch)
     }
-    Add-Token -Kind 'EOF' -Text '<end of file>' -Value $null -Line $line -Column $column
+    Add-Token -Kind 'EOF' -Text '<end of file>' -Value $null -Line $line -Column $column -Start $Text.Length -Length 0
 }
 function Get-CurrentToken { return $script:Tokens[$script:TokenIndex] }
 function Move-NextToken { $token = $script:Tokens[$script:TokenIndex]; if ($token.Kind -ne 'EOF') { $script:TokenIndex++ }; return $token }
@@ -1483,7 +1484,7 @@ function Set-IRFunctionLayout {
  if($null -eq $Context){throw "IR function $($Function.Name) has no frame context."}
  $spillDefinitions=[System.Collections.Generic.List[object]]::new()
  foreach($block in $Function.Blocks){foreach($instruction in $block.Instructions){if($null -ne $instruction.Result -and $instruction.Op -cne 'Alloca'){$spillDefinitions.Add($instruction)}}}
- $requiredTemps=[Math]::Max([int]$Context.TempSlots,([int]$spillDefinitions.Count+1))
+ $requiredTemps=[Math]::Max(([int]$Context.TempSlots+[int]$spillDefinitions.Count),([int]$spillDefinitions.Count+1))
  if($requiredTemps -gt [int]$Context.TempSlots){
   $Context.TempSlots=$requiredTemps
   $Context.ScratchPosition=[int](0x80+([int]$Context.SlotCount*16)+([int]$Context.TempSlots*16))
@@ -5359,6 +5360,106 @@ foreach ($functionObject in $script:Functions.Values) {
     Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression)
 }
 
+if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
+    $referenceModules = @(
+        foreach ($module in $script:Modules) {
+            [pscustomobject]@{
+                Path = [System.IO.Path]::GetFileName([string]$module.Path)
+                Tokens = @(
+                    foreach ($token in @($module.Tokens)) {
+                        [pscustomobject]@{
+                            Kind = [string]$token.Kind
+                            Text = [string]$token.Text
+                            Value = $token.Value
+                            Start = [int]$token.Start
+                            Length = [int]$token.Length
+                            Line = [int]$token.Line
+                            Column = [int]$token.Column
+                        }
+                    }
+                )
+            }
+        }
+    )
+    $expressionCounts = [ordered]@{}
+    $statementCounts = [ordered]@{}
+    $operatorCounts = [ordered]@{}
+    function Add-Stage0FrontendExpressionStats {
+        param([object] $Node)
+        if ($null -eq $Node) { return }
+        $kind = [string]$Node.Kind
+        if (-not $expressionCounts.Contains($kind)) { $expressionCounts[$kind] = 0 }
+        $expressionCounts[$kind] = [int]$expressionCounts[$kind] + 1
+        if ($null -ne $Node.PSObject.Properties['Operator'] -and -not [string]::IsNullOrEmpty([string]$Node.Operator)) {
+            $operatorKey = $kind + ':' + [string]$Node.Operator
+            if (-not $operatorCounts.Contains($operatorKey)) { $operatorCounts[$operatorKey] = 0 }
+            $operatorCounts[$operatorKey] = [int]$operatorCounts[$operatorKey] + 1
+        }
+        foreach ($childName in @('Left','Right','Operand')) {
+            if ($null -ne $Node.PSObject.Properties[$childName]) { Add-Stage0FrontendExpressionStats -Node $Node.$childName }
+        }
+        foreach ($argument in @($Node.Arguments)) {
+            if ($null -ne $argument -and $null -ne $argument.PSObject.Properties['Expression']) {
+                Add-Stage0FrontendExpressionStats -Node $argument.Expression
+            } else {
+                Add-Stage0FrontendExpressionStats -Node $argument
+            }
+        }
+    }
+    function Add-Stage0FrontendStatementStats {
+        param([object[]] $Statements)
+        foreach ($statement in @($Statements)) {
+            if ($null -eq $statement) { continue }
+            $kind = [string]$statement.Kind
+            if (-not $statementCounts.Contains($kind)) { $statementCounts[$kind] = 0 }
+            $statementCounts[$kind] = [int]$statementCounts[$kind] + 1
+            foreach ($childName in @('Expression','IndexExpression','ValueExpression','Target')) {
+                if ($null -ne $statement.PSObject.Properties[$childName]) { Add-Stage0FrontendExpressionStats -Node $statement.$childName }
+            }
+            Add-Stage0FrontendStatementStats -Statements @($statement.Statements)
+            Add-Stage0FrontendStatementStats -Statements @($statement.ElseStatements)
+        }
+    }
+    Add-Stage0FrontendStatementStats -Statements $script:MainStatements.ToArray()
+    foreach ($functionObject in $script:Functions.Values) {
+        Add-Stage0FrontendStatementStats -Statements @($functionObject.BodyStatements)
+    }
+    $referenceStructs = @(
+        foreach ($layout in $script:StructTypes.Values) {
+            [pscustomobject]@{
+                Name = [string]$layout.Name
+                Fields = @($layout.OrderedFields | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; Type=[string]$_.Type; Offset=[int]$_.Offset; Size=[int]$_.Size } })
+            }
+        }
+    )
+    $referenceFunctions = @(
+        foreach ($functionObject in @($script:Functions.Values | Sort-Object Index)) {
+            [pscustomobject]@{
+                Name = [string]$functionObject.Name
+                ReturnType = [string]$functionObject.ReturnType
+                Parameters = @($functionObject.Parameters | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Text; Type=[string]$_.Type } })
+            }
+        }
+    )
+    $referenceDump = [pscustomobject]@{
+        Schema = 'Sharnou.Stage0.FrontendTokensAndShape.v1'
+        Target = [pscustomobject]@{ Architecture = 'AMD64'; ObjectFormat = 'PE32+' }
+        Modules = $referenceModules
+        AstShape = [pscustomobject]@{
+            StatementCounts = [pscustomobject]$statementCounts
+            ExpressionCounts = [pscustomobject]$expressionCounts
+            OperatorCounts = [pscustomobject]$operatorCounts
+            Structs = $referenceStructs
+            Functions = $referenceFunctions
+        }
+    }
+    $dumpPath = [System.IO.Path]::GetFullPath($EmitFrontendDumpPath)
+    $dumpDirectory = [System.IO.Path]::GetDirectoryName($dumpPath)
+    if (-not [string]::IsNullOrEmpty($dumpDirectory)) { [System.IO.Directory]::CreateDirectory($dumpDirectory) | Out-Null }
+    $json = ConvertTo-Json -InputObject $referenceDump -Depth 40
+    [System.IO.File]::WriteAllText($dumpPath, $json, [System.Text.UTF8Encoding]::new($false))
+    Write-Host ("Stage0 frontend token reference written: {0}" -f $dumpPath)
+}
 
 try {
  $script:SharnouIR=ConvertTo-SharnouIR

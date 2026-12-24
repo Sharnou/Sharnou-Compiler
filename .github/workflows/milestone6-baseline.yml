@@ -15,6 +15,7 @@ on:
       - milestone-7d-ir-native-codegen-20261223
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
+      - stage8a-selfhost-frontend-20261224
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
@@ -27,7 +28,7 @@ on:
       - milestone-7d-ir-native-codegen-20261223
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
-  workflow_dispatch:
+      - stage8a-selfhost-frontend-20261224
 
 permissions:
   contents: read
@@ -96,6 +97,10 @@ jobs:
         shell: powershell
         run: .\Tests\Test-Stage7E.ps1
 
+      - name: Verify Stage 8A self-hosting lexer, parser and AST
+        shell: powershell
+        run: .\Tests\Test-Stage8A.ps1
+
       - name: Upload Stage 7E ABI and PE qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -137,5 +142,14 @@ jobs:
         with:
           name: stage7d-typed-cfg-ir-${{ github.event.pull_request.head.sha || github.sha }}
           path: Build/Stage7DEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Stage 8A self-hosting frontend evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage8a-selfhost-frontend-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Stage8AEvidence/
           if-no-files-found: ignore
           retention-days: 14
