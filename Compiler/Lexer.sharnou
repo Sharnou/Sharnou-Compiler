@@ -73,6 +73,7 @@ fn Stage8LexerKeyword(source: Slice<Byte>, start: Integer, length: Integer): Int
 // Lexical failure is represented by one kind=-1 token with the exact offending span; scanning then stops.
 fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
     let tokenCount: Integer = 0;
+    let appendResult: Integer = 0;
     let i: Integer = 0;
     let line: Integer = 1;
     let column: Integer = 1;
@@ -81,7 +82,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
     while (i < len(source) && !failed) {
         let ch: Integer = source[i] as Integer;
         if (ch > 127) {
-            Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+            appendResult = Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
             failed = true;
         } else if (ch == 32 || ch == 9 || ch == 10 || ch == 13) {
             if (ch == 13) {
@@ -103,7 +104,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             while (i < len(source) && (source[i] as Integer) != 10 && (source[i] as Integer) != 13 && !failed) {
                 let commentByte: Integer = source[i] as Integer;
                 if (commentByte > 127) {
-                    Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+                    appendResult = Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
                     failed = true;
                 } else {
                     i = i + 1;
@@ -120,7 +121,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             while (i < len(source) && !closed && !failed) {
                 let commentByte: Integer = source[i] as Integer;
                 if (commentByte > 127) {
-                    Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
+                    appendResult = Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
                     failed = true;
                 } else if (commentByte == 42 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
                     i = i + 2;
@@ -141,7 +142,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 }
             }
             if (!closed && !failed) {
-                Stage8LexerAppend(output, &tokenCount, -1, commentStart, i - commentStart, commentLine, commentColumn);
+                appendResult = Stage8LexerAppend(output, &tokenCount, -1, commentStart, i - commentStart, commentLine, commentColumn);
                 failed = true;
             }
         } else if (ch == 34) {
@@ -183,10 +184,10 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 }
             }
             if (!closed || invalid) {
-                Stage8LexerAppend(output, &tokenCount, -1, stringStart, i - stringStart, stringLine, stringColumn);
+                appendResult = Stage8LexerAppend(output, &tokenCount, -1, stringStart, i - stringStart, stringLine, stringColumn);
                 failed = true;
             } else {
-                Stage8LexerAppend(output, &tokenCount, 3, stringStart, i - stringStart, stringLine, stringColumn);
+                appendResult = Stage8LexerAppend(output, &tokenCount, 3, stringStart, i - stringStart, stringLine, stringColumn);
             }
         } else if (Stage8LexerDigit(ch)) {
             let numberStart: Integer = i;
@@ -195,7 +196,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 i = i + 1;
                 column = column + 1;
             }
-            Stage8LexerAppend(output, &tokenCount, 2, numberStart, i - numberStart, line, numberColumn);
+            appendResult = Stage8LexerAppend(output, &tokenCount, 2, numberStart, i - numberStart, line, numberColumn);
         } else if (Stage8LexerLetter(ch)) {
             let wordStart: Integer = i;
             let wordColumn: Integer = column;
@@ -204,7 +205,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 column = column + 1;
             }
             let wordLength: Integer = i - wordStart;
-            Stage8LexerAppend(output, &tokenCount, Stage8LexerKeyword(source, wordStart, wordLength), wordStart, wordLength, line, wordColumn);
+            appendResult = Stage8LexerAppend(output, &tokenCount, Stage8LexerKeyword(source, wordStart, wordLength), wordStart, wordLength, line, wordColumn);
         } else {
             let symbolStart: Integer = i;
             let symbolColumn: Integer = column;
@@ -223,7 +224,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             if (pairKind >= 0) {
                 i = i + 2;
                 column = column + 2;
-                Stage8LexerAppend(output, &tokenCount, pairKind, symbolStart, 2, line, symbolColumn);
+                appendResult = Stage8LexerAppend(output, &tokenCount, pairKind, symbolStart, 2, line, symbolColumn);
             } else {
                 let singleKind: Integer = -1;
                 if (ch == 123) { singleKind = 100; }
@@ -247,10 +248,10 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 else if (ch == 38) { singleKind = 126; }
 
                 if (singleKind < 0) {
-                    Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);
+                    appendResult = Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);
                     failed = true;
                 } else {
-                    Stage8LexerAppend(output, &tokenCount, singleKind, symbolStart, 1, line, symbolColumn);
+                    appendResult = Stage8LexerAppend(output, &tokenCount, singleKind, symbolStart, 1, line, symbolColumn);
                     i = i + 1;
                     column = column + 1;
                 }
@@ -258,7 +259,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
         }
     }
 
-    Stage8LexerAppend(output, &tokenCount, 0, len(source), 0, line, column);
+    appendResult = Stage8LexerAppend(output, &tokenCount, 0, len(source), 0, line, column);
     output[0] = tokenCount as Int64;
     return tokenCount;
 }

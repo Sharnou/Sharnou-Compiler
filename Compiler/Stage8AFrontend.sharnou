@@ -50,6 +50,7 @@ if (!lexicalError) {
             print(nodeStorage[lastBase + 1]);
             print(nodeStorage[lastBase + 2]);
             print(nodeStorage[lastBase + 3]);
+            print(nodeStorage[lastBase + 4]);
             print(nodeStorage[lastBase + 5]);
             print(nodeStorage[lastBase + 6]);
             print(nodeStorage[lastBase + 7]);
