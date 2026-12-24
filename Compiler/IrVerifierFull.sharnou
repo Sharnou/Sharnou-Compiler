@@ -216,25 +216,25 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
             while(ix<count){
                 let ins: Integer=(start+ix)*14;
                 if((instructions[ins] as Integer)!=functionIndex || (instructions[ins+1] as Integer)!=(firstBlock+b)){
-                    return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,313);
+                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,313);
                 }
                 let opcode: Integer=instructions[ins+2] as Integer;
                 let result: Integer=instructions[ins+3] as Integer;
                 let typeCode: Integer=instructions[ins+4] as Integer;
                 let opStart: Integer=instructions[ins+5] as Integer;
                 let opCount: Integer=instructions[ins+6] as Integer;
-                if(opStart<0 || opCount<0 || opStart+opCount>operandCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,314);}
+                if(opStart<0 || opCount<0 || opStart+opCount>operandCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,314);}
                 if(result>=0){
                     if(result>=registerCount || defSeen[result]!=0 as Int64 ||
                        (regTypes[functionIndex*1024+result] as Integer)!=typeCode){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,315);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,315);
                     }
                     defSeen[result]=1 as Int64;
                     defBlock[result]=b as Int64;
                     defInstruction[result]=(start+ix) as Int64;
                 }
                 if(result<0 && opcode!=5 && opcode!=18 && opcode!=19 && opcode!=26){
-                    return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,316);
+                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,316);
                 }
                 ix=ix+1;
             }
@@ -263,7 +263,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 while(operandIndex<opCount){
                     let used: Integer=operands[opStart+operandIndex] as Integer;
                     if(used<0 || used>=registerCount || defSeen[used]==0 as Int64){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,317);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,317);
                     }
                     let db: Integer=defBlock[used] as Integer;
                     let di: Integer=defInstruction[used] as Integer;
@@ -279,18 +279,18 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                             row=row+1;
                         }
                         if(incomingPredecessor<firstBlock || incomingPredecessor>=firstBlock+blocksForFunction){
-                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,356);
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,356);
                         }
                         let predecessorLocal: Integer=incomingPredecessor-firstBlock;
                         let predecessorBase: Integer=incomingPredecessor*12;
                         let predecessorEnd: Integer=(blocks[predecessorBase+8] as Integer)+(blocks[predecessorBase+9] as Integer);
                         if((db==predecessorLocal && di>=predecessorEnd) ||
                            (db!=predecessorLocal && dom[predecessorLocal*blocksForFunction+db]==0 as Int64)){
-                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,357);
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,357);
                         }
                     }else{
                         if((db==b && di>=insIndex) || (db!=b && dom[b*blocksForFunction+db]==0 as Int64)){
-                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,318);
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,318);
                         }
                     }
                     operandIndex=operandIndex+1;
@@ -299,41 +299,42 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(a>=0){ta=regTypes[functionIndex*1024+a] as Integer;}
                 if(c>=0){tc=regTypes[functionIndex*1024+c] as Integer;}
                 if(opcode==1){
-                    if(opCount!=0 || typeCode<1 || typeCode>11){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,319);}
+                    if(opCount!=0 || typeCode<1 || typeCode>11){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,319);}
                 }
                 if(opcode==2){
-                    if(opCount!=0 || typeCode!=10000+(instructions[ins+9] as Integer)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,320);}
+                    if(opCount!=0 || typeCode!=10000+(instructions[ins+9] as Integer)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,320);}
                 }
                 if(opcode==3){
-                    if(opCount!=0 || typeCode<=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,321);}
+                    if(opCount!=0 || typeCode<=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,321);}
                 }
                 if(opcode==4){
-                    if(opCount!=1 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=typeCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,322);}
+                    if(opCount!=1 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=typeCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,322);}
                 }
                 if(opcode==5){
-                    if(opCount!=2 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=tc){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,323);}
+                    if(opCount!=2 || !Stage8BFullVerifyTypePointer(ta) || ta-10000!=tc){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,323);}
                 }
                 if(opcode>=6 && opcode<=9){
-                    if(opCount!=2 || ta!=tc || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,324);}
+                    if(opCount!=2 || ta!=tc || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,324);}
                 }
                 if(opcode==10){
+                    let compareOperator: Integer=instructions[ins+8] as Integer;
                     if(opCount!=2 || ta!=tc || typeCode!=1 ||
-                       (instructions[ins+8] as Integer)<110 || (instructions[ins+8] as Integer)>115){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,325);
+                       (compareOperator!=115 && compareOperator!=116 && compareOperator!=119 &&
+                        compareOperator!=120 && compareOperator!=121 && compareOperator!=122)){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,325);
                     }
-                    if(opCount!=2 || ta!=tc || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,325);}
                 }
                 if(opcode==11){
-                    if(opCount!=1 || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,326);}
+                    if(opCount!=1 || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,326);}
                 }
                 if(opcode==12){
-                    if(opCount!=1 || ta!=1 || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,327);}
+                    if(opCount!=1 || ta!=1 || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,327);}
                 }
                 if(opcode==13){
-                    if(opCount!=1 || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,328);}
+                    if(opCount!=1 || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,328);}
                 }
                 if(opcode==14 || opcode==15){
-                    if(opCount!=1 || !Stage8BFullVerifyTypeNumeric(ta) || !Stage8BFullVerifyTypeNumeric(typeCode)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,329);}
+                    if(opCount!=1 || !Stage8BFullVerifyTypeNumeric(ta) || !Stage8BFullVerifyTypeNumeric(typeCode)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,329);}
                 }
                 if(opcode==16){
                     let structNode: Integer=instructions[ins+8] as Integer;
@@ -342,33 +343,33 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                        ta-10000!=40000+structNode || fieldIndex<0 || fieldIndex>=fieldCount ||
                        (fields[fieldIndex*6] as Integer)!=structNode ||
                        typeCode!=10000+(fields[fieldIndex*6+2] as Integer)){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,330);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,330);
                     }
                 }
                 if(opcode==17){
                     if(opCount!=2 || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta)) ||
                        typeCode!=10000+Stage8BFullVerifyElementType(ta)){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,331);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,331);
                     }
                 }
                 if(opcode==18){
                     if(opCount!=1 || !Stage8BFullVerifyTypePointer(ta) || result!=-1){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,332);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,332);
                     }
                 }
                 if(opcode==19){
                     if((opCount!=2 && opCount!=3) || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta) && ta!=2) ||
                        (c>=0 && !Stage8BFullVerifyTypeNumeric(tc)) || result!=-1){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,333);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,333);
                     }
                 }
                 if(opcode==20 || opcode==21){
                     let target: Integer=instructions[ins+8] as Integer;
-                    if(target<0 || target>=functionCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,334);}
+                    if(target<0 || target>=functionCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,334);}
                     let targetRet: Integer=functions[target*20+3] as Integer;
                     if(typeCode!=targetRet || opCount!=(functions[target*20+7] as Integer) ||
                        ((opcode==21) != (Stage8BFullVerifyTypeStruct(typeCode) || Stage8BFullVerifyTypeSlice(typeCode)))){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,335);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,335);
                     }
                     let param: Integer=0;
                     while(param<opCount){
@@ -382,25 +383,25 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                         }
                         let actual: Integer=regTypes[functionIndex*1024+(operands[opStart+param] as Integer)] as Integer;
                         if(expected<0 || (actual!=expected && actual!=10000+expected)){
-                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,336);
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,336);
                         }
                         param=param+1;
                     }
                 }
                 if(opcode==22){
                     if(opCount!=1 || !Stage8BFullVerifyTypeNumeric(ta) || !Stage8BFullVerifyTypeArray(typeCode)){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,337);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,337);
                     }
                 }
                 if(opcode==23){
                     if(opCount!=3 || !Stage8BFullVerifyTypeSlice(typeCode) ||
                        (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta))){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,338);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,338);
                     }
                 }
                 if(opcode==24){
                     if(opCount!=1 || typeCode!=3 || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta) && ta!=2)){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,339);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,339);
                     }
                 }
                 if(opcode==25){
@@ -412,7 +413,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                         fieldIndex=fieldIndex+1;
                     }
                     if(!Stage8BFullVerifyTypeStruct(typeCode) || typeCode!=40000+structNode || opCount!=declaredCount){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,340);
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,340);
                     }
                     let ordinal: Integer=0;
                     fieldIndex=0;
@@ -421,7 +422,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                         if((fields[fb] as Integer)==structNode){
                             let actual: Integer=regTypes[functionIndex*1024+(operands[opStart+ordinal] as Integer)] as Integer;
                             if(actual!=(fields[fb+2] as Integer)){
-                                return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,358);
+                                return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,358);
                             }
                             ordinal=ordinal+1;
                         }
@@ -429,17 +430,17 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                 }
                 if(opcode==26){
-                    if(opCount!=1 || result!=-1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,341);}
+                    if(opCount!=1 || result!=-1){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,341);}
                 }
                 if(opcode==27){
-                    if(opCount<1 || typeCode<=0 || ix!=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,342);}
+                    if(opCount<1 || typeCode<=0 || ix!=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,342);}
                     let phiSeen: Integer=0;let row: Integer=0;
                     while(row<phiCount){
                         if((phiRows[row*2] as Integer)==insIndex){
                             let predecessor: Integer=phiRows[row*2+1] as Integer;
                             if(predecessor<firstBlock || predecessor>=firstBlock+blocksForFunction ||
                                edges[(predecessor-firstBlock)*blocksForFunction+b]==0 as Int64){
-                                return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,343);
+                                return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,343);
                             }
                             phiSeen=phiSeen+1;
                         }
@@ -447,21 +448,21 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                     let predCount: Integer=0;let p: Integer=0;
                     while(p<blocksForFunction){if(edges[p*blocksForFunction+b]!=0 as Int64){predCount=predCount+1;}p=p+1;}
-                    if(phiSeen!=predCount || opCount!=predCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,344);}
+                    if(phiSeen!=predCount || opCount!=predCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,344);}
                     let oi: Integer=0;
-                    while(oi<opCount){if(regTypes[functionIndex*1024+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,345);}oi=oi+1;}
+                    while(oi<opCount){if(regTypes[functionIndex*1024+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,345);}oi=oi+1;}
                 }
                 if(opcode==28){
-                    if(opCount!=2 || ta!=2 || typeCode!=5){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,346);}
+                    if(opCount!=2 || ta!=2 || typeCode!=5){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,346);}
                 }
                 if(opcode==29){
-                    if(opCount!=1 || ta!=20005 || typeCode!=2){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,347);}
+                    if(opCount!=1 || ta!=20005 || typeCode!=2){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,347);}
                 }
                 if(opcode==30){
-                    if(opCount!=1 || ta!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,348);}
+                    if(opCount!=1 || ta!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,348);}
                 }
                 if(opcode<1 || opcode>30){
-                    return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,349);
+                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
                 // A guarded dereference must be preceded in this block by
                 // NullCheck on its exact address operand.
@@ -474,13 +475,13 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                            (operands[instructions[pi+5] as Integer] as Integer)==a){found=true;}
                         prior=prior+1;
                     }
-                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,350);}
+                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,350);}
                 }
                 // Indexed reads require their address definition to be IndexAddr
                 // and a BoundsCheck earlier in the same block.
                 if(opcode==4 && (instructions[ins+12] as Integer)==1){
                     let addressDef: Integer=defInstruction[a] as Integer;
-                    if((instructions[addressDef*14+2] as Integer)!=17){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,351);}
+                    if((instructions[addressDef*14+2] as Integer)!=17){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,351);}
                 }
                 // Every IndexAddr and SliceMake must have its exact prior guard.
                 if(opcode==16){
@@ -492,7 +493,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                            (operands[instructions[pi+5] as Integer] as Integer)==a){found=true;}
                         prior=prior+1;
                     }
-                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,355);}
+                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,355);}
                 }
                 if(opcode==17 || opcode==23){ 
                     let found: Boolean=false;let prior: Integer=0;
@@ -503,7 +504,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                            (instructions[pi+6] as Integer)==opCount){found=true;}
                         prior=prior+1;
                     }
-                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,352);}
+                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,352);}
                 }
                 ix=ix+1;
             }
