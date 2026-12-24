@@ -304,7 +304,10 @@ fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Inte
 }
 fn Stage8BFullStringTypeCode(typeCode: Integer): Boolean { return typeCode==2; }
 fn Stage8BFullIsPointerType(typeCode: Integer): Boolean {
-    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000);
+    // Extended codes represent pointers to compound types, without colliding
+    // with the legacy Ptr/Slice/Array/Struct type-code bands.
+    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000) ||
+           (typeCode>=100000 && typeCode<1000000);
 }
 fn Stage8BFullIsSliceType(typeCode: Integer): Boolean {
     return (typeCode>=20000 && typeCode<30000) || (typeCode>=60000 && typeCode<70000);
@@ -313,7 +316,11 @@ fn Stage8BFullIsArrayType(typeCode: Integer): Boolean {
     return (typeCode>=30000 && typeCode<40000) || (typeCode>=70000 && typeCode<80000);
 }
 fn Stage8BFullIsStructType(typeCode: Integer): Boolean { return typeCode>=40000 && typeCode<50000; }
-fn Stage8BFullPointerTo(typeCode: Integer): Integer { return 10000+typeCode; }
+fn Stage8BFullPointerTo(typeCode: Integer): Integer {
+    if ((typeCode>=10000 && typeCode<40000) || (typeCode>=50000 && typeCode<80000) ||
+        (typeCode>=100000 && typeCode<1000000)) { return 100000+typeCode; }
+    return 10000+typeCode;
+}
 fn Stage8BFullElementType(typeCode: Integer): Integer {
     if(typeCode>=20000 && typeCode<30000){return typeCode-20000;}
     if(typeCode>=30000 && typeCode<40000){return typeCode-30000;}
@@ -452,7 +459,7 @@ fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: In
         let fieldType: Integer=fields[fieldIndex*6+2] as Integer;
         let start: Integer=workspace[0+(3)] as Integer;
         if(Stage8BFullAppendOperand(workspace,base)<0){*en=node;*ec=148;return -1;}
-        let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,16,10000+fieldType,node,structNode,fieldIndex,true);
+        let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,16,Stage8BFullPointerTo(fieldType),node,structNode,fieldIndex,true);
         let ix: Integer=(workspace[0+(2)] as Integer)-1;
         if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,1)){*en=node;*ec=149;return -1;}
         return result;
@@ -1059,7 +1066,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         let lb: Integer=li*10;
         if((locals[lb] as Integer)==fnIndex){
             let localType: Integer=locals[lb+2] as Integer;
-            let pointerType: Integer=10000+localType;
+            let pointerType: Integer=Stage8BFullPointerTo(localType);
             let allocaReg: Integer=Stage8BFullAddInstruction(workspace,fnIndex,2,pointerType,locals[lb+1] as Integer,locals[lb+3] as Integer,localType,true);
             if(allocaReg<0){*en=locals[lb+1] as Integer;*ec=231;return false;}
             locals[lb+5]=allocaReg as Int64;
@@ -1582,6 +1589,11 @@ fn Stage8BFullWritePoolId(index: Integer): Boolean {
     return Stage8BFullWriteText(2);
 }
 fn Stage8BFullWriteTypeRaw(source: Slice<Byte>, nodes: Slice<Int64>, typeCode: Integer): Boolean {
+    if(typeCode>=100000 && typeCode<1000000){
+        if(!Stage8BFullWriteText(16)){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode-100000)){return false;}
+        return Stage8BFullWriteText(17);
+    }
     if(typeCode==0){return Stage8BFullWriteText(4);}
     if(typeCode==1){return Stage8BFullWriteText(5);}
     if(typeCode==2){return Stage8BFullWriteText(6);}

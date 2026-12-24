@@ -4,7 +4,13 @@ fn Stage8BFullVerifyTypeNumeric(typeCode: Integer): Boolean {
     return typeCode>=3 && typeCode<=11;
 }
 fn Stage8BFullVerifyTypePointer(typeCode: Integer): Boolean {
-    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000);
+    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000) ||
+           (typeCode>=100000 && typeCode<1000000);
+}
+fn Stage8BFullVerifyPointerTo(typeCode: Integer): Integer {
+    if ((typeCode>=10000 && typeCode<40000) || (typeCode>=50000 && typeCode<80000) ||
+        (typeCode>=100000 && typeCode<1000000)) { return 100000+typeCode; }
+    return 10000+typeCode;
 }
 fn Stage8BFullVerifyTypeArray(typeCode: Integer): Boolean {
     return (typeCode>=30000 && typeCode<40000) || (typeCode>=70000 && typeCode<80000);
@@ -302,16 +308,16 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if(opCount!=0 || typeCode<1 || typeCode>11){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,319);}
                 }
                 if(opcode==2){
-                    if(opCount!=0 || typeCode!=10000+(instructions[ins+9] as Integer)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,320);}
+                    if(opCount!=0 || typeCode!=Stage8BFullVerifyPointerTo(instructions[ins+9] as Integer)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,320);}
                 }
                 if(opcode==3){
                     if(opCount!=0 || typeCode<=0){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,321);}
                 }
                 if(opcode==4){
-                    if(opCount!=1 || ta!=10000+typeCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,322);}
+                    if(opCount!=1 || ta!=Stage8BFullVerifyPointerTo(typeCode)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,322);}
                 }
                 if(opcode==5){
-                    if(opCount!=2 || ta!=10000+tc){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,323);}
+                    if(opCount!=2 || ta!=Stage8BFullVerifyPointerTo(tc)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,323);}
                 }
                 if(opcode>=6 && opcode<=9){
                     if(opCount!=2 || ta!=tc || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,324);}
@@ -342,13 +348,13 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if(opCount!=1 || a<0 || !Stage8BFullVerifyTypePointer(ta) || !Stage8BFullVerifyTypePointer(typeCode) ||
                        ta-10000!=40000+structNode || fieldIndex<0 || fieldIndex>=fieldCount ||
                        (fields[fieldIndex*6] as Integer)!=structNode ||
-                       typeCode!=10000+(fields[fieldIndex*6+2] as Integer)){
+                       typeCode!=Stage8BFullVerifyPointerTo(fields[fieldIndex*6+2] as Integer)){
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,330);
                     }
                 }
                 if(opcode==17){
                     if(opCount!=2 || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta)) ||
-                       typeCode!=10000+Stage8BFullVerifyElementType(ta)){
+                       typeCode!=Stage8BFullVerifyPointerTo(Stage8BFullVerifyElementType(ta))){
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,331);
                     }
                 }
@@ -382,7 +388,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                             li=li+1;
                         }
                         let actual: Integer=regTypes[functionIndex*1024+(operands[opStart+param] as Integer)] as Integer;
-                        if(expected<0 || (actual!=expected && actual!=10000+expected)){
+                        if(expected<0 || (actual!=expected && actual!=Stage8BFullVerifyPointerTo(expected))){
                             return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,336);
                         }
                         param=param+1;
