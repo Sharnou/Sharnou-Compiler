@@ -174,6 +174,12 @@ fn Stage8BVerifyRegisterFlow(definitions: Slice<Int64>, definitionCount: Integer
 }
 // Opcode contract: 1 arithmetic, 2 comparison, 3 pointer load, 4 pointer
 // store, 5 field range, 6 null check, 7 bounds check, 8 return.
+fn Stage8BVerifyIsPointer(t: Integer): Boolean {
+    return (t >= 10000 && t < 20000) || (t >= 50000 && t < 60000);
+}
+fn Stage8BVerifyIsSliceOrArray(t: Integer): Boolean {
+    return (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000);
+}
 fn Stage8BVerifyOperation(opcode: Integer, leftType: Integer, rightType: Integer, resultType: Integer, structSize: Integer, fieldOffset: Integer, fieldSize: Integer, hasNullCheck: Boolean, hasBoundsCheck: Boolean, errorCode: Ptr<Integer>): Boolean {
     if (opcode == 1) {
         if (leftType < 3 || leftType > 11 || rightType != leftType || resultType != leftType) { *errorCode=60; return false; }
@@ -184,11 +190,11 @@ fn Stage8BVerifyOperation(opcode: Integer, leftType: Integer, rightType: Integer
         return true;
     }
     if (opcode == 3) {
-        if (leftType < 10000 || leftType >= 20000 || resultType != leftType-10000 || !hasNullCheck) { *errorCode=62; return false; }
+        if (!Stage8BVerifyIsPointer(leftType) || resultType != leftType-10000 || !hasNullCheck) { *errorCode=62; return false; }
         return true;
     }
     if (opcode == 4) {
-        if (leftType < 10000 || leftType >= 20000 || rightType != leftType-10000 || !hasNullCheck) { *errorCode=63; return false; }
+        if (!Stage8BVerifyIsPointer(leftType) || rightType != leftType-10000 || !hasNullCheck) { *errorCode=63; return false; }
         return true;
     }
     if (opcode == 5) {
@@ -200,7 +206,7 @@ fn Stage8BVerifyOperation(opcode: Integer, leftType: Integer, rightType: Integer
         return true;
     }
     if (opcode == 7) {
-        if (!((leftType >= 20000 && leftType < 40000)) || rightType < 3 || rightType > 11 || !hasBoundsCheck) { *errorCode=66; return false; }
+        if (!Stage8BVerifyIsSliceOrArray(leftType) || rightType < 3 || rightType > 11 || !hasBoundsCheck) { *errorCode=66; return false; }
         return true;
     }
     if (opcode == 8) {

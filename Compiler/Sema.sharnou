@@ -278,7 +278,7 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if (finalType < 0 || !Stage8BSemaCompatible(finalType,actual)) { return Stage8BSemaFail(en,ec,valueNode,60); }
         }
         if (!Stage8BSemaAddSymbol(nodes,symbols,count,name,finalType,depth,owner,en,ec)) { return false; }
-        if (Stage8BSemaGet(nodes,valueNode,0) == 20 && actual >= 30000 && actual < 50000) {
+        if (Stage8BSemaGet(nodes,valueNode,0) == 20 && ((actual >= 30000 && actual < 50000) || (actual >= 70000 && actual < 80000))) {
             let sourceSymbol: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count-1,valueNode);
             if (sourceSymbol >= 0) { symbols[sourceSymbol*6+3]=1 as Int64; }
         }
@@ -299,7 +299,7 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
                 if ((symbols[k*6+4] as Integer) == targetIndex && targetIndex >= 0) { return Stage8BSemaFail(en,ec,target,62); }
                 k=k+1;
             }
-            if (vt >= 30000 && vt < 50000 && Stage8BSemaGet(nodes,valueNode,0) == 20) {
+            if (((vt >= 30000 && vt < 50000) || (vt >= 70000 && vt < 80000)) && Stage8BSemaGet(nodes,valueNode,0) == 20) {
                 let moved: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count,valueNode);
                 if (moved >= 0) { symbols[moved*6+3]=1 as Int64; }
             }
@@ -348,7 +348,7 @@ fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     if (t == 1 || t == 4 || t == 5) { return 1; }
     if (t == 6 || t == 7) { return 2; }
     if (t == 8 || t == 9) { return 4; }
-    if (t >= 10000 && t < 40000) { return 8; }
+    if ((t >= 10000 && t < 40000) || (t >= 50000 && t < 80000)) { return 8; }
     if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
@@ -372,8 +372,8 @@ fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     if (t == 6 || t == 7) { return 2; }
     if (t == 8 || t == 9) { return 4; }
     if (t == 3 || t == 10 || t == 11) { return 8; }
-    if (t == 2 || (t >= 20000 && t < 40000)) { return 16; }
-    if (t >= 10000 && t < 20000) { return 8; }
+    if (t == 2 || (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000)) { return 16; }
+    if ((t >= 10000 && t < 20000) || (t >= 50000 && t < 60000)) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
