@@ -24,13 +24,187 @@ fn Stage8BBuilderReadInt(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, e
     if (value > 1000000) { *en=n; *ec=93; return -1; }
     return value;
 }
+fn Stage8BEmitRegId(index: Integer): Integer {
+    if (index == 0) { print("\"%v0\""); }
+    if (index == 1) { print("\"%v1\""); }
+    if (index == 2) { print("\"%v2\""); }
+    if (index == 3) { print("\"%v3\""); }
+    if (index == 4) { print("\"%v4\""); }
+    if (index == 5) { print("\"%v5\""); }
+    if (index == 6) { print("\"%v6\""); }
+    if (index == 7) { print("\"%v7\""); }
+    if (index == 8) { print("\"%v8\""); }
+    if (index == 9) { print("\"%v9\""); }
+    if (index == 10) { print("\"%v10\""); }
+    if (index == 11) { print("\"%v11\""); }
+    if (index == 12) { print("\"%v12\""); }
+    if (index == 13) { print("\"%v13\""); }
+    if (index == 14) { print("\"%v14\""); }
+    if (index == 15) { print("\"%v15\""); }
+    if (index == 16) { print("\"%v16\""); }
+    if (index == 17) { print("\"%v17\""); }
+    if (index == 18) { print("\"%v18\""); }
+    if (index == 19) { print("\"%v19\""); }
+    if (index == 20) { print("\"%v20\""); }
+    if (index == 21) { print("\"%v21\""); }
+    if (index == 22) { print("\"%v22\""); }
+    if (index == 23) { print("\"%v23\""); }
+    if (index == 24) { print("\"%v24\""); }
+    if (index == 25) { print("\"%v25\""); }
+    if (index == 26) { print("\"%v26\""); }
+    if (index == 27) { print("\"%v27\""); }
+    if (index == 28) { print("\"%v28\""); }
+    if (index == 29) { print("\"%v29\""); }
+    if (index == 30) { print("\"%v30\""); }
+    if (index == 31) { print("\"%v31\""); }
+    if (index == 32) { print("\"%v32\""); }
+    if (index == 33) { print("\"%v33\""); }
+    if (index == 34) { print("\"%v34\""); }
+    if (index == 35) { print("\"%v35\""); }
+    if (index == 36) { print("\"%v36\""); }
+    if (index == 37) { print("\"%v37\""); }
+    if (index == 38) { print("\"%v38\""); }
+    if (index == 39) { print("\"%v39\""); }
+    if (index == 40) { print("\"%v40\""); }
+    if (index == 41) { print("\"%v41\""); }
+    if (index == 42) { print("\"%v42\""); }
+    if (index == 43) { print("\"%v43\""); }
+    if (index == 44) { print("\"%v44\""); }
+    if (index == 45) { print("\"%v45\""); }
+    if (index == 46) { print("\"%v46\""); }
+    if (index == 47) { print("\"%v47\""); }
+    if (index == 48) { print("\"%v48\""); }
+    if (index == 49) { print("\"%v49\""); }
+    if (index == 50) { print("\"%v50\""); }
+    if (index == 51) { print("\"%v51\""); }
+    if (index == 52) { print("\"%v52\""); }
+    if (index == 53) { print("\"%v53\""); }
+    if (index == 54) { print("\"%v54\""); }
+    if (index == 55) { print("\"%v55\""); }
+    if (index == 56) { print("\"%v56\""); }
+    if (index == 57) { print("\"%v57\""); }
+    if (index == 58) { print("\"%v58\""); }
+    if (index == 59) { print("\"%v59\""); }
+    if (index == 60) { print("\"%v60\""); }
+    if (index == 61) { print("\"%v61\""); }
+    if (index == 62) { print("\"%v62\""); }
+    if (index == 63) { print("\"%v63\""); }
+    if (index == 64) { print("\"%v64\""); }
+    if (index == 65) { print("\"%v65\""); }
+    if (index == 66) { print("\"%v66\""); }
+    if (index == 67) { print("\"%v67\""); }
+    if (index == 68) { print("\"%v68\""); }
+    if (index == 69) { print("\"%v69\""); }
+    if (index == 70) { print("\"%v70\""); }
+    if (index == 71) { print("\"%v71\""); }
+    if (index == 72) { print("\"%v72\""); }
+    if (index == 73) { print("\"%v73\""); }
+    if (index == 74) { print("\"%v74\""); }
+    if (index == 75) { print("\"%v75\""); }
+    if (index == 76) { print("\"%v76\""); }
+    if (index == 77) { print("\"%v77\""); }
+    if (index == 78) { print("\"%v78\""); }
+    if (index == 79) { print("\"%v79\""); }
+    if (index == 80) { print("\"%v80\""); }
+    if (index == 81) { print("\"%v81\""); }
+    if (index == 82) { print("\"%v82\""); }
+    if (index == 83) { print("\"%v83\""); }
+    if (index == 84) { print("\"%v84\""); }
+    if (index == 85) { print("\"%v85\""); }
+    if (index == 86) { print("\"%v86\""); }
+    if (index == 87) { print("\"%v87\""); }
+    if (index == 88) { print("\"%v88\""); }
+    if (index == 89) { print("\"%v89\""); }
+    if (index == 90) { print("\"%v90\""); }
+    if (index == 91) { print("\"%v91\""); }
+    if (index == 92) { print("\"%v92\""); }
+    if (index == 93) { print("\"%v93\""); }
+    if (index == 94) { print("\"%v94\""); }
+    if (index == 95) { print("\"%v95\""); }
+    if (index == 96) { print("\"%v96\""); }
+    if (index == 97) { print("\"%v97\""); }
+    if (index == 98) { print("\"%v98\""); }
+    if (index == 99) { print("\"%v99\""); }
+    if (index == 100) { print("\"%v100\""); }
+    if (index == 101) { print("\"%v101\""); }
+    if (index == 102) { print("\"%v102\""); }
+    if (index == 103) { print("\"%v103\""); }
+    if (index == 104) { print("\"%v104\""); }
+    if (index == 105) { print("\"%v105\""); }
+    if (index == 106) { print("\"%v106\""); }
+    if (index == 107) { print("\"%v107\""); }
+    if (index == 108) { print("\"%v108\""); }
+    if (index == 109) { print("\"%v109\""); }
+    if (index == 110) { print("\"%v110\""); }
+    if (index == 111) { print("\"%v111\""); }
+    if (index == 112) { print("\"%v112\""); }
+    if (index == 113) { print("\"%v113\""); }
+    if (index == 114) { print("\"%v114\""); }
+    if (index == 115) { print("\"%v115\""); }
+    if (index == 116) { print("\"%v116\""); }
+    if (index == 117) { print("\"%v117\""); }
+    if (index == 118) { print("\"%v118\""); }
+    if (index == 119) { print("\"%v119\""); }
+    if (index == 120) { print("\"%v120\""); }
+    if (index == 121) { print("\"%v121\""); }
+    if (index == 122) { print("\"%v122\""); }
+    if (index == 123) { print("\"%v123\""); }
+    if (index == 124) { print("\"%v124\""); }
+    if (index == 125) { print("\"%v125\""); }
+    if (index == 126) { print("\"%v126\""); }
+    if (index == 127) { print("\"%v127\""); }
+    return 0;
+}
+
+fn Stage8BEmitImportName(index: Integer): Integer {
+    if (index == 0) { print("\"GetStdHandle\""); }
+    if (index == 1) { print("\"WriteFile\""); }
+    if (index == 2) { print("\"ExitProcess\""); }
+    if (index == 3) { print("\"wsprintfA\""); }
+    if (index == 4) { print("\"CreateFileA\""); }
+    if (index == 5) { print("\"GetFileSizeEx\""); }
+    if (index == 6) { print("\"ReadFile\""); }
+    if (index == 7) { print("\"CloseHandle\""); }
+    if (index == 8) { print("\"GetModuleHandleA\""); }
+    if (index == 9) { print("\"CreateThread\""); }
+    if (index == 10) { print("\"WaitForSingleObject\""); }
+    if (index == 11) { print("\"CreateMutexA\""); }
+    if (index == 12) { print("\"ReleaseMutex\""); }
+    if (index == 13) { print("\"CreateWindowExA\""); }
+    if (index == 14) { print("\"ShowWindow\""); }
+    if (index == 15) { print("\"UpdateWindow\""); }
+    if (index == 16) { print("\"PeekMessageA\""); }
+    if (index == 17) { print("\"TranslateMessage\""); }
+    if (index == 18) { print("\"DispatchMessageA\""); }
+    if (index == 19) { print("\"DestroyWindow\""); }
+    if (index == 20) { print("\"D3D11CreateDeviceAndSwapChain\""); }
+    if (index == 21) { print("\"CreateDXGIFactory\""); }
+    if (index == 22) { print("\"QueryPerformanceCounter\""); }
+    if (index == 23) { print("\"QueryPerformanceFrequency\""); }
+    if (index == 24) { print("\"IsWindow\""); }
+    if (index == 25) { print("\"GetProcessHeap\""); }
+    if (index == 26) { print("\"HeapAlloc\""); }
+    if (index == 27) { print("\"HeapFree\""); }
+    if (index == 28) { print("\"GetCommandLineA\""); }
+    if (index == 29) { print("\"RtlMoveMemory\""); }
+    if (index == 30) { print("\"lstrlenA\""); }
+    return 0;
+}
+
+fn Stage8BEmitImportDll(kind: Integer): Integer {
+    if (kind == 0) { print("\"KERNEL32.dll\""); }
+    if (kind == 1) { print("\"USER32.dll\""); }
+    if (kind == 2) { print("\"D3D11.dll\""); }
+    if (kind == 3) { print("\"DXGI.dll\""); }
+    return 0;
+}
 fn Stage8BEmitRegSlots(values: Slice<Int64>, count: Integer): Integer {
     let i: Integer = 0;
     while (i < count) {
         if (i > 0) { print(","); }
-        print("{\"Id\":\"%v");
-        print(i);
-        print("\",\"Type\":\"Integer\",\"DefinitionOp\":\"Const\",\"SlotPosition\":");
+        print("{\"Id\":");
+        let emittedRegIdStatus: Integer = Stage8BEmitRegId(i);
+        print(",\"Type\":\"Integer\",\"DefinitionOp\":\"Const\",\"SlotPosition\":");
         print(128+i*16);
         print(",\"FrameOffset\":");
         print(128+i*16-(4256+count*16));
@@ -43,13 +217,13 @@ fn Stage8BEmitInstrs(values: Slice<Int64>, count: Integer): Integer {
     let i: Integer = 0;
     while (i < count) {
         if (i > 0) { print(","); }
-        print("{\"Op\":\"Const\",\"Result\":\"%v");
-        print(i);
-        print("\",\"Type\":\"Integer\",\"Operands\":[],\"Metadata\":{\"Constant\":");
+        print("{\"Op\":\"Const\",\"Result\":");
+        let emittedConstRegIdStatus: Integer = Stage8BEmitRegId(i);
+        print(",\"Type\":\"Integer\",\"Operands\":[],\"Metadata\":{\"Constant\":");
         print(values[i] as Integer);
-        print("}},{\"Op\":\"Print\",\"Result\":null,\"Type\":\"Void\",\"Operands\":[{\"Kind\":\"Reg\",\"Id\":\"%v");
-        print(i);
-        print("\",\"Type\":\"Integer\"}],\"Metadata\":{\"ValueType\":\"Integer\"}}");
+        print("}},{\"Op\":\"Print\",\"Result\":null,\"Type\":\"Void\",\"Operands\":[{\"Kind\":\"Reg\",\"Id\":");
+        let emittedPrintRegIdStatus: Integer = Stage8BEmitRegId(i);
+        print(",\"Type\":\"Integer\"}],\"Metadata\":{\"ValueType\":\"Integer\"}}");
         i=i+1;
     }
     return 0;
@@ -59,48 +233,15 @@ fn Stage8BEmitImports(): Integer {
     let i: Integer = 0;
     while (i < 31) {
         if (i > 0) { print(","); }
-        print("{\"Name\":\"");
-        if (i == 0) { print("GetStdHandle"); }
-        if (i == 1) { print("WriteFile"); }
-        if (i == 2) { print("ExitProcess"); }
-        if (i == 3) { print("wsprintfA"); }
-        if (i == 4) { print("CreateFileA"); }
-        if (i == 5) { print("GetFileSizeEx"); }
-        if (i == 6) { print("ReadFile"); }
-        if (i == 7) { print("CloseHandle"); }
-        if (i == 8) { print("GetModuleHandleA"); }
-        if (i == 9) { print("CreateThread"); }
-        if (i == 10) { print("WaitForSingleObject"); }
-        if (i == 11) { print("CreateMutexA"); }
-        if (i == 12) { print("ReleaseMutex"); }
-        if (i == 13) { print("CreateWindowExA"); }
-        if (i == 14) { print("ShowWindow"); }
-        if (i == 15) { print("UpdateWindow"); }
-        if (i == 16) { print("PeekMessageA"); }
-        if (i == 17) { print("TranslateMessage"); }
-        if (i == 18) { print("DispatchMessageA"); }
-        if (i == 19) { print("DestroyWindow"); }
-        if (i == 20) { print("D3D11CreateDeviceAndSwapChain"); }
-        if (i == 21) { print("CreateDXGIFactory"); }
-        if (i == 22) { print("QueryPerformanceCounter"); }
-        if (i == 23) { print("QueryPerformanceFrequency"); }
-        if (i == 24) { print("IsWindow"); }
-        if (i == 25) { print("GetProcessHeap"); }
-        if (i == 26) { print("HeapAlloc"); }
-        if (i == 27) { print("HeapFree"); }
-        if (i == 28) { print("GetCommandLineA"); }
-        if (i == 29) { print("RtlMoveMemory"); }
-        if (i == 30) { print("lstrlenA"); }
-        print("\",\"Dll\":\"");
+        print("{\"Name\":");
+        let emittedImportNameStatus: Integer = Stage8BEmitImportName(i);
+        print(",\"Dll\":");
         let dllKind: Integer = 0;
         if (i == 3 || (i >= 13 && i <= 19) || i == 24) { dllKind=1; }
         if (i == 20) { dllKind=2; }
         if (i == 21) { dllKind=3; }
-        if (dllKind == 0) { print("KERNEL32.dll"); }
-        if (dllKind == 1) { print("USER32.dll"); }
-        if (dllKind == 2) { print("D3D11.dll"); }
-        if (dllKind == 3) { print("DXGI.dll"); }
-        print("\",\"IatOffset\":");
+        let emittedImportDllStatus: Integer = Stage8BEmitImportDll(dllKind);
+        print(",\"IatOffset\":");
         let offset: Integer = 112;
         if (i == 1) { offset=120; }
         if (i == 2) { offset=128; }
