@@ -226,7 +226,7 @@ if (inputLength < 0 || inputLength >= 4096) {
         } else {
             let errorNode: Integer = -1;
             let errorCode: Integer = 0;
-            if (!Stage8BSemaCheck(source,nodes,nodeCount,&errorNode,&errorCode)) {
+            if (!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)) {
                 print("REJECT_SEMA");
                 if (errorNode >= 0) { print(nodes[errorNode*10+7]); print(nodes[errorNode*10+8]); }
                 else { print(1); print(1); }

@@ -450,12 +450,11 @@ fn Stage8BSemaBuildStructLayouts(source: Slice<Byte>, nodes: Slice<Int64>, progr
     return true;
 }
 
-fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, nodeCount: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let storage: Int64[] = new Int64[3072];
     let symbols: Slice<Int64> = storage[0..len(storage)];
     let count: Integer = 0;
-    let program: Integer = 0;
-    if (nodeCount <= 0 || Stage8BSemaGet(nodes,program,0) != 1) { return Stage8BSemaFail(en,ec,0,1); }
+    if (program < 0 || Stage8BSemaGet(nodes,program,0) != 1) { return Stage8BSemaFail(en,ec,0,1); }
     // Reject duplicate top-level type/function declarations before name lookup.
     let decl: Integer = Stage8BSemaGet(nodes,program,2);
     while (decl >= 0) {
