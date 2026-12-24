@@ -113,7 +113,7 @@ fn Stage8BFullAddLocal(workspace: Slice<Int64>, source: Slice<Byte>, nodes: Slic
     let width: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,en,ec);
     if (width<=0) { *en=nameNode; *ec=121; return -1; }
     let units: Integer=1;
-    if (typeCode>=40000 && typeCode<50000) { units=(width+15)/16; }
+    if (!isParameter && typeCode>=40000 && typeCode<50000) { units=(width+15)/16; }
     let fnBase: Integer=fnIndex*20;
     let slot: Integer=functions[fnBase+17] as Integer;
     let b: Integer=index*10;
@@ -201,3 +201,134 @@ fn Stage8BFullCollectBlock(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     *count=saved;
     return true;
 }
+
+fn Stage8BFullFindStruct(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, nameNode: Integer): Integer {
+    let item: Integer=Stage8BFullGet(nodes,program,2);
+    while(item>=0){
+        if(Stage8BFullGet(nodes,item,0)==2 && Stage8BSemaSame(source,nodes,Stage8BFullGet(nodes,item,2),nameNode)){return item;}
+        item=Stage8BFullGet(nodes,item,4);
+    }
+    return -1;
+}
+fn Stage8BFullFindField(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, structNode: Integer, nameNode: Integer): Integer {
+    let fields: Slice<Int64>=Stage8BFullFields(workspace);
+    let count: Integer=Stage8BFullState(workspace)[6] as Integer;
+    let i: Integer=0;
+    while(i<count){
+        let b: Integer=i*6;
+        if((fields[b] as Integer)==structNode && Stage8BSemaSame(source,nodes,fields[b+1] as Integer,nameNode)){return i;}
+        i=i+1;
+    }
+    return -1;
+}
+fn Stage8BFullBuildStructLayouts(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64>=Stage8BFullState(workspace);
+    let structs: Slice<Int64>=Stage8BFullStructs(workspace);
+    let fields: Slice<Int64>=Stage8BFullFields(workspace);
+    let item: Integer=Stage8BFullGet(nodes,program,2);
+    while(item>=0){
+        if(Stage8BFullGet(nodes,item,0)==2){
+            let structIndex: Integer=state[5] as Integer;
+            if(structIndex>=128){*en=item;*ec=125;return false;}
+            let offset: Integer=0; let maxAlign: Integer=1; let fieldCount: Integer=0;
+            let field: Integer=Stage8BFullGet(nodes,item,3);
+            while(field>=0){
+                let typeCode: Integer=Stage8BSemaType(source,nodes,program,Stage8BFullGet(nodes,field,3),en,ec);
+                if(typeCode<0){*en=field;return false;}
+                let width: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,en,ec);
+                let align: Integer=Stage8BSemaTypeAlign(source,nodes,program,typeCode,0,en,ec);
+                if(width<=0 || align<=0){*en=field;*ec=126;return false;}
+                offset=((offset+align-1)/align)*align;
+                let fi: Integer=state[6] as Integer;
+                if(fi>=1024){*en=field;*ec=127;return false;}
+                let fb: Integer=fi*6;
+                fields[fb]=item as Int64; fields[fb+1]=field as Int64; fields[fb+2]=typeCode as Int64;
+                fields[fb+3]=offset as Int64; fields[fb+4]=width as Int64; fields[fb+5]=align as Int64;
+                state[6]=(fi+1) as Int64; fieldCount=fieldCount+1;
+                offset=offset+width; if(align>maxAlign){maxAlign=align;}
+                field=Stage8BFullGet(nodes,field,4);
+            }
+            offset=((offset+maxAlign-1)/maxAlign)*maxAlign;
+            let sb: Integer=structIndex*4;
+            structs[sb]=item as Int64; structs[sb+1]=offset as Int64; structs[sb+2]=maxAlign as Int64; structs[sb+3]=fieldCount as Int64;
+            state[5]=(structIndex+1) as Int64;
+        }
+        item=Stage8BFullGet(nodes,item,4);
+    }
+    return true;
+}
+fn Stage8BFullReadStringByte(source: Slice<Byte>, nodes: Slice<Int64>, stringNode: Integer, decodedIndex: Integer): Integer {
+    let start: Integer=Stage8BFullGet(nodes,stringNode,5)+1;
+    let end: Integer=Stage8BFullGet(nodes,stringNode,6)-1;
+    let i: Integer=start; let outIndex: Integer=0;
+    while(i<end){
+        let ch: Integer=source[i] as Integer;
+        if(ch==92){
+            i=i+1;
+            if(i>=end){return -1;}
+            let escaped: Integer=source[i] as Integer;
+            if(escaped==110){ch=10;}else if(escaped==114){ch=13;}else if(escaped==116){ch=9;}else{ch=escaped;}
+        }
+        if(outIndex==decodedIndex){return ch;}
+        outIndex=outIndex+1; i=i+1;
+    }
+    return -1;
+}
+fn Stage8BFullStringLength(source: Slice<Byte>, nodes: Slice<Int64>, stringNode: Integer): Integer {
+    let start: Integer=Stage8BFullGet(nodes,stringNode,5)+1;
+    let end: Integer=Stage8BFullGet(nodes,stringNode,6)-1;
+    let i: Integer=start; let count: Integer=0;
+    while(i<end){
+        if((source[i] as Integer)==92){i=i+1;if(i>=end){return -1;}}
+        count=count+1; i=i+1;
+    }
+    return count;
+}
+fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if(node<0 || Stage8BFullGet(nodes,node,0)!=21){*en=node;*ec=130;return -1;}
+    let start: Integer=Stage8BFullGet(nodes,node,5); let end: Integer=Stage8BFullGet(nodes,node,6);
+    if(start<0 || end<=start || end>len(source) || end-start>18){*en=node;*ec=131;return -1;}
+    let value: Integer=0; let i: Integer=start;
+    while(i<end){
+        let digit: Integer=(source[i] as Integer)-48;
+        if(digit<0 || digit>9 || value>900000000000000000){*en=node;*ec=132;return -1;}
+        value=value*10+digit; i=i+1;
+    }
+    return value;
+}
+fn Stage8BFullStringTypeCode(typeCode: Integer): Boolean { return typeCode==2; }
+fn Stage8BFullIsPointerType(typeCode: Integer): Boolean {
+    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000);
+}
+fn Stage8BFullIsSliceType(typeCode: Integer): Boolean {
+    return (typeCode>=20000 && typeCode<30000) || (typeCode>=60000 && typeCode<70000);
+}
+fn Stage8BFullIsArrayType(typeCode: Integer): Boolean {
+    return (typeCode>=30000 && typeCode<40000) || (typeCode>=70000 && typeCode<80000);
+}
+fn Stage8BFullIsStructType(typeCode: Integer): Boolean { return typeCode>=40000 && typeCode<50000; }
+fn Stage8BFullPointerTo(typeCode: Integer): Integer { return 10000+typeCode; }
+fn Stage8BFullElementType(typeCode: Integer): Integer {
+    if(typeCode>=20000 && typeCode<30000){return typeCode-20000;}
+    if(typeCode>=30000 && typeCode<40000){return typeCode-30000;}
+    if(typeCode>=60000 && typeCode<70000){return typeCode-20000;}
+    if(typeCode>=70000 && typeCode<80000){return typeCode-30000;}
+    return -1;
+}
+fn Stage8BFullFnForName(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, nameNode: Integer): Integer {
+    let fns: Slice<Int64>=Stage8BFullFunctions(workspace);
+    let count: Integer=Stage8BFullState(workspace)[0] as Integer;
+    let i: Integer=1;
+    while(i<count){
+        if(Stage8BSemaSame(source,nodes,fns[i*20+1] as Integer,nameNode)){return i;}
+        i=i+1;
+    }
+    return -1;
+}
+fn Stage8BFullFindStringBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
+    return Stage8BSemaText(source,nodes,nameNode,13);
+}
+
+fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer;
+fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer;
+
