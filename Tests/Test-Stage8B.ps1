@@ -90,6 +90,7 @@ try {
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
         if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + ": " + $stage1Run.Text) }
         $irText = $stage1Run.Text
+        $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
         [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
         try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit valid SharnouIR.v2 JSON for " + $case.Name + ". ParserError=[" + $_.Exception.Message + "] RawOutput=" + $rawOutputPath + " Output=[" + $irText + "]") }
@@ -105,7 +106,6 @@ try {
         if ($consts.Count -ne $prints.Count -or $prints.Count -ne $entryFunction[0].RegisterSlots.Count) { throw ("Stage1 IR register definition/use inventory is inconsistent for " + $case.Name) }
         $defined = @($consts | ForEach-Object { [string]$_.Result })
         if (@($defined | Select-Object -Unique).Count -ne $defined.Count) { throw ("Stage1 IR has duplicate virtual-register definitions for " + $case.Name) }
-        $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $irPath = Join-Path $evidenceRoot ($stem + '.ir.json')
         [IO.File]::WriteAllText($irPath,$irText,$encoding)
         Record-Stage8B -Name ("Stage1 Sema accepts " + $case.Name + " and emits SharnouIR.v2 JSON") -Pass $true
