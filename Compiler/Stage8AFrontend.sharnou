@@ -3,14 +3,20 @@ import "Parser.sharnou";
 
 // Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
 // between invocations; the executable and its compiled lexer/parser stay fixed.
-// The bounded asset reader fills Stage0's per-invocation scratch buffer. Copy
-// the bytes into owned storage before calling the lexer, which may reuse scratch.
-let inputLength: Integer = sh_asset_read_count("Input.sharnou", 4096);
+// Allocate the owned destination before the bounded asset reader uses the
+// function scratch buffer. Dynamic-array initialization may reuse scratch;
+// performing the read after allocation keeps the file payload intact.
+let inputLength: Integer = sh_file_size("Input.sharnou");
 if (inputLength < 0 || inputLength >= 4096) {
     print("REJECT_IO");
     print(inputLength);
 } else {
     let inputBytes: Byte[] = new Byte[inputLength];
+    let readCount: Integer = sh_asset_read_count("Input.sharnou", inputLength);
+    if (readCount != inputLength) {
+        print("REJECT_IO");
+        print(readCount);
+    } else {
     let copyIndex: Integer = 0;
     while (copyIndex < inputLength) {
         inputBytes[copyIndex] = sh_memory_byte_at(copyIndex) as Byte;
@@ -97,4 +103,5 @@ let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
         }
     }
 }
+    }
 }
