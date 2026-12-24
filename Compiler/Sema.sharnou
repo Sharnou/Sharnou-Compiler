@@ -12,7 +12,8 @@ fn Stage8BSemaSame(nodes: Slice<Int64>, a: Integer, b: Integer): Boolean {
 // source remains the exact lexer-owned UTF-8 byte buffer; no String value is
 // passed through the generated Win64 function ABI.
 fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
-    if (n < 0 || Stage8BSemaGet(nodes,n,0) != 6) { return false; }
+    let nodeKind: Integer = Stage8BSemaGet(nodes,n,0);
+    if (n < 0 || (nodeKind != 6 && nodeKind != 20)) { return false; }
     let start: Integer = Stage8BSemaGet(nodes,n,5);
     let length: Integer = Stage8BSemaGet(nodes,n,6) - start;
     if (start < 0 || length <= 0 || start + length > len(source)) { return false; }
@@ -36,8 +37,13 @@ fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer
 }
 fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }
 fn Stage8BSemaCompatible(a: Integer, b: Integer): Boolean {
-    if (a == b || b == 0) { return true; }
-    return Stage8BSemaNumeric(a) && Stage8BSemaNumeric(b);
+    if (a == b) { return true; }
+    // Null is accepted only for pointer values, never for scalar, String,
+    // array, or Slice descriptors. Cross-width numeric implicit conversions
+    // are rejected until an explicit conversion node exists.
+    if (a == 0) { return (b >= 10000 && b < 20000) || (b >= 50000 && b < 60000); }
+    if (b == 0) { return (a >= 10000 && a < 20000) || (a >= 50000 && a < 60000); }
+    return false;
 }
 fn Stage8BSemaFindStruct(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, name: Integer): Integer {
     let item: Integer = Stage8BSemaGet(nodes,program,2);
@@ -175,8 +181,8 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             return 10000+childType;
         }
         if (op == 112) {
-            if (childType < 10000 || childType >= 20000) { *en=n; *ec=38; return -1; }
-            return childType-10000;
+            if ((childType >= 10000 && childType < 20000) || (childType >= 50000 && childType < 60000)) { return childType-10000; }
+            *en=n; *ec=38; return -1;
         }
         if (op == 114) {
             if (childType != 1) { *en=n; *ec=39; return -1; }
@@ -210,19 +216,26 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         if (bt < 0 || it < 0 || !Stage8BSemaNumeric(it)) { *en=n; *ec=44; return -1; }
         if (kind == 32) {
             if (bt == 2) { return 5; }
-            if (bt >= 10000 && bt < 20000) { return bt-10000; }
+            if ((bt >= 10000 && bt < 20000) || (bt >= 50000 && bt < 60000)) { return bt-10000; }
             if (bt >= 20000 && bt < 30000) { return bt-20000; }
             if (bt >= 30000 && bt < 40000) { return bt-30000; }
+            if (bt >= 60000 && bt < 80000) { return bt-20000; }
         } else {
+            let upperNode: Integer = Stage8BSemaGet(nodes,n,9);
+            let upperOwner: Integer = -1;
+            let upperType: Integer = Stage8BSemaExpression(source,nodes,program,upperNode,symbols,count,depth,&upperOwner,en,ec);
+            if (upperType < 0 || !Stage8BSemaNumeric(upperType)) { *en=upperNode; *ec=45; return -1; }
             if (bt >= 30000 && bt < 40000) { return 20000+bt-30000; }
             if (bt >= 20000 && bt < 30000) { return bt; }
+            if (bt >= 70000 && bt < 80000) { return 60000+bt-70000; }
+            if (bt >= 60000 && bt < 70000) { return bt; }
         }
         *en=n; *ec=45; return -1;
     }
     if (kind == 34) {
         let bo: Integer = -1;
         let bt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&bo,en,ec);
-        if (bt >= 10000 && bt < 20000) { bt=bt-10000; }
+        if ((bt >= 10000 && bt < 20000) || (bt >= 50000 && bt < 60000)) { bt=bt-10000; }
         if (bt < 40000 || bt >= 50000) { *en=n; *ec=46; return -1; }
         let structure: Integer = bt-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
