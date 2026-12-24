@@ -1823,13 +1823,15 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
-    if(operator==110){return Stage8BFullWriteText(87);}
-    if(operator==111){return Stage8BFullWriteText(88);}
-    if(operator==112){return Stage8BFullWriteText(89);}
-    if(operator==113){return Stage8BFullWriteText(90);}
-    if(operator==114){return Stage8BFullWriteText(91);}
-    if(operator==115){return Stage8BFullWriteText(92);}
-    return Stage8BFullWriteText(87);
+    // Preserve the lexer token IDs used by ParseComparison:
+    // 115 '<', 116 '>', 119 '==', 120 '!=', 121 '<=', 122 '>='.
+    if(operator==119){return Stage8BFullWriteText(87);}
+    if(operator==120){return Stage8BFullWriteText(88);}
+    if(operator==115){return Stage8BFullWriteText(89);}
+    if(operator==121){return Stage8BFullWriteText(90);}
+    if(operator==116){return Stage8BFullWriteText(91);}
+    if(operator==122){return Stage8BFullWriteText(92);}
+    return false;
 }
 fn Stage8BFullWriteFunctionName(source: Slice<Byte>, nodes: Slice<Int64>, functions: Slice<Int64>, fnIndex: Integer): Boolean {
     if(fnIndex==0){return Stage8BFullWriteText(93);}
