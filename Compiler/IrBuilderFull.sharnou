@@ -1924,7 +1924,12 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
             if(!Stage8BFullWriteText(100) || !Stage8BFullWritePoolId(metaA)){return false;}
         }else{
             if((ins[x+4] as Integer)==1){
-                let boolValue: Boolean=(Stage8BFullGet(nodes,node,9)!=0);
+                // Const metadata carries the actual lowered Boolean value
+                // in metaA. The source AST node can be a parent logical
+                // expression (for short-circuit Phi inputs), not a Boolean
+                // literal; reading its Auxiliary field silently serialized
+                // generated true constants as false.
+                let boolValue: Boolean=(metaA!=0);
                 if(!Stage8BFullWriteBoolean(boolValue)){return false;}
             }else{
                 if((ins[x+4] as Integer)==0 || Stage8BFullIsPointerType(ins[x+4] as Integer)){
