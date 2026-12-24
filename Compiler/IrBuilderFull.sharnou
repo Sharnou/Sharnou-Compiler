@@ -614,7 +614,16 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let targetFn: Slice<Int64> =workspace[64..704];
         let targetLocal: Slice<Int64> =workspace[77504..82624];
         let args: Integer=Stage8BFullGet(nodes,node,3);
-        let argumentCount: Integer=0; let argumentStart: Integer=workspace[0+(3)] as Integer;
+        // Lowering an argument can itself append operands for its Load,
+        // dereference, nested call, or other instructions. Keep the resulting
+        // argument registers in a private temporary list, then append the
+        // completed call-operand range contiguously after every argument has
+        // been lowered. Capturing the shared operand cursor before lowering
+        // caused CallDirect to reuse the first nested instruction operand
+        // (for example Ptr<Integer> from the Load of an Integer local).
+        let argumentRegistersStorage: Int64[]=new Int64[1024];
+        let argumentRegisters: Slice<Int64> =argumentRegistersStorage[0..len(argumentRegistersStorage)];
+        let argumentCount: Integer=0;
         let argNode: Integer=args;
         let paramIndex: Integer=0;
         while(argNode>=0){
@@ -638,10 +647,17 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
                 }
             }
             if(argReg<0){return -1;}
-            if(Stage8BFullAppendOperand(workspace,argReg)<0){*en=argNode;*ec=175;return -1;}
+            if(argumentCount>=len(argumentRegisters)){*en=argNode;*ec=175;return -1;}
+            argumentRegisters[argumentCount]=argReg as Int64;
             argNode=Stage8BFullGet(nodes,argNode,4); argumentCount=argumentCount+1;paramIndex=paramIndex+1;
         }
         if(argumentCount!=(targetFn[target*20+7] as Integer)){*en=node;*ec=176;return -1;}
+        let argumentStart: Integer=workspace[0+(3)] as Integer;
+        let argumentIndex: Integer=0;
+        while(argumentIndex<argumentCount){
+            if(Stage8BFullAppendOperand(workspace,argumentRegisters[argumentIndex] as Integer)<0){*en=node;*ec=175;return -1;}
+            argumentIndex=argumentIndex+1;
+        }
         let returnType: Integer=targetFn[target*20+3] as Integer;
         let op: Integer=20;
         if(Stage8BFullIsStructType(returnType) || Stage8BFullIsSliceType(returnType)){op=21;}
