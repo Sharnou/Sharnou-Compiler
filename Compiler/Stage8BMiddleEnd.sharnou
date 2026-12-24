@@ -92,10 +92,14 @@ fn Stage8BEmitImports(): Integer {
         if (i == 29) { print("RtlMoveMemory"); }
         if (i == 30) { print("lstrlenA"); }
         print("\",\"Dll\":\"");
-        if (i == 3 || (i >= 13 && i <= 19) || i == 24) { print("USER32.dll"); }
-        else if (i == 20) { print("D3D11.dll"); }
-        else if (i == 21) { print("DXGI.dll"); }
-        else { print("KERNEL32.dll"); }
+        let dllKind: Integer = 0;
+        if (i == 3 || (i >= 13 && i <= 19) || i == 24) { dllKind=1; }
+        if (i == 20) { dllKind=2; }
+        if (i == 21) { dllKind=3; }
+        if (dllKind == 0) { print("KERNEL32.dll"); }
+        if (dllKind == 1) { print("USER32.dll"); }
+        if (dllKind == 2) { print("D3D11.dll"); }
+        if (dllKind == 3) { print("DXGI.dll"); }
         print("\",\"IatOffset\":");
         let offset: Integer = 112;
         if (i == 1) { offset=120; }
