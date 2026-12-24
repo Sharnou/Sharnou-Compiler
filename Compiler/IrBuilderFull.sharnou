@@ -1919,6 +1919,41 @@ fn Stage8BFullWritePhiMetadata(workspace: Slice<Int64>, instructionIndex: Intege
     }
     return Stage8BFullWriteText(47);
 }
+fn Stage8BFullWriteAggregateFieldMetadata(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, structNode: Integer): Boolean {
+    let fields: Slice<Int64> =workspace[115904..122048];
+    let fieldCount: Integer=workspace[0+(6)] as Integer;
+    let fieldIndex: Integer=0;
+    let comma: Boolean=false;
+    let writeStatus: Integer=sh_write(",\"Fields\":[");
+    if(writeStatus < -2147483647){return false;}
+    while(fieldIndex<fieldCount){
+        let b: Integer=fieldIndex*6;
+        if((fields[b] as Integer)==structNode){
+            if(comma && !Stage8BFullWriteText(41)){return false;}
+            writeStatus=sh_write("{\"Name\":");
+            if(writeStatus < -2147483647){return false;}
+            if(!Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,fields[b+1] as Integer,2))){return false;}
+            writeStatus=sh_write(",\"Type\":");
+            if(writeStatus < -2147483647){return false;}
+            if(!Stage8BFullWriteType(source,nodes,fields[b+2] as Integer)){return false;}
+            writeStatus=sh_write(",\"Offset\":");
+            if(writeStatus < -2147483647){return false;}
+            if(!Stage8BFullWriteInteger(fields[b+3] as Integer)){return false;}
+            writeStatus=sh_write(",\"Size\":");
+            if(writeStatus < -2147483647){return false;}
+            if(!Stage8BFullWriteInteger(fields[b+4] as Integer)){return false;}
+            writeStatus=sh_write(",\"Alignment\":");
+            if(writeStatus < -2147483647){return false;}
+            if(!Stage8BFullWriteInteger(fields[b+5] as Integer)){return false;}
+            writeStatus=sh_write("}");
+            if(writeStatus < -2147483647){return false;}
+            comma=true;
+        }
+        fieldIndex=fieldIndex+1;
+    }
+    writeStatus=sh_write("]");
+    return writeStatus >= -2147483647;
+}
 fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {
     let ins: Slice<Int64> =workspace[3776..61120];
     let fields: Slice<Int64> =workspace[115904..122048];
@@ -2011,6 +2046,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
         if(!Stage8BFullWriteText(118)){return false;}
         if(!Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,metaA,2))){return false;}
         if(!Stage8BFullWriteText(126) || !Stage8BFullWriteInteger(metaB)){return false;}
+        if(!Stage8BFullWriteAggregateFieldMetadata(source,nodes,workspace,metaA)){return false;}
         return Stage8BFullWriteText(23);
     }
     if(opcode==26){
