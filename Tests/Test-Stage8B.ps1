@@ -145,6 +145,18 @@ try {
         $script:PositiveEvidence.Add([pscustomobject]@{Fixture=$case.Name;IR=($stem+'.ir.json');Stage1MiddleEndSHA256=(Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash;IRExeSHA256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash;ExpectedOutput=($referenceRun.Lines -join '|');ExitCode=$irRun.ExitCode})
     }
 
+    # String parameters are represented by the original source byte buffer and
+    # byte offsets. The semantic pass must accept this signature; the current
+    # narrow lowerer then rejects the function declaration explicitly.
+    $stringAbiPath = Join-Path $evidenceRoot 'string-parameter-abi.sharnou'
+    [IO.File]::WriteAllText($stringAbiPath,'fn echo(value: String): String { return value; } print(1);',$encoding)
+    [IO.File]::WriteAllText($inputPath,'fn echo(value: String): String { return value; } print(1);',$encoding)
+    $stringAbiRun = Invoke-Stage8BProcess -Executable $stage1Exe
+    if ($stringAbiRun.ExitCode -ne 0 -or $stringAbiRun.Lines.Count -lt 4 -or [string]$stringAbiRun.Lines[0] -cne 'REJECT_LOWERING' -or [string]$stringAbiRun.Lines[3] -cne '95') {
+        throw ("String parameter semantic/ABI probe did not pass Sema before the expected narrow-lowering rejection: " + $stringAbiRun.Text)
+    }
+    Record-Stage8B -Name 'String parameter signature passes byte-slice semantic ABI analysis' -Pass $true
+
     # Invalid programs must be rejected by the self-hosted semantic pass before any IR is printed.
     $negativeCases = @(
         [pscustomobject]@{Name='unresolved identifier';Source='print(missing);';ExpectedCode='REJECT_SEMA'},
