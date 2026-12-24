@@ -1,0 +1,374 @@
+// Stage 8B self-hosted semantic checker. AST records are ten Int64 fields:
+// Kind, Operator, Left, Right, NextSibling, Start, End, Line, Column, Auxiliary.
+fn Stage8BSemaGet(nodes: Slice<Int64>, n: Integer, f: Integer): Integer {
+    if (n < 0) { return -1; }
+    return nodes[n * 10 + f] as Integer;
+}
+fn Stage8BSemaSame(nodes: Slice<Int64>, a: Integer, b: Integer): Boolean {
+    if (a < 0 || b < 0) { return false; }
+    return Stage8BSemaGet(nodes,a,5) == Stage8BSemaGet(nodes,b,5) && Stage8BSemaGet(nodes,a,6) == Stage8BSemaGet(nodes,b,6);
+}
+fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, value: String): Boolean {
+    if (n < 0) { return false; }
+    let start: Integer = Stage8BSemaGet(nodes,n,5);
+    let end: Integer = Stage8BSemaGet(nodes,n,6);
+    if (end - start != len(value)) { return false; }
+    let i: Integer = 0;
+    while (i < len(value)) {
+        if ((source[start+i] as Integer) != (value[i] as Integer)) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
+    *en = n; *ec = code; return false;
+}
+fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }
+fn Stage8BSemaCompatible(a: Integer, b: Integer): Boolean {
+    if (a == b || b == 0) { return true; }
+    return Stage8BSemaNumeric(a) && Stage8BSemaNumeric(b);
+}
+fn Stage8BSemaFindStruct(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, name: Integer): Integer {
+    let item: Integer = Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 2 && Stage8BSemaSame(nodes,Stage8BSemaGet(nodes,item,2),name)) { return item; }
+        item = Stage8BSemaGet(nodes,item,4);
+    }
+    return -1;
+}
+fn Stage8BSemaType(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if (n < 0 || Stage8BSemaGet(nodes,n,0) != 6) { *en=n; *ec=10; return -1; }
+    let op: Integer = Stage8BSemaGet(nodes,n,1);
+    if (op == 200 || op == 201 || op == 202) {
+        let inner: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,n,2),en,ec);
+        if (inner < 0) { return -1; }
+        if (op == 200) { return 10000 + inner; }
+        if (op == 201) { return 20000 + inner; }
+        return 30000 + inner;
+    }
+    if (op != 100) { *en=n; *ec=11; return -1; }
+    if (Stage8BSemaText(source,nodes,n,"Boolean")) { return 1; }
+    if (Stage8BSemaText(source,nodes,n,"String")) { return 2; }
+    if (Stage8BSemaText(source,nodes,n,"Integer")) { return 3; }
+    if (Stage8BSemaText(source,nodes,n,"Int8")) { return 4; }
+    if (Stage8BSemaText(source,nodes,n,"UInt8") || Stage8BSemaText(source,nodes,n,"Byte")) { return 5; }
+    if (Stage8BSemaText(source,nodes,n,"Int16")) { return 6; }
+    if (Stage8BSemaText(source,nodes,n,"UInt16")) { return 7; }
+    if (Stage8BSemaText(source,nodes,n,"Int32")) { return 8; }
+    if (Stage8BSemaText(source,nodes,n,"UInt32")) { return 9; }
+    if (Stage8BSemaText(source,nodes,n,"Int64")) { return 10; }
+    if (Stage8BSemaText(source,nodes,n,"UInt64")) { return 11; }
+    let st: Integer = Stage8BSemaFindStruct(source,nodes,program,n);
+    if (st >= 0) { return 40000 + st; }
+    *en=n; *ec=12; return -1;
+}
+fn Stage8BSemaFindSymbol(nodes: Slice<Int64>, symbols: Slice<Int64>, count: Integer, name: Integer): Integer {
+    let i: Integer = count - 1;
+    while (i >= 0) {
+        if (Stage8BSemaSame(nodes,symbols[i*6] as Integer,name)) { return i; }
+        i = i - 1;
+    }
+    return -1;
+}
+fn Stage8BSemaAddSymbol(nodes: Slice<Int64>, symbols: Slice<Int64>, count: Ptr<Integer>, name: Integer, t: Integer, depth: Integer, owner: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let i: Integer = *count - 1;
+    while (i >= 0) {
+        let oldDepth: Integer = symbols[i*6+2] as Integer;
+        if (oldDepth < depth) { break; }
+        if (oldDepth == depth && Stage8BSemaSame(nodes,symbols[i*6] as Integer,name)) { return Stage8BSemaFail(en,ec,name,20); }
+        i = i - 1;
+    }
+    if (*count >= 512) { return Stage8BSemaFail(en,ec,name,21); }
+    let b: Integer = *count * 6;
+    symbols[b] = name as Int64;
+    symbols[b+1] = t as Int64;
+    symbols[b+2] = depth as Int64;
+    symbols[b+3] = 0 as Int64;
+    symbols[b+4] = owner as Int64;
+    symbols[b+5] = 0 as Int64;
+    *count = *count + 1;
+    return true;
+}
+fn Stage8BSemaFindFunction(nodes: Slice<Int64>, program: Integer, name: Integer): Integer {
+    let item: Integer = Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 4) {
+            let sig: Integer = Stage8BSemaGet(nodes,item,2);
+            if (Stage8BSemaSame(nodes,Stage8BSemaGet(nodes,sig,2),name)) { return item; }
+        }
+        item = Stage8BSemaGet(nodes,item,4);
+    }
+    return -1;
+}
+fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n: Integer, symbols: Slice<Int64>, count: Ptr<Integer>, depth: Integer, ownerOut: Ptr<Integer>, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if (n < 0) { *en=n; *ec=30; return -1; }
+    *ownerOut = -1;
+    let kind: Integer = Stage8BSemaGet(nodes,n,0);
+    if (kind == 21) { return 3; }
+    if (kind == 22) { return 2; }
+    if (kind == 23) { return 1; }
+    if (kind == 24) { return 0; }
+    if (kind == 20) {
+        let found: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count,n);
+        if (found < 0) { *en=n; *ec=31; return -1; }
+        if (symbols[found*6+3] != 0 as Int64) { *en=n; *ec=32; return -1; }
+        *ownerOut = symbols[found*6+4] as Integer;
+        return symbols[found*6+1] as Integer;
+    }
+    if (kind == 25) {
+        let callee: Integer = Stage8BSemaGet(nodes,n,2);
+        let arg: Integer = Stage8BSemaGet(nodes,n,3);
+        let argc: Integer = Stage8BSemaGet(nodes,n,9);
+        if (Stage8BSemaText(source,nodes,callee,"len")) {
+            if (argc != 1 || arg < 0) { *en=n; *ec=33; return -1; }
+            let ao: Integer = -1;
+            let at: Integer = Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&ao,en,ec);
+            if (at == 2 || at >= 20000) { return 3; }
+            *en=arg; *ec=34; return -1;
+        }
+        let fn: Integer = Stage8BSemaFindFunction(nodes,program,callee);
+        if (fn < 0) { *en=callee; *ec=35; return -1; }
+        let sig: Integer = Stage8BSemaGet(nodes,fn,2);
+        let parameter: Integer = Stage8BSemaGet(nodes,sig,3);
+        let argument: Integer = arg;
+        let seen: Integer = 0;
+        while (parameter >= 0 && argument >= 0) {
+            let expected: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,parameter,3),en,ec);
+            let ao: Integer = -1;
+            let actual: Integer = Stage8BSemaExpression(source,nodes,program,argument,symbols,count,depth,&ao,en,ec);
+            if (expected < 0 || actual < 0) { return -1; }
+            if (!Stage8BSemaCompatible(expected,actual)) { *en=argument; *ec=36; return -1; }
+            parameter = Stage8BSemaGet(nodes,parameter,4);
+            argument = Stage8BSemaGet(nodes,argument,4);
+            seen = seen + 1;
+        }
+        if (parameter >= 0 || argument >= 0 || seen != argc) { *en=n; *ec=37; return -1; }
+        let retNode: Integer = Stage8BSemaGet(nodes,sig,9);
+        if (retNode < 0) { return 0; }
+        return Stage8BSemaType(source,nodes,program,retNode,en,ec);
+    }
+    if (kind == 26) {
+        let op: Integer = Stage8BSemaGet(nodes,n,1);
+        let child: Integer = Stage8BSemaGet(nodes,n,2);
+        let childOwner: Integer = -1;
+        let childType: Integer = Stage8BSemaExpression(source,nodes,program,child,symbols,count,depth,&childOwner,en,ec);
+        if (childType < 0) { return -1; }
+        if (op == 126) { *ownerOut=childOwner; return 10000+childType; }
+        if (op == 112) {
+            if (childType < 10000 || childType >= 20000) { *en=n; *ec=38; return -1; }
+            return childType-10000;
+        }
+        if (op == 114) {
+            if (childType != 1) { *en=n; *ec=39; return -1; }
+            return 1;
+        }
+        if ((op == 110 || op == 111) && Stage8BSemaNumeric(childType)) { return childType; }
+        *en=n; *ec=40; return -1;
+    }
+    if (kind == 27 || kind == 28 || kind == 29 || kind == 30 || kind == 31) {
+        let lo: Integer = -1;
+        let ro: Integer = -1;
+        let lt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&lo,en,ec);
+        let rt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,&ro,en,ec);
+        if (lt < 0 || rt < 0) { return -1; }
+        if (kind == 30 || kind == 31) {
+            if (lt != 1 || rt != 1) { *en=n; *ec=41; return -1; }
+            return 1;
+        }
+        if (kind == 29) {
+            if (!Stage8BSemaCompatible(lt,rt)) { *en=n; *ec=42; return -1; }
+            return 1;
+        }
+        if (!Stage8BSemaNumeric(lt) || !Stage8BSemaNumeric(rt) || !Stage8BSemaCompatible(lt,rt)) { *en=n; *ec=43; return -1; }
+        return lt;
+    }
+    if (kind == 32 || kind == 33) {
+        let bo: Integer = -1;
+        let bt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&bo,en,ec);
+        let io: Integer = -1;
+        let it: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,&io,en,ec);
+        if (bt < 0 || it < 0 || !Stage8BSemaNumeric(it)) { *en=n; *ec=44; return -1; }
+        if (kind == 32) {
+            if (bt == 2) { return 5; }
+            if (bt >= 10000 && bt < 20000) { return bt-10000; }
+            if (bt >= 20000 && bt < 30000) { return bt-20000; }
+            if (bt >= 30000 && bt < 40000) { return bt-30000; }
+        } else {
+            if (bt >= 30000 && bt < 40000) { return 20000+bt-30000; }
+            if (bt >= 20000 && bt < 30000) { return bt; }
+        }
+        *en=n; *ec=45; return -1;
+    }
+    if (kind == 34) {
+        let bo: Integer = -1;
+        let bt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&bo,en,ec);
+        if (bt >= 10000 && bt < 20000) { bt=bt-10000; }
+        if (bt < 40000 || bt >= 50000) { *en=n; *ec=46; return -1; }
+        let structure: Integer = bt-40000;
+        let field: Integer = Stage8BSemaGet(nodes,structure,3);
+        let fieldName: Integer = Stage8BSemaGet(nodes,n,3);
+        while (field >= 0) {
+            if (Stage8BSemaSame(nodes,Stage8BSemaGet(nodes,field,2),fieldName)) {
+                return Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,field,3),en,ec);
+            }
+            field=Stage8BSemaGet(nodes,field,4);
+        }
+        *en=fieldName; *ec=47; return -1;
+    }
+    if (kind == 35) {
+        let element: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,n,2),en,ec);
+        let co: Integer = -1;
+        let ct: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,&co,en,ec);
+        if (element < 0 || !Stage8BSemaNumeric(ct)) { *en=n; *ec=48; return -1; }
+        return 30000+element;
+    }
+    if (kind == 36) {
+        let vo: Integer = -1;
+        let vt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&vo,en,ec);
+        let tt: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,n,3),en,ec);
+        if (vt < 0 || tt < 0 || !Stage8BSemaNumeric(vt) || !Stage8BSemaNumeric(tt)) { *en=n; *ec=49; return -1; }
+        return tt;
+    }
+    if (kind == 37) { return Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,ownerOut,en,ec); }
+    *en=n; *ec=50; return -1;
+}
+fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n: Integer, symbols: Slice<Int64>, count: Ptr<Integer>, depth: Integer, loopDepth: Integer, returnType: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if (n < 0) { return true; }
+    let kind: Integer = Stage8BSemaGet(nodes,n,0);
+    if (kind == 8) {
+        let saved: Integer = *count;
+        let current: Integer = Stage8BSemaGet(nodes,n,2);
+        while (current >= 0) {
+            if (!Stage8BSemaStatement(source,nodes,program,current,symbols,count,depth+1,loopDepth,returnType,en,ec)) { return false; }
+            current=Stage8BSemaGet(nodes,current,4);
+        }
+        *count=saved;
+        return true;
+    }
+    if (kind == 9) {
+        let name: Integer = Stage8BSemaGet(nodes,n,2);
+        let valueNode: Integer = Stage8BSemaGet(nodes,n,3);
+        let owner: Integer = -1;
+        let actual: Integer = Stage8BSemaExpression(source,nodes,program,valueNode,symbols,count,depth,&owner,en,ec);
+        if (actual < 0) { return false; }
+        let typeNode: Integer = Stage8BSemaGet(nodes,n,9);
+        let finalType: Integer = actual;
+        if (typeNode >= 0) {
+            finalType=Stage8BSemaType(source,nodes,program,typeNode,en,ec);
+            if (finalType < 0 || !Stage8BSemaCompatible(finalType,actual)) { return Stage8BSemaFail(en,ec,valueNode,60); }
+        }
+        if (!Stage8BSemaAddSymbol(nodes,symbols,count,name,finalType,depth,owner,en,ec)) { return false; }
+        if (Stage8BSemaGet(nodes,valueNode,0) == 20 && actual >= 30000 && actual < 50000) {
+            let sourceSymbol: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count-1,valueNode);
+            if (sourceSymbol >= 0) { symbols[sourceSymbol*6+3]=1 as Int64; }
+        }
+        return true;
+    }
+    if (kind == 10) {
+        let target: Integer = Stage8BSemaGet(nodes,n,2);
+        let valueNode: Integer = Stage8BSemaGet(nodes,n,3);
+        let to: Integer = -1;
+        let tt: Integer = Stage8BSemaExpression(source,nodes,program,target,symbols,count,depth,&to,en,ec);
+        let vo: Integer = -1;
+        let vt: Integer = Stage8BSemaExpression(source,nodes,program,valueNode,symbols,count,depth,&vo,en,ec);
+        if (tt < 0 || vt < 0 || !Stage8BSemaCompatible(tt,vt)) { return Stage8BSemaFail(en,ec,valueNode,61); }
+        if (Stage8BSemaGet(nodes,target,0) == 20) {
+            let targetIndex: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count,target);
+            let k: Integer = 0;
+            while (k < *count) {
+                if ((symbols[k*6+4] as Integer) == targetIndex && targetIndex >= 0) { return Stage8BSemaFail(en,ec,target,62); }
+                k=k+1;
+            }
+            if (vt >= 30000 && vt < 50000 && Stage8BSemaGet(nodes,valueNode,0) == 20) {
+                let moved: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count,valueNode);
+                if (moved >= 0) { symbols[moved*6+3]=1 as Int64; }
+            }
+        }
+        return true;
+    }
+    if (kind == 11 || kind == 12) {
+        let co: Integer = -1;
+        let ct: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&co,en,ec);
+        if (ct != 1) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,n,2),63); }
+        let nestedLoop: Integer = loopDepth;
+        if (kind == 12) { nestedLoop=loopDepth+1; }
+        if (!Stage8BSemaStatement(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,nestedLoop,returnType,en,ec)) { return false; }
+        if (kind == 11) {
+            let alternate: Integer = Stage8BSemaGet(nodes,n,9);
+            if (alternate >= 0 && !Stage8BSemaStatement(source,nodes,program,alternate,symbols,count,depth,loopDepth,returnType,en,ec)) { return false; }
+        }
+        return true;
+    }
+    if (kind == 13 || kind == 14) {
+        if (loopDepth <= 0) { return Stage8BSemaFail(en,ec,n,64); }
+        return true;
+    }
+    if (kind == 15) {
+        let valueNode: Integer = Stage8BSemaGet(nodes,n,2);
+        let owner: Integer = -1;
+        let vt: Integer = Stage8BSemaExpression(source,nodes,program,valueNode,symbols,count,depth,&owner,en,ec);
+        if (vt < 0 || returnType == 0 || !Stage8BSemaCompatible(returnType,vt)) { return Stage8BSemaFail(en,ec,valueNode,65); }
+        if (owner >= 0 && (symbols[owner*6+2] as Integer) > 0) { return Stage8BSemaFail(en,ec,valueNode,66); }
+        return true;
+    }
+    if (kind == 16) {
+        let owner: Integer = -1;
+        let vt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&owner,en,ec);
+        if (vt < 0 || vt == 0) { return Stage8BSemaFail(en,ec,n,67); }
+        return true;
+    }
+    return Stage8BSemaFail(en,ec,n,68);
+}
+fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, nodeCount: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let storage: Int64[] = new Int64[3072];
+    let symbols: Slice<Int64> = storage[0..len(storage)];
+    let count: Integer = 0;
+    let program: Integer = 0;
+    if (nodeCount <= 0 || Stage8BSemaGet(nodes,program,0) != 1) { return Stage8BSemaFail(en,ec,0,1); }
+    let item: Integer = Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 2) {
+            let field: Integer = Stage8BSemaGet(nodes,item,3);
+            while (field >= 0) {
+                let ft: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,field,3),en,ec);
+                if (ft < 0 || ft == 40000+item) { return Stage8BSemaFail(en,ec,field,70); }
+                let other: Integer = Stage8BSemaGet(nodes,field,4);
+                while (other >= 0) {
+                    if (Stage8BSemaSame(nodes,Stage8BSemaGet(nodes,field,2),Stage8BSemaGet(nodes,other,2))) { return Stage8BSemaFail(en,ec,other,71); }
+                    other=Stage8BSemaGet(nodes,other,4);
+                }
+                field=Stage8BSemaGet(nodes,field,4);
+            }
+        }
+        item=Stage8BSemaGet(nodes,item,4);
+    }
+    item=Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 4) {
+            let sig: Integer = Stage8BSemaGet(nodes,item,2);
+            let retNode: Integer = Stage8BSemaGet(nodes,sig,9);
+            let retType: Integer = 0;
+            if (retNode >= 0) { retType=Stage8BSemaType(source,nodes,program,retNode,en,ec); }
+            if (retType < 0) { return false; }
+            let saved: Integer = count;
+            let parameter: Integer = Stage8BSemaGet(nodes,sig,3);
+            while (parameter >= 0) {
+                let pt: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,parameter,3),en,ec);
+                if (pt < 0 || !Stage8BSemaAddSymbol(nodes,symbols,&count,Stage8BSemaGet(nodes,parameter,2),pt,0,-1,en,ec)) { return false; }
+                parameter=Stage8BSemaGet(nodes,parameter,4);
+            }
+            if (!Stage8BSemaStatement(source,nodes,program,Stage8BSemaGet(nodes,item,3),symbols,&count,0,0,retType,en,ec)) { return false; }
+            count=saved;
+        }
+        item=Stage8BSemaGet(nodes,item,4);
+    }
+    item=Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        let k: Integer = Stage8BSemaGet(nodes,item,0);
+        if (k != 2 && k != 4 && k != 5) {
+            if (!Stage8BSemaStatement(source,nodes,program,item,symbols,&count,0,0,0,en,ec)) { return false; }
+        }
+        item=Stage8BSemaGet(nodes,item,4);
+    }
+    return true;
+}

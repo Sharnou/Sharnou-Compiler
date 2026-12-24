@@ -1,0 +1,86 @@
+// Stage 8B CFG dominance and instruction invariant checks.
+// Edges are a row-major blockCount x blockCount adjacency matrix.
+// Terminators: 1=Br, 2=CondBr, 3=Ret.
+fn Stage8BVerifyCFG(edges: Slice<Int64>, terms: Slice<Int64>, n: Integer, defBlock: Integer, useBlock: Integer, needNull: Boolean, hasNull: Boolean, needBounds: Boolean, hasBounds: Boolean, errorCode: Ptr<Integer>): Boolean {
+    if (n < 1 || n > 16 || defBlock < 0 || defBlock >= n || useBlock < 0 || useBlock >= n) { *errorCode=1; return false; }
+    let b: Integer = 0;
+    while (b < n) {
+        let term: Integer = terms[b] as Integer;
+        if (term < 1 || term > 3) { *errorCode=2; return false; }
+        let succ: Integer = 0;
+        let j: Integer = 0;
+        while (j < n) {
+            if (edges[b*n+j] != 0 as Int64) {
+                succ=succ+1;
+                if (j == b) { *errorCode=3; return false; }
+            }
+            j=j+1;
+        }
+        if ((term == 1 && succ != 1) || (term == 2 && succ != 2) || (term == 3 && succ != 0)) { *errorCode=4; return false; }
+        b=b+1;
+    }
+    if (needNull && !hasNull) { *errorCode=5; return false; }
+    if (needBounds && !hasBounds) { *errorCode=6; return false; }
+    let domStorage: Int64[] = new Int64[256];
+    let dom: Slice<Int64> = domStorage[0..len(domStorage)];
+    let v: Integer = 0;
+    while (v < n) {
+        let d: Integer = 0;
+        while (d < n) {
+            if (v == 0) {
+                if (d == 0) { dom[v*n+d]=1 as Int64; } else { dom[v*n+d]=0 as Int64; }
+            } else { dom[v*n+d]=1 as Int64; }
+            d=d+1;
+        }
+        v=v+1;
+    }
+    let changed: Boolean = true;
+    let rounds: Integer = 0;
+    while (changed && rounds < n*8) {
+        changed=false;
+        rounds=rounds+1;
+        v=1;
+        while (v < n) {
+            let next: Int64[] = new Int64[16];
+            let row: Slice<Int64> = next[0..len(next)];
+            let d: Integer = 0;
+            while (d < n) { row[d]=1 as Int64; d=d+1; }
+            let foundPred: Boolean = false;
+            let p: Integer = 0;
+            while (p < n) {
+                if (edges[p*n+v] != 0 as Int64) {
+                    if (!foundPred) {
+                        d=0;
+                        while (d<n) { row[d]=dom[p*n+d]; d=d+1; }
+                        foundPred=true;
+                    } else {
+                        d=0;
+                        while (d<n) {
+                            if (dom[p*n+d] == 0 as Int64) { row[d]=0 as Int64; }
+                            d=d+1;
+                        }
+                    }
+                }
+                p=p+1;
+            }
+            if (!foundPred) { *errorCode=7; return false; }
+            row[v]=1 as Int64;
+            d=0;
+            while (d<n) {
+                if (dom[v*n+d] != row[d]) { dom[v*n+d]=row[d]; changed=true; }
+                d=d+1;
+            }
+            v=v+1;
+        }
+    }
+    if (dom[useBlock*n+defBlock] == 0 as Int64) { *errorCode=8; return false; }
+    return true;
+}
+fn Stage8BVerifyTypedUse(defType: Integer, useType: Integer, op: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (defType != useType) { *errorCode=20+op; return false; }
+    return true;
+}
+fn Stage8BVerifyFieldRange(size: Integer, offset: Integer, fieldSize: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (size <= 0 || offset < 0 || fieldSize <= 0 || offset+fieldSize > size) { *errorCode=40; return false; }
+    return true;
+}
