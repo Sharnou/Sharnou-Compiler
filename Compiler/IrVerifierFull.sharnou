@@ -26,15 +26,15 @@ fn Stage8BFullVerifyFail(en: Ptr<Integer>, ec: Ptr<Integer>, node: Integer, code
     *en=node; *ec=code; return false;
 }
 fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    let state: Slice<Int64>=workspace[0..64];
-    let functions: Slice<Int64>=workspace[64..704];
-    let blocks: Slice<Int64>=workspace[704..3776];
-    let instructions: Slice<Int64>=workspace[3776..61120];
-    let operands: Slice<Int64>=workspace[61120..77504];
-    let regTypes: Slice<Int64>=workspace[82624..115392];
-    let structs: Slice<Int64>=workspace[115392..115904];
-    let fields: Slice<Int64>=workspace[115904..122048];
-    let phiRows: Slice<Int64>=workspace[125888..134080];
+    let state: Slice<Int64> =workspace[0..64];
+    let functions: Slice<Int64> =workspace[64..704];
+    let blocks: Slice<Int64> =workspace[704..3776];
+    let instructions: Slice<Int64> =workspace[3776..61120];
+    let operands: Slice<Int64> =workspace[61120..77504];
+    let regTypes: Slice<Int64> =workspace[82624..115392];
+    let structs: Slice<Int64> =workspace[115392..115904];
+    let fields: Slice<Int64> =workspace[115904..122048];
+    let phiRows: Slice<Int64> =workspace[125888..134080];
     let functionCount: Integer=state[0] as Integer;
     let blockCount: Integer=state[1] as Integer;
     let instructionCount: Integer=state[2] as Integer;
@@ -60,19 +60,19 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
             return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,301);
         }
         let seenBlocks: Int64[]=new Int64[256];
-        let blockSeen: Slice<Int64>=seenBlocks[0..len(seenBlocks)];
+        let blockSeen: Slice<Int64> =seenBlocks[0..len(seenBlocks)];
         let edgeStorage: Int64[]=new Int64[65536];
-        let edges: Slice<Int64>=edgeStorage[0..len(edgeStorage)];
+        let edges: Slice<Int64> =edgeStorage[0..len(edgeStorage)];
         let domStorage: Int64[]=new Int64[65536];
-        let dom: Slice<Int64>=domStorage[0..len(domStorage)];
+        let dom: Slice<Int64> =domStorage[0..len(domStorage)];
         let reachStorage: Int64[]=new Int64[65536];
-        let reach: Slice<Int64>=reachStorage[0..len(reachStorage)];
+        let reach: Slice<Int64> =reachStorage[0..len(reachStorage)];
         let defSeenStorage: Int64[]=new Int64[1024];
-        let defSeen: Slice<Int64>=defSeenStorage[0..len(defSeenStorage)];
+        let defSeen: Slice<Int64> =defSeenStorage[0..len(defSeenStorage)];
         let defBlockStorage: Int64[]=new Int64[1024];
-        let defBlock: Slice<Int64>=defBlockStorage[0..len(defBlockStorage)];
+        let defBlock: Slice<Int64> =defBlockStorage[0..len(defBlockStorage)];
         let defInstructionStorage: Int64[]=new Int64[1024];
-        let defInstruction: Slice<Int64>=defInstructionStorage[0..len(defInstructionStorage)];
+        let defInstruction: Slice<Int64> =defInstructionStorage[0..len(defInstructionStorage)];
         let b: Integer=0;
         while(b<blocksForFunction){
             let globalBlock: Integer=firstBlock+b;
@@ -168,12 +168,12 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
             changed=false; rounds=rounds+1; b=1;
             while(b<blocksForFunction){
                 let oldRowStorage: Int64[]=new Int64[256];
-                let oldRow: Slice<Int64>=oldRowStorage[0..len(oldRowStorage)];
+                let oldRow: Slice<Int64> =oldRowStorage[0..len(oldRowStorage)];
                 let d: Integer=0;
                 while(d<blocksForFunction){oldRow[d]=dom[b*blocksForFunction+d];d=d+1;}
                 let anyPred: Boolean=false;
                 let nextRowStorage: Int64[]=new Int64[256];
-                let nextRow: Slice<Int64>=nextRowStorage[0..len(nextRowStorage)];
+                let nextRow: Slice<Int64> =nextRowStorage[0..len(nextRowStorage)];
                 d=0;
                 while(d<blocksForFunction){nextRow[d]=1 as Int64;d=d+1;}
                 let p: Integer=0;
@@ -372,7 +372,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     let param: Integer=0;
                     while(param<opCount){
                         let expected: Integer=-1; let li: Integer=0;
-                        let locals: Slice<Int64>=workspace[77504..82624];
+                        let locals: Slice<Int64> =workspace[77504..82624];
                         while(li<(state[4] as Integer)){
                             let lb: Integer=li*10;
                             if((locals[lb] as Integer)==target && (locals[lb+4] as Integer)==1 &&
