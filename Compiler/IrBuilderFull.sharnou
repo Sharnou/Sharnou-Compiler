@@ -1323,12 +1323,12 @@ fn Stage8BFullWriteTextPart3(index: Integer): Boolean {
     if(index==12){let ignored: Integer=sh_write("\"Phi\"");return ignored>=-2147483647;}
     if(index==13){let ignored: Integer=sh_write("\"StringIndex\"");return ignored>=-2147483647;}
     if(index==14){let ignored: Integer=sh_write("\"RuntimeBuiltin\"");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_write("\"Equal\"");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_write("\"NotEqual\"");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_write("\"Less\"");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_write("\"LessEqual\"");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_write("\"Greater\"");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_write("\"GreaterEqual\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"==\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("\"!=\"");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write("\"<\"");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("\"<=\"");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("\">\"");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\">=\"");return ignored>=-2147483647;}
     if(index==21){let ignored: Integer=sh_write("\"__entry\"");return ignored>=-2147483647;}
     if(index==22){let ignored: Integer=sh_write("{\"Callee\":");return ignored>=-2147483647;}
     if(index==23){let ignored: Integer=sh_write(",\"ReturnType\":");return ignored>=-2147483647;}
