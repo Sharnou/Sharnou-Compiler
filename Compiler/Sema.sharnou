@@ -164,7 +164,16 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         let childOwner: Integer = -1;
         let childType: Integer = Stage8BSemaExpression(source,nodes,program,child,symbols,count,depth,&childOwner,en,ec);
         if (childType < 0) { return -1; }
-        if (op == 126) { *ownerOut=childOwner; return 10000+childType; }
+        if (op == 126) {
+            if (childOwner >= 0) { *ownerOut=childOwner; }
+            else {
+                if (Stage8BSemaGet(nodes,child,0) == 20) {
+                    let borrowedSymbol: Integer = Stage8BSemaFindSymbol(nodes,symbols,*count,child);
+                    if (borrowedSymbol >= 0) { *ownerOut=borrowedSymbol; }
+                }
+            }
+            return 10000+childType;
+        }
         if (op == 112) {
             if (childType < 10000 || childType >= 20000) { *en=n; *ec=38; return -1; }
             return childType-10000;
@@ -330,12 +339,130 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     }
     return Stage8BSemaFail(en,ec,n,68);
 }
+// Primitive and aggregate layout rules mirror the target's natural Win64
+// scalar alignment. String, Slice<T>, and T[] are 16-byte descriptors;
+// Ptr<T> is an 8-byte pointer. Struct fields are naturally aligned and the
+// aggregate size is rounded to the maximum field alignment.
+fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if (depth > 16) { *en=program; *ec=72; return -1; }
+    if (t == 1 || t == 4 || t == 5) { return 1; }
+    if (t == 6 || t == 7) { return 2; }
+    if (t == 8 || t == 9) { return 4; }
+    if (t >= 10000 && t < 50000) { return 8; }
+    if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }
+    if (t >= 40000 && t < 50000) {
+        let structure: Integer = t-40000;
+        let field: Integer = Stage8BSemaGet(nodes,structure,3);
+        let maxAlign: Integer = 1;
+        while (field >= 0) {
+            let ft: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,field,3),en,ec);
+            if (ft < 0) { return -1; }
+            let fa: Integer = Stage8BSemaTypeAlign(source,nodes,program,ft,depth+1,en,ec);
+            if (fa < 0) { return -1; }
+            if (fa > maxAlign) { maxAlign=fa; }
+            field=Stage8BSemaGet(nodes,field,4);
+        }
+        return maxAlign;
+    }
+    *en=program; *ec=73; return -1;
+}
+fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if (depth > 16) { *en=program; *ec=74; return -1; }
+    if (t == 1 || t == 4 || t == 5) { return 1; }
+    if (t == 6 || t == 7) { return 2; }
+    if (t == 8 || t == 9) { return 4; }
+    if (t == 3 || t == 10 || t == 11) { return 8; }
+    if (t == 2 || (t >= 10000 && t < 50000 && t < 20000) || (t >= 20000 && t < 40000)) { return 16; }
+    if (t >= 40000 && t < 50000) {
+        let structure: Integer = t-40000;
+        let field: Integer = Stage8BSemaGet(nodes,structure,3);
+        let offset: Integer = 0;
+        let maxAlign: Integer = 1;
+        while (field >= 0) {
+            let ft: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,field,3),en,ec);
+            if (ft < 0) { return -1; }
+            let fw: Integer = Stage8BSemaTypeWidth(source,nodes,program,ft,depth+1,en,ec);
+            let fa: Integer = Stage8BSemaTypeAlign(source,nodes,program,ft,depth+1,en,ec);
+            if (fw <= 0 || fa <= 0) { return -1; }
+            offset=((offset+fa-1)/fa)*fa;
+            offset=offset+fw;
+            if (fa > maxAlign) { maxAlign=fa; }
+            field=Stage8BSemaGet(nodes,field,4);
+        }
+        return ((offset+maxAlign-1)/maxAlign)*maxAlign;
+    }
+    *en=program; *ec=75; return -1;
+}
+fn Stage8BSemaBuildStructLayouts(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, layouts: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let recordCount: Integer = 0;
+    let item: Integer = Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 2) {
+            let field: Integer = Stage8BSemaGet(nodes,item,3);
+            let offset: Integer = 0;
+            let maxAlign: Integer = 1;
+            let fieldCount: Integer = 0;
+            while (field >= 0) {
+                let ft: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,field,3),en,ec);
+                if (ft < 0) { *en=field; return false; }
+                let fw: Integer = Stage8BSemaTypeWidth(source,nodes,program,ft,0,en,ec);
+                let fa: Integer = Stage8BSemaTypeAlign(source,nodes,program,ft,0,en,ec);
+                if (fw <= 0 || fa <= 0) { *en=field; *ec=76; return false; }
+                offset=((offset+fa-1)/fa)*fa;
+                if ((recordCount+1)*5 > len(layouts)) { *en=field; *ec=77; return false; }
+                layouts[recordCount*5]=item as Int64;
+                layouts[recordCount*5+1]=field as Int64;
+                layouts[recordCount*5+2]=offset as Int64;
+                layouts[recordCount*5+3]=fw as Int64;
+                layouts[recordCount*5+4]=fa as Int64;
+                recordCount=recordCount+1;
+                offset=offset+fw;
+                fieldCount=fieldCount+1;
+                if (fa > maxAlign) { maxAlign=fa; }
+                field=Stage8BSemaGet(nodes,field,4);
+            }
+            offset=((offset+maxAlign-1)/maxAlign)*maxAlign;
+            if ((recordCount+1)*5 > len(layouts)) { *en=item; *ec=78; return false; }
+            layouts[recordCount*5]=item as Int64;
+            layouts[recordCount*5+1]=(-1) as Int64;
+            layouts[recordCount*5+2]=offset as Int64;
+            layouts[recordCount*5+3]=maxAlign as Int64;
+            layouts[recordCount*5+4]=fieldCount as Int64;
+            recordCount=recordCount+1;
+        }
+        item=Stage8BSemaGet(nodes,item,4);
+    }
+    return true;
+}
+
 fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, nodeCount: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let storage: Int64[] = new Int64[3072];
     let symbols: Slice<Int64> = storage[0..len(storage)];
     let count: Integer = 0;
     let program: Integer = 0;
     if (nodeCount <= 0 || Stage8BSemaGet(nodes,program,0) != 1) { return Stage8BSemaFail(en,ec,0,1); }
+    // Reject duplicate top-level type/function declarations before name lookup.
+    let decl: Integer = Stage8BSemaGet(nodes,program,2);
+    while (decl >= 0) {
+        let dk: Integer = Stage8BSemaGet(nodes,decl,0);
+        if (dk == 2 || dk == 4) {
+            let declName: Integer = Stage8BSemaGet(nodes,decl,2);
+            if (dk == 4) { declName=Stage8BSemaGet(nodes,declName,2); }
+            let otherDecl: Integer = Stage8BSemaGet(nodes,decl,4);
+            while (otherDecl >= 0) {
+                if (Stage8BSemaGet(nodes,otherDecl,0) == dk) {
+                    let otherName: Integer = Stage8BSemaGet(nodes,otherDecl,2);
+                    if (dk == 4) { otherName=Stage8BSemaGet(nodes,otherName,2); }
+                    if (Stage8BSemaSame(nodes,declName,otherName)) { return Stage8BSemaFail(en,ec,otherName,79); }
+                }
+                otherDecl=Stage8BSemaGet(nodes,otherDecl,4);
+            }
+        }
+        decl=Stage8BSemaGet(nodes,decl,4);
+    }
+    let layoutStorage: Int64[] = new Int64[4096];
+    let layouts: Slice<Int64> = layoutStorage[0..len(layoutStorage)];
+    if (!Stage8BSemaBuildStructLayouts(source,nodes,program,layouts,en,ec)) { return false; }
     let item: Integer = Stage8BSemaGet(nodes,program,2);
     while (item >= 0) {
         if (Stage8BSemaGet(nodes,item,0) == 2) {
