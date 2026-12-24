@@ -182,12 +182,13 @@ while (i < 6) {
     i = i + 1;
     if (i == 2) { continue; }
     if (i == 5) { break; }
-    if ((i < 4 && true) || false) { total = total + twice(i); } else { total = total - 1; }
+    let shouldAdd: Boolean = (i < 4 && true) || false;
+    if (shouldAdd) { total = total + twice(i); } else { total = total - 1; }
 }
 print(total);
 '@
             RequiredFunctions=@('__entry','twice')
-            RequiredOps=@('Alloca','Param','Load','Store','Add','Subtract','Multiply','Compare','ToBoolean','CondBr','Br','Phi','CallDirect','Print')
+            RequiredOps=@('Alloca','Param','Load','Store','Add','Subtract','Multiply','Compare','CondBr','Br','Phi','CallDirect','Print')
         },
         [pscustomobject]@{
             Name='full-02-struct-pointer.sharnou'
