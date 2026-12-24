@@ -188,7 +188,8 @@ while (i < 6) {
 print(total);
 '@
             RequiredFunctions=@('__entry','twice')
-            RequiredOps=@('Alloca','Param','Load','Store','Add','Subtract','Multiply','Compare','CondBr','Br','Phi','CallDirect','Print')
+            RequiredOps=@('Alloca','Param','Load','Store','Add','Subtract','Multiply','Compare','Phi','CallDirect','Print')
+            RequiredTerminators=@('CondBr','Br','Ret')
         },
         [pscustomobject]@{
             Name='full-02-struct-pointer.sharnou'
@@ -252,6 +253,12 @@ print("slice-ok");
         $opNames = @($allInstructions | ForEach-Object { [string]$_.Op })
         foreach ($requiredOp in $case.RequiredOps) {
             if ($opNames -cnotcontains [string]$requiredOp) { throw ("Missing required IR opcode " + $requiredOp + " in " + $case.Name + ". Actual=[" + ($opNames -join ',') + "]") }
+        }
+        $terminatorOps = @($allBlocks | ForEach-Object { [string]$_.Terminator.Op } | Select-Object -Unique)
+        foreach ($requiredTerminator in @($case.RequiredTerminators)) {
+            if ($terminatorOps -cnotcontains [string]$requiredTerminator) {
+                throw ("Missing required IR block terminator " + $requiredTerminator + " in " + $case.Name + ". Actual=[" + ($terminatorOps -join ',') + "]")
+            }
         }
         if (@($allBlocks | Where-Object { $null -eq $_.Terminator -or [string]$_.Terminator.Op -notin @('Br','CondBr','Ret') }).Count -ne 0) {
             throw ("IR contains a block without a supported terminator in " + $case.Name)
