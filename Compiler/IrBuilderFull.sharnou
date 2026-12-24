@@ -685,6 +685,8 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(op==110){return Stage8BFullEmitBinary(workspace,fnIndex,6,t,node,left,right,op);}
             return Stage8BFullEmitBinary(workspace,fnIndex,7,t,node,left,right,op);
         }
+        if(op==110){return Stage8BFullEmitBinary(workspace,fnIndex,6,t,node,left,right,op);}
+        if(op==111){return Stage8BFullEmitBinary(workspace,fnIndex,7,t,node,left,right,op);}
         if(op==112){return Stage8BFullEmitBinary(workspace,fnIndex,8,t,node,left,right,op);}
         if(op==113){return Stage8BFullEmitBinary(workspace,fnIndex,9,t,node,left,right,op);}
         if(op==127){
@@ -979,11 +981,17 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     if(kind==15){
         let returnType: Integer=functions[fnIndex*20+3] as Integer;
         let valueNode: Integer=Stage8BFullGet(nodes,node,2);
-        let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
-        if(valueReg<0){return false;}
-        if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(returnType)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,returnType,valueNode,0);}
-        if((regTypes[fnIndex*1024+valueReg] as Integer)!=returnType){*en=valueNode;*ec=218;return false;}
         let currentBlock: Integer=functions[fnIndex*20+15] as Integer;
+        let valueReg: Integer=-1;
+        if(valueNode>=0){
+            if(returnType==0){*en=valueNode;*ec=218;return false;}
+            valueReg=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
+            if(valueReg<0){return false;}
+            if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(returnType)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,returnType,valueNode,0);}
+            if((regTypes[fnIndex*1024+valueReg] as Integer)!=returnType){*en=valueNode;*ec=218;return false;}
+        }else{
+            if(returnType!=0){*en=node;*ec=222;return false;}
+        }
         if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,1,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
         Stage8BFullSetCurrent(workspace,fnIndex,-1);
         return true;
