@@ -288,7 +288,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
     }
     if (kind == 39) {
         let structure: Integer = Stage8BSemaFindStruct(source,nodes,program,Stage8BSemaGet(nodes,n,2));
-        if (structure < 0) { return Stage8BSemaFail(en,ec,n,51); }
+        if (structure < 0) { *en=n; *ec=51; return -1; }
         let structureType: Integer = 40000 + structure;
         let fieldDecl: Integer = Stage8BSemaGet(nodes,structure,3);
         let initializer: Integer = Stage8BSemaGet(nodes,n,3);
@@ -304,13 +304,13 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
                 }
                 declared=Stage8BSemaGet(nodes,declared,4);
             }
-            if (declaredType < 0) { return Stage8BSemaFail(en,ec,fieldName,52); }
+            if (declaredType < 0) { *en=fieldName; *ec=52; return -1; }
             let fieldOwner: Integer = -1;
             let actualFieldType: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,initializer,3),symbols,count,depth,&fieldOwner,en,ec);
-            if (actualFieldType < 0 || !Stage8BSemaCompatible(declaredType,actualFieldType)) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,initializer,3),53); }
+            if (actualFieldType < 0 || !Stage8BSemaCompatible(declaredType,actualFieldType)) { *en=Stage8BSemaGet(nodes,initializer,3); *ec=53; return -1; }
             let duplicate: Integer = Stage8BSemaGet(nodes,initializer,4);
             while (duplicate >= 0) {
-                if (Stage8BSemaSame(source,nodes,fieldName,Stage8BSemaGet(nodes,duplicate,2))) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,duplicate,2),54); }
+                if (Stage8BSemaSame(source,nodes,fieldName,Stage8BSemaGet(nodes,duplicate,2))) { *en=Stage8BSemaGet(nodes,duplicate,2); *ec=54; return -1; }
                 duplicate=Stage8BSemaGet(nodes,duplicate,4);
             }
             suppliedCount=suppliedCount+1;
@@ -318,7 +318,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         }
         let declaredCount: Integer = 0;
         while (fieldDecl >= 0) { declaredCount=declaredCount+1; fieldDecl=Stage8BSemaGet(nodes,fieldDecl,4); }
-        if (suppliedCount != declaredCount) { return Stage8BSemaFail(en,ec,n,55); }
+        if (suppliedCount != declaredCount) { *en=n; *ec=55; return -1; }
         return structureType;
     }
     if (kind == 35) {
