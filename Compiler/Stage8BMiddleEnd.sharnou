@@ -309,7 +309,7 @@ fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, 
     print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"Blocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
     let emittedCompatibilityInstructionCount: Integer = Stage8BEmitInstrs(values,count);
     print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
-    print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"IsEntry\":true,\"Index\":-1}],\"Structs\":[],\"StructLayouts\":[],\"StringLiterals\":[],\"ReadOnlyData\":[{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssi");
+    print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"IsEntry\":true,\"Index\":-1}],\"Structs\":[],\"StructLayouts\":[],\"StringLiterals\":[],\"ReadOnlyData\":[{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"");
     print("LinkerAssigned\"}],");
     print("\"RuntimeImports\":[");
     let emittedRuntimeImportCount: Integer = Stage8BEmitImports();
