@@ -1387,3 +1387,400 @@ fn Stage8BFullWriteRuntimeImports(): Boolean {
     Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"lstrlenA\"","\"KERNEL32.dll\"",416)){return false;}
     return Stage8BFullWriteText("]");
 }
+
+fn Stage8BFullWriteStructTables(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>): Boolean {
+    let structs: Slice<Int64>=Stage8BFullStructs(workspace);
+    let fields: Slice<Int64>=Stage8BFullFields(workspace);
+    let structCount: Integer=Stage8BFullState(workspace)[5] as Integer;
+    let fieldCount: Integer=Stage8BFullState(workspace)[6] as Integer;
+    if(!Stage8BFullWriteText("[")){return false;}
+    let si: Integer=0;
+    while(si<structCount){
+        if(si>0){if(!Stage8BFullWriteText(",")){return false;}}
+        let sb: Integer=si*4;
+        let structNode: Integer=structs[sb] as Integer;
+        if(!Stage8BFullWriteText("{\"Name\":")){return false;}
+        if(!Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,structNode,2))){return false;}
+        if(!Stage8BFullWriteText(",\"Size\":") || !Stage8BFullWriteInteger(structs[sb+1] as Integer)){return false;}
+        if(!Stage8BFullWriteText(",\"Alignment\":") || !Stage8BFullWriteInteger(structs[sb+2] as Integer)){return false;}
+        if(!Stage8BFullWriteText(",\"Fields\":[")){return false;}
+        let fieldIndex: Integer=0;
+        let fieldComma: Boolean=false;
+        while(fieldIndex<fieldCount){
+            let fb: Integer=fieldIndex*6;
+            if((fields[fb] as Integer)==structNode){
+                if(fieldComma){if(!Stage8BFullWriteText(",")){return false;}}
+                if(!Stage8BFullWriteText("{\"Name\":")){return false;}
+                if(!Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,fields[fb+1] as Integer,2))){return false;}
+                if(!Stage8BFullWriteText(",\"Type\":") || !Stage8BFullWriteType(source,nodes,fields[fb+2] as Integer)){return false;}
+                if(!Stage8BFullWriteText(",\"Offset\":") || !Stage8BFullWriteInteger(fields[fb+3] as Integer)){return false;}
+                if(!Stage8BFullWriteText(",\"Size\":") || !Stage8BFullWriteInteger(fields[fb+4] as Integer)){return false;}
+                if(!Stage8BFullWriteText(",\"Alignment\":") || !Stage8BFullWriteInteger(fields[fb+5] as Integer)){return false;}
+                if(!Stage8BFullWriteText("}")){return false;}
+                fieldComma=true;
+            }
+            fieldIndex=fieldIndex+1;
+        }
+        if(!Stage8BFullWriteText("]}")){return false;}
+        si=si+1;
+    }
+    return Stage8BFullWriteText("]");
+}
+fn Stage8BFullWriteStringPoolArrays(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>): Boolean {
+    let poolRows: Slice<Int64>=workspace[134080..134592];
+    let poolCount: Integer=Stage8BFullState(workspace)[13] as Integer;
+    if(poolCount<0 || poolCount>128){return false;}
+    if(!Stage8BFullWriteText("\"StringLiterals\":[")){return false;}
+    let i: Integer=0;
+    while(i<poolCount){
+        if(i>0){if(!Stage8BFullWriteText(",")){return false;}}
+        let node: Integer=poolRows[i*4] as Integer;
+        let length: Integer=Stage8BFullStringLength(source,nodes,node);
+        if(length<0){return false;}
+        if(!Stage8BFullWriteText("{\"PoolId\":")){return false;}
+        if(!Stage8BFullWritePoolId(i)){return false;}
+        if(!Stage8BFullWriteText(",\"Value\":") || !Stage8BFullWriteJsonLiteral(source,nodes,node)){return false;}
+        if(!Stage8BFullWriteText(",\"Encoding\":\"ASCII\",\"ByteLength\":") ||
+           !Stage8BFullWriteInteger(length+1) || !Stage8BFullWriteText(",\"NullTerminated\":true}")){return false;}
+        i=i+1;
+    }
+    if(!Stage8BFullWriteText("],\"ReadOnlyData\":[")){return false;}
+    i=0;
+    while(i<poolCount){
+        if(i>0){if(!Stage8BFullWriteText(",")){return false;}}
+        let node: Integer=poolRows[i*4] as Integer;
+        let length: Integer=Stage8BFullStringLength(source,nodes,node);
+        if(!Stage8BFullWriteText("{\"PoolId\":") || !Stage8BFullWritePoolId(i)){return false;}
+        if(!Stage8BFullWriteText(",\"Kind\":\"StringLiteral\",\"Value\":") || !Stage8BFullWriteJsonLiteral(source,nodes,node)){return false;}
+        if(!Stage8BFullWriteText(",\"Encoding\":\"ASCII\",\"Bytes\":[")){return false;}
+        let j: Integer=0;
+        while(j<length){
+            if(j>0){if(!Stage8BFullWriteText(",")){return false;}}
+            if(!Stage8BFullWriteInteger(Stage8BFullReadStringByte(source,nodes,node,j))){return false;}
+            j=j+1;
+        }
+        if(length>0){if(!Stage8BFullWriteText(",")){return false;}}
+        if(!Stage8BFullWriteText("0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}")){return false;}
+        i=i+1;
+    }
+    if((Stage8BFullState(workspace)[12] as Integer)!=0){
+        if(poolCount>0){if(!Stage8BFullWriteText(",")){return false;}}
+        if(!Stage8BFullWriteText("{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}")){return false;}
+    }
+    return Stage8BFullWriteText("]");
+}
+fn Stage8BFullWriteOperands(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, start: Integer, count: Integer): Boolean {
+    let operands: Slice<Int64>=Stage8BFullOperands(workspace);
+    if(!Stage8BFullWriteText("[")){return false;}
+    let i: Integer=0;
+    while(i<count){
+        if(i>0){if(!Stage8BFullWriteText(",")){return false;}}
+        let register: Integer=operands[start+i] as Integer;
+        if(!Stage8BFullWriteOperand(source,nodes,workspace,fnIndex,register)){return false;}
+        i=i+1;
+    }
+    return Stage8BFullWriteText("]");
+}
+fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
+    if(opcode==1){return Stage8BFullWriteText("\"Const\"");}
+    if(opcode==2){return Stage8BFullWriteText("\"Alloca\"");}
+    if(opcode==3){return Stage8BFullWriteText("\"Param\"");}
+    if(opcode==4){return Stage8BFullWriteText("\"Load\"");}
+    if(opcode==5){return Stage8BFullWriteText("\"Store\"");}
+    if(opcode==6){return Stage8BFullWriteText("\"Add\"");}
+    if(opcode==7){return Stage8BFullWriteText("\"Subtract\"");}
+    if(opcode==8){return Stage8BFullWriteText("\"Multiply\"");}
+    if(opcode==9){return Stage8BFullWriteText("\"Divide\"");}
+    if(opcode==10){return Stage8BFullWriteText("\"Compare\"");}
+    if(opcode==11){return Stage8BFullWriteText("\"ToBoolean\"");}
+    if(opcode==12){return Stage8BFullWriteText("\"Not\"");}
+    if(opcode==13){return Stage8BFullWriteText("\"Negate\"");}
+    if(opcode==14){return Stage8BFullWriteText("\"CheckedCast\"");}
+    if(opcode==15){return Stage8BFullWriteText("\"TruncCast\"");}
+    if(opcode==16){return Stage8BFullWriteText("\"FieldAddr\"");}
+    if(opcode==17){return Stage8BFullWriteText("\"IndexAddr\"");}
+    if(opcode==18){return Stage8BFullWriteText("\"NullCheck\"");}
+    if(opcode==19){return Stage8BFullWriteText("\"BoundsCheck\"");}
+    if(opcode==20){return Stage8BFullWriteText("\"CallDirect\"");}
+    if(opcode==21){return Stage8BFullWriteText("\"CallSRet\"");}
+    if(opcode==22){return Stage8BFullWriteText("\"ArrayAlloc\"");}
+    if(opcode==23){return Stage8BFullWriteText("\"SliceMake\"");}
+    if(opcode==24){return Stage8BFullWriteText("\"Len\"");}
+    if(opcode==25){return Stage8BFullWriteText("\"AggregateInit\"");}
+    if(opcode==26){return Stage8BFullWriteText("\"Print\"");}
+    if(opcode==27){return Stage8BFullWriteText("\"Phi\"");}
+    if(opcode==28){return Stage8BFullWriteText("\"StringIndex\"");}
+    if(opcode==29 || opcode==30){return Stage8BFullWriteText("\"RuntimeBuiltin\"");}
+    return false;
+}
+fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
+    if(operator==110){return Stage8BFullWriteText("\"Equal\"");}
+    if(operator==111){return Stage8BFullWriteText("\"NotEqual\"");}
+    if(operator==112){return Stage8BFullWriteText("\"Less\"");}
+    if(operator==113){return Stage8BFullWriteText("\"LessEqual\"");}
+    if(operator==114){return Stage8BFullWriteText("\"Greater\"");}
+    if(operator==115){return Stage8BFullWriteText("\"GreaterEqual\"");}
+    return Stage8BFullWriteText("\"Equal\"");
+}
+fn Stage8BFullWriteFunctionName(source: Slice<Byte>, nodes: Slice<Int64>, functions: Slice<Int64>, fnIndex: Integer): Boolean {
+    if(fnIndex==0){return Stage8BFullWriteText("\"__entry\"");}
+    return Stage8BFullWriteJsonName(source,nodes,functions[fnIndex*20+1] as Integer);
+}
+fn Stage8BFullWriteCallMetadata(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, targetFn: Integer): Boolean {
+    let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
+    let locals: Slice<Int64>=Stage8BFullLocals(workspace);
+    let paramCount: Integer=functions[targetFn*20+7] as Integer;
+    if(!Stage8BFullWriteText("{\"Callee\":") || !Stage8BFullWriteFunctionName(source,nodes,functions,targetFn)){return false;}
+    if(!Stage8BFullWriteText(",\"ReturnType\":") || !Stage8BFullWriteType(source,nodes,functions[targetFn*20+3] as Integer)){return false;}
+    if(!Stage8BFullWriteText(",\"Intrinsic\":false,\"ParameterTypes\":[")){return false;}
+    let p: Integer=0;let first: Boolean=true;
+    while(p<paramCount){
+        let li: Integer=0;let found: Integer=-1;
+        while(li<(Stage8BFullState(workspace)[4] as Integer)){
+            let lb: Integer=li*10;
+            if((locals[lb] as Integer)==targetFn && (locals[lb+4] as Integer)==1 && (locals[lb+9] as Integer)==p){found=li;break;}
+            li=li+1;
+        }
+        if(found<0){return false;}
+        if(!first){if(!Stage8BFullWriteText(",")){return false;}}
+        if(!Stage8BFullWriteType(source,nodes,locals[found*10+2] as Integer)){return false;}
+        first=false;p=p+1;
+    }
+    if(!Stage8BFullWriteText("],\"ByRefParameterIndices\":[")){return false;}
+    p=0;first=true;
+    while(p<paramCount){
+        let li: Integer=0;let found: Integer=-1;
+        while(li<(Stage8BFullState(workspace)[4] as Integer)){
+            let lb: Integer=li*10;
+            if((locals[lb] as Integer)==targetFn && (locals[lb+4] as Integer)==1 && (locals[lb+9] as Integer)==p){found=li;break;}
+            li=li+1;
+        }
+        if(found<0){return false;}
+        if(Stage8BFullIsStructType(locals[found*10+2] as Integer)){
+            if(!first){if(!Stage8BFullWriteText(",")){return false;}}
+            if(!Stage8BFullWriteInteger(p)){return false;}
+            first=false;
+        }
+        p=p+1;
+    }
+    return Stage8BFullWriteText("]}");
+}
+fn Stage8BFullWritePhiMetadata(workspace: Slice<Int64>, instructionIndex: Integer): Boolean {
+    let rows: Slice<Int64>=Stage8BFullPhiIncoming(workspace);
+    let count: Integer=Stage8BFullState(workspace)[9] as Integer;
+    if(!Stage8BFullWriteText("{\"IncomingBlocks\":[")){return false;}
+    let first: Boolean=true;let i: Integer=0;
+    while(i<count){
+        if((rows[i*2] as Integer)==instructionIndex){
+            if(!first){if(!Stage8BFullWriteText(",")){return false;}}
+            if(!Stage8BFullBlockLabel(workspace,rows[i*2+1] as Integer)){return false;}
+            first=false;
+        }
+        i=i+1;
+    }
+    return Stage8BFullWriteText("]}");
+}
+fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {
+    let ins: Slice<Int64>=Stage8BFullInstructions(workspace);
+    let fields: Slice<Int64>=Stage8BFullFields(workspace);
+    let locals: Slice<Int64>=Stage8BFullLocals(workspace);
+    let x: Integer=instructionIndex*14;
+    let opcode: Integer=ins[x+2] as Integer;
+    let node: Integer=ins[x+10] as Integer;
+    let metaA: Integer=ins[x+8] as Integer;
+    let metaB: Integer=ins[x+9] as Integer;
+    let flags: Integer=ins[x+11] as Integer;
+    if(opcode==1){
+        if(!Stage8BFullWriteText("{\"Constant\":")){return false;}
+        if((ins[x+4] as Integer)==2){
+            if(!Stage8BFullWriteJsonLiteral(source,nodes,node)){return false;}
+            if(!Stage8BFullWriteText(",\"PoolId\":") || !Stage8BFullWritePoolId(metaA)){return false;}
+        }else if((ins[x+4] as Integer)==1){
+            let boolValue: Boolean=(Stage8BFullGet(nodes,node,9)!=0);
+            if(!Stage8BFullWriteBoolean(boolValue)){return false;}
+        }else if((ins[x+4] as Integer)==0 || Stage8BFullIsPointerType(ins[x+4] as Integer)){
+            if(!Stage8BFullWriteText("\"0\"")){return false;}
+        }else{
+            if(!Stage8BFullWriteText("\"") || !Stage8BFullWriteSpanRaw(source,nodes,node) || !Stage8BFullWriteText("\"")){return false;}
+        }
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==2){
+        let typeCode: Integer=ins[x+9] as Integer;
+        if(!Stage8BFullWriteText("{\"Slot\":") || !Stage8BFullWriteInteger(metaA)){return false;}
+        if(!Stage8BFullWriteText(",\"StorageType\":") || !Stage8BFullWriteType(source,nodes,typeCode)){return false;}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==3){
+        if(!Stage8BFullWriteText("{\"Index\":") || !Stage8BFullWriteInteger(metaA)){return false;}
+        if(!Stage8BFullWriteText(",\"Name\":") || !Stage8BFullWriteJsonName(source,nodes,node)){return false;}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==4){
+        if(!Stage8BFullWriteText("{")){return false;}
+        let comma: Boolean=false;
+        if(flags==1){if(!Stage8BFullWriteText("\"Dereference\":true")){return false;}comma=true;}
+        if(flags==2){if(!Stage8BFullWriteText("\"IndexedRead\":true")){return false;}comma=true;}
+        if(comma){return Stage8BFullWriteText("}");}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==5){
+        if(!Stage8BFullWriteText("{\"LocalSlot\":") || !Stage8BFullWriteInteger(metaA)){return false;}
+        if((metaB & 1)!=0){if(!Stage8BFullWriteText(",\"PointeeStore\":true")){return false;}}
+        if((metaB & 2)!=0){if(!Stage8BFullWriteText(",\"Guarded\":true")){return false;}}
+        if((metaB & 4)!=0){if(!Stage8BFullWriteText(",\"IndexedWrite\":true")){return false;}}
+        if((metaB & 8)!=0){if(!Stage8BFullWriteText(",\"BoundsGuard\":true")){return false;}}
+        if((metaB & 16)!=0){if(!Stage8BFullWriteText(",\"NullGuard\":true")){return false;}}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==10){if(!Stage8BFullWriteText("{\"Predicate\":")){return false;}if(!Stage8BFullWriteComparePredicate(metaA)){return false;}return Stage8BFullWriteText("}");}
+    if(opcode==16){
+        let structNode: Integer=metaA;let fieldIndex: Integer=metaB;
+        if(fieldIndex<0 || fieldIndex>=(Stage8BFullState(workspace)[6] as Integer)){return false;}
+        let b: Integer=fieldIndex*6;
+        if(!Stage8BFullWriteText("{\"StructType\":") || !Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,structNode,2))){return false;}
+        if(!Stage8BFullWriteText(",\"FieldName\":") || !Stage8BFullWriteJsonName(source,nodes,Stage8BFullGet(nodes,fields[b+1] as Integer,2))){return false;}
+        if(!Stage8BFullWriteText(",\"Offset\":") || !Stage8BFullWriteInteger(fields[b+3] as Integer)){return false;}
+        if(!Stage8BFullWriteText(",\"FieldType\":") || !Stage8BFullWriteType(source,nodes,fields[b+2] as Integer)){return false;}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==17){
+        if(!Stage8BFullWriteText("{\"ElementType\":") || !Stage8BFullWriteType(source,nodes,metaA)){return false;}
+        return Stage8BFullWriteText(",\"BoundsGuard\":true,\"NullGuard\":true}");
+    }
+    if(opcode==18){return Stage8BFullWriteText("{\"Guard\":\"Null\"}");}
+    if(opcode==19){return Stage8BFullWriteText("{\"Guard\":\"Bounds\"}");}
+    if(opcode==20 || opcode==21){return Stage8BFullWriteCallMetadata(source,nodes,workspace,fnIndex,metaA);}
+    if(opcode==22){if(!Stage8BFullWriteText("{\"ElementType\":")){return false;}if(!Stage8BFullWriteType(source,nodes,metaA)){return false;}return Stage8BFullWriteText("}");}
+    if(opcode==23){return Stage8BFullWriteText("{\"BoundsGuard\":true}");}
+    if(opcode==26){
+        let operands: Slice<Int64>=Stage8BFullOperands(workspace);
+        let valueReg: Integer=operands[ins[x+5] as Integer] as Integer;
+        let valueType: Integer=Stage8BFullRegisterTypes(workspace)[fnIndex*1024+valueReg] as Integer;
+        if(!Stage8BFullWriteText("{\"ValueType\":") || !Stage8BFullWriteType(source,nodes,valueType)){return false;}
+        return Stage8BFullWriteText("}");
+    }
+    if(opcode==27){return Stage8BFullWritePhiMetadata(workspace,instructionIndex);}
+    if(opcode==28){return Stage8BFullWriteText("{\"BoundsGuard\":true}");}
+    if(opcode==29){
+        if(!Stage8BFullWriteText("{\"Builtin\":\"StringFromBytes\",\"Callee\":\"sh_string_from_bytes\",\"ParameterTypes\":[\"Slice<UInt8>\"],\"ReturnType\":\"String\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}")){return false;}
+        return true;
+    }
+    if(opcode==30){
+        return Stage8BFullWriteText("{\"Builtin\":\"Log\",\"Callee\":\"sh_log\",\"ParameterTypes\":[\"String\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetStdHandle\",\"WriteFile\"]}");
+    }
+    return Stage8BFullWriteText("{}");
+}
+fn Stage8BFullWriteInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {
+    let ins: Slice<Int64>=Stage8BFullInstructions(workspace);
+    let x: Integer=instructionIndex*14;
+    let result: Integer=ins[x+3] as Integer;
+    let resultType: Integer=ins[x+4] as Integer;
+    let start: Integer=ins[x+5] as Integer;
+    let count: Integer=ins[x+6] as Integer;
+    let opcode: Integer=ins[x+2] as Integer;
+    if(!Stage8BFullWriteText("{\"Op\":") || !Stage8BFullWriteOpcode(opcode)){return false;}
+    if(!Stage8BFullWriteText(",\"Result\":")){return false;}
+    if(result<0){if(!Stage8BFullWriteText("null")){return false;}}
+    else{if(!Stage8BFullWriteRegisterId(result)){return false;}}
+    if(!Stage8BFullWriteText(",\"Type\":")){return false;}
+    if(resultType<0){if(!Stage8BFullWriteType(source,nodes,0)){return false;}}
+    else{if(!Stage8BFullWriteType(source,nodes,resultType)){return false;}}
+    if(!Stage8BFullWriteText(",\"Operands\":") || !Stage8BFullWriteOperands(source,nodes,workspace,fnIndex,start,count)){return false;}
+    if(!Stage8BFullWriteText(",\"Metadata\":") || !Stage8BFullWriteInstructionMetadata(source,nodes,workspace,fnIndex,instructionIndex)){return false;}
+    return Stage8BFullWriteText("}");
+}
+fn Stage8BFullWriteTerminator(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, blockIndex: Integer): Boolean {
+    let blocks: Slice<Int64>=Stage8BFullBlocks(workspace);
+    let b: Integer=blockIndex*12;
+    let term: Integer=blocks[b+3] as Integer;
+    if(!Stage8BFullWriteText("{\"Op\":")){return false;}
+    if(term==1){
+        if(!Stage8BFullWriteText("\"Br\",\"Target\":")){return false;}
+        if(!Stage8BFullBlockLabel(workspace,blocks[b+4] as Integer)){return false;}
+        return Stage8BFullWriteText(",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}");
+    }
+    if(term==2){
+        if(!Stage8BFullWriteText("\"CondBr\",\"Target\":\"\",\"TrueTarget\":")){return false;}
+        if(!Stage8BFullBlockLabel(workspace,blocks[b+4] as Integer)){return false;}
+        if(!Stage8BFullWriteText(",\"FalseTarget\":")){return false;}
+        if(!Stage8BFullBlockLabel(workspace,blocks[b+5] as Integer)){return false;}
+        if(!Stage8BFullWriteText(",\"Condition\":")){return false;}
+        if(!Stage8BFullWriteOperand(source,nodes,workspace,fnIndex,blocks[b+6] as Integer)){return false;}
+        return Stage8BFullWriteText(",\"Operand\":null}");
+    }
+    if(!Stage8BFullWriteText("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":")){return false;}
+    let returnReg: Integer=blocks[b+7] as Integer;
+    if(returnReg<0){if(!Stage8BFullWriteText("null")){return false;}}
+    else{if(!Stage8BFullWriteOperand(source,nodes,workspace,fnIndex,returnReg)){return false;}}
+    return Stage8BFullWriteText("}");
+}
+fn Stage8BFullWriteBlocks(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer): Boolean {
+    let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
+    let blocks: Slice<Int64>=Stage8BFullBlocks(workspace);
+    let first: Integer=functions[fnIndex*20+9] as Integer;
+    let count: Integer=functions[fnIndex*20+10] as Integer;
+    if(!Stage8BFullWriteText("[")){return false;}
+    let bi: Integer=0;
+    while(bi<count){
+        if(bi>0){if(!Stage8BFullWriteText(",")){return false;}}
+        let globalBlock: Integer=first+bi;
+        let b: Integer=globalBlock*12;
+        if(!Stage8BFullWriteText("{\"IRKind\":\"BasicBlockIR\",\"Label\":")){return false;}
+        if(!Stage8BFullBlockLabel(workspace,globalBlock)){return false;}
+        if(!Stage8BFullWriteText(",\"Instructions\":[")){return false;}
+        let start: Integer=blocks[b+8] as Integer;
+        let instructionsCount: Integer=blocks[b+9] as Integer;
+        let ix: Integer=0;
+        while(ix<instructionsCount){
+            if(ix>0){if(!Stage8BFullWriteText(",")){return false;}}
+            if(!Stage8BFullWriteInstruction(source,nodes,workspace,fnIndex,start+ix)){return false;}
+            ix=ix+1;
+        }
+        if(!Stage8BFullWriteText("],\"Terminator\":")){return false;}
+        if(!Stage8BFullWriteTerminator(source,nodes,workspace,fnIndex,globalBlock)){return false;}
+        if(!Stage8BFullWriteText("}")){return false;}
+        bi=bi+1;
+    }
+    return Stage8BFullWriteText("]");
+}
+fn Stage8BFullWriteLocalSlots(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer): Boolean {
+    let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
+    let locals: Slice<Int64>=Stage8BFullLocals(workspace);
+    let count: Integer=Stage8BFullState(workspace)[4] as Integer;
+    let frame: Integer=functions[fnIndex*20+12] as Integer;
+    if(!Stage8BFullWriteText("[")){return false;}
+    let i: Integer=0;let first: Boolean=true;
+    while(i<count){
+        let b: Integer=i*10;
+        if((locals[b] as Integer)==fnIndex){
+            if(!first){if(!Stage8BFullWriteText(",")){return false;}}
+            let nameNode: Integer=locals[b+1] as Integer;
+            let typeCode: Integer=locals[b+2] as Integer;
+            let slot: Integer=locals[b+3] as Integer;
+            let parameter: Boolean=(locals[b+4] as Integer)==1;
+            let size: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,&ignoredError,&ignoredError);
+            let align: Integer=Stage8BSemaTypeAlign(source,nodes,program,typeCode,0,&ignoredError,&ignoredError);
+            let units: Integer=1;
+            if(!parameter && Stage8BFullIsStructType(typeCode)){units=(size+15)/16;}
+            let position: Integer=128+slot*16;
+            if(!Stage8BFullWriteText("{\"Name\":") || !Stage8BFullWriteJsonName(source,nodes,nameNode)){return false;}
+            if(!Stage8BFullWriteText(",\"Type\":") || !Stage8BFullWriteType(source,nodes,typeCode)){return false;}
+            if(!Stage8BFullWriteText(",\"Slot\":") || !Stage8BFullWriteInteger(slot)){return false;}
+            if(!Stage8BFullWriteText(",\"Size\":") || !Stage8BFullWriteInteger(size)){return false;}
+            if(!Stage8BFullWriteText(",\"Alignment\":") || !Stage8BFullWriteInteger(align)){return false;}
+            if(!Stage8BFullWriteText(",\"Units\":") || !Stage8BFullWriteInteger(units)){return false;}
+            if(!Stage8BFullWriteText(",\"SlotPosition\":") || !Stage8BFullWriteInteger(position)){return false;}
+            if(!Stage8BFullWriteText(",\"FrameOffset\":") || !Stage8BFullWriteInteger(position-frame)){return false;}
+            let indirect: Boolean=false;
+            if(parameter && (Stage8BFullIsStructType(typeCode) || Stage8BFullIsSliceType(typeCode) || Stage8BFullIsArrayType(typeCode) || typeCode==2)){indirect=true;}
+            if(indirect){if(!Stage8BFullWriteText(",\"StorageMode\":\"IndirectParameter\"")){return false;}}
+            else{if(!Stage8BFullWriteText(",\"StorageMode\":\"Inline\"")){return false;}}
+            if(!Stage8BFullWriteText(",\"IsParameter\":") || !Stage8BFullWriteBoolean(parameter)){return false;}
+            if(!Stage8BFullWriteText("}")){return false;}
+            first=false;
+        }
+        i=i+1;
+    }
+    return Stage8BFullWriteText("]");
+}
