@@ -203,6 +203,7 @@ print(counter.value);
 '@
             RequiredFunctions=@('__entry','increment')
             RequiredOps=@('Alloca','Param','Store','Load','FieldAddr','NullCheck','Add','CallDirect','Print')
+            RequiredTerminators=@()
         },
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings.sharnou'
@@ -219,6 +220,7 @@ print("slice-ok");
 '@
             RequiredFunctions=@('__entry')
             RequiredOps=@('ArrayAlloc','BoundsCheck','IndexAddr','Load','Store','SliceMake','Len','Const','Print')
+            RequiredTerminators=@()
         }
     )
     $fullIndex = 0
