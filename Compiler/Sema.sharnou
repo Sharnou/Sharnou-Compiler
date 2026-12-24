@@ -219,7 +219,8 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             if ((bt >= 10000 && bt < 20000) || (bt >= 50000 && bt < 60000)) { return bt-10000; }
             if (bt >= 20000 && bt < 30000) { return bt-20000; }
             if (bt >= 30000 && bt < 40000) { return bt-30000; }
-            if (bt >= 60000 && bt < 80000) { return bt-20000; }
+            if (bt >= 60000 && bt < 70000) { return bt-20000; }
+            if (bt >= 70000 && bt < 80000) { return bt-30000; }
         } else {
             let upperNode: Integer = Stage8BSemaGet(nodes,n,9);
             let upperOwner: Integer = -1;
