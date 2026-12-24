@@ -40,7 +40,10 @@ if (inputLength < 0 || inputLength >= 4096) {
             } else {
                 let buildNode: Integer = -1;
                 let buildCode: Integer = 0;
-                if (!Stage8BBuildIR(source,nodes,root,&buildNode,&buildCode)) {
+                let printNode: Integer = nodes[root*10+2] as Integer;
+                let valueNode: Integer = nodes[printNode*10+2] as Integer;
+                let lowerableValue: Integer = Stage8BBuilderReadInt(source,nodes,valueNode,&buildNode,&buildCode);
+                if (lowerableValue < 0) {
                     print("REJECT_LOWERING");
                     if (buildNode >= 0) { print(nodes[buildNode*10+7]); print(nodes[buildNode*10+8]); }
                     else { print(1); print(1); }
