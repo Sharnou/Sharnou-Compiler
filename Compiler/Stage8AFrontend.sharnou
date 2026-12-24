@@ -11,23 +11,22 @@ if (inputLength < 0 || inputLength >= 4096) {
     print("REJECT_IO");
     print(inputLength);
 } else {
-    let inputBytes: Byte[] = new Byte[inputLength];
-    let copyIndex: Integer = 0;
-    let readFailed: Boolean = false;
-    while (copyIndex < inputLength && !readFailed) {
-        let byteValue: Integer = sh_asset_read_byte("Input.sharnou", copyIndex);
-        if (byteValue < 0 || byteValue > 255) {
-            readFailed = true;
-        } else {
-            inputBytes[copyIndex] = byteValue as Byte;
+    // Use the established Win32 read_file path, then copy the ASCII source
+    // into owned bytes for the self-hosted lexer. This keeps input acquisition
+    // on the same verified file-read implementation used by the compiler tests.
+    let inputContent: String = read_file("Input.sharnou");
+    let contentLength: Integer = len(inputContent);
+    if (contentLength != inputLength) {
+        print("REJECT_IO");
+        print(contentLength);
+    } else {
+        let inputBytes: Byte[] = new Byte[contentLength];
+        let copyIndex: Integer = 0;
+        while (copyIndex < contentLength) {
+            inputBytes[copyIndex] = inputContent[copyIndex] as Byte;
             copyIndex = copyIndex + 1;
         }
-    }
-    if (readFailed || copyIndex != inputLength) {
-        print("REJECT_IO");
-        print(copyIndex);
-    } else {
-    let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
+        let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
 
 let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
 let tokenStorage: Int64[] = new Int64[tokenCapacity];
