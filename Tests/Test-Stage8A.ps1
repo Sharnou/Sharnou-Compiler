@@ -457,7 +457,7 @@ foreach ($case in $negativeCases) {
     $negativeIndex = $negativeIndex + 1
     $sourcePath = Join-Path $evidenceRoot ("negative-{0:D2}.sharnou" -f $negativeIndex)
     $referenceExe = Join-Path $evidenceRoot ("negative-{0:D2}-stage0.exe" -f $negativeIndex)
-    [IO.File]::WriteAllText($sourcePath,[string]$case.Source + [Environment]::NewLine,$encoding)
+    [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
     $stage0Rejected = $false
     $stage0Diagnostic = ''
     try {
