@@ -105,9 +105,9 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 edges[b*blocksForFunction+(targetB-firstBlock)]=1 as Int64;
             }
             if(term==3){
-                if(targetA!=-1 || targetB!=-1 || condition!=-1){
-                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,307);
-                }
+                if(targetA!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,360);}
+                if(targetB!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,361);}
+                if(condition!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,362);}
                 if(returnType==0){
                     if(retValue!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,308);}
                 }else{
