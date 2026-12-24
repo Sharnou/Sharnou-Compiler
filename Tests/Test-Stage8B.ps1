@@ -160,7 +160,9 @@ try {
         [pscustomobject]@{Name='wrong function argument type';Source='fn one(value: Integer): Integer { return value; } print(one(true));';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='wrong function return type';Source='fn one(): Boolean { return 1; } print(1);';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='null cannot initialize a scalar';Source='let value: Integer = null; print(1);';ExpectedCode='REJECT_SEMA'},
-        [pscustomobject]@{Name='len requires a slice array or string';Source='print(len(3));';ExpectedCode='REJECT_SEMA'}
+        [pscustomobject]@{Name='len requires a slice array or string';Source='print(len(3));';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='move state must agree across both if branches';Source='let owner: Integer[] = new Integer[2]; if (true) { let moved: Integer[] = owner; } else { print(1); } print(len(owner));';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='loop body cannot conditionally move an outer owner';Source='let owner: Integer[] = new Integer[2]; while (false) { let moved: Integer[] = owner; } print(len(owner));';ExpectedCode='REJECT_SEMA'}
     )
     $negativeIndex = 0
     foreach ($case in $negativeCases) {
