@@ -16,6 +16,7 @@ on:
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
       - stage8a-selfhost-frontend-20261224
+      - stage8b-selfhost-ir-verifier-20261224
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -32,6 +33,7 @@ on:
       - milestone-7d-ir-complete-backend-20261223
       - milestone-7e-abi-pe-hardening-20261223
       - stage8a-selfhost-frontend-20261224
+      - stage8b-selfhost-ir-verifier-20261224
 permissions:
   contents: read
 
@@ -58,7 +60,7 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
-      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A
+      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B
         shell: powershell
         env:
           SHARNOU_IR_TRACE: '1'
@@ -80,6 +82,20 @@ jobs:
         if: always()
         shell: powershell
         run: .\Tests\Test-Stage8A.ps1
+
+      - name: Run Stage 8B self-hosting semantic and IR qualification independently
+        if: always()
+        shell: powershell
+        run: .\Tests\Test-Stage8B.ps1
+
+      - name: Upload Stage 8B self-hosted middle-end evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage8b-selfhost-ir-verifier-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Stage8BEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Stage 8A self-hosting frontend evidence
         if: always()

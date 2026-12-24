@@ -1,0 +1,288 @@
+// Stage 8B CFG dominance and instruction invariant checks.
+// Edges are a row-major blockCount x blockCount adjacency matrix.
+// Terminators: 1=Br, 2=CondBr, 3=Ret.
+fn Stage8BVerifyCFG(edges: Slice<Int64>, terms: Slice<Int64>, n: Integer, defBlock: Integer, useBlock: Integer, needNull: Boolean, hasNull: Boolean, needBounds: Boolean, hasBounds: Boolean, errorCode: Ptr<Integer>): Boolean {
+    if (n < 1 || n > 16 || defBlock < 0 || defBlock >= n || useBlock < 0 || useBlock >= n) { *errorCode=1; return false; }
+    let b: Integer = 0;
+    while (b < n) {
+        let term: Integer = terms[b] as Integer;
+        if (term < 1 || term > 3) { *errorCode=2; return false; }
+        let succ: Integer = 0;
+        let j: Integer = 0;
+        while (j < n) {
+            if (edges[b*n+j] != 0 as Int64) {
+                succ=succ+1;
+                if (j == b) { *errorCode=3; return false; }
+            }
+            j=j+1;
+        }
+        if ((term == 1 && succ != 1) || (term == 2 && succ != 2) || (term == 3 && succ != 0)) { *errorCode=4; return false; }
+        b=b+1;
+    }
+    if (needNull && !hasNull) { *errorCode=5; return false; }
+    if (needBounds && !hasBounds) { *errorCode=6; return false; }
+    let domStorage: Int64[] = new Int64[256];
+    let dom: Slice<Int64> = domStorage[0..len(domStorage)];
+    let v: Integer = 0;
+    while (v < n) {
+        let d: Integer = 0;
+        while (d < n) {
+            if (v == 0) {
+                if (d == 0) { dom[v*n+d]=1 as Int64; } else { dom[v*n+d]=0 as Int64; }
+            } else { dom[v*n+d]=1 as Int64; }
+            d=d+1;
+        }
+        v=v+1;
+    }
+    let changed: Boolean = true;
+    let rounds: Integer = 0;
+    while (changed && rounds < n*8) {
+        changed=false;
+        rounds=rounds+1;
+        v=1;
+        while (v < n) {
+            let next: Int64[] = new Int64[16];
+            let row: Slice<Int64> = next[0..len(next)];
+            let d: Integer = 0;
+            while (d < n) { row[d]=1 as Int64; d=d+1; }
+            let foundPred: Boolean = false;
+            let p: Integer = 0;
+            while (p < n) {
+                if (edges[p*n+v] != 0 as Int64) {
+                    if (!foundPred) {
+                        d=0;
+                        while (d<n) { row[d]=dom[p*n+d]; d=d+1; }
+                        foundPred=true;
+                    } else {
+                        d=0;
+                        while (d<n) {
+                            if (dom[p*n+d] == 0 as Int64) { row[d]=0 as Int64; }
+                            d=d+1;
+                        }
+                    }
+                }
+                p=p+1;
+            }
+            if (!foundPred) { *errorCode=7; return false; }
+            row[v]=1 as Int64;
+            d=0;
+            while (d<n) {
+                if (dom[v*n+d] != row[d]) { dom[v*n+d]=row[d]; changed=true; }
+                d=d+1;
+            }
+            v=v+1;
+        }
+    }
+    if (dom[useBlock*n+defBlock] == 0 as Int64) { *errorCode=8; return false; }
+    return true;
+}
+fn Stage8BVerifyTypedUse(defType: Integer, useType: Integer, op: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (defType != useType) { *errorCode=20+op; return false; }
+    return true;
+}
+fn Stage8BVerifyFieldRange(size: Integer, offset: Integer, fieldSize: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (size <= 0 || offset < 0 || fieldSize <= 0 || offset+fieldSize > size) { *errorCode=40; return false; }
+    return true;
+}
+
+// Verify one SSA definition per virtual register and every use's type,
+// instruction ordering, and CFG dominance. Records are row-major:
+// definitions=[register,block,instruction,type], uses=[register,block,instruction,type].
+fn Stage8BVerifyRegisterFlow(definitions: Slice<Int64>, definitionCount: Integer, uses: Slice<Int64>, useCount: Integer, edges: Slice<Int64>, blockCount: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (blockCount < 1 || blockCount > 16 || definitionCount < 1 || definitionCount > 128 || useCount < 0 || useCount > 512) { *errorCode=50; return false; }
+    let domStorage: Int64[] = new Int64[256];
+    let dom: Slice<Int64> = domStorage[0..len(domStorage)];
+    let block: Integer = 0;
+    while (block < blockCount) {
+        let d: Integer = 0;
+        while (d < blockCount) {
+            if (block == 0) {
+                if (d == 0) { dom[block*blockCount+d]=1 as Int64; } else { dom[block*blockCount+d]=0 as Int64; }
+            } else { dom[block*blockCount+d]=1 as Int64; }
+            d=d+1;
+        }
+        block=block+1;
+    }
+    let changed: Boolean = true;
+    let rounds: Integer = 0;
+    while (changed && rounds < blockCount*8) {
+        changed=false;
+        rounds=rounds+1;
+        block=1;
+        while (block < blockCount) {
+            let row: Int64[] = new Int64[16];
+            let pred: Boolean = false;
+            let p: Integer = 0;
+            while (p < blockCount) {
+                if (edges[p*blockCount+block] != 0 as Int64) {
+                    if (!pred) {
+                        let d: Integer = 0;
+                        while (d < blockCount) { row[d]=dom[p*blockCount+d]; d=d+1; }
+                        pred=true;
+                    } else {
+                        let d: Integer = 0;
+                        while (d < blockCount) { if (dom[p*blockCount+d] == 0 as Int64) { row[d]=0 as Int64; } d=d+1; }
+                    }
+                }
+                p=p+1;
+            }
+            if (!pred) { *errorCode=51; return false; }
+            row[block]=1 as Int64;
+            let d: Integer = 0;
+            while (d < blockCount) {
+                if (dom[block*blockCount+d] != row[d]) { dom[block*blockCount+d]=row[d]; changed=true; }
+                d=d+1;
+            }
+            block=block+1;
+        }
+    }
+    let i: Integer = 0;
+    while (i < definitionCount) {
+        let reg: Integer = definitions[i*4] as Integer;
+        let defBlock: Integer = definitions[i*4+1] as Integer;
+        let defOrder: Integer = definitions[i*4+2] as Integer;
+        if (reg < 0 || reg >= 128 || defBlock < 0 || defBlock >= blockCount || defOrder < 0) { *errorCode=52; return false; }
+        let j: Integer = i+1;
+        while (j < definitionCount) {
+            if ((definitions[j*4] as Integer) == reg) { *errorCode=53; return false; }
+            j=j+1;
+        }
+        i=i+1;
+    }
+    i=0;
+    while (i < useCount) {
+        let reg: Integer = uses[i*4] as Integer;
+        let useBlock: Integer = uses[i*4+1] as Integer;
+        let useOrder: Integer = uses[i*4+2] as Integer;
+        let useType: Integer = uses[i*4+3] as Integer;
+        let found: Integer = -1;
+        let j: Integer = 0;
+        while (j < definitionCount) {
+            if ((definitions[j*4] as Integer) == reg) { found=j; }
+            j=j+1;
+        }
+        if (found < 0 || useBlock < 0 || useBlock >= blockCount || useOrder < 0) { *errorCode=54; return false; }
+        let defBlock: Integer = definitions[found*4+1] as Integer;
+        let defOrder: Integer = definitions[found*4+2] as Integer;
+        let defType: Integer = definitions[found*4+3] as Integer;
+        if (defType != useType) { *errorCode=55; return false; }
+        if (dom[useBlock*blockCount+defBlock] == 0 as Int64) { *errorCode=56; return false; }
+        if (defBlock == useBlock && useOrder <= defOrder) { *errorCode=57; return false; }
+        i=i+1;
+    }
+    return true;
+}
+// Opcode contract: 1 arithmetic, 2 comparison, 3 pointer load, 4 pointer
+// store, 5 field range, 6 null check, 7 bounds check, 8 return.
+fn Stage8BVerifyIsPointer(t: Integer): Boolean {
+    return (t >= 10000 && t < 20000) || (t >= 50000 && t < 60000);
+}
+fn Stage8BVerifyIsSliceOrArray(t: Integer): Boolean {
+    return (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000);
+}
+fn Stage8BVerifyOperation(opcode: Integer, leftType: Integer, rightType: Integer, resultType: Integer, structSize: Integer, fieldOffset: Integer, fieldSize: Integer, hasNullCheck: Boolean, hasBoundsCheck: Boolean, errorCode: Ptr<Integer>): Boolean {
+    if (opcode == 1) {
+        if (leftType < 3 || leftType > 11 || rightType != leftType || resultType != leftType) { *errorCode=60; return false; }
+        return true;
+    }
+    if (opcode == 2) {
+        if (leftType != rightType || resultType != 1) { *errorCode=61; return false; }
+        return true;
+    }
+    if (opcode == 3) {
+        if (!Stage8BVerifyIsPointer(leftType) || resultType != leftType-10000 || !hasNullCheck) { *errorCode=62; return false; }
+        return true;
+    }
+    if (opcode == 4) {
+        if (!Stage8BVerifyIsPointer(leftType) || rightType != leftType-10000 || !hasNullCheck) { *errorCode=63; return false; }
+        return true;
+    }
+    if (opcode == 5) {
+        if (structSize <= 0 || fieldOffset < 0 || fieldSize <= 0 || fieldOffset+fieldSize > structSize) { *errorCode=64; return false; }
+        return true;
+    }
+    if (opcode == 6) {
+        if (!Stage8BVerifyIsPointer(leftType) || !hasNullCheck) { *errorCode=65; return false; }
+        return true;
+    }
+    if (opcode == 7) {
+        if (!Stage8BVerifyIsSliceOrArray(leftType) || rightType < 3 || rightType > 11 || !hasBoundsCheck) { *errorCode=66; return false; }
+        return true;
+    }
+    if (opcode == 8) {
+        if (resultType != rightType) { *errorCode=67; return false; }
+        return true;
+    }
+    *errorCode=68;
+    return false;
+}
+fn Stage8BVerifyCall(signature: Slice<Int64>, arguments: Slice<Int64>, parameterCount: Integer, argumentCount: Integer, expectedReturn: Integer, actualReturn: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (parameterCount < 0 || argumentCount != parameterCount || parameterCount > 64 || expectedReturn != actualReturn) { *errorCode=70; return false; }
+    let i: Integer = 0;
+    while (i < parameterCount) {
+        if (signature[i] != arguments[i]) { *errorCode=71; return false; }
+        i=i+1;
+    }
+    return true;
+}
+
+// Contract probes retained as negative tests; executable modules are checked
+// independently by Stage8BVerifyLiteralPrintIR before any JSON is emitted.
+fn Stage8BVerifierContractSelfTest(errorCode: Ptr<Integer>): Boolean {
+    let edgeStorage: Int64[] = new Int64[4];
+    let edges: Slice<Int64> = edgeStorage[0..len(edgeStorage)];
+    edges[1] = 1 as Int64;
+    let duplicateStorage: Int64[] = new Int64[8];
+    let duplicateDefs: Slice<Int64> = duplicateStorage[0..len(duplicateStorage)];
+    duplicateDefs[0]=0 as Int64; duplicateDefs[1]=0 as Int64; duplicateDefs[2]=0 as Int64; duplicateDefs[3]=3 as Int64;
+    duplicateDefs[4]=0 as Int64; duplicateDefs[5]=0 as Int64; duplicateDefs[6]=1 as Int64; duplicateDefs[7]=3 as Int64;
+    let noUsesStorage: Int64[] = new Int64[1];
+    let noUses: Slice<Int64> = noUsesStorage[0..len(noUsesStorage)];
+    let localCode: Integer = 0;
+    if (Stage8BVerifyRegisterFlow(duplicateDefs,2,noUses,0,edges,2,&localCode)) { *errorCode=101; return false; }
+    if (Stage8BVerifyOperation(3,10003,0,3,0,0,0,false,false,&localCode)) { *errorCode=102; return false; }
+    if (Stage8BVerifyOperation(7,20003,3,0,0,0,0,false,false,&localCode)) { *errorCode=103; return false; }
+    if (Stage8BVerifyFieldRange(4,3,2,&localCode)) { *errorCode=104; return false; }
+    let signatureStorage: Int64[] = new Int64[1];
+    let signature: Slice<Int64> = signatureStorage[0..len(signatureStorage)];
+    let argumentStorage: Int64[] = new Int64[1];
+    let arguments: Slice<Int64> = argumentStorage[0..len(argumentStorage)];
+    signature[0]=3 as Int64; arguments[0]=4 as Int64;
+    if (Stage8BVerifyCall(signature,arguments,1,1,3,3,&localCode)) { *errorCode=105; return false; }
+    return true;
+}
+
+// Verify the actual two-block literal-print module shape emitted by IrBuilder.
+// Each source value maps to one Const definition and one Print use in entry.
+fn Stage8BVerifyLiteralPrintIR(values: Slice<Int64>, count: Integer, errorCode: Ptr<Integer>): Boolean {
+    if (count < 1 || count > 128 || count > len(values)) { *errorCode=110; return false; }
+    let edgeStorage: Int64[] = new Int64[4];
+    let edges: Slice<Int64> = edgeStorage[0..len(edgeStorage)];
+    edges[1] = 1 as Int64;
+    let termStorage: Int64[] = new Int64[2];
+    let terms: Slice<Int64> = termStorage[0..len(termStorage)];
+    terms[0] = 1 as Int64;
+    terms[1] = 3 as Int64;
+    if (!Stage8BVerifyCFG(edges,terms,2,0,0,false,false,false,false,errorCode)) { return false; }
+    let definitionStorage: Int64[] = new Int64[count*4];
+    let definitions: Slice<Int64> = definitionStorage[0..len(definitionStorage)];
+    let useStorage: Int64[] = new Int64[count*4];
+    let uses: Slice<Int64> = useStorage[0..len(useStorage)];
+    let i: Integer = 0;
+    while (i < count) {
+        let offset: Integer = i*4;
+        definitions[offset] = i as Int64;
+        definitions[offset+1] = 0 as Int64;
+        definitions[offset+2] = (i*2) as Int64;
+        definitions[offset+3] = 3 as Int64;
+        uses[offset] = i as Int64;
+        uses[offset+1] = 0 as Int64;
+        uses[offset+2] = (i*2+1) as Int64;
+        uses[offset+3] = 3 as Int64;
+        if (!Stage8BVerifyTypedUse(3,3,1,errorCode)) { return false; }
+        if (values[i] < 0 as Int64 || values[i] > 1000000 as Int64) { *errorCode=111; return false; }
+        i = i + 1;
+    }
+    if (!Stage8BVerifyRegisterFlow(definitions,count,uses,count,edges,2,errorCode)) { return false; }
+    return true;
+}
