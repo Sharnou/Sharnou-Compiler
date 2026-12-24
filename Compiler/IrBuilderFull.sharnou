@@ -512,7 +512,7 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
         }else{
             if(!Stage8BFullLowerBranchCondition(source,nodes,program,workspace,fnIndex,left,trueTarget,rhsBlock,en,ec)){return false;}
         }
-        Stage8BFullSetCurrent(workspace,fnIndex,rhsBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,rhsBlock)){*en=node;*ec=238;return false;}
         return Stage8BFullLowerBranchCondition(source,nodes,program,workspace,fnIndex,right,trueTarget,falseTarget,en,ec);
     }
     let condition: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,node,en,ec);
@@ -524,7 +524,7 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
     }
     let block: Integer=workspace[64+(fnIndex*20+15)] as Integer;
     if(!Stage8BFullSetTerm(workspace,block,2,trueTarget,falseTarget,condition,-1)){*en=node;*ec=164;return false;}
-    Stage8BFullSetCurrent(workspace,fnIndex,-1);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=239;return false;}
     return true;
 }
 fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
@@ -905,11 +905,11 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             let mergeBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,4,serial+1);
             if(thenBlock<0 || mergeBlock<0){*en=node;*ec=206;return false;}
             if(!Stage8BFullLowerBranchCondition(source,nodes,program,workspace,fnIndex,conditionNode,thenBlock,mergeBlock,en,ec)){return false;}
-            Stage8BFullSetCurrent(workspace,fnIndex,thenBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,thenBlock)){*en=node;*ec=240;return false;}
             if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,thenNode,en,ec)){return false;}
             let endBlock: Integer=functions[fnIndex*20+15] as Integer;
             if(endBlock>=0 && !Stage8BFullSetTerm(workspace,endBlock,1,mergeBlock,-1,-1,-1)){*en=node;*ec=207;return false;}
-            Stage8BFullSetCurrent(workspace,fnIndex,mergeBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,mergeBlock)){*en=node;*ec=241;return false;}
             return true;
         }
         workspace[0+(10)]=(serial+2) as Int64;
@@ -917,10 +917,10 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         let elseBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,3,serial+1);
         if(thenBlock<0 || elseBlock<0){*en=node;*ec=208;return false;}
         if(!Stage8BFullLowerBranchCondition(source,nodes,program,workspace,fnIndex,conditionNode,thenBlock,elseBlock,en,ec)){return false;}
-        Stage8BFullSetCurrent(workspace,fnIndex,thenBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,thenBlock)){*en=node;*ec=242;return false;}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,thenNode,en,ec)){return false;}
         let thenEnd: Integer=functions[fnIndex*20+15] as Integer;
-        Stage8BFullSetCurrent(workspace,fnIndex,elseBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,elseBlock)){*en=node;*ec=243;return false;}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,elseNode,en,ec)){return false;}
         let elseEnd: Integer=functions[fnIndex*20+15] as Integer;
         if(thenEnd<0 && elseEnd<0){Stage8BFullSetCurrent(workspace,fnIndex,-1);return true;}
@@ -928,7 +928,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(mergeBlock<0){*en=node;*ec=209;return false;}
         if(thenEnd>=0 && !Stage8BFullSetTerm(workspace,thenEnd,1,mergeBlock,-1,-1,-1)){*en=node;*ec=210;return false;}
         if(elseEnd>=0 && !Stage8BFullSetTerm(workspace,elseEnd,1,mergeBlock,-1,-1,-1)){*en=node;*ec=211;return false;}
-        Stage8BFullSetCurrent(workspace,fnIndex,mergeBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,mergeBlock)){*en=node;*ec=244;return false;}
         return true;
     }
     if(kind==12){
@@ -940,19 +940,19 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(conditionBlock<0 || bodyBlock<0 || exitBlock<0){*en=node;*ec=212;return false;}
         let prior: Integer=functions[fnIndex*20+15] as Integer;
         if(!Stage8BFullSetTerm(workspace,prior,1,conditionBlock,-1,-1,-1)){*en=node;*ec=213;return false;}
-        Stage8BFullSetCurrent(workspace,fnIndex,conditionBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,conditionBlock)){*en=node;*ec=245;return false;}
         if(!Stage8BFullLowerBranchCondition(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,2),bodyBlock,exitBlock,en,ec)){return false;}
         let loopCount: Integer=workspace[0+(8)] as Integer;
         if(loopCount>=256){*en=node;*ec=214;return false;}
         let loops: Slice<Int64> =workspace[125120..125888];
         loops[loopCount*3]=fnIndex as Int64;loops[loopCount*3+1]=conditionBlock as Int64;loops[loopCount*3+2]=exitBlock as Int64;
         workspace[0+(8)]=(loopCount+1) as Int64;
-        Stage8BFullSetCurrent(workspace,fnIndex,bodyBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,bodyBlock)){*en=node;*ec=246;return false;}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,3),en,ec)){return false;}
         let bodyEnd: Integer=functions[fnIndex*20+15] as Integer;
         if(bodyEnd>=0 && !Stage8BFullSetTerm(workspace,bodyEnd,1,conditionBlock,-1,-1,-1)){*en=node;*ec=215;return false;}
         workspace[0+(8)]=loopCount as Int64;
-        Stage8BFullSetCurrent(workspace,fnIndex,exitBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,exitBlock)){*en=node;*ec=247;return false;}
         return true;
     }
     if(kind==13 || kind==14){
@@ -963,7 +963,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(kind==13){target=loops[loopIndex*3+2] as Integer;}else{target=loops[loopIndex*3+1] as Integer;}
         let currentBlock: Integer=functions[fnIndex*20+15] as Integer;
         if(!Stage8BFullSetTerm(workspace,currentBlock,1,target,-1,-1,-1)){*en=node;*ec=217;return false;}
-        Stage8BFullSetCurrent(workspace,fnIndex,-1);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=248;return false;}
         return true;
     }
     if(kind==15){
@@ -981,7 +981,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             if(returnType!=0){*en=node;*ec=222;return false;}
         }
         if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,1,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
-        Stage8BFullSetCurrent(workspace,fnIndex,-1);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=249;return false;}
         return true;
     }
     if(kind==16){
@@ -1013,7 +1013,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let body: Integer=functions[fnBase+4] as Integer;
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
     if(entryBlock<0){*en=body;*ec=230;return false;}
-    Stage8BFullSetCurrent(workspace,fnIndex,entryBlock);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
@@ -1080,7 +1080,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         i=i+1;
     }
-    Stage8BFullSetCurrent(workspace,fnIndex,epilogue);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,epilogue)){*en=body;*ec=251;return false;}
     let resultReg: Integer=-1;
     if(returnType!=0){
         if(incomingCount==1){
@@ -1119,7 +1119,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
     }
     if(!Stage8BFullSetTerm(workspace,epilogue,3,-1,-1,-1,resultReg)){*en=body;*ec=237;return false;}
-    Stage8BFullSetCurrent(workspace,fnIndex,-1);
+        if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=body;*ec=252;return false;}
     let ins: Slice<Int64> =workspace[3776..61120];
     let totalIns: Integer=workspace[0+(2)] as Integer;
     let spillCount: Integer=0;
@@ -1637,37 +1637,37 @@ fn Stage8BFullWriteImport(name: Integer, dll: Integer, offset: Integer): Boolean
 fn Stage8BFullWriteRuntimeImports(): Boolean {
     if(!Stage8BFullWriteText(40)){return false;}
     let comma: Boolean=false;
-    if(comma){Stage8BFullWriteText(41);} if(!Stage8BFullWriteImport(187,188,112)){return false;} comma=true;
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(189,188,120)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(190,188,128)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(191,192,144)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(193,188,160)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(194,188,168)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(195,188,176)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(196,188,184)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(197,188,192)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(198,188,200)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(199,188,208)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(200,188,216)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(201,188,224)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(202,192,240)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(203,192,248)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(204,192,256)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(205,192,264)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(206,192,272)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(207,192,280)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(208,192,288)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(209,210,304)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(211,212,320)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(213,188,336)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(214,188,344)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(215,192,360)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(216,188,376)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(217,188,384)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(218,188,392)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(219,188,400)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(220,188,408)){return false;}
-    Stage8BFullWriteText(41); if(!Stage8BFullWriteImport(221,188,416)){return false;}
+    if(comma){if(!Stage8BFullWriteText(41)){return false;}} if(!Stage8BFullWriteImport(187,188,112)){return false;} comma=true;
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(189,188,120)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(190,188,128)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(191,192,144)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(193,188,160)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(194,188,168)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(195,188,176)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(196,188,184)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(197,188,192)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(198,188,200)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(199,188,208)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(200,188,216)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(201,188,224)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(202,192,240)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(203,192,248)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(204,192,256)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(205,192,264)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(206,192,272)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(207,192,280)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(208,192,288)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(209,210,304)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(211,212,320)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(213,188,336)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(214,188,344)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(215,192,360)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(216,188,376)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(217,188,384)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(218,188,392)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(219,188,400)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(220,188,408)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(221,188,416)){return false;}
     return Stage8BFullWriteText(42);
 }
 
