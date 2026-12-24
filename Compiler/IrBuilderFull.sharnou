@@ -155,6 +155,7 @@ fn Stage8BFullPrepareFunction(source: Slice<Byte>, nodes: Slice<Int64>, program:
     let bodyStart: Integer=Stage8BFullGet(nodes,body,5); let bodyEnd: Integer=Stage8BFullGet(nodes,body,6);
     let returnType: Integer=functions[fnBase+3] as Integer; let hiddenShift: Integer=0;
     if ((returnType>=40000 && returnType<50000) || (returnType>=20000 && returnType<30000) || (returnType>=60000 && returnType<70000)) { hiddenShift=1; }
+    functions[fnBase+16]=hiddenShift as Int64;
     functions[fnBase+17]=hiddenShift as Int64;
     while(parameter>=0){
         let nameNode: Integer=Stage8BFullGet(nodes,parameter,2);
@@ -1753,7 +1754,7 @@ fn Stage8BFullWriteLocalSlots(source: Slice<Byte>, nodes: Slice<Int64>, program:
     let locals: Slice<Int64>=Stage8BFullLocals(workspace);
     let count: Integer=Stage8BFullState(workspace)[4] as Integer;
     let frame: Integer=functions[fnIndex*20+12] as Integer;
-    let ignoredError: Integer=0;
+    let ignoredErrorNode: Integer=-1; let ignoredErrorCode: Integer=0;
     if(!Stage8BFullWriteText("[")){return false;}
     let i: Integer=0;let first: Boolean=true;
     while(i<count){
@@ -1764,8 +1765,8 @@ fn Stage8BFullWriteLocalSlots(source: Slice<Byte>, nodes: Slice<Int64>, program:
             let typeCode: Integer=locals[b+2] as Integer;
             let slot: Integer=locals[b+3] as Integer;
             let parameter: Boolean=(locals[b+4] as Integer)==1;
-            let size: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,&ignoredError,&ignoredError);
-            let align: Integer=Stage8BSemaTypeAlign(source,nodes,program,typeCode,0,&ignoredError,&ignoredError);
+            let size: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,&ignoredErrorNode,&ignoredErrorCode);
+            let align: Integer=Stage8BSemaTypeAlign(source,nodes,program,typeCode,0,&ignoredErrorNode,&ignoredErrorCode);
             let units: Integer=1;
             if(!parameter && Stage8BFullIsStructType(typeCode)){units=(size+15)/16;}
             let position: Integer=128+slot*16;
@@ -1813,7 +1814,6 @@ fn Stage8BFullWriteParameters(source: Slice<Byte>, nodes: Slice<Int64>, program:
         let slot: Integer=locals[b+3] as Integer;
         let abiIndex: Integer=p+hiddenShift;
         let position: Integer=128+slot*16;
-        let width: Integer=Stage8BSemaTypeWidth(source,nodes,program,typeCode,0,&errTemp,&errTemp);
         if(!Stage8BFullWriteText("{\"Name\":") || !Stage8BFullWriteJsonName(source,nodes,nameNode)){return false;}
         if(!Stage8BFullWriteText(",\"Type\":") || !Stage8BFullWriteType(source,nodes,typeCode)){return false;}
         if(!Stage8BFullWriteText(",\"Index\":") || !Stage8BFullWriteInteger(p)){return false;}
@@ -1892,14 +1892,16 @@ fn Stage8BFullWriteRegisterSlots(source: Slice<Byte>, nodes: Slice<Int64>, works
     }
     return Stage8BFullWriteText("]");
 }
-fn Stage8BFullWriteHiddenResult(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer): Boolean {
+fn Stage8BFullWriteHiddenResult(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer): Boolean {
     let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
     let returnType: Integer=functions[fnIndex*20+3] as Integer;
     let frame: Integer=functions[fnIndex*20+12] as Integer;
     let hidden: Boolean=Stage8BFullIsStructType(returnType) || Stage8BFullIsSliceType(returnType);
     if(!hidden){return Stage8BFullWriteText("null");}
-    let width: Integer=Stage8BSemaTypeWidth(source,nodes,0,returnType,0,&errTemp,&errTemp);
-    let alignment: Integer=Stage8BSemaTypeAlign(source,nodes,0,returnType,0,&errTemp,&errTemp);
+    let widthErrorNode: Integer=-1; let widthErrorCode: Integer=0;
+    let alignmentErrorNode: Integer=-1; let alignmentErrorCode: Integer=0;
+    let width: Integer=Stage8BSemaTypeWidth(source,nodes,program,returnType,0,&widthErrorNode,&widthErrorCode);
+    let alignment: Integer=Stage8BSemaTypeAlign(source,nodes,program,returnType,0,&alignmentErrorNode,&alignmentErrorCode);
     if(!Stage8BFullWriteText("{\"Kind\":")){return false;}
     if(Stage8BFullIsStructType(returnType)){if(!Stage8BFullWriteText("\"Sret\"")){return false;}}
     else{if(!Stage8BFullWriteText("\"SliceResult\"")){return false;}}
@@ -1926,7 +1928,7 @@ fn Stage8BFullWriteFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let hasHidden: Boolean=Stage8BFullIsStructType(returnType) || Stage8BFullIsSliceType(returnType);
     if(!Stage8BFullWriteText(",\"HasSret\":") || !Stage8BFullWriteBoolean(hasSret)){return false;}
     if(!Stage8BFullWriteText(",\"HasHiddenResultSlot\":") || !Stage8BFullWriteBoolean(hasHidden)){return false;}
-    if(!Stage8BFullWriteText(",\"HiddenResultSlot\":") || !Stage8BFullWriteHiddenResult(source,nodes,workspace,fnIndex)){return false;}
+    if(!Stage8BFullWriteText(",\"HiddenResultSlot\":") || !Stage8BFullWriteHiddenResult(source,nodes,program,workspace,fnIndex)){return false;}
     if(!Stage8BFullWriteText(",\"BasicBlocks\":") || !Stage8BFullWriteBlocks(source,nodes,workspace,fnIndex)){return false;}
     if(!Stage8BFullWriteText(",\"Blocks\":") || !Stage8BFullWriteBlocks(source,nodes,workspace,fnIndex)){return false;}
     if(!Stage8BFullWriteText(",\"IsEntry\":") || !Stage8BFullWriteBoolean(isEntry)){return false;}
