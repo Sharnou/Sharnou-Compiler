@@ -780,9 +780,10 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let lowReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,3),en,ec);
         let highReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,9),en,ec);
         if(baseReg<0 || lowReg<0 || highReg<0){return -1;}
-        if(!Stage8BFullEmitVoidTernary(workspace,fnIndex,19,node,baseReg,lowReg,highReg,1,0)){return -1;}
+        // BoundsCheck and SliceMake must reference the same descriptor/range
+        // operands so the verifier can prove that the slice is guarded.
         let start: Integer=workspace[0+(3)] as Integer;
-        if(Stage8BFullAppendOperand(workspace,baseReg)<0 || Stage8BFullAppendOperand(workspace,lowReg)<0 || Stage8BFullAppendOperand(workspace,highReg)<0){return -1;}
+        if(!Stage8BFullEmitVoidTernary(workspace,fnIndex,19,node,baseReg,lowReg,highReg,1,0)){return -1;}
         let baseType: Integer=regTypes[fnIndex*1024+baseReg] as Integer;
         let elementType: Integer=Stage8BFullElementType(baseType);
         let sliceType: Integer=20000+elementType;
