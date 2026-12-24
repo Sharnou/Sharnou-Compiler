@@ -283,15 +283,25 @@ fn Stage8BFullStringLength(source: Slice<Byte>, nodes: Slice<Int64>, stringNode:
     return count;
 }
 fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
-    if(node<0 || Stage8BFullGet(nodes,node,0)!=21){*en=node;*ec=130;return -1;}
+    print("DBG:PU_ENTER"); print(node);
+    if(node<0){*en=node;*ec=130;return -1;}
+    print("DBG:PU_BEFORE_KIND");
+    let nodeKind: Integer=Stage8BFullGet(nodes,node,0);
+    print("DBG:PU_KIND"); print(nodeKind);
+    if(nodeKind!=21){*en=node;*ec=130;return -1;}
+    print("DBG:PU_BEFORE_SPANS");
     let start: Integer=Stage8BFullGet(nodes,node,5); let end: Integer=Stage8BFullGet(nodes,node,6);
+    print("DBG:PU_SPANS"); print(start); print(end); print(len(source));
     if(start<0 || end<=start || end>len(source) || end-start>18){*en=node;*ec=131;return -1;}
     let value: Integer=0; let i: Integer=start;
     while(i<end){
+        print("DBG:PU_LOOP"); print(i);
         let digit: Integer=(source[i] as Integer)-48;
+        print("DBG:PU_DIGIT"); print(digit);
         if(digit<0 || digit>9 || value>(900000000*1000000000)){*en=node;*ec=132;return -1;}
         value=value*10+digit; i=i+1;
     }
+    print("DBG:PU_RETURN"); print(value);
     return value;
 }
 fn Stage8BFullStringTypeCode(typeCode: Integer): Boolean { return typeCode==2; }
