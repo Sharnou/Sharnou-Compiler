@@ -130,7 +130,7 @@ try {
 
         [IO.File]::WriteAllText($inputPath,[string]$case.Source,$encoding)
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
-        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + ": " + $stage1Run.Text) }
+        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + "; ExitCode=" + $stage1Run.ExitCode + "; Output=[" + $stage1Run.Text + "]") }
         $irText = $stage1Run.Text
         if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name) }
         $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
