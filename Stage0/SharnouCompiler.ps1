@@ -4720,6 +4720,16 @@ function Emit-IRBuiltinCall {
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
+        'WriteStdoutRaw' {
+            # Preserve exact byte concatenation for machine-readable stdout streams.
+            Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)) # R8D = byte length
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX = string data
+            Emit-WriteCall
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
         'Log' {
             Emit-IRPrintString -Value $Instruction.Operands[0]
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))

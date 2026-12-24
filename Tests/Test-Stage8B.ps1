@@ -236,8 +236,10 @@ print("slice-ok");
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
         if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd failed for " + $case.Name + ": " + $stage1Run.Text) }
         $irText = $stage1Run.Text
-        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON escaping for " + $case.Name) }
-        try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1 IR is not strict JSON for " + $case.Name + ": " + $_.Exception.Message) }
+        $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
+        [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
+        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON escaping for " + $case.Name + "; RawOutput=" + $rawOutputPath) }
+        try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1 IR is not strict JSON for " + $case.Name + "; RawOutput=" + $rawOutputPath + ": " + $_.Exception.Message) }
         if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Wrong ModuleIR schema for " + $case.Name) }
         $functions = @($irModule.Functions)
         $functionNames = @($functions | ForEach-Object { [string]$_.Name })
