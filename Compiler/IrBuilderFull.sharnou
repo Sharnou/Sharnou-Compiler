@@ -118,7 +118,9 @@ fn Stage8BFullAddLocal(workspace: Slice<Int64>, source: Slice<Byte>, nodes: Slic
     let slot: Integer=functions[fnBase+17] as Integer;
     let b: Integer=index*10;
     locals[b]=fnIndex as Int64; locals[b+1]=nameNode as Int64; locals[b+2]=typeCode as Int64;
-    locals[b+3]=slot as Int64; locals[b+4]=(if (isParameter) 1 else 0) as Int64;
+    let parameterFlag: Integer=0;
+    if(isParameter){parameterFlag=1;}
+    locals[b+3]=slot as Int64; locals[b+4]=parameterFlag as Int64;
     locals[b+5]=(-1) as Int64; locals[b+6]=visibleFrom as Int64;
     locals[b+7]=scopeStart as Int64; locals[b+8]=scopeEnd as Int64; locals[b+9]=parameterIndex as Int64;
     functions[fnBase+8]=((functions[fnBase+8] as Integer)+1) as Int64;
@@ -178,23 +180,29 @@ fn Stage8BFullCollectBlock(source: Slice<Byte>, nodes: Slice<Int64>, program: In
             if(typeNode>=0){localType=Stage8BSemaType(source,nodes,program,typeNode,en,ec);if(localType<0 || !Stage8BSemaCompatible(localType,actual)){*en=valueNode;*ec=122;return false;}}
             let localIndex: Integer=Stage8BFullAddLocal(workspace,source,nodes,program,fnIndex,nameNode,localType,Stage8BFullGet(nodes,valueNode,6),scopeStart,scopeEnd,false,-1,en,ec);
             if(localIndex<0 || !Stage8BSemaAddSymbol(source,nodes,symbols,count,nameNode,localType,depth,owner,en,ec)){return false;}
-        }else if(kind==8){
-            if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,current,depth+1,symbols,count,en,ec)){return false;}
-        }else if(kind==11){
-            let co: Integer=-1; let ct: Integer=Stage8BSemaExpression(source,nodes,program,Stage8BFullGet(nodes,current,2),symbols,count,depth,&co,en,ec);
-            if(ct!=1){*en=current;*ec=123;return false;}
-            let savedBranch: Integer=*count;
-            if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,current,3),depth+1,symbols,count,en,ec)){return false;}
-            *count=savedBranch;
-            let alternate: Integer=Stage8BFullGet(nodes,current,9);
-            if(alternate>=0 && !Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,alternate,depth+1,symbols,count,en,ec)){return false;}
-            *count=savedBranch;
-        }else if(kind==12){
-            let co: Integer=-1; let ct: Integer=Stage8BSemaExpression(source,nodes,program,Stage8BFullGet(nodes,current,2),symbols,count,depth,&co,en,ec);
-            if(ct!=1){*en=current;*ec=124;return false;}
-            let savedLoop: Integer=*count;
-            if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,current,3),depth+1,symbols,count,en,ec)){return false;}
-            *count=savedLoop;
+        }else{
+            if(kind==8){
+                if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,current,depth+1,symbols,count,en,ec)){return false;}
+            }else{
+                if(kind==11){
+                    let co: Integer=-1; let ct: Integer=Stage8BSemaExpression(source,nodes,program,Stage8BFullGet(nodes,current,2),symbols,count,depth,&co,en,ec);
+                    if(ct!=1){*en=current;*ec=123;return false;}
+                    let savedBranch: Integer=*count;
+                    if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,current,3),depth+1,symbols,count,en,ec)){return false;}
+                    *count=savedBranch;
+                    let alternate: Integer=Stage8BFullGet(nodes,current,9);
+                    if(alternate>=0 && !Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,alternate,depth+1,symbols,count,en,ec)){return false;}
+                    *count=savedBranch;
+                }else{
+                    if(kind==12){
+                        let co: Integer=-1; let ct: Integer=Stage8BSemaExpression(source,nodes,program,Stage8BFullGet(nodes,current,2),symbols,count,depth,&co,en,ec);
+                        if(ct!=1){*en=current;*ec=124;return false;}
+                        let savedLoop: Integer=*count;
+                        if(!Stage8BFullCollectBlock(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,current,3),depth+1,symbols,count,en,ec)){return false;}
+                        *count=savedLoop;
+                    }
+                }
+            }
         }
         current=Stage8BFullGet(nodes,current,4);
     }
@@ -817,11 +825,13 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             address=Stage8BFullLowerAddress(source,nodes,program,workspace,fnIndex,target,en,ec);
             if(address<0){return false;}
             if(Stage8BFullGet(nodes,target,0)==32){storeFlags=3;}
-            else if(Stage8BFullGet(nodes,target,0)==34){
-                let baseNode: Integer=Stage8BFullGet(nodes,target,2);
-                if(Stage8BFullGet(nodes,baseNode,0)==26 && Stage8BFullGet(nodes,baseNode,1)==112){storeFlags=1;}
-                else{storeFlags=2;}
-            }else{storeFlags=1;}
+            else{
+                if(Stage8BFullGet(nodes,target,0)==34){
+                    let baseNode: Integer=Stage8BFullGet(nodes,target,2);
+                    if(Stage8BFullGet(nodes,baseNode,0)==26 && Stage8BFullGet(nodes,baseNode,1)==112){storeFlags=1;}
+                    else{storeFlags=2;}
+                }else{storeFlags=1;}
+            }
         }
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
         if(valueReg<0){return false;}
@@ -1022,7 +1032,8 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
                 if((returns[i*3] as Integer)==fnIndex){resultReg=returns[i*3+2] as Integer;break;}
                 i=i+1;
             }
-        }else if(incomingCount>1){
+        }else{
+          if(incomingCount>1){
             let operandStart: Integer=Stage8BFullState(workspace)[3] as Integer;
             i=0;
             while(i<totalReturns){
@@ -1047,7 +1058,8 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
                 }
                 i=i+1;
             }
-        }else{*en=body;*ec=236;return false;}
+          }else{*en=body;*ec=236;return false;}
+        }
     }
     if(!Stage8BFullSetTerm(workspace,epilogue,3,-1,-1,-1,resultReg)){*en=body;*ec=237;return false;}
     Stage8BFullSetCurrent(workspace,fnIndex,-1);
