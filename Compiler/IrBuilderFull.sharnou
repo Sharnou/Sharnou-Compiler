@@ -1595,13 +1595,17 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
         if((ins[x+4] as Integer)==2){
             if(!Stage8BFullWriteJsonLiteral(source,nodes,node)){return false;}
             if(!Stage8BFullWriteText(",\"PoolId\":") || !Stage8BFullWritePoolId(metaA)){return false;}
-        }else if((ins[x+4] as Integer)==1){
-            let boolValue: Boolean=(Stage8BFullGet(nodes,node,9)!=0);
-            if(!Stage8BFullWriteBoolean(boolValue)){return false;}
-        }else if((ins[x+4] as Integer)==0 || Stage8BFullIsPointerType(ins[x+4] as Integer)){
-            if(!Stage8BFullWriteText("\"0\"")){return false;}
         }else{
-            if(!Stage8BFullWriteText("\"") || !Stage8BFullWriteSpanRaw(source,nodes,node) || !Stage8BFullWriteText("\"")){return false;}
+            if((ins[x+4] as Integer)==1){
+                let boolValue: Boolean=(Stage8BFullGet(nodes,node,9)!=0);
+                if(!Stage8BFullWriteBoolean(boolValue)){return false;}
+            }else{
+                if((ins[x+4] as Integer)==0 || Stage8BFullIsPointerType(ins[x+4] as Integer)){
+                    if(!Stage8BFullWriteText("\"0\"")){return false;}
+                }else{
+                    if(!Stage8BFullWriteText("\"") || !Stage8BFullWriteSpanRaw(source,nodes,node) || !Stage8BFullWriteText("\"")){return false;}
+                }
+            }
         }
         return Stage8BFullWriteText("}");
     }
@@ -1749,6 +1753,7 @@ fn Stage8BFullWriteLocalSlots(source: Slice<Byte>, nodes: Slice<Int64>, program:
     let locals: Slice<Int64>=Stage8BFullLocals(workspace);
     let count: Integer=Stage8BFullState(workspace)[4] as Integer;
     let frame: Integer=functions[fnIndex*20+12] as Integer;
+    let ignoredError: Integer=0;
     if(!Stage8BFullWriteText("[")){return false;}
     let i: Integer=0;let first: Boolean=true;
     while(i<count){
