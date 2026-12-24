@@ -4,10 +4,10 @@ fn Stage8BFullVerifyTypeNumeric(typeCode: Integer): Boolean {
     return typeCode>=3 && typeCode<=11;
 }
 fn Stage8BFullVerifyTypePointer(typeCode: Integer): Boolean {
-    return (typeCode>=10001 && typeCode<20000) || (typeCode>=50001 && typeCode<60000);
+    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000);
 }
 fn Stage8BFullVerifyTypeArray(typeCode: Integer): Boolean {
-    return (typeCode>=30001 && typeCode<40000) || (typeCode>=70001 && typeCode<80000);
+    return (typeCode>=30000 && typeCode<40000) || (typeCode>=70000 && typeCode<80000);
 }
 fn Stage8BFullVerifyTypeSlice(typeCode: Integer): Boolean {
     return (typeCode>=20001 && typeCode<30000) || (typeCode>=60001 && typeCode<70000);
@@ -329,7 +329,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                 }
                 if(opcode==19){
-                    if((opCount!=2 && opCount!=3) || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta)) ||
+                    if((opCount!=2 && opCount!=3) || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta) && ta!=2) ||
                        (c>=0 && !Stage8BFullVerifyTypeNumeric(tc)) || result!=-1){
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,333);
                     }
@@ -371,7 +371,9 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                 }
                 if(opcode==24){
-                    if(opCount!=1 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,339);}
+                    if(opCount!=1 || typeCode!=3 || (!Stage8BFullVerifyTypeArray(ta) && !Stage8BFullVerifyTypeSlice(ta) && ta!=2)){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,339);
+                    }
                 }
                 if(opcode==25){
                     if(!Stage8BFullVerifyTypeStruct(typeCode)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,340);}
@@ -431,7 +433,18 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if((instructions[addressDef*14+2] as Integer)!=17){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,351);}
                 }
                 // Every IndexAddr and SliceMake must have its exact prior guard.
-                if(opcode==17 || opcode==23){
+                if(opcode==16){
+                    let found: Boolean=false;let prior: Integer=0;
+                    while(prior<ix){
+                        let pi: Integer=(start+prior)*14;
+                        if((instructions[pi+2] as Integer)==18 &&
+                           (instructions[pi+6] as Integer)==1 &&
+                           (operands[instructions[pi+5] as Integer] as Integer)==a){found=true;}
+                        prior=prior+1;
+                    }
+                    if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,355);}
+                }
+                if(opcode==17 || opcode==23){ 
                     let found: Boolean=false;let prior: Integer=0;
                     while(prior<ix){
                         let pi: Integer=(start+prior)*14;
