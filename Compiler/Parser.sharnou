@@ -8,7 +8,7 @@ import "Ast.sharnou";
 // 25 Call, 26 Unary, 27 Multiplicative, 28 Additive,
 // 29 Comparison, 30 LogicalAnd, 31 LogicalOr, 32 Index,
 // 33 Slice, 34 FieldAccess, 35 NewArray, 36 Cast, 37 Group,
-// 38 FunctionSignature, 99 Error.
+// 38 FunctionSignature, 39 StructLiteral, 40 StructInitializer, 99 Error.
 // Each node uses Stage8AstRecord: Kind, Operator, Left, Right, NextSibling,
 // Start, End, Line, Column, Auxiliary. Left/Right/Auxiliary refer to node ids
 // unless documented otherwise. Sibling lists are linked by NextSibling.
@@ -152,6 +152,31 @@ fn Stage8ParserParsePrimary(tokens: Slice<Int64>, cursor: Ptr<Integer>, nodes: S
             if (!Stage8ParserConsume(tokens, cursor, 103)) { return Stage8ParserFail(tokens, cursor, nodes, nodeCount, 103); }
             return Stage8ParserAddNode(tokens, nodes, nodeCount, 25, 0, nameNode, firstArgument, start, *cursor - 1, argumentCount);
         }
+        if (Stage8ParserKind(tokens, cursor) == 100) {
+            *cursor = *cursor + 1;
+            let firstField: Integer = -1;
+            let lastField: Integer = -1;
+            let fieldCount: Integer = 0;
+            while (Stage8ParserKind(tokens, cursor) != 101 && Stage8ParserKind(tokens, cursor) != 0) {
+                let fieldStart: Integer = *cursor;
+                if (Stage8ParserKind(tokens, cursor) != 1) { return Stage8ParserFail(tokens, cursor, nodes, nodeCount, 1); }
+                let fieldNameToken: Integer = *cursor;
+                *cursor = *cursor + 1;
+                let fieldName: Integer = Stage8ParserAddNode(tokens, nodes, nodeCount, 20, 0, -1, -1, fieldNameToken, fieldNameToken, 0);
+                if (!Stage8ParserConsume(tokens, cursor, 108)) { return Stage8ParserFail(tokens, cursor, nodes, nodeCount, 108); }
+                let fieldValue: Integer = Stage8ParserParseExpression(tokens, cursor, nodes, nodeCount);
+                if (fieldValue < 0) { return -1; }
+                let fieldNode: Integer = Stage8ParserAddNode(tokens, nodes, nodeCount, 40, 0, fieldName, fieldValue, fieldStart, *cursor - 1, 0);
+                if (firstField < 0) { firstField = fieldNode; }
+                if (lastField >= 0) { linkResult = Stage8AstLink(nodes, lastField, fieldNode); }
+                lastField = fieldNode;
+                fieldCount = fieldCount + 1;
+                if (Stage8ParserConsume(tokens, cursor, 107)) { continue; }
+                break;
+            }
+            if (!Stage8ParserConsume(tokens, cursor, 101)) { return Stage8ParserFail(tokens, cursor, nodes, nodeCount, 101); }
+            return Stage8ParserAddNode(tokens, nodes, nodeCount, 39, 0, nameNode, firstField, start, *cursor - 1, fieldCount);
+        }
         return nameNode;
     }
     if (kind == 102) {
@@ -225,7 +250,7 @@ fn Stage8ParserParseUnary(tokens: Slice<Int64>, cursor: Ptr<Integer>, nodes: Sli
 fn Stage8ParserParseMultiplicative(tokens: Slice<Int64>, cursor: Ptr<Integer>, nodes: Slice<Int64>, nodeCount: Ptr<Integer>): Integer {
     let left: Integer = Stage8ParserParseUnary(tokens, cursor, nodes, nodeCount);
     if (left < 0) { return -1; }
-    while (Stage8ParserKind(tokens, cursor) == 112 || Stage8ParserKind(tokens, cursor) == 113) {
+    while (Stage8ParserKind(tokens, cursor) == 112 || Stage8ParserKind(tokens, cursor) == 113 || Stage8ParserKind(tokens, cursor) == 127) {
         let start: Integer = *cursor;
         let op: Integer = Stage8ParserKind(tokens, cursor);
         *cursor = *cursor + 1;

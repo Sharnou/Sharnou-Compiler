@@ -260,6 +260,41 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         }
         *en=fieldName; *ec=47; return -1;
     }
+    if (kind == 39) {
+        let structure: Integer = Stage8BSemaFindStruct(source,nodes,program,Stage8BSemaGet(nodes,n,2));
+        if (structure < 0) { return Stage8BSemaFail(en,ec,n,51); }
+        let structureType: Integer = 40000 + structure;
+        let fieldDecl: Integer = Stage8BSemaGet(nodes,structure,3);
+        let initializer: Integer = Stage8BSemaGet(nodes,n,3);
+        let suppliedCount: Integer = 0;
+        while (initializer >= 0) {
+            let fieldName: Integer = Stage8BSemaGet(nodes,initializer,2);
+            let declared: Integer = fieldDecl;
+            let declaredType: Integer = -1;
+            while (declared >= 0) {
+                if (Stage8BSemaSame(source,nodes,Stage8BSemaGet(nodes,declared,2),fieldName)) {
+                    declaredType=Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,declared,3),en,ec);
+                    break;
+                }
+                declared=Stage8BSemaGet(nodes,declared,4);
+            }
+            if (declaredType < 0) { return Stage8BSemaFail(en,ec,fieldName,52); }
+            let fieldOwner: Integer = -1;
+            let actualFieldType: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,initializer,3),symbols,count,depth,&fieldOwner,en,ec);
+            if (actualFieldType < 0 || !Stage8BSemaCompatible(declaredType,actualFieldType)) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,initializer,3),53); }
+            let duplicate: Integer = Stage8BSemaGet(nodes,initializer,4);
+            while (duplicate >= 0) {
+                if (Stage8BSemaSame(source,nodes,fieldName,Stage8BSemaGet(nodes,duplicate,2))) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,duplicate,2),54); }
+                duplicate=Stage8BSemaGet(nodes,duplicate,4);
+            }
+            suppliedCount=suppliedCount+1;
+            initializer=Stage8BSemaGet(nodes,initializer,4);
+        }
+        let declaredCount: Integer = 0;
+        while (fieldDecl >= 0) { declaredCount=declaredCount+1; fieldDecl=Stage8BSemaGet(nodes,fieldDecl,4); }
+        if (suppliedCount != declaredCount) { return Stage8BSemaFail(en,ec,n,55); }
+        return structureType;
+    }
     if (kind == 35) {
         let element: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,n,2),en,ec);
         let co: Integer = -1;
