@@ -251,7 +251,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 else { if (ch == 62) { singleKind = 116; }
                 else { if (ch == 46) { singleKind = 125; }
                 else { if (ch == 38) { singleKind = 126; }
-}}}}}}}}}}}}}}}}}}
+}}}}}}}}}}}}}}}}}}}
 
                 if (singleKind < 0) {
                     appendResult = Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);
