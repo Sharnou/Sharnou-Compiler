@@ -372,7 +372,8 @@ fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     if (t == 6 || t == 7) { return 2; }
     if (t == 8 || t == 9) { return 4; }
     if (t == 3 || t == 10 || t == 11) { return 8; }
-    if (t == 2 || (t >= 10000 && t < 50000 && t < 20000) || (t >= 20000 && t < 40000)) { return 16; }
+    if (t == 2 || (t >= 20000 && t < 40000)) { return 16; }
+    if (t >= 10000 && t < 20000) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
