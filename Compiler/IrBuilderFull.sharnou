@@ -289,7 +289,7 @@ fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Inte
     let value: Integer=0; let i: Integer=start;
     while(i<end){
         let digit: Integer=(source[i] as Integer)-48;
-        if(digit<0 || digit>9 || value>900000000000000000){*en=node;*ec=132;return -1;}
+        if(digit<0 || digit>9 || value>(900000000*1000000000)){*en=node;*ec=132;return -1;}
         value=value*10+digit; i=i+1;
     }
     return value;
