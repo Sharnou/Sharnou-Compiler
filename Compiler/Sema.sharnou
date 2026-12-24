@@ -8,17 +8,28 @@ fn Stage8BSemaSame(nodes: Slice<Int64>, a: Integer, b: Integer): Boolean {
     if (a < 0 || b < 0) { return false; }
     return Stage8BSemaGet(nodes,a,5) == Stage8BSemaGet(nodes,b,5) && Stage8BSemaGet(nodes,a,6) == Stage8BSemaGet(nodes,b,6);
 }
-fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, value: String): Boolean {
-    if (n < 0) { return false; }
+// Compare an identifier span against a compact built-in name code.  The
+// source remains the exact lexer-owned UTF-8 byte buffer; no String value is
+// passed through the generated Win64 function ABI.
+fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
+    if (n < 0 || Stage8BSemaGet(nodes,n,0) != 6) { return false; }
     let start: Integer = Stage8BSemaGet(nodes,n,5);
-    let end: Integer = Stage8BSemaGet(nodes,n,6);
-    if (end - start != len(value)) { return false; }
-    let i: Integer = 0;
-    while (i < len(value)) {
-        if ((source[start+i] as Integer) != (value[i] as Integer)) { return false; }
-        i = i + 1;
-    }
-    return true;
+    let length: Integer = Stage8BSemaGet(nodes,n,6) - start;
+    if (start < 0 || length <= 0 || start + length > len(source)) { return false; }
+    if (valueCode == 1) { return length == 7 && (source[start] as Integer) == 66 && (source[start+1] as Integer) == 111 && (source[start+2] as Integer) == 111 && (source[start+3] as Integer) == 108 && (source[start+4] as Integer) == 101 && (source[start+5] as Integer) == 97 && (source[start+6] as Integer) == 110; }
+    if (valueCode == 2) { return length == 6 && (source[start] as Integer) == 83 && (source[start+1] as Integer) == 116 && (source[start+2] as Integer) == 114 && (source[start+3] as Integer) == 105 && (source[start+4] as Integer) == 110 && (source[start+5] as Integer) == 103; }
+    if (valueCode == 3) { return length == 7 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 101 && (source[start+4] as Integer) == 103 && (source[start+5] as Integer) == 101 && (source[start+6] as Integer) == 114; }
+    if (valueCode == 4) { return length == 4 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 56; }
+    if (valueCode == 5) { return length == 5 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 56; }
+    if (valueCode == 6) { return length == 4 && (source[start] as Integer) == 66 && (source[start+1] as Integer) == 121 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 101; }
+    if (valueCode == 7) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 49 && (source[start+4] as Integer) == 54; }
+    if (valueCode == 8) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 49 && (source[start+5] as Integer) == 54; }
+    if (valueCode == 9) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 51 && (source[start+4] as Integer) == 50; }
+    if (valueCode == 10) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 51 && (source[start+5] as Integer) == 50; }
+    if (valueCode == 11) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 54 && (source[start+4] as Integer) == 52; }
+    if (valueCode == 12) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 54 && (source[start+5] as Integer) == 52; }
+    if (valueCode == 13) { return length == 3 && (source[start] as Integer) == 108 && (source[start+1] as Integer) == 101 && (source[start+2] as Integer) == 110; }
+    return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
     *en = n; *ec = code; return false;
@@ -47,17 +58,17 @@ fn Stage8BSemaType(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n
         return 30000 + inner;
     }
     if (op != 100) { *en=n; *ec=11; return -1; }
-    if (Stage8BSemaText(source,nodes,n,"Boolean")) { return 1; }
-    if (Stage8BSemaText(source,nodes,n,"String")) { return 2; }
-    if (Stage8BSemaText(source,nodes,n,"Integer")) { return 3; }
-    if (Stage8BSemaText(source,nodes,n,"Int8")) { return 4; }
-    if (Stage8BSemaText(source,nodes,n,"UInt8") || Stage8BSemaText(source,nodes,n,"Byte")) { return 5; }
-    if (Stage8BSemaText(source,nodes,n,"Int16")) { return 6; }
-    if (Stage8BSemaText(source,nodes,n,"UInt16")) { return 7; }
-    if (Stage8BSemaText(source,nodes,n,"Int32")) { return 8; }
-    if (Stage8BSemaText(source,nodes,n,"UInt32")) { return 9; }
-    if (Stage8BSemaText(source,nodes,n,"Int64")) { return 10; }
-    if (Stage8BSemaText(source,nodes,n,"UInt64")) { return 11; }
+    if (Stage8BSemaText(source,nodes,n,1)) { return 1; }
+    if (Stage8BSemaText(source,nodes,n,2)) { return 2; }
+    if (Stage8BSemaText(source,nodes,n,3)) { return 3; }
+    if (Stage8BSemaText(source,nodes,n,4)) { return 4; }
+    if (Stage8BSemaText(source,nodes,n,5) || Stage8BSemaText(source,nodes,n,6)) { return 5; }
+    if (Stage8BSemaText(source,nodes,n,7)) { return 6; }
+    if (Stage8BSemaText(source,nodes,n,8)) { return 7; }
+    if (Stage8BSemaText(source,nodes,n,9)) { return 8; }
+    if (Stage8BSemaText(source,nodes,n,10)) { return 9; }
+    if (Stage8BSemaText(source,nodes,n,11)) { return 10; }
+    if (Stage8BSemaText(source,nodes,n,12)) { return 11; }
     let st: Integer = Stage8BSemaFindStruct(source,nodes,program,n);
     if (st >= 0) { return 40000 + st; }
     *en=n; *ec=12; return -1;
@@ -119,7 +130,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         let callee: Integer = Stage8BSemaGet(nodes,n,2);
         let arg: Integer = Stage8BSemaGet(nodes,n,3);
         let argc: Integer = Stage8BSemaGet(nodes,n,9);
-        if (Stage8BSemaText(source,nodes,callee,"len")) {
+        if (Stage8BSemaText(source,nodes,callee,13)) {
             if (argc != 1 || arg < 0) { *en=n; *ec=33; return -1; }
             let ao: Integer = -1;
             let at: Integer = Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&ao,en,ec);
