@@ -1,8 +1,10 @@
 import "IrVerifierFull.sharnou";
 import "Ast.sharnou";
 import "Sema.sharnou";
+
 // Stage 8B-2 workspace regions. The workspace is caller-owned so the lowering
 // and verifier operate on the exact same module records before JSON emission.
+
 fn Stage8BFullGet(nodes: Slice<Int64>, node: Integer, field: Integer): Integer {
     if (node < 0) { return -1; }
     return nodes[node*10+field] as Integer;
@@ -197,6 +199,7 @@ fn Stage8BFullCollectBlock(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     *count=saved;
     return true;
 }
+
 fn Stage8BFullFindStruct(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, nameNode: Integer): Integer {
     let item: Integer=Stage8BFullGet(nodes,program,2);
     while(item>=0){
@@ -290,14 +293,12 @@ fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Inte
     if(end>len(source)){*en=node;*ec=131;return -1;}
     if(end-start>18){*en=node;*ec=131;return -1;}
     // At most 18 decimal digits are accepted; the largest value is below INT64_MAX.
-    let value: Integer=0;
-    let i: Integer=start;
+    let value: Integer=0; let i: Integer=start;
     while(i<end){
         let digit: Integer=(source[i] as Integer)-48;
         if(digit<0){*en=node;*ec=132;return -1;}
         if(digit>9){*en=node;*ec=132;return -1;}
-        value=value*10+digit;
-        i=i+1;
+        value=value*10+digit; i=i+1;
     }
     return value;
 }
@@ -339,6 +340,8 @@ fn Stage8BFullFindStringFromBytesBuiltin(source: Slice<Byte>, nodes: Slice<Int64
 fn Stage8BFullFindLogBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
     return Stage8BSemaText(source,nodes,nameNode,15);
 }
+
+
 fn Stage8BFullSetInstructionOperands(workspace: Slice<Int64>, instructionIndex: Integer, start: Integer, count: Integer): Boolean {
     let ins: Slice<Int64> =workspace[3776..61120];
     if(instructionIndex<0 || instructionIndex >= (workspace[0+(2)] as Integer) || start<0 || count<0 || start+count>(workspace[0+(3)] as Integer)){return false;}
@@ -799,6 +802,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     }
     *en=node;*ec=190;return -1;
 }
+
 fn Stage8BFullEmitVoidTernary(workspace: Slice<Int64>, fnIndex: Integer, opcode: Integer, node: Integer, a: Integer, b: Integer, c: Integer, metaA: Integer, metaB: Integer): Boolean {
     let state: Slice<Int64> =workspace[0..64];
     let start: Integer=state[3] as Integer;
@@ -1005,6 +1009,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     }
     *en=node;*ec=221;return false;
 }
+
 fn Stage8BFullPrepareEntry(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let symbolsStorage: Int64[]=new Int64[3072];
     let symbols: Slice<Int64> =symbolsStorage[0..len(symbolsStorage)];
@@ -1184,6 +1189,7 @@ fn Stage8BFullPrepareAllFunctions(source: Slice<Byte>, nodes: Slice<Int64>, prog
     }
     return true;
 }
+
 fn Stage8BFullWriteTextPart0(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("true");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("false");return ignored>=-2147483647;}
@@ -1211,6 +1217,7 @@ fn Stage8BFullWriteTextPart0(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("}");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart1(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"entry\"");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("\"epilogue\"");return ignored>=-2147483647;}
@@ -1238,6 +1245,7 @@ fn Stage8BFullWriteTextPart1(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("]}");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart2(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"StringLiterals\":[");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("{\"PoolId\":");return ignored>=-2147483647;}
@@ -1265,6 +1273,7 @@ fn Stage8BFullWriteTextPart2(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("\"CheckedCast\"");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart3(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"TruncCast\"");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("\"FieldAddr\"");return ignored>=-2147483647;}
@@ -1292,6 +1301,7 @@ fn Stage8BFullWriteTextPart3(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log(",\"ReturnType\":");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart4(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log(",\"Intrinsic\":false,\"ParameterTypes\":[");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("],\"ByRefParameterIndices\":[");return ignored>=-2147483647;}
@@ -1319,6 +1329,7 @@ fn Stage8BFullWriteTextPart4(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log(",\"FieldName\":");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart5(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log(",\"FieldType\":");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("{\"ElementType\":");return ignored>=-2147483647;}
@@ -1346,6 +1357,7 @@ fn Stage8BFullWriteTextPart5(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log(",\"Instructions\":[");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart6(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("],\"Terminator\":");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log(",\"Slot\":");return ignored>=-2147483647;}
@@ -1373,6 +1385,7 @@ fn Stage8BFullWriteTextPart6(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("{\"Kind\":");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart7(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"Sret\"");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("\"SliceResult\"");return ignored>=-2147483647;}
@@ -1400,6 +1413,7 @@ fn Stage8BFullWriteTextPart7(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("\"wsprintfA\"");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart8(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"USER32.dll\"");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("\"CreateFileA\"");return ignored>=-2147483647;}
@@ -1427,6 +1441,7 @@ fn Stage8BFullWriteTextPart8(index: Integer): Boolean {
     if(index==23){let ignored: Integer=sh_log("\"IsWindow\"");return ignored>=-2147483647;}
     return false;
 }
+
 fn Stage8BFullWriteTextPart9(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_log("\"GetProcessHeap\"");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_log("\"HeapAlloc\"");return ignored>=-2147483647;}
@@ -1449,6 +1464,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<240){return Stage8BFullWriteTextPart9(index-216);}
     return false;
 }
+
 fn Stage8BFullWriteInteger(value: Integer): Boolean {
     let storage: Byte[]=new Byte[24];
     let bytes: Slice<Byte> =storage[0..len(storage)];
@@ -1663,6 +1679,7 @@ fn Stage8BFullWriteRuntimeImports(): Boolean {
     if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(221,188,416)){return false;}
     return Stage8BFullWriteText(42);
 }
+
 fn Stage8BFullWriteStructTables(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>): Boolean {
     let structs: Slice<Int64> =workspace[115392..115904];
     let fields: Slice<Int64> =workspace[115904..122048];
@@ -2076,6 +2093,7 @@ fn Stage8BFullWriteLocalSlots(source: Slice<Byte>, nodes: Slice<Int64>, program:
     }
     return Stage8BFullWriteText(42);
 }
+
 fn Stage8BFullWriteParameters(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer): Boolean {
     let functions: Slice<Int64> =workspace[64..704];
     let locals: Slice<Int64> =workspace[77504..82624];
@@ -2220,6 +2238,7 @@ fn Stage8BFullWriteFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     if(!Stage8BFullWriteText(152) || !Stage8BFullWriteInteger(functions[fb+6] as Integer)){return false;}
     return Stage8BFullWriteText(23);
 }
+
 fn Stage8BFullWriteModule(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>): Boolean {
     let functionCount: Integer=workspace[0+(0)] as Integer;
     if(!Stage8BFullWriteText(183)){return false;}
@@ -2318,7 +2337,6 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0+(0)] as Integer;
     while(functionIndex<functionCount){
-
         if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
         functionIndex=functionIndex+1;
     }

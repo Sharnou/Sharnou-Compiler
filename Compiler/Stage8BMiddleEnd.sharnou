@@ -3,6 +3,7 @@ import "Parser.sharnou";
 import "Sema.sharnou";
 import "IrBuilder.sharnou";
 import "IrVerifier.sharnou";
+
 // Stage 8B native middle-end driver. Source is retained as a byte slice so no
 // String-valued source-span parameter crosses the Win64 ABI boundary.
 let inputLength: Integer = sh_file_size("Input.sharnou");
