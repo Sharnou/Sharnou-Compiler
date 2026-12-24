@@ -847,7 +847,19 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     if(kind==9){
         let nameNode: Integer=Stage8BFullGet(nodes,node,2);
         let valueNode: Integer=Stage8BFullGet(nodes,node,3);
-        let localIndex: Integer=Stage8BFullFindLocal(source,nodes,workspace,fnIndex,nameNode);
+        // This is the declaration's own identifier node. Resolve by node identity,
+        // not source visibility: the initializer-end visibility boundary is later
+        // than this identifier and correctly excludes ordinary pre-declaration uses.
+        let localIndex: Integer=-1;
+        let searchLocal: Integer=(workspace[0+(4)] as Integer)-1;
+        while(searchLocal>=0){
+            let localBase: Integer=searchLocal*10;
+            if((locals[localBase] as Integer)==fnIndex && (locals[localBase+1] as Integer)==nameNode){
+                localIndex=searchLocal;
+                break;
+            }
+            searchLocal=searchLocal-1;
+        }
         if(localIndex<0){*en=node;*ec=200;return false;}
         let localType: Integer=locals[localIndex*10+2] as Integer;
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
