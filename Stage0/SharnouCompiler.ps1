@@ -1348,6 +1348,7 @@ function Get-IRBuiltinSpec {
  'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
  'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
  'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
+ 'WriteStdoutRaw' { return [pscustomobject]@{Name='sh_write';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
  'MemoryFill' { return [pscustomobject]@{Name='sh_memory_fill';ParameterTypes=@('Integer','Integer');ReturnType='Integer';RuntimeImports=@()} }
  'MemoryByteAt' { return [pscustomobject]@{Name='sh_memory_byte_at';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@()} }
  'FileExists' { return [pscustomobject]@{Name='sh_file_exists';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','CloseHandle')} }
