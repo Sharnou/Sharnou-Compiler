@@ -3,7 +3,10 @@ import "Parser.sharnou";
 
 // Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
 // between invocations; the executable and its compiled lexer/parser stay fixed.
+print(sh_file_exists("Input.sharnou"));
 let inputText: String = read_file("Input.sharnou");
+print("STAGE8_AFTER_READ_FILE");
+print(len(inputText));
 // Canonical token and AST dump; no diagnostic noise on successful parses.
 let inputBytes: Byte[] = new Byte[len(inputText)];
 let copyIndex: Integer = 0;
