@@ -2241,11 +2241,11 @@ fn Stage8BFullWriteModule(source: Slice<Byte>, nodes: Slice<Int64>, program: Int
     if(!Stage8BFullWriteText(185)){return false;}
     if(!Stage8BFullWriteRuntimeImports()){return false;}
     if(!Stage8BFullWriteText(186)){return false;}
-    let fn: Integer=0;
-    while(fn<functionCount){
-        if(fn>0){if(!Stage8BFullWriteText(41)){return false;}}
-        if(!Stage8BFullWriteFunction(source,nodes,program,workspace,fn)){return false;}
-        fn=fn+1;
+    let functionIndex: Integer=0;
+    while(functionIndex<functionCount){
+        if(functionIndex>0){if(!Stage8BFullWriteText(41)){return false;}}
+        if(!Stage8BFullWriteFunction(source,nodes,program,workspace,functionIndex)){return false;}
+        functionIndex=functionIndex+1;
     }
     return Stage8BFullWriteText(47);
 }
@@ -2325,11 +2325,11 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
-    let fn: Integer=0;
+    let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0+(0)] as Integer;
-    while(fn<functionCount){
-        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,fn,en,ec)){return false;}
-        fn=fn+1;
+    while(functionIndex<functionCount){
+        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
+        functionIndex=functionIndex+1;
     }
     if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
     let verifyCode: Integer=0;
