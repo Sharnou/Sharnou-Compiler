@@ -935,3 +935,179 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     }
     *en=node;*ec=221;return false;
 }
+
+fn Stage8BFullPrepareEntry(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let symbolsStorage: Int64[]=new Int64[3072];
+    let symbols: Slice<Int64>=symbolsStorage[0..len(symbolsStorage)];
+    let count: Integer=0;
+    return Stage8BFullCollectBlock(source,nodes,program,workspace,0,program,0,symbols,&count,en,ec);
+}
+fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
+    let fnBase: Integer=fnIndex*20;
+    let body: Integer=functions[fnBase+4] as Integer;
+    let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
+    if(entryBlock<0){*en=body;*ec=230;return false;}
+    Stage8BFullSetCurrent(workspace,fnIndex,entryBlock);
+    let locals: Slice<Int64>=Stage8BFullLocals(workspace);
+    let totalLocals: Integer=Stage8BFullState(workspace)[4] as Integer;
+    let li: Integer=0;
+    while(li<totalLocals){
+        let lb: Integer=li*10;
+        if((locals[lb] as Integer)==fnIndex){
+            let localType: Integer=locals[lb+2] as Integer;
+            let pointerType: Integer=10000+localType;
+            let allocaReg: Integer=Stage8BFullAddInstruction(workspace,fnIndex,2,pointerType,locals[lb+1] as Integer,locals[lb+3] as Integer,localType,true);
+            if(allocaReg<0){*en=locals[lb+1] as Integer;*ec=231;return false;}
+            locals[lb+5]=allocaReg as Int64;
+        }
+        li=li+1;
+    }
+    li=0;
+    while(li<totalLocals){
+        let lb: Integer=li*10;
+        if((locals[lb] as Integer)==fnIndex && (locals[lb+4] as Integer)==1){
+            let paramIndex: Integer=locals[lb+9] as Integer;
+            let typeCode: Integer=locals[lb+2] as Integer;
+            let paramReg: Integer=Stage8BFullAddInstruction(workspace,fnIndex,3,typeCode,locals[lb+1] as Integer,paramIndex,0,true);
+            if(paramReg<0){*en=locals[lb+1] as Integer;*ec=232;return false;}
+            let start: Integer=Stage8BFullState(workspace)[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,locals[lb+5] as Integer)<0 || Stage8BFullAppendOperand(workspace,paramReg)<0){return false;}
+            let unused: Integer=Stage8BFullAddInstruction(workspace,fnIndex,5,-1,locals[lb+1] as Integer,locals[lb+3] as Integer,paramIndex,false);
+            let ix: Integer=(Stage8BFullState(workspace)[2] as Integer)-1;
+            if(!Stage8BFullSetInstructionOperands(workspace,ix,start,2)){return false;}
+        }
+        li=li+1;
+    }
+    if((functions[fnBase+5] as Integer)==1){
+        let item: Integer=Stage8BFullGet(nodes,program,2);
+        while(item>=0){
+            let k: Integer=Stage8BFullGet(nodes,item,0);
+            if(k!=2 && k!=4 && k!=5){
+                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){return false;}
+            }
+            item=Stage8BFullGet(nodes,item,4);
+        }
+    }else{
+        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+    }
+    let current: Integer=functions[fnBase+15] as Integer;
+    let returnType: Integer=functions[fnBase+3] as Integer;
+    if(current>=0){
+        if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
+        if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
+    }
+    let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
+    if(epilogue<0){*en=body;*ec=234;return false;}
+    functions[fnBase+13]=epilogue as Int64;
+    let returns: Slice<Int64>=Stage8BFullReturns(workspace);
+    let totalReturns: Integer=Stage8BFullState(workspace)[7] as Integer;
+    let incomingCount: Integer=0;
+    let i: Integer=0;
+    while(i<totalReturns){
+        if((returns[i*3] as Integer)==fnIndex){
+            let fromBlock: Integer=returns[i*3+1] as Integer;
+            let valueReg: Integer=returns[i*3+2] as Integer;
+            Stage8BFullBlocks(workspace)[fromBlock*12+4]=epilogue as Int64;
+            if(valueReg>=0){incomingCount=incomingCount+1;}
+        }
+        i=i+1;
+    }
+    Stage8BFullSetCurrent(workspace,fnIndex,epilogue);
+    let resultReg: Integer=-1;
+    if(returnType!=0){
+        if(incomingCount==1){
+            i=0;
+            while(i<totalReturns){
+                if((returns[i*3] as Integer)==fnIndex){resultReg=returns[i*3+2] as Integer;break;}
+                i=i+1;
+            }
+        }else if(incomingCount>1){
+            let operandStart: Integer=Stage8BFullState(workspace)[3] as Integer;
+            i=0;
+            while(i<totalReturns){
+                if((returns[i*3] as Integer)==fnIndex){
+                    if(Stage8BFullAppendOperand(workspace,returns[i*3+2] as Integer)<0){return false;}
+                }
+                i=i+1;
+            }
+            resultReg=Stage8BFullAddInstruction(workspace,fnIndex,27,returnType,body,incomingCount,2,true);
+            let ix: Integer=(Stage8BFullState(workspace)[2] as Integer)-1;
+            if(resultReg<0 || !Stage8BFullSetInstructionOperands(workspace,ix,operandStart,incomingCount)){return false;}
+            let phiRows: Slice<Int64>=Stage8BFullPhiIncoming(workspace);
+            let state: Slice<Int64>=Stage8BFullState(workspace);
+            i=0;
+            while(i<totalReturns){
+                if((returns[i*3] as Integer)==fnIndex){
+                    let row: Integer=state[9] as Integer;
+                    if(row>=4096){*en=body;*ec=235;return false;}
+                    phiRows[row*2]=ix as Int64;
+                    phiRows[row*2+1]=returns[i*3+1];
+                    state[9]=(row+1) as Int64;
+                }
+                i=i+1;
+            }
+        }else{*en=body;*ec=236;return false;}
+    }
+    if(!Stage8BFullSetTerm(workspace,epilogue,3,-1,-1,-1,resultReg)){*en=body;*ec=237;return false;}
+    Stage8BFullSetCurrent(workspace,fnIndex,-1);
+    let ins: Slice<Int64>=Stage8BFullInstructions(workspace);
+    let totalIns: Integer=Stage8BFullState(workspace)[2] as Integer;
+    let spillCount: Integer=0;
+    i=0;
+    while(i<totalIns){
+        let x: Integer=i*14;
+        if((ins[x] as Integer)==fnIndex && (ins[x+3] as Integer)>=0 && (ins[x+2] as Integer)!=2){spillCount=spillCount+1;}
+        i=i+1;
+    }
+    let slotUnits: Integer=functions[fnBase+17] as Integer;
+    let frame: Integer=4096+((slotUnits+spillCount)*16);
+    frame=((frame+15)/16)*16;
+    functions[fnBase+12]=frame as Int64;
+    return true;
+}
+fn Stage8BFullCreateFunctions(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64>=Stage8BFullState(workspace);
+    let functions: Slice<Int64>=Stage8BFullFunctions(workspace);
+    state[0]=1 as Int64;
+    // Function zero is the executable module entry function.
+    functions[0]=(-1) as Int64; functions[1]=(-1) as Int64; functions[2]=(-1) as Int64;
+    functions[3]=0 as Int64; functions[4]=program as Int64; functions[5]=1 as Int64;
+    functions[6]=(-1) as Int64; functions[7]=0 as Int64; functions[8]=0 as Int64;
+    functions[9]=(-1) as Int64; functions[10]=0 as Int64; functions[11]=0 as Int64;
+    functions[12]=0 as Int64; functions[13]=(-1) as Int64; functions[14]=0 as Int64;
+    functions[15]=(-1) as Int64; functions[16]=0 as Int64; functions[17]=0 as Int64;
+    functions[18]=0 as Int64; functions[19]=0 as Int64;
+    let item: Integer=Stage8BFullGet(nodes,program,2);
+    while(item>=0){
+        if(Stage8BFullGet(nodes,item,0)==4){
+            let index: Integer=state[0] as Integer;
+            if(index>=32){*en=item;*ec=238;return false;}
+            let sig: Integer=Stage8BFullGet(nodes,item,2);
+            let nameNode: Integer=Stage8BFullGet(nodes,sig,2);
+            let retNode: Integer=Stage8BFullGet(nodes,sig,9);
+            let retType: Integer=0;
+            if(retNode>=0){retType=Stage8BSemaType(source,nodes,program,retNode,en,ec);if(retType<0){return false;}}
+            let b: Integer=index*20;
+            functions[b]=item as Int64; functions[b+1]=nameNode as Int64; functions[b+2]=sig as Int64;
+            functions[b+3]=retType as Int64; functions[b+4]=Stage8BFullGet(nodes,item,3) as Int64;
+            functions[b+5]=0 as Int64; functions[b+6]=(index-1) as Int64; functions[b+7]=0 as Int64;
+            functions[b+8]=0 as Int64; functions[b+9]=(-1) as Int64; functions[b+10]=0 as Int64;
+            functions[b+11]=0 as Int64; functions[b+12]=0 as Int64; functions[b+13]=(-1) as Int64;
+            functions[b+14]=0 as Int64; functions[b+15]=(-1) as Int64; functions[b+16]=0 as Int64;
+            functions[b+17]=0 as Int64; functions[b+18]=0 as Int64; functions[b+19]=0 as Int64;
+            state[0]=(index+1) as Int64;
+        }
+        item=Stage8BFullGet(nodes,item,4);
+    }
+    return true;
+}
+fn Stage8BFullPrepareAllFunctions(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if(!Stage8BFullPrepareEntry(source,nodes,program,workspace,en,ec)){return false;}
+    let f: Integer=1;
+    while(f<(Stage8BFullState(workspace)[0] as Integer)){
+        if(!Stage8BFullPrepareFunction(source,nodes,program,workspace,f,en,ec)){return false;}
+        f=f+1;
+    }
+    return true;
+}
