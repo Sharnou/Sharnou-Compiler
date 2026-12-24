@@ -989,7 +989,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         }else{
             if(returnType!=0){*en=node;*ec=222;return false;}
         }
-        if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,3,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
+        if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,1,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=249;return false;}
         return true;
     }
@@ -1071,7 +1071,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
         if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
-        if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,3,-1,-1,-1,-1)){return false;}
+        if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
     }
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
     if(epilogue<0){*en=body;*ec=234;return false;}
