@@ -60,7 +60,7 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
-      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A
+      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B
         shell: powershell
         env:
           SHARNOU_IR_TRACE: '1'

@@ -92,6 +92,17 @@ try {
         $irText = $stage1Run.Text
         try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit valid SharnouIR.v2 JSON for " + $case.Name + ". Output=[" + $irText + "]") }
         if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Stage1 emitted the wrong IR module kind/schema for " + $case.Name) }
+        $entryFunction = @($irModule.Functions | Where-Object { [string]$_.Name -ceq '__entry' })
+        if ($entryFunction.Count -ne 1) { throw ("Stage1 IR must contain exactly one __entry function for " + $case.Name) }
+        $blocks = @($entryFunction[0].BasicBlocks)
+        if ($blocks.Count -ne 2 -or [string]$blocks[0].Label -cne 'entry' -or [string]$blocks[1].Label -cne 'epilogue') { throw ("Stage1 IR has an unexpected CFG shape for " + $case.Name) }
+        if ([string]$blocks[0].Terminator.Op -cne 'Br' -or [string]$blocks[0].Terminator.Target -cne 'epilogue' -or [string]$blocks[1].Terminator.Op -cne 'Ret') { throw ("Stage1 IR terminators are invalid for " + $case.Name) }
+        $instructions = @($blocks[0].Instructions)
+        $consts = @($instructions | Where-Object { [string]$_.Op -ceq 'Const' })
+        $prints = @($instructions | Where-Object { [string]$_.Op -ceq 'Print' })
+        if ($consts.Count -ne $prints.Count -or $prints.Count -ne $entryFunction[0].RegisterSlots.Count) { throw ("Stage1 IR register definition/use inventory is inconsistent for " + $case.Name) }
+        $defined = @($consts | ForEach-Object { [string]$_.Result })
+        if (@($defined | Select-Object -Unique).Count -ne $defined.Count) { throw ("Stage1 IR has duplicate virtual-register definitions for " + $case.Name) }
         $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $irPath = Join-Path $evidenceRoot ($stem + '.ir.json')
         [IO.File]::WriteAllText($irPath,$irText,$encoding)
