@@ -17,6 +17,7 @@ on:
       - milestone-7e-abi-pe-hardening-20261223
       - stage8a-selfhost-frontend-20261224
       - stage8b-selfhost-ir-verifier-20261224
+      - stage8b2-full-ir-lowering-20261224
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -34,6 +35,7 @@ on:
       - milestone-7e-abi-pe-hardening-20261223
       - stage8a-selfhost-frontend-20261224
       - stage8b-selfhost-ir-verifier-20261224
+      - stage8b2-full-ir-lowering-20261224
 permissions:
   contents: read
 
