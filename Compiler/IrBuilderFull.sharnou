@@ -1139,7 +1139,11 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         i=i+1;
     }
     let slotUnits: Integer=functions[fnBase+17] as Integer;
-    let frame: Integer=4096+((slotUnits+spillCount)*16);
+    // Match Stage0 New-IRNativeContext: reserve the 0x1010 native prefix,
+    // the 0x80-byte slot base, and at least one 16-byte selector temp slot.
+    let tempSlots: Integer=spillCount;
+    if(tempSlots<1){tempSlots=1;}
+    let frame: Integer=4240+((slotUnits+tempSlots)*16);
     frame=((frame+15)/16)*16;
     functions[fnBase+12]=frame as Int64;
     return true;
