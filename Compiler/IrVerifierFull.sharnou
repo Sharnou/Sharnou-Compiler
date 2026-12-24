@@ -88,14 +88,14 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
             let retValue: Integer=blocks[bb+7] as Integer;
             if(term<1 || term>3){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,303);}
             if(term==1){
-                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction || targetB!=-1){
+                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction || targetB!=-1 || condition!=-1 || retValue!=-1){
                     return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,304);
                 }
                 edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
             }
             if(term==2){
                 if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction ||
-                   targetB<firstBlock || targetB>=firstBlock+blocksForFunction || condition<0 || condition>=registerCount){
+                   targetB<firstBlock || targetB>=firstBlock+blocksForFunction || condition<0 || condition>=registerCount || retValue!=-1){
                     return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,305);
                 }
                 if((regTypes[functionIndex*1024+condition] as Integer)!=1){
