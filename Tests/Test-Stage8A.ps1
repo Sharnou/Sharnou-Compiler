@@ -333,10 +333,16 @@ function Invoke-Stage8AReference {
 function Invoke-Stage8AFrontend {
     param([string] $InputPath)
     Copy-Item -LiteralPath $InputPath -Destination (Join-Path $evidenceRoot 'Input.sharnou') -Force
-    Push-Location $repoRoot
+    # read_file uses a relative native file path. Keep the frontend process CWD
+    # identical to the directory holding Input.sharnou; PowerShell provider
+    # location alone is not a reliable native-process working-directory contract.
+    $previousDirectory = [Environment]::CurrentDirectory
+    Push-Location $evidenceRoot
     try {
+        [Environment]::CurrentDirectory = $evidenceRoot
         $result = Get-Stage8Output -Executable (Join-Path $evidenceRoot 'Stage1Frontend.exe')
     } finally {
+        [Environment]::CurrentDirectory = $previousDirectory
         Pop-Location
     }
     if ($result.ExitCode -ne 0) { throw ("Stage1 frontend exited {0}: {1}" -f $result.ExitCode,$result.Text) }
