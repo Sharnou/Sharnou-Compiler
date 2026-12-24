@@ -153,7 +153,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
         }
         b=0;
         while(b<blocksForFunction){
-            if(reach[b]!=0 as Int64 || reach[b]==0 as Int64) {
+            if(reach[b]!=0 as Int64) {
                 let d: Integer=0;
                 while(d<blocksForFunction){dom[b*blocksForFunction+d]=0 as Int64;d=d+1;}
                 dom[b*blocksForFunction]=1 as Int64;
