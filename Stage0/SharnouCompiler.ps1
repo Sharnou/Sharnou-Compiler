@@ -2384,6 +2384,16 @@ function Emit-BuiltinCall {
             $script:TempDepth=$baseDepth
             return
         }
+        'WriteStdoutRaw' {
+            # Raw stdout fragment writer for machine-readable streams; unlike sh_log,
+            # this intrinsic deliberately does not append a CRLF.
+            Emit-StringExpression -Node $Node.Arguments[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)) # R8D = byte length
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX = string data
+            Emit-WriteCall
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
+            return
+        }
         'Log' {
             Emit-PrintString -Node $Node.Arguments[0]
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
@@ -5341,6 +5351,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_write'; Builtin = 'WriteStdoutRaw'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_fill'; Builtin = 'MemoryFill'; ParameterTypes = @('Integer', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_byte_at'; Builtin = 'MemoryByteAt'; ParameterTypes = @('Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_file_exists'; Builtin = 'FileExists'; ParameterTypes = @('String'); ReturnType = 'Integer' },

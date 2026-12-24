@@ -989,7 +989,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         }else{
             if(returnType!=0){*en=node;*ec=222;return false;}
         }
-        if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,1,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
+        if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg) || !Stage8BFullSetTerm(workspace,currentBlock,3,-1,-1,-1,-1)){*en=node;*ec=219;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=249;return false;}
         return true;
     }
@@ -1071,7 +1071,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
         if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
-        if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
+        if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,3,-1,-1,-1,-1)){return false;}
     }
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
     if(epilogue<0){*en=body;*ec=234;return false;}
@@ -1191,264 +1191,264 @@ fn Stage8BFullPrepareAllFunctions(source: Slice<Byte>, nodes: Slice<Int64>, prog
 }
 
 fn Stage8BFullWriteTextPart0(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("true");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("false");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("\"");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("\"str_");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("Void");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("Boolean");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log("String");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log("Integer");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("Int8");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("UInt8");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("Int16");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("UInt16");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("Int32");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("UInt32");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("Int64");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("UInt64");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log("Ptr<");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log(">");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log("Slice<");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("Array<");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log("\"%v");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("{\"Kind\":\"Reg\",\"Id\":");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log(",\"Type\":");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("}");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("true");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("false");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"str_");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("Void");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("Boolean");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write("String");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write("Integer");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("Int8");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("UInt8");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("Int16");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("UInt16");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("Int32");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("UInt32");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("Int64");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("UInt64");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("Ptr<");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write(">");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("Slice<");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("Array<");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\"%v");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("{\"Kind\":\"Reg\",\"Id\":");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write(",\"Type\":");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("}");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart1(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"entry\"");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("\"epilogue\"");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("\"if.then_");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("\"if.else_");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("\"if.merge_");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("\"while.cond_");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log("\"while.body_");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log("\"while.exit_");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("\"logic.short_");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("\"logic.rhs_");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("\"logic.merge_");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("{\"Name\":");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log(",\"Dll\":");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log(",\"IatOffset\":");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log(",\"CanonicalIatRva\":");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log(",\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true}");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log("[");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log(",");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log("]");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log(",\"Size\":");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log(",\"Alignment\":");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log(",\"Fields\":[");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log(",\"Offset\":");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("]}");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"entry\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"epilogue\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"if.then_");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"if.else_");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"if.merge_");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("\"while.cond_");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write("\"while.body_");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write("\"while.exit_");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("\"logic.short_");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("\"logic.rhs_");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("\"logic.merge_");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("{\"Name\":");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write(",\"Dll\":");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write(",\"IatOffset\":");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write(",\"CanonicalIatRva\":");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write(",\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true}");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("[");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write(",");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("]");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write(",\"Size\":");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write(",\"Alignment\":");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write(",\"Fields\":[");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write(",\"Offset\":");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("]}");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart2(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"StringLiterals\":[");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("{\"PoolId\":");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log(",\"Value\":");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log(",\"Encoding\":\"ASCII\",\"ByteLength\":");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log(",\"NullTerminated\":true}");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("],\"ReadOnlyData\":[");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log(",\"Kind\":\"StringLiteral\",\"Value\":");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log(",\"Encoding\":\"ASCII\",\"Bytes\":[");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("\"Const\"");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("\"Alloca\"");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("\"Param\"");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("\"Load\"");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("\"Store\"");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("\"Add\"");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log("\"Subtract\"");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log("\"Multiply\"");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log("\"Divide\"");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("\"Compare\"");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log("\"ToBoolean\"");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("\"Not\"");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("\"Negate\"");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("\"CheckedCast\"");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"StringLiterals\":[");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("{\"PoolId\":");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write(",\"Value\":");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write(",\"Encoding\":\"ASCII\",\"ByteLength\":");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write(",\"NullTerminated\":true}");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("],\"ReadOnlyData\":[");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write(",\"Kind\":\"StringLiteral\",\"Value\":");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write(",\"Encoding\":\"ASCII\",\"Bytes\":[");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("\"Const\"");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("\"Alloca\"");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("\"Param\"");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("\"Load\"");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("\"Store\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"Add\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("\"Subtract\"");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write("\"Multiply\"");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("\"Divide\"");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("\"Compare\"");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\"ToBoolean\"");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("\"Not\"");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("\"Negate\"");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("\"CheckedCast\"");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart3(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"TruncCast\"");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("\"FieldAddr\"");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("\"IndexAddr\"");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("\"NullCheck\"");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("\"BoundsCheck\"");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("\"CallDirect\"");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log("\"CallSRet\"");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log("\"ArrayAlloc\"");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("\"SliceMake\"");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("\"Len\"");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("\"AggregateInit\"");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("\"Print\"");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("\"Phi\"");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("\"StringIndex\"");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("\"RuntimeBuiltin\"");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("\"Equal\"");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log("\"NotEqual\"");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log("\"Less\"");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log("\"LessEqual\"");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("\"Greater\"");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log("\"GreaterEqual\"");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("\"__entry\"");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("{\"Callee\":");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log(",\"ReturnType\":");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"TruncCast\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"FieldAddr\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"IndexAddr\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"NullCheck\"");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"BoundsCheck\"");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("\"CallDirect\"");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write("\"CallSRet\"");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write("\"ArrayAlloc\"");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("\"SliceMake\"");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("\"Len\"");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("\"AggregateInit\"");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("\"Print\"");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("\"Phi\"");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("\"StringIndex\"");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("\"RuntimeBuiltin\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"Equal\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("\"NotEqual\"");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write("\"Less\"");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("\"LessEqual\"");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("\"Greater\"");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\"GreaterEqual\"");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("\"__entry\"");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("{\"Callee\":");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write(",\"ReturnType\":");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart4(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log(",\"Intrinsic\":false,\"ParameterTypes\":[");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("],\"ByRefParameterIndices\":[");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("{\"IncomingBlocks\":[");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("{\"Constant\":");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log(",\"PoolId\":");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("\"0\"");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log("{\"Slot\":");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log(",\"StorageType\":");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("{\"Index\":");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log(",\"Name\":");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("{");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("\"Dereference\":true");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("\"IndexedRead\":true");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("{\"LocalSlot\":");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("null");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log(",\"ParameterInitialization\":true,\"ParameterIndex\":");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log(",\"PointeeStore\":true");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log(",\"Guarded\":true");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log(",\"IndexedWrite\":true");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log(",\"BoundsGuard\":true");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log(",\"NullGuard\":true");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("{\"Predicate\":");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("{\"StructType\":");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log(",\"FieldName\":");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write(",\"Intrinsic\":false,\"ParameterTypes\":[");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("],\"ByRefParameterIndices\":[");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("{\"IncomingBlocks\":[");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("{\"Constant\":");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write(",\"PoolId\":");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("\"0\"");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write("{\"Slot\":");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write(",\"StorageType\":");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("{\"Index\":");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write(",\"Name\":");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("{");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("\"Dereference\":true");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("\"IndexedRead\":true");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("{\"LocalSlot\":");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("null");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write(",\"ParameterInitialization\":true,\"ParameterIndex\":");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write(",\"PointeeStore\":true");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write(",\"Guarded\":true");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write(",\"IndexedWrite\":true");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write(",\"BoundsGuard\":true");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write(",\"NullGuard\":true");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("{\"Predicate\":");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("{\"StructType\":");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write(",\"FieldName\":");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart5(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log(",\"FieldType\":");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("{\"ElementType\":");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log(",\"BoundsGuard\":true,\"NullGuard\":true}");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("{\"Guard\":\"Null\"}");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("{\"Guard\":\"Bounds\"}");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("{\"BoundsGuard\":true}");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log(",\"FieldCount\":");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log("{\"ValueType\":");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("{\"Builtin\":\"StringFromBytes\",\"Callee\":\"sh_string_from_bytes\",\"ParameterTypes\":[\"Slice<UInt8>\"],\"ReturnType\":\"String\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("{\"Builtin\":\"Log\",\"Callee\":\"sh_log\",\"ParameterTypes\":[\"String\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetStdHandle\",\"WriteFile\"]}");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("{}");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("{\"Op\":");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log(",\"Result\":");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log(",\"Operands\":");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log(",\"Metadata\":");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("\"Br\",\"Target\":");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log(",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log("\"CondBr\",\"Target\":\"\",\"TrueTarget\":");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log(",\"FalseTarget\":");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log(",\"Condition\":");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log(",\"Operand\":null}");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("{\"IRKind\":\"BasicBlockIR\",\"Label\":");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log(",\"Instructions\":[");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write(",\"FieldType\":");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("{\"ElementType\":");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write(",\"BoundsGuard\":true,\"NullGuard\":true}");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("{\"Guard\":\"Null\"}");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("{\"Guard\":\"Bounds\"}");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("{\"BoundsGuard\":true}");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write(",\"FieldCount\":");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write("{\"ValueType\":");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("{\"Builtin\":\"StringFromBytes\",\"Callee\":\"sh_string_from_bytes\",\"ParameterTypes\":[\"Slice<UInt8>\"],\"ReturnType\":\"String\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("{\"Builtin\":\"Log\",\"Callee\":\"sh_log\",\"ParameterTypes\":[\"String\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetStdHandle\",\"WriteFile\"]}");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("{}");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("{\"Op\":");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write(",\"Result\":");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write(",\"Operands\":");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write(",\"Metadata\":");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"Br\",\"Target\":");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write(",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write("\"CondBr\",\"Target\":\"\",\"TrueTarget\":");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write(",\"FalseTarget\":");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write(",\"Condition\":");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write(",\"Operand\":null}");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("{\"IRKind\":\"BasicBlockIR\",\"Label\":");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write(",\"Instructions\":[");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart6(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("],\"Terminator\":");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log(",\"Slot\":");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log(",\"Units\":");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log(",\"SlotPosition\":");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log(",\"FrameOffset\":");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log(",\"StorageMode\":\"IndirectParameter\"");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log(",\"StorageMode\":\"Inline\"");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log(",\"IsParameter\":");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log(",\"Index\":");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log(",\"AbiIndex\":");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log(",\"FrameSlotPosition\":");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log(",\"Register\":");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("\"RCX\"");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("\"RDX\"");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("\"R8\"");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("\"R9\"");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log(",\"StackOffset\":null");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log(",\"Register\":null,\"StackOffset\":");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log(",\"Indirect\":");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("{\"Id\":");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log(",\"DefinitionOp\":");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log(",\"StorageClass\":\"LocalStorage\"");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log(",\"StorageClass\":\"Spill\"");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("{\"Kind\":");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("],\"Terminator\":");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write(",\"Slot\":");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write(",\"Units\":");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write(",\"SlotPosition\":");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write(",\"FrameOffset\":");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write(",\"StorageMode\":\"IndirectParameter\"");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write(",\"StorageMode\":\"Inline\"");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write(",\"IsParameter\":");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write(",\"Index\":");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write(",\"AbiIndex\":");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write(",\"FrameSlotPosition\":");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write(",\"Register\":");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("\"RCX\"");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("\"RDX\"");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("\"R8\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"R9\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write(",\"StackOffset\":null");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write(",\"Register\":null,\"StackOffset\":");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write(",\"Indirect\":");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("{\"Id\":");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write(",\"DefinitionOp\":");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write(",\"StorageClass\":\"LocalStorage\"");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write(",\"StorageClass\":\"Spill\"");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("{\"Kind\":");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart7(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"Sret\"");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("\"SliceResult\"");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log(",\"Slot\":0,\"SlotPosition\":128,\"FrameOffset\":");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log(",\"Passing\":\"CallerProvidedPointer\",\"AbiRegister\":\"RCX\"}");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("{\"IRKind\":\"FunctionIR\",\"Name\":");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log(",\"EntryBlock\":\"entry\",\"Parameters\":");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log(",\"LocalSlots\":");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log(",\"RegisterSlots\":");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log(",\"FrameSize\":");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log(",\"HasSret\":");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log(",\"HasHiddenResultSlot\":");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log(",\"HiddenResultSlot\":");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log(",\"BasicBlocks\":");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log(",\"Blocks\":");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log(",\"IsEntry\":");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Structs\":");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log(",\"StructLayouts\":");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log(",\"RuntimeImports\":");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log(",\"Functions\":[");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("\"GetStdHandle\"");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log("\"KERNEL32.dll\"");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("\"WriteFile\"");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("\"ExitProcess\"");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("\"wsprintfA\"");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"Sret\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"SliceResult\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write(",\"Slot\":0,\"SlotPosition\":128,\"FrameOffset\":");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write(",\"Passing\":\"CallerProvidedPointer\",\"AbiRegister\":\"RCX\"}");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("{\"IRKind\":\"FunctionIR\",\"Name\":");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write(",\"EntryBlock\":\"entry\",\"Parameters\":");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write(",\"LocalSlots\":");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write(",\"RegisterSlots\":");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write(",\"FrameSize\":");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write(",\"HasSret\":");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write(",\"HasHiddenResultSlot\":");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write(",\"HiddenResultSlot\":");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write(",\"BasicBlocks\":");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write(",\"Blocks\":");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write(",\"IsEntry\":");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Structs\":");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write(",\"StructLayouts\":");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write(",\"RuntimeImports\":");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write(",\"Functions\":[");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("\"GetStdHandle\"");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\"KERNEL32.dll\"");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("\"WriteFile\"");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("\"ExitProcess\"");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("\"wsprintfA\"");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart8(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"USER32.dll\"");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("\"CreateFileA\"");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("\"GetFileSizeEx\"");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("\"ReadFile\"");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("\"CloseHandle\"");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("\"GetModuleHandleA\"");return ignored>=-2147483647;}
-    if(index==6){let ignored: Integer=sh_log("\"CreateThread\"");return ignored>=-2147483647;}
-    if(index==7){let ignored: Integer=sh_log("\"WaitForSingleObject\"");return ignored>=-2147483647;}
-    if(index==8){let ignored: Integer=sh_log("\"CreateMutexA\"");return ignored>=-2147483647;}
-    if(index==9){let ignored: Integer=sh_log("\"ReleaseMutex\"");return ignored>=-2147483647;}
-    if(index==10){let ignored: Integer=sh_log("\"CreateWindowExA\"");return ignored>=-2147483647;}
-    if(index==11){let ignored: Integer=sh_log("\"ShowWindow\"");return ignored>=-2147483647;}
-    if(index==12){let ignored: Integer=sh_log("\"UpdateWindow\"");return ignored>=-2147483647;}
-    if(index==13){let ignored: Integer=sh_log("\"PeekMessageA\"");return ignored>=-2147483647;}
-    if(index==14){let ignored: Integer=sh_log("\"TranslateMessage\"");return ignored>=-2147483647;}
-    if(index==15){let ignored: Integer=sh_log("\"DispatchMessageA\"");return ignored>=-2147483647;}
-    if(index==16){let ignored: Integer=sh_log("\"DestroyWindow\"");return ignored>=-2147483647;}
-    if(index==17){let ignored: Integer=sh_log("\"D3D11CreateDeviceAndSwapChain\"");return ignored>=-2147483647;}
-    if(index==18){let ignored: Integer=sh_log("\"D3D11.dll\"");return ignored>=-2147483647;}
-    if(index==19){let ignored: Integer=sh_log("\"CreateDXGIFactory\"");return ignored>=-2147483647;}
-    if(index==20){let ignored: Integer=sh_log("\"DXGI.dll\"");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_log("\"QueryPerformanceCounter\"");return ignored>=-2147483647;}
-    if(index==22){let ignored: Integer=sh_log("\"QueryPerformanceFrequency\"");return ignored>=-2147483647;}
-    if(index==23){let ignored: Integer=sh_log("\"IsWindow\"");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"USER32.dll\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"CreateFileA\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"GetFileSizeEx\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"ReadFile\"");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"CloseHandle\"");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("\"GetModuleHandleA\"");return ignored>=-2147483647;}
+    if(index==6){let ignored: Integer=sh_write("\"CreateThread\"");return ignored>=-2147483647;}
+    if(index==7){let ignored: Integer=sh_write("\"WaitForSingleObject\"");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("\"CreateMutexA\"");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("\"ReleaseMutex\"");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("\"CreateWindowExA\"");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("\"ShowWindow\"");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("\"UpdateWindow\"");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("\"PeekMessageA\"");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("\"TranslateMessage\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"DispatchMessageA\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("\"DestroyWindow\"");return ignored>=-2147483647;}
+    if(index==17){let ignored: Integer=sh_write("\"D3D11CreateDeviceAndSwapChain\"");return ignored>=-2147483647;}
+    if(index==18){let ignored: Integer=sh_write("\"D3D11.dll\"");return ignored>=-2147483647;}
+    if(index==19){let ignored: Integer=sh_write("\"CreateDXGIFactory\"");return ignored>=-2147483647;}
+    if(index==20){let ignored: Integer=sh_write("\"DXGI.dll\"");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("\"QueryPerformanceCounter\"");return ignored>=-2147483647;}
+    if(index==22){let ignored: Integer=sh_write("\"QueryPerformanceFrequency\"");return ignored>=-2147483647;}
+    if(index==23){let ignored: Integer=sh_write("\"IsWindow\"");return ignored>=-2147483647;}
     return false;
 }
 
 fn Stage8BFullWriteTextPart9(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_log("\"GetProcessHeap\"");return ignored>=-2147483647;}
-    if(index==1){let ignored: Integer=sh_log("\"HeapAlloc\"");return ignored>=-2147483647;}
-    if(index==2){let ignored: Integer=sh_log("\"HeapFree\"");return ignored>=-2147483647;}
-    if(index==3){let ignored: Integer=sh_log("\"GetCommandLineA\"");return ignored>=-2147483647;}
-    if(index==4){let ignored: Integer=sh_log("\"RtlMoveMemory\"");return ignored>=-2147483647;}
-    if(index==5){let ignored: Integer=sh_log("\"lstrlenA\"");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("\"GetProcessHeap\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"HeapAlloc\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"HeapFree\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"GetCommandLineA\"");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"RtlMoveMemory\"");return ignored>=-2147483647;}
+    if(index==5){let ignored: Integer=sh_write("\"lstrlenA\"");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteText(index: Integer): Boolean {
@@ -1480,7 +1480,7 @@ fn Stage8BFullWriteInteger(value: Integer): Boolean {
         number=number/10;
     }
     if(negative && pos>0){pos=pos-1;bytes[pos]=45 as Byte;}
-    let written: Integer=sh_log(sh_string_from_bytes(bytes[pos..len(bytes)]));
+    let written: Integer=sh_write(sh_string_from_bytes(bytes[pos..len(bytes)]));
     return written>=-2147483647;
 }
 fn Stage8BFullWriteBoolean(value: Boolean): Boolean {
@@ -1492,7 +1492,7 @@ fn Stage8BFullWriteSpanRaw(source: Slice<Byte>, nodes: Slice<Int64>, node: Integ
     let start: Integer=Stage8BFullGet(nodes,node,5);
     let end: Integer=Stage8BFullGet(nodes,node,6);
     if(start<0 || end<start || end>len(source)){return false;}
-    let ignored: Integer=sh_log(sh_string_from_bytes(source[start..end]));
+    let ignored: Integer=sh_write(sh_string_from_bytes(source[start..end]));
     return ignored>=-2147483647;
 }
 fn Stage8BFullWriteJsonName(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer): Boolean {
@@ -1540,7 +1540,7 @@ fn Stage8BFullWriteJsonLiteral(source: Slice<Byte>, nodes: Slice<Int64>, node: I
         i=i+1;
     }
     bytes[output]=34 as Byte; output=output+1;
-    let ignored: Integer=sh_log(sh_string_from_bytes(bytes[0..output]));
+    let ignored: Integer=sh_write(sh_string_from_bytes(bytes[0..output]));
     return ignored>=-2147483647;
 }
 fn Stage8BFullWritePoolId(index: Integer): Boolean {

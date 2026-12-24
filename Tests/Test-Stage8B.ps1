@@ -132,10 +132,10 @@ try {
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
         if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + "; ExitCode=" + $stage1Run.ExitCode + "; Output=[" + $stage1Run.Text + "]") }
         $irText = $stage1Run.Text
-        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name) }
         $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
         [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
+        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name + "; RawOutput=" + $rawOutputPath) }
         try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit valid SharnouIR.v2 JSON for " + $case.Name + ". ParserError=[" + $_.Exception.Message + "] RawOutput=" + $rawOutputPath + " Output=[" + $irText + "]") }
         if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Stage1 emitted the wrong IR module kind/schema for " + $case.Name) }
         $entryFunction = @($irModule.Functions | Where-Object { [string]$_.Name -ceq '__entry' })
