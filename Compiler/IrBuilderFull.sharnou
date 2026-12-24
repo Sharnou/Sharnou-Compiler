@@ -1198,7 +1198,7 @@ fn Stage8BFullWriteInteger(value: Integer): Boolean {
     if(number<0){negative=true;number=0-number;}
     if(number==0){pos=pos-1;bytes[pos]=48 as Byte;}
     while(number>0 && pos>0){
-        let digit: Integer=number%10;
+        let digit: Integer=number-(number/10)*10;
         pos=pos-1;
         bytes[pos]=(48+digit) as Byte;
         number=number/10;
@@ -1251,7 +1251,7 @@ fn Stage8BFullWriteJsonLiteral(source: Slice<Byte>, nodes: Slice<Int64>, node: I
                             bytes[output]=48 as Byte;output=output+1;
                             bytes[output]=48 as Byte;output=output+1;
                             let high: Integer=value/16;
-                            let low: Integer=value%16;
+                            let low: Integer=value-(value/16)*16;
                             if(high<10){bytes[output]=(48+high) as Byte;}else{bytes[output]=(87+high) as Byte;}
                             output=output+1;
                             if(low<10){bytes[output]=(48+low) as Byte;}else{bytes[output]=(87+low) as Byte;}
