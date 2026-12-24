@@ -530,11 +530,16 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
 fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if(node<0){*en=node;*ec=170;return -1;}
     let kind: Integer=Stage8BFullGet(nodes,node,0);
+    print("DBG:EXPR_ENTER"); print(node); print(kind);
     let regTypes: Slice<Int64> =workspace[82624..115392];
     if(kind==21){
+        print("DBG:EXPR_INT_BEFORE_PARSE");
         let value: Integer=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
+        print("DBG:EXPR_INT_AFTER_PARSE"); print(value);
         if(value<0){return -1;}
-        return Stage8BFullEmitConst(workspace,fnIndex,3,node,value);
+        let emitted: Integer=Stage8BFullEmitConst(workspace,fnIndex,3,node,value);
+        print("DBG:EXPR_INT_AFTER_EMIT"); print(emitted);
+        return emitted;
     }
     if(kind==22){
         let state: Slice<Int64> =workspace[0..64];
@@ -987,7 +992,10 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     }
     if(kind==16){
         let valueNode: Integer=Stage8BFullGet(nodes,node,2);
+        print("DBG:PRINT_VALUE_NODE"); print(valueNode);
+        print("DBG:PRINT_BEFORE_EXPR");
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
+        print("DBG:PRINT_AFTER_EXPR"); print(valueReg);
         if(valueReg<0){return false;}
         let valueType: Integer=regTypes[fnIndex*1024+valueReg] as Integer;
         let start: Integer=workspace[0+(3)] as Integer;
