@@ -923,7 +923,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(!Stage8BFullSetCurrent(workspace,fnIndex,elseBlock)){*en=node;*ec=243;return false;}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,elseNode,en,ec)){return false;}
         let elseEnd: Integer=functions[fnIndex*20+15] as Integer;
-        if(thenEnd<0 && elseEnd<0){Stage8BFullSetCurrent(workspace,fnIndex,-1);return true;}
+        if(thenEnd<0 && elseEnd<0){if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=253;return false;}return true;}
         let mergeBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,4,serial+2);
         if(mergeBlock<0){*en=node;*ec=209;return false;}
         if(thenEnd>=0 && !Stage8BFullSetTerm(workspace,thenEnd,1,mergeBlock,-1,-1,-1)){*en=node;*ec=210;return false;}
