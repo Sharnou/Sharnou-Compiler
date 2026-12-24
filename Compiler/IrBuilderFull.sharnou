@@ -1982,6 +1982,75 @@ fn Stage8BFullWriteModule(source: Slice<Byte>, nodes: Slice<Int64>, program: Int
     }
     return Stage8BFullWriteText("]}");
 }
+fn Stage8BFullNormalizeInstructions(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64>=Stage8BFullState(workspace);
+    let blocks: Slice<Int64>=Stage8BFullBlocks(workspace);
+    let sourceInstructions: Slice<Int64>=Stage8BFullInstructions(workspace);
+    let phiRows: Slice<Int64>=Stage8BFullPhiIncoming(workspace);
+    let oldCount: Integer=state[2] as Integer;
+    let blockCount: Integer=state[1] as Integer;
+    let phiCount: Integer=state[9] as Integer;
+    if(oldCount<0 || oldCount>4096 || blockCount<1 || blockCount>256 || phiCount<0 || phiCount>4096){
+        *en=-1;*ec=260;return false;
+    }
+    let temporaryStorage: Int64[]=new Int64[57344];
+    let temporary: Slice<Int64>=temporaryStorage[0..len(temporaryStorage)];
+    let mapStorage: Int64[]=new Int64[4096];
+    let oldToNew: Slice<Int64>=mapStorage[0..len(mapStorage)];
+    let i: Integer=0;
+    while(i<4096){oldToNew[i]=(-1) as Int64;i=i+1;}
+    let newCount: Integer=0;
+    let blockIndex: Integer=0;
+    while(blockIndex<blockCount){
+        let bb: Integer=blockIndex*12;
+        let functionIndex: Integer=blocks[bb] as Integer;
+        let oldStart: Integer=blocks[bb+8] as Integer;
+        let oldBlockCount: Integer=blocks[bb+9] as Integer;
+        if(oldStart<0 || oldBlockCount<0 || oldStart+oldBlockCount>oldCount){
+            *en=blocks[bb+2] as Integer;*ec=261;return false;
+        }
+        // Existing instruction ranges can be interleaved by nested CFGs.
+        // Repack by actual (function,block) ownership, retaining source order.
+        blocks[bb+8]=newCount as Int64;
+        let copied: Integer=0;
+        let oldIndex: Integer=0;
+        while(oldIndex<oldCount){
+            let oldBase: Integer=oldIndex*14;
+            if((sourceInstructions[oldBase] as Integer)==functionIndex &&
+               (sourceInstructions[oldBase+1] as Integer)==blockIndex){
+                if(newCount>=4096){*en=blocks[bb+2] as Integer;*ec=262;return false;}
+                let newBase: Integer=newCount*14;
+                let field: Integer=0;
+                while(field<14){
+                    temporary[newBase+field]=sourceInstructions[oldBase+field];
+                    field=field+1;
+                }
+                oldToNew[oldIndex]=newCount as Int64;
+                newCount=newCount+1;
+                copied=copied+1;
+            }
+            oldIndex=oldIndex+1;
+        }
+        blocks[bb+9]=copied as Int64;
+        blockIndex=blockIndex+1;
+    }
+    if(newCount!=oldCount){*en=-1;*ec=263;return false;}
+    i=0;
+    while(i<oldCount*14){
+        sourceInstructions[i]=temporary[i];
+        i=i+1;
+    }
+    i=0;
+    while(i<phiCount){
+        let oldInstruction: Integer=phiRows[i*2] as Integer;
+        if(oldInstruction<0 || oldInstruction>=oldCount || (oldToNew[oldInstruction] as Integer)<0){
+            *en=-1;*ec=264;return false;
+        }
+        phiRows[i*2]=oldToNew[oldInstruction];
+        i=i+1;
+    }
+    return true;
+}
 fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1){*en=root;*ec=250;return false;}
     let workspaceStorage: Int64[]=new Int64[134592];
@@ -1995,6 +2064,7 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
         if(!Stage8BFullLowerFunction(source,nodes,root,workspace,fn,en,ec)){return false;}
         fn=fn+1;
     }
+    if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
     let verifyCode: Integer=0;
     if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=251+verifyCode;return false;}
     if(!Stage8BFullWriteModule(source,nodes,root,workspace)){*en=root;*ec=252;return false;}
