@@ -202,7 +202,7 @@ fn Stage8BVerifyOperation(opcode: Integer, leftType: Integer, rightType: Integer
         return true;
     }
     if (opcode == 6) {
-        if (leftType < 10000 || leftType >= 20000 || !hasNullCheck) { *errorCode=65; return false; }
+        if (!Stage8BVerifyIsPointer(leftType) || !hasNullCheck) { *errorCode=65; return false; }
         return true;
     }
     if (opcode == 7) {
