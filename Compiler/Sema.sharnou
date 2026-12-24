@@ -277,6 +277,38 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
     if (kind == 37) { return Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,ownerOut,en,ec); }
     *en=n; *ec=50; return -1;
 }
+// Flow-state snapshots make ownership decisions path-sensitive. A move in only
+// one arm of an if, or anywhere in a loop that may execute zero or more times,
+// is rejected rather than allowing a path-dependent moved/borrowed state.
+fn Stage8BSemaCaptureFlowState(symbols: Slice<Int64>, count: Integer, state: Slice<Int64>): Boolean {
+    if (count < 0 || count * 2 > len(state) || count * 6 > len(symbols)) { return false; }
+    let i: Integer = 0;
+    while (i < count) {
+        state[i*2] = symbols[i*6+3];
+        state[i*2+1] = symbols[i*6+5];
+        i = i + 1;
+    }
+    return true;
+}
+fn Stage8BSemaRestoreFlowState(symbols: Slice<Int64>, count: Integer, state: Slice<Int64>): Boolean {
+    if (count < 0 || count * 2 > len(state) || count * 6 > len(symbols)) { return false; }
+    let i: Integer = 0;
+    while (i < count) {
+        symbols[i*6+3] = state[i*2];
+        symbols[i*6+5] = state[i*2+1];
+        i = i + 1;
+    }
+    return true;
+}
+fn Stage8BSemaEqualFlowState(left: Slice<Int64>, right: Slice<Int64>, count: Integer): Boolean {
+    if (count < 0 || count * 2 > len(left) || count * 2 > len(right)) { return false; }
+    let i: Integer = 0;
+    while (i < count * 2) {
+        if (left[i] != right[i]) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
 fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n: Integer, symbols: Slice<Int64>, count: Ptr<Integer>, depth: Integer, loopDepth: Integer, returnType: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if (n < 0) { return true; }
     let kind: Integer = Stage8BSemaGet(nodes,n,0);
@@ -331,17 +363,42 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         }
         return true;
     }
-    if (kind == 11 || kind == 12) {
+    if (kind == 11) {
         let co: Integer = -1;
         let ct: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&co,en,ec);
         if (ct != 1) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,n,2),63); }
-        let nestedLoop: Integer = loopDepth;
-        if (kind == 12) { nestedLoop=loopDepth+1; }
-        if (!Stage8BSemaStatement(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,nestedLoop,returnType,en,ec)) { return false; }
-        if (kind == 11) {
-            let alternate: Integer = Stage8BSemaGet(nodes,n,9);
-            if (alternate >= 0 && !Stage8BSemaStatement(source,nodes,program,alternate,symbols,count,depth,loopDepth,returnType,en,ec)) { return false; }
-        }
+        let baseCount: Integer = *count;
+        let baseStorage: Int64[] = new Int64[1024];
+        let thenStorage: Int64[] = new Int64[1024];
+        let elseStorage: Int64[] = new Int64[1024];
+        let baseState: Slice<Int64> = baseStorage[0..len(baseStorage)];
+        let thenState: Slice<Int64> = thenStorage[0..len(thenStorage)];
+        let elseState: Slice<Int64> = elseStorage[0..len(elseStorage)];
+        if (!Stage8BSemaCaptureFlowState(symbols,baseCount,baseState)) { return Stage8BSemaFail(en,ec,n,80); }
+        if (!Stage8BSemaStatement(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,loopDepth,returnType,en,ec)) { return false; }
+        if (*count != baseCount || !Stage8BSemaCaptureFlowState(symbols,baseCount,thenState)) { return Stage8BSemaFail(en,ec,n,80); }
+        if (!Stage8BSemaRestoreFlowState(symbols,baseCount,baseState)) { return Stage8BSemaFail(en,ec,n,80); }
+        let alternate: Integer = Stage8BSemaGet(nodes,n,9);
+        if (alternate >= 0 && !Stage8BSemaStatement(source,nodes,program,alternate,symbols,count,depth,loopDepth,returnType,en,ec)) { return false; }
+        if (*count != baseCount || !Stage8BSemaCaptureFlowState(symbols,baseCount,elseState)) { return Stage8BSemaFail(en,ec,n,80); }
+        if (!Stage8BSemaEqualFlowState(thenState,elseState,baseCount)) { return Stage8BSemaFail(en,ec,n,80); }
+        if (!Stage8BSemaRestoreFlowState(symbols,baseCount,thenState)) { return Stage8BSemaFail(en,ec,n,80); }
+        return true;
+    }
+    if (kind == 12) {
+        let co: Integer = -1;
+        let ct: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&co,en,ec);
+        if (ct != 1) { return Stage8BSemaFail(en,ec,Stage8BSemaGet(nodes,n,2),63); }
+        let baseCount: Integer = *count;
+        let baseStorage: Int64[] = new Int64[1024];
+        let bodyStorage: Int64[] = new Int64[1024];
+        let baseState: Slice<Int64> = baseStorage[0..len(baseStorage)];
+        let bodyState: Slice<Int64> = bodyStorage[0..len(bodyStorage)];
+        if (!Stage8BSemaCaptureFlowState(symbols,baseCount,baseState)) { return Stage8BSemaFail(en,ec,n,81); }
+        if (!Stage8BSemaStatement(source,nodes,program,Stage8BSemaGet(nodes,n,3),symbols,count,depth,loopDepth+1,returnType,en,ec)) { return false; }
+        if (*count != baseCount || !Stage8BSemaCaptureFlowState(symbols,baseCount,bodyState)) { return Stage8BSemaFail(en,ec,n,81); }
+        if (!Stage8BSemaEqualFlowState(baseState,bodyState,baseCount)) { return Stage8BSemaFail(en,ec,n,81); }
+        if (!Stage8BSemaRestoreFlowState(symbols,baseCount,baseState)) { return Stage8BSemaFail(en,ec,n,81); }
         return true;
     }
     if (kind == 13 || kind == 14) {
