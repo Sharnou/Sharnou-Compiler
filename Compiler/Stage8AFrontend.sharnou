@@ -11,19 +11,18 @@ if (inputLength < 0 || inputLength >= 4096) {
     print("REJECT_IO");
     print(inputLength);
 } else {
-    // Use the established Win32 read_file path, then copy the ASCII source
-    // into owned bytes for the self-hosted lexer. This keeps input acquisition
-    // on the same verified file-read implementation used by the compiler tests.
-    let inputContent: String = read_file("Input.sharnou");
-    let contentLength: Integer = len(inputContent);
-    if (contentLength != inputLength) {
+    // Read the complete source into the bounded per-invocation scratch buffer
+    // only after allocating owned storage; then copy it before lexer calls reuse
+    // that scratch area.
+    let inputBytes: Byte[] = new Byte[inputLength];
+    let readCount: Integer = sh_asset_read_count("Input.sharnou", inputLength);
+    if (readCount != inputLength) {
         print("REJECT_IO");
-        print(contentLength);
+        print(readCount);
     } else {
-        let inputBytes: Byte[] = new Byte[contentLength];
         let copyIndex: Integer = 0;
-        while (copyIndex < contentLength) {
-            inputBytes[copyIndex] = inputContent[copyIndex] as Byte;
+        while (copyIndex < inputLength) {
+            inputBytes[copyIndex] = sh_memory_byte_at(copyIndex) as Byte;
             copyIndex = copyIndex + 1;
         }
         let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
