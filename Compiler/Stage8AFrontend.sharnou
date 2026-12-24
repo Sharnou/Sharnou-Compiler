@@ -3,18 +3,20 @@ import "Parser.sharnou";
 
 // Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
 // between invocations; the executable and its compiled lexer/parser stay fixed.
-print(sh_file_exists("Input.sharnou"));
-let inputText: String = read_file("Input.sharnou");
-print("STAGE8_AFTER_READ_FILE");
-print(len(inputText));
-// Canonical token and AST dump; no diagnostic noise on successful parses.
-let inputBytes: Byte[] = new Byte[len(inputText)];
-let copyIndex: Integer = 0;
-while (copyIndex < len(inputText)) {
-    inputBytes[copyIndex] = char_at(inputText, copyIndex) as Byte;
-    copyIndex = copyIndex + 1;
-}
-let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
+// The bounded asset reader fills Stage0's per-invocation scratch buffer. Copy
+// the bytes into owned storage before calling the lexer, which may reuse scratch.
+let inputLength: Integer = sh_asset_read_count("Input.sharnou", 4096);
+if (inputLength < 0 || inputLength >= 4096) {
+    print("REJECT_IO");
+    print(inputLength);
+} else {
+    let inputBytes: Byte[] = new Byte[inputLength];
+    let copyIndex: Integer = 0;
+    while (copyIndex < inputLength) {
+        inputBytes[copyIndex] = sh_memory_byte_at(copyIndex) as Byte;
+        copyIndex = copyIndex + 1;
+    }
+    let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
 
 let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
 let tokenStorage: Int64[] = new Int64[tokenCapacity];
@@ -94,4 +96,5 @@ let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
             ni = ni + 1;
         }
     }
+}
 }
