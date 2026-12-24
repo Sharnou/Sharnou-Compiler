@@ -4,7 +4,7 @@ import "Parser.sharnou";
 // Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
 // between invocations; the executable and its compiled lexer/parser stay fixed.
 let inputText: String = read_file("Input.sharnou");
-// Test-only diagnostic removed; canonical dump begins at ACCEPT.
+// Canonical token and AST dump; no diagnostic noise on successful parses.
 let inputBytes: Byte[] = new Byte[len(inputText)];
 let copyIndex: Integer = 0;
 while (copyIndex < len(inputText)) {
@@ -42,7 +42,6 @@ if (!lexicalError) {
     let nodes: Slice<Int64> = nodeStorage[0..len(nodeStorage)];
     let nodeCount: Integer = 0;
 let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
-print(root);
 
     if (root < 0) {
         print("REJECT_PARSE");
