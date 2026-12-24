@@ -333,8 +333,14 @@ fn Stage8BFullFnForName(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Sli
     }
     return -1;
 }
-fn Stage8BFullFindStringBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
+fn Stage8BFullFindLenBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
     return Stage8BSemaText(source,nodes,nameNode,13);
+}
+fn Stage8BFullFindStringFromBytesBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
+    return Stage8BSemaText(source,nodes,nameNode,14);
+}
+fn Stage8BFullFindLogBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
+    return Stage8BSemaText(source,nodes,nameNode,15);
 }
 
 
@@ -558,12 +564,38 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     }
     if(kind==25){
         let calleeNode: Integer=Stage8BFullGet(nodes,node,2);
-        if(Stage8BFullFindStringBuiltin(source,nodes,calleeNode)){
+        if(Stage8BFullFindLenBuiltin(source,nodes,calleeNode)){
             let arg: Integer=Stage8BFullGet(nodes,node,3);
             if(Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=172;return -1;}
             let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
             if(value<0){return -1;}
             return Stage8BFullEmitUnary(workspace,fnIndex,24,3,node,value);
+        }
+        if(Stage8BFullFindStringFromBytesBuiltin(source,nodes,calleeNode)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=191;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            let state: Slice<Int64>=Stage8BFullState(workspace);
+            let start: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,value)<0){*en=node;*ec=192;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,29,2,node,1,0,true);
+            let ix: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,1)){*en=node;*ec=193;return -1;}
+            return result;
+        }
+        if(Stage8BFullFindLogBuiltin(source,nodes,calleeNode)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=194;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            let state: Slice<Int64>=Stage8BFullState(workspace);
+            let start: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,value)<0){*en=node;*ec=195;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,30,3,node,2,0,true);
+            let ix: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,1)){*en=node;*ec=196;return -1;}
+            return result;
         }
         let target: Integer=Stage8BFullFnForName(source,nodes,workspace,calleeNode);
         if(target<0){*en=calleeNode;*ec=173;return -1;}
@@ -681,7 +713,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let lowReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,3),en,ec);
         let highReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,9),en,ec);
         if(baseReg<0 || lowReg<0 || highReg<0){return -1;}
-        if(!Stage8BFullEmitVoidBinary(workspace,fnIndex,19,node,baseReg,lowReg,1,0)){return -1;}
+        if(!Stage8BFullEmitVoidTernary(workspace,fnIndex,19,node,baseReg,lowReg,highReg,1,0)){return -1;}
         let start: Integer=Stage8BFullState(workspace)[3] as Integer;
         if(Stage8BFullAppendOperand(workspace,baseReg)<0 || Stage8BFullAppendOperand(workspace,lowReg)<0 || Stage8BFullAppendOperand(workspace,highReg)<0){return -1;}
         let baseType: Integer=regTypes[fnIndex*1024+baseReg] as Integer;
