@@ -1139,11 +1139,12 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         i=i+1;
     }
     let slotUnits: Integer=functions[fnBase+17] as Integer;
-    // Match Stage0 New-IRNativeContext: reserve the 0x1010 native prefix,
-    // the 0x80-byte slot base, and at least one 16-byte selector temp slot.
-    let tempSlots: Integer=spillCount;
-    if(tempSlots<1){tempSlots=1;}
-    let frame: Integer=4240+((slotUnits+tempSlots)*16);
+    // Match Stage0 New-IRNativeContext and Get-TempSlotPosition:
+    // reserve the 0x1010 native prefix, 0x80-byte slot base, all local/spill
+    // slots, plus 24 selector temporaries (16 ABI arguments, hidden SRet,
+    // and nested lowering scratch).
+    let selectorTemps: Integer=24;
+    let frame: Integer=4240+((slotUnits+spillCount+selectorTemps)*16);
     frame=((frame+15)/16)*16;
     functions[fnBase+12]=frame as Int64;
     return true;
