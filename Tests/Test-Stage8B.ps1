@@ -208,12 +208,12 @@ print(counter.value);
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings.sharnou'
             Source=@'
-let values: Integer[] = new Integer[4];
+let values: Int64[] = new Int64[4];
 values[0] = 11;
 values[1] = 22;
 values[2] = 33;
 values[3] = 44;
-let window: Slice<Integer> = values[1..3];
+let window: Slice<Int64> = values[1..3];
 print(len(window));
 print(window[0]);
 print("slice-ok");
