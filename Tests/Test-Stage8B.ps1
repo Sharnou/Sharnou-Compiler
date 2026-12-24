@@ -68,38 +68,51 @@ try {
     & $peVerifierPath -Path $stage1Exe
     Record-Stage8B -Name 'Verify Stage1MiddleEnd.exe as AMD64 PE32+' -Pass $true
 
-    # A small positive program exercises the current end-to-end source -> IR -> PE path.
-    $positiveSource = Join-Path $evidenceRoot 'positive-01.sharnou'
-    [IO.File]::WriteAllText($positiveSource,'print(7);',$encoding)
-    $referenceExe = Join-Path $evidenceRoot 'Stage0-reference-01.exe'
-    & $compilerPath -Source $positiveSource -Output $referenceExe
-    $referenceRun = Invoke-Stage8BProcess -Executable $referenceExe
-    if ($referenceRun.ExitCode -ne 0 -or ($referenceRun.Lines -join '|') -notmatch '7') { throw ("Stage0 reference failed: " + $referenceRun.Text) }
-    [IO.File]::WriteAllText($inputPath,'print(7);',$encoding)
-    $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
-    if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed: " + $stage1Run.Text) }
-    $irText = $stage1Run.Text
-    try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit a valid SharnouIR.v2 JSON document. Output=[" + $irText + "]") }
-    if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw 'Stage1 emitted the wrong IR module kind/schema.' }
-    $irPath = Join-Path $evidenceRoot 'positive-01.ir.json'
-    [IO.File]::WriteAllText($irPath,$irText,$encoding)
-    Record-Stage8B -Name 'Stage1 self-hosted parser and Sema accept positive fixture and emit SharnouIR.v2 JSON' -Pass $true
+    # Exercise the current supported entry-sequence lowering with distinct and
+    # multi-statement fixtures. Each JSON is verified, recompiled, and executed
+    # against an independently compiled Stage0 source reference.
+    $positiveCases = @(
+        [pscustomobject]@{Name='positive-01.sharnou';Source='print(7);'},
+        [pscustomobject]@{Name='positive-02.sharnou';Source='print(42);'},
+        [pscustomobject]@{Name='positive-03.sharnou';Source='print(7); print(8);'}
+    )
+    $positiveIndex = 0
+    foreach ($case in $positiveCases) {
+        $positiveIndex++
+        $fixturePath = Join-Path $evidenceRoot ([string]$case.Name)
+        [IO.File]::WriteAllText($fixturePath,[string]$case.Source,$encoding)
+        $referenceExe = Join-Path $evidenceRoot ("Stage0-reference-{0:D2}.exe" -f $positiveIndex)
+        & $compilerPath -Source $fixturePath -Output $referenceExe
+        $referenceRun = Invoke-Stage8BProcess -Executable $referenceExe
+        if ($referenceRun.ExitCode -ne 0) { throw ("Stage0 reference failed for " + $case.Name + ": " + $referenceRun.Text) }
 
-    $verifySentinel = Join-Path $evidenceRoot 'verify-only-must-not-exist.exe'
-    & $compilerPath -VerifyIRJsonPath $irPath -Output $verifySentinel
-    if (Test-Path -LiteralPath $verifySentinel) { throw 'VerifyIRJsonPath emitted an executable unexpectedly.' }
-    Record-Stage8B -Name 'Stage0 VerifyIRJsonPath accepts Stage1-emitted SharnouIR.v2 without code generation' -Pass $true
+        [IO.File]::WriteAllText($inputPath,[string]$case.Source,$encoding)
+        $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
+        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + ": " + $stage1Run.Text) }
+        $irText = $stage1Run.Text
+        try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit valid SharnouIR.v2 JSON for " + $case.Name + ". Output=[" + $irText + "]") }
+        if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Stage1 emitted the wrong IR module kind/schema for " + $case.Name) }
+        $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
+        $irPath = Join-Path $evidenceRoot ($stem + '.ir.json')
+        [IO.File]::WriteAllText($irPath,$irText,$encoding)
+        Record-Stage8B -Name ("Stage1 Sema accepts " + $case.Name + " and emits SharnouIR.v2 JSON") -Pass $true
 
-    $irExe = Join-Path $evidenceRoot 'Stage0-IR-compiled-01.exe'
-    $compile = Invoke-Stage8BCompileIR -IRPath $irPath -ExePath $irExe
-    if ($compile.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $irExe -PathType Leaf)) {
-        throw ("Stage0 CompileIRJsonPath failed. stdout=[" + $compile.StdOut + "] stderr=[" + $compile.StdErr + "]")
+        $verifySentinel = Join-Path $evidenceRoot ($stem + '.verify-only-must-not-exist.exe')
+        & $compilerPath -VerifyIRJsonPath $irPath -Output $verifySentinel
+        if (Test-Path -LiteralPath $verifySentinel) { throw ("VerifyIRJsonPath emitted an executable for " + $case.Name) }
+        Record-Stage8B -Name ("Stage0 VerifyIRJsonPath validates " + $case.Name) -Pass $true
+
+        $irExe = Join-Path $evidenceRoot ($stem + '.ir.exe')
+        $compile = Invoke-Stage8BCompileIR -IRPath $irPath -ExePath $irExe
+        if ($compile.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $irExe -PathType Leaf)) {
+            throw ("Stage0 CompileIRJsonPath failed for " + $case.Name + ". stdout=[" + $compile.StdOut + "] stderr=[" + $compile.StdErr + "]")
+        }
+        $irRun = Invoke-Stage8BProcess -Executable $irExe
+        if ($irRun.ExitCode -ne 0) { throw ("IR-compiled executable failed for " + $case.Name + ": " + $irRun.Text) }
+        if (($irRun.Lines -join '|') -ne ($referenceRun.Lines -join '|')) { throw ("Stage0 source/IR runtime mismatch for " + $case.Name + ". Source=[" + $referenceRun.Text + "] IR=[" + $irRun.Text + "]") }
+        Record-Stage8B -Name ("CompileIRJsonPath runtime matches Stage0 source for " + $case.Name) -Pass $true
+        $script:PositiveEvidence.Add([pscustomobject]@{Fixture=$case.Name;IR=($stem+'.ir.json');Stage1MiddleEndSHA256=(Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash;IRExeSHA256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash;ExpectedOutput=($referenceRun.Lines -join '|');ExitCode=$irRun.ExitCode})
     }
-    $irRun = Invoke-Stage8BProcess -Executable $irExe
-    if ($irRun.ExitCode -ne 0) { throw ("IR-compiled executable failed: " + $irRun.Text) }
-    if (($irRun.Lines -join '|') -ne ($referenceRun.Lines -join '|')) { throw ("Stage0 source/IR runtime mismatch. Source=[" + $referenceRun.Text + "] IR=[" + $irRun.Text + "]") }
-    Record-Stage8B -Name 'CompileIRJsonPath emits runnable PE with Stage0-reference-equivalent output' -Pass $true
-    $script:PositiveEvidence.Add([pscustomobject]@{Fixture='positive-01.sharnou';IR='positive-01.ir.json';Stage1FrontendSHA256=(Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash;IRExeSHA256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash;ExpectedOutput=($referenceRun.Lines -join '|')})
 
     # Invalid programs must be rejected by the self-hosted semantic pass before any IR is printed.
     $negativeCases = @(
@@ -109,7 +122,12 @@ try {
         [pscustomobject]@{Name='wrong function arity';Source='fn one(value: Integer): Integer { return value; } print(one());';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='mutation while pointer borrow is live';Source='let value: Integer = 1; let borrow: Ptr<Integer> = &value; value = 2; print(*borrow);';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='borrowed local escapes function';Source='fn leak(): Ptr<Integer> { let value: Integer = 1; return &value; } print(1);';ExpectedCode='REJECT_SEMA'},
-        [pscustomobject]@{Name='use after moving owned array';Source='let owner: Integer[] = new Integer[2]; let moved: Integer[] = owner; print(len(owner));';ExpectedCode='REJECT_SEMA'}
+        [pscustomobject]@{Name='use after moving owned array';Source='let owner: Integer[] = new Integer[2]; let moved: Integer[] = owner; print(len(owner));';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='duplicate struct field';Source='struct Bad { value: Integer; value: UInt8; } print(1);';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='unknown struct field type';Source='struct Bad { value: Missing; } print(1);';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='duplicate function name';Source='fn one(): Integer { return 1; } fn one(): Integer { return 2; } print(1);';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='wrong function argument type';Source='fn one(value: Integer): Integer { return value; } print(one(true));';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='wrong function return type';Source='fn one(): Boolean { return 1; } print(1);';ExpectedCode='REJECT_SEMA'}
     )
     $negativeIndex = 0
     foreach ($case in $negativeCases) {
