@@ -291,6 +291,30 @@ print("slice-ok");
         }
         Record-Stage8B -Name ("Stage0 verifier rejects duplicate SSA definitions: " + $case.Name) -Pass $true
 
+        if ($case.Name -like 'full-02-*' -or $case.Name -like 'full-03-*') {
+            $guardName = if ($case.Name -like 'full-02-*') { 'NullCheck' } else { 'BoundsCheck' }
+            $guardModule = $irText | ConvertFrom-Json
+            $guardRemoved = $false
+            foreach ($function in @($guardModule.Functions)) {
+                foreach ($block in @($function.BasicBlocks)) {
+                    $priorCount = @($block.Instructions).Count
+                    if (-not $guardRemoved -and $priorCount -gt 0) {
+                        $kept = @($block.Instructions | Where-Object { if (-not $guardRemoved -and [string]$_.Op -ceq $guardName) { $guardRemoved=$true; $false } else { $true } })
+                        $block.Instructions = $kept
+                    }
+                }
+            }
+            if (-not $guardRemoved) { throw ("Required " + $guardName + " was not emitted in " + $case.Name) }
+            $badGuardPath = Join-Path $evidenceRoot ($stem + '.missing-' + $guardName + '.ir.json')
+            [IO.File]::WriteAllText($badGuardPath,($guardModule | ConvertTo-Json -Depth 100),$encoding)
+            $badGuardExe = Join-Path $evidenceRoot ($stem + '.missing-' + $guardName + '.must-not-exist.exe')
+            $badGuardVerify = Invoke-Stage8BVerifyIR -IRPath $badGuardPath -SentinelPath $badGuardExe
+            if ($badGuardVerify.ExitCode -eq 0 -or (Test-Path -LiteralPath $badGuardExe)) {
+                throw ("Stage0 verifier accepted a missing " + $guardName + " in " + $case.Name)
+            }
+            Record-Stage8B -Name ("Stage0 verifier rejects missing " + $guardName + ": " + $case.Name) -Pass $true
+        }
+
         $script:PositiveEvidence.Add([pscustomobject]@{
             Fixture=$case.Name;IR=($stem+'.ir.json')
             FunctionNames=$functionNames;OpcodeNames=$opNames
