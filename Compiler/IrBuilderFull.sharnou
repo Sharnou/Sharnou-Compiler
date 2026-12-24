@@ -1918,11 +1918,11 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
         if((ins[x+13] as Integer)==1){
             if(!Stage8BFullWriteText(111) || !Stage8BFullWriteInteger(metaB)){return false;}
         }else{
-            if((metaB & 1)!=0){if(!Stage8BFullWriteText(112)){return false;}}
-            if((metaB & 2)!=0){if(!Stage8BFullWriteText(113)){return false;}}
-            if((metaB & 4)!=0){if(!Stage8BFullWriteText(114)){return false;}}
-            if((metaB & 8)!=0){if(!Stage8BFullWriteText(115)){return false;}}
-            if((metaB & 16)!=0){if(!Stage8BFullWriteText(116)){return false;}}
+            if(metaB!=(metaB/2)*2){if(!Stage8BFullWriteText(112)){return false;}}
+            if((metaB/2)!=(metaB/4)*2){if(!Stage8BFullWriteText(113)){return false;}}
+            if((metaB/4)!=(metaB/8)*2){if(!Stage8BFullWriteText(114)){return false;}}
+            if((metaB/8)!=(metaB/16)*2){if(!Stage8BFullWriteText(115)){return false;}}
+            if((metaB/16)!=(metaB/32)*2){if(!Stage8BFullWriteText(116)){return false;}}
         }
         return Stage8BFullWriteText(23);
     }
