@@ -821,6 +821,7 @@ fn Stage8BFullFindLoop(workspace: Slice<Int64>, fnIndex: Integer): Integer {
     return -1;
 }
 fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    print("DBG:LS_ENTER"); print(node); if(node>=0){print(Stage8BFullGet(nodes,node,0));}
     if(node<0){return true;}
     let functions: Slice<Int64> =workspace[64..704];
     let locals: Slice<Int64> =workspace[77504..82624];
@@ -1008,15 +1009,19 @@ fn Stage8BFullPrepareEntry(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     return Stage8BFullCollectBlock(source,nodes,program,workspace,0,program,0,symbols,&count,en,ec);
 }
 fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    print("DBG:LF_ENTER");
     let functions: Slice<Int64> =workspace[64..704];
     let fnBase: Integer=fnIndex*20;
     let body: Integer=functions[fnBase+4] as Integer;
+    print("DBG:LF_BEFORE_ADDBLOCK");
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
+    print("DBG:LF_AFTER_ADDBLOCK");
     if(entryBlock<0){*en=body;*ec=230;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
+    print("DBG:LF_LOCALS"); print(totalLocals);
     let li: Integer=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1046,25 +1051,32 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    print("DBG:LF_AFTER_LOCALS");
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
+        print("DBG:LF_FIRST_ITEM"); print(item);
         while(item>=0){
             let k: Integer=Stage8BFullGet(nodes,item,0);
             if(k!=2 && k!=4 && k!=5){
-                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){return false;}
+                print("DBG:LF_ITEM_KIND"); print(k);
+                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){print("DBG:LF_STMT_FALSE");return false;}
+                print("DBG:LF_STMT_TRUE");
             }
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
     }
+    print("DBG:LF_AFTER_BODY");
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
         if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
         if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
     }
+    print("DBG:LF_BEFORE_EPILOGUE");
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
+    print("DBG:LF_AFTER_EPILOGUE");
     if(epilogue<0){*en=body;*ec=234;return false;}
     functions[fnBase+13]=epilogue as Int64;
     let returns: Slice<Int64> =workspace[122048..125120];
