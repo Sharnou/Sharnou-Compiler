@@ -12,16 +12,21 @@ if (inputLength < 0 || inputLength >= 4096) {
     print(inputLength);
 } else {
     let inputBytes: Byte[] = new Byte[inputLength];
-    let readCount: Integer = sh_asset_read_count("Input.sharnou", inputLength);
-    if (readCount != inputLength) {
-        print("REJECT_IO");
-        print(readCount);
-    } else {
     let copyIndex: Integer = 0;
-    while (copyIndex < inputLength) {
-        inputBytes[copyIndex] = sh_memory_byte_at(copyIndex) as Byte;
-        copyIndex = copyIndex + 1;
+    let readFailed: Boolean = false;
+    while (copyIndex < inputLength && !readFailed) {
+        let byteValue: Integer = sh_asset_read_byte("Input.sharnou", copyIndex);
+        if (byteValue < 0 || byteValue > 255) {
+            readFailed = true;
+        } else {
+            inputBytes[copyIndex] = byteValue as Byte;
+            copyIndex = copyIndex + 1;
+        }
     }
+    if (readFailed || copyIndex != inputLength) {
+        print("REJECT_IO");
+        print(copyIndex);
+    } else {
     let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
 
 let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
@@ -104,4 +109,4 @@ let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
     }
 }
     }
-}
+}}
