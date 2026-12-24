@@ -409,6 +409,25 @@ fn Stage8BFullFindInitializer(nodes: Slice<Int64>, literalNode: Integer, fieldNa
     }
     return -1;
 }
+fn Stage8BFullEmitIndexAddress(workspace: Slice<Int64>, fnIndex: Integer, node: Integer, baseReg: Integer, indexReg: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    let regTypes: Slice<Int64> =workspace[82624..115392];
+    let baseType: Integer=regTypes[fnIndex*1024+baseReg] as Integer;
+    if(!Stage8BFullIsArrayType(baseType) && !Stage8BFullIsSliceType(baseType)){*en=node;*ec=156;return -1;}
+    let elementType: Integer=Stage8BFullElementType(baseType);
+    if(elementType<0){*en=node;*ec=157;return -1;}
+    let state: Slice<Int64> =workspace[0..64];
+    let start: Integer=state[3] as Integer;
+    // BoundsCheck and IndexAddr intentionally share one immutable operand span.
+    // The IR verifier requires the exact descriptor/index pair to be guarded.
+    if(Stage8BFullAppendOperand(workspace,baseReg)<0 || Stage8BFullAppendOperand(workspace,indexReg)<0){*en=node;*ec=158;return -1;}
+    let check: Integer=Stage8BFullAddInstruction(workspace,fnIndex,19,-1,node,0,0,false);
+    let checkIndex: Integer=(state[2] as Integer)-1;
+    if(check<0 || checkIndex<0 || !Stage8BFullSetInstructionOperands(workspace,checkIndex,start,2)){*en=node;*ec=159;return -1;}
+    let address: Integer=Stage8BFullAddInstruction(workspace,fnIndex,17,Stage8BFullPointerTo(elementType),node,elementType,0,true);
+    let addressIndex: Integer=(state[2] as Integer)-1;
+    if(address<0 || addressIndex<0 || !Stage8BFullSetInstructionOperands(workspace,addressIndex,start,2)){*en=node;*ec=160;return -1;}
+    return address;
+}
 fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if(node<0){*en=node;*ec=140;return -1;}
     let kind: Integer=Stage8BFullGet(nodes,node,0);
@@ -425,6 +444,12 @@ fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: In
         if(!Stage8BFullIsPointerType(pointerType)){*en=node;*ec=142;return -1;}
         if(!Stage8BFullEmitVoidUnary(workspace,fnIndex,18,node,pointer,0,0)){*en=node;*ec=143;return -1;}
         return pointer;
+    }
+    if(kind==32){
+        let baseReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,2),en,ec);
+        let indexReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,3),en,ec);
+        if(baseReg<0 || indexReg<0){return -1;}
+        return Stage8BFullEmitIndexAddress(workspace,fnIndex,node,baseReg,indexReg,en,ec);
     }
     if(kind==34){
         let childNode: Integer=Stage8BFullGet(nodes,node,2);
@@ -740,7 +765,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,2)){*en=node;*ec=183;return -1;}
             return result;
         }
-        let address: Integer=Stage8BFullLowerAddress(source,nodes,program,workspace,fnIndex,node,en,ec);
+        let address: Integer=Stage8BFullEmitIndexAddress(workspace,fnIndex,node,baseReg,indexReg,en,ec);
         if(address<0){return -1;}
         let elementType: Integer=regTypes[fnIndex*1024+address] as Integer;
         if(!Stage8BFullIsPointerType(elementType)){*en=node;*ec=184;return -1;}
