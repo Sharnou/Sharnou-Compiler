@@ -4,6 +4,57 @@ import "Sema.sharnou";
 import "IrBuilder.sharnou";
 import "IrVerifier.sharnou";
 
+fn Stage8BBuilderGet(nodes: Slice<Int64>, n: Integer, f: Integer): Integer {
+    if (n < 0) { return -1; }
+    return nodes[n*10+f] as Integer;
+}
+fn Stage8BBuilderReadInt(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
+    if (n < 0 || Stage8BBuilderGet(nodes,n,0) != 21) { *en=n; *ec=90; return -1; }
+    let start: Integer = Stage8BBuilderGet(nodes,n,5);
+    let end: Integer = Stage8BBuilderGet(nodes,n,6);
+    if (start < 0 || end <= start || end > len(source) || end-start > 9) { *en=n; *ec=91; return -1; }
+    let value: Integer = 0;
+    let i: Integer = start;
+    while (i < end) {
+        let digit: Integer = (source[i] as Integer)-48;
+        if (digit < 0 || digit > 9 || value > 1000000) { *en=n; *ec=92; return -1; }
+        value=value*10+digit;
+        i=i+1;
+    }
+    if (value > 1000000) { *en=n; *ec=93; return -1; }
+    return value;
+}
+fn Stage8BEmitRegSlots(values: Slice<Int64>, count: Integer): Integer {
+    let i: Integer = 0;
+    while (i < count) {
+        if (i > 0) { print(","); }
+        print("{\"Id\":\"%v");
+        print(i);
+        print("\",\"Type\":\"Integer\",\"DefinitionOp\":\"Const\",\"SlotPosition\":");
+        print(128+i*16);
+        print(",\"FrameOffset\":");
+        print(128+i*16-(4256+count*16));
+        print(",\"StorageClass\":\"Spill\"}");
+        i=i+1;
+    }
+    return 0;
+}
+fn Stage8BEmitInstrs(values: Slice<Int64>, count: Integer): Integer {
+    let i: Integer = 0;
+    while (i < count) {
+        if (i > 0) { print(","); }
+        print("{\"Op\":\"Const\",\"Result\":\"%v");
+        print(i);
+        print("\",\"Type\":\"Integer\",\"Operands\":[],\"Metadata\":{\"Constant\":");
+        print(values[i] as Integer);
+        print("}},{\"Op\":\"Print\",\"Result\":null,\"Type\":\"Void\",\"Operands\":[{\"Kind\":\"Reg\",\"Id\":\"%v");
+        print(i);
+        print("\",\"Type\":\"Integer\"}],\"Metadata\":{\"ValueType\":\"Integer\"}}");
+        i=i+1;
+    }
+    return 0;
+}
+
 fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if (root < 0 || Stage8BBuilderGet(nodes,root,0) != 1) { *en=root; *ec=94; return false; }
     let valueStorage: Int64[] = new Int64[128];
