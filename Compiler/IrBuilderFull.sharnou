@@ -4,26 +4,6 @@ import "Sema.sharnou";
 // Full Stage 8B-2 lowering uses bounded flat tables. Every emitted register,
 // instruction, operand, block, local, field and edge is retained in these
 // tables until the whole module has passed Stage8BVerifyFullModule.
-const STAGE8B_FN_STRIDE: Integer = 20;
-const STAGE8B_BLOCK_STRIDE: Integer = 12;
-const STAGE8B_INSTR_STRIDE: Integer = 14;
-const STAGE8B_LOCAL_STRIDE: Integer = 10;
-const STAGE8B_STRUCT_STRIDE: Integer = 4;
-const STAGE8B_FIELD_STRIDE: Integer = 6;
-const STAGE8B_RETURN_STRIDE: Integer = 3;
-const STAGE8B_LOOP_STRIDE: Integer = 3;
-const STAGE8B_PHI_STRIDE: Integer = 2;
-const STAGE8B_MAX_FUNCTIONS: Integer = 32;
-const STAGE8B_MAX_REGISTERS: Integer = 1024;
-const STAGE8B_MAX_BLOCKS: Integer = 256;
-const STAGE8B_MAX_INSTRUCTIONS: Integer = 4096;
-const STAGE8B_MAX_OPERANDS: Integer = 16384;
-const STAGE8B_MAX_LOCALS: Integer = 512;
-const STAGE8B_MAX_STRUCTS: Integer = 128;
-const STAGE8B_MAX_FIELDS: Integer = 1024;
-const STAGE8B_MAX_RETURNS: Integer = 1024;
-const STAGE8B_MAX_PHI_INCOMING: Integer = 4096;
-const STAGE8B_MAX_LOOPS: Integer = 256;
 
 // State slots: function, block, instruction, operand, local, struct, field,
 // literal, loop, return, phi-incoming, current-label serial.
@@ -40,8 +20,8 @@ fn Stage8BFullAppendOperand(state: Slice<Int64>, operands: Slice<Int64>, value: 
 }
 fn Stage8BFullAddBlock(state: Slice<Int64>, functions: Slice<Int64>, blocks: Slice<Int64>, fnIndex: Integer, labelKind: Integer, labelId: Integer): Integer {
     let blockIndex: Integer = state[1] as Integer;
-    if (fnIndex < 0 || fnIndex >= (state[0] as Integer) || blockIndex < 0 || blockIndex >= STAGE8B_MAX_BLOCKS) { return -1; }
-    let base: Integer = blockIndex*STAGE8B_BLOCK_STRIDE;
+    if (fnIndex < 0 || fnIndex >= (state[0] as Integer) || blockIndex < 0 || blockIndex >= 256) { return -1; }
+    let base: Integer = blockIndex*12;
     blocks[base]=fnIndex as Int64;
     blocks[base+1]=labelKind as Int64;
     blocks[base+2]=labelId as Int64;
@@ -54,20 +34,20 @@ fn Stage8BFullAddBlock(state: Slice<Int64>, functions: Slice<Int64>, blocks: Sli
     blocks[base+9]=0 as Int64;
     blocks[base+10]=0 as Int64;
     blocks[base+11]=0 as Int64;
-    let fb: Integer = fnIndex*STAGE8B_FN_STRIDE;
+    let fb: Integer = fnIndex*20;
     if ((functions[fb+10] as Integer) == 0) { functions[fb+9]=blockIndex as Int64; }
     functions[fb+10]=((functions[fb+10] as Integer)+1) as Int64;
     state[1]=(blockIndex+1) as Int64;
     return blockIndex;
 }
 fn Stage8BFullSetCurrent(functions: Slice<Int64>, fnIndex: Integer, blockIndex: Integer): Boolean {
-    if (fnIndex < 0 || fnIndex >= STAGE8B_MAX_FUNCTIONS) { return false; }
-    functions[fnIndex*STAGE8B_FN_STRIDE+15]=blockIndex as Int64;
+    if (fnIndex < 0 || fnIndex >= 32) { return false; }
+    functions[fnIndex*20+15]=blockIndex as Int64;
     return true;
 }
 fn Stage8BFullSetTerminator(blocks: Slice<Int64>, blockIndex: Integer, termKind: Integer, targetA: Integer, targetB: Integer, condition: Integer, returnValue: Integer): Boolean {
-    if (blockIndex < 0 || blockIndex >= STAGE8B_MAX_BLOCKS) { return false; }
-    let base: Integer = blockIndex*STAGE8B_BLOCK_STRIDE;
+    if (blockIndex < 0 || blockIndex >= 256) { return false; }
+    let base: Integer = blockIndex*12;
     if ((blocks[base+3] as Integer) != 0) { return false; }
     if (termKind < 1 || termKind > 3) { return false; }
     blocks[base+3]=termKind as Int64;
@@ -81,20 +61,20 @@ fn Stage8BFullSetTerminator(blocks: Slice<Int64>, blockIndex: Integer, termKind:
 // Opcode ids are private to the builder. JSON emits the canonical Stage0
 // SharnouIR.v2 opcode names.
 fn Stage8BFullAddInstruction(state: Slice<Int64>, functions: Slice<Int64>, blocks: Slice<Int64>, instructions: Slice<Int64>, registerTypes: Slice<Int64>, fnIndex: Integer, opcode: Integer, resultType: Integer, metaNode: Integer, metaA: Integer, metaB: Integer, sourceNode: Integer, operandStart: Integer, operandCount: Integer, hasResult: Boolean): Integer {
-    let fnBase: Integer = fnIndex*STAGE8B_FN_STRIDE;
+    let fnBase: Integer = fnIndex*20;
     if (fnIndex < 0 || fnIndex >= (state[0] as Integer)) { return -1; }
     let blockIndex: Integer = functions[fnBase+15] as Integer;
-    if (blockIndex < 0 || blockIndex >= (state[1] as Integer) || (blocks[blockIndex*STAGE8B_BLOCK_STRIDE+3] as Integer) != 0) { return -1; }
+    if (blockIndex < 0 || blockIndex >= (state[1] as Integer) || (blocks[blockIndex*12+3] as Integer) != 0) { return -1; }
     let instructionIndex: Integer = state[2] as Integer;
-    if (instructionIndex < 0 || instructionIndex >= STAGE8B_MAX_INSTRUCTIONS || operandStart < 0 || operandCount < 0 || operandStart+operandCount > (state[3] as Integer)) { return -1; }
+    if (instructionIndex < 0 || instructionIndex >= 4096 || operandStart < 0 || operandCount < 0 || operandStart+operandCount > (state[3] as Integer)) { return -1; }
     let resultReg: Integer = -1;
     if (hasResult) {
         resultReg=functions[fnBase+11] as Integer;
-        if (resultReg < 0 || resultReg >= STAGE8B_MAX_REGISTERS) { return -1; }
+        if (resultReg < 0 || resultReg >= 1024) { return -1; }
         functions[fnBase+11]=(resultReg+1) as Int64;
-        registerTypes[fnIndex*STAGE8B_MAX_REGISTERS+resultReg]=resultType as Int64;
+        registerTypes[fnIndex*1024+resultReg]=resultType as Int64;
     }
-    let base: Integer = instructionIndex*STAGE8B_INSTR_STRIDE;
+    let base: Integer = instructionIndex*14;
     instructions[base]=fnIndex as Int64;
     instructions[base+1]=blockIndex as Int64;
     instructions[base+2]=opcode as Int64;
@@ -109,31 +89,27 @@ fn Stage8BFullAddInstruction(state: Slice<Int64>, functions: Slice<Int64>, block
     instructions[base+11]=0 as Int64;
     instructions[base+12]=0 as Int64;
     instructions[base+13]=0 as Int64;
-    if ((blocks[blockIndex*STAGE8B_BLOCK_STRIDE+9] as Integer) == 0) { blocks[blockIndex*STAGE8B_BLOCK_STRIDE+8]=instructionIndex as Int64; }
-    blocks[blockIndex*STAGE8B_BLOCK_STRIDE+9]=((blocks[blockIndex*STAGE8B_BLOCK_STRIDE+9] as Integer)+1) as Int64;
+    if ((blocks[blockIndex*12+9] as Integer) == 0) { blocks[blockIndex*12+8]=instructionIndex as Int64; }
+    blocks[blockIndex*12+9]=((blocks[blockIndex*12+9] as Integer)+1) as Int64;
     state[2]=(instructionIndex+1) as Int64;
     return resultReg;
 }
 
 fn Stage8BFullAddLocal(state: Slice<Int64>, functions: Slice<Int64>, locals: Slice<Int64>, fnIndex: Integer, nameNode: Integer, typeCode: Integer, visibleFrom: Integer, scopeStart: Integer, scopeEnd: Integer, isParameter: Boolean, parameterIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     let localIndex: Integer = state[4] as Integer;
-    if (localIndex < 0 || localIndex >= STAGE8B_MAX_LOCALS) { *en=nameNode; *ec=120; return -1; }
-    let width: Integer = Stage8BSemaTypeWidth(emptyBytes(),emptyNodes(),0,0,0,en,ec);
-    // Width/alignment are recomputed by Stage8BFullPrepareLocals after the
-    // semantic checker has resolved the canonical type code.
-    width=1;
-    let slotBase: Integer = fnIndex*STAGE8B_FN_STRIDE;
+    if (localIndex < 0 || localIndex >= 512) { *en=nameNode; *ec=120; return -1; }
+    // The slot's aggregate unit count is finalized by the layout pass.\n    let slotBase: Integer = fnIndex*20;
     let slot: Integer = functions[slotBase+17] as Integer;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE]=fnIndex as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+1]=nameNode as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+2]=typeCode as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+3]=slot as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+4]=(if (isParameter) 1 else 0) as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+5]=(-1) as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+6]=visibleFrom as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+7]=scopeStart as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+8]=scopeEnd as Int64;
-    locals[localIndex*STAGE8B_LOCAL_STRIDE+9]=parameterIndex as Int64;
+    locals[localIndex*10]=fnIndex as Int64;
+    locals[localIndex*10+1]=nameNode as Int64;
+    locals[localIndex*10+2]=typeCode as Int64;
+    locals[localIndex*10+3]=slot as Int64;
+    locals[localIndex*10+4]=(if (isParameter) 1 else 0) as Int64;
+    locals[localIndex*10+5]=(-1) as Int64;
+    locals[localIndex*10+6]=visibleFrom as Int64;
+    locals[localIndex*10+7]=scopeStart as Int64;
+    locals[localIndex*10+8]=scopeEnd as Int64;
+    locals[localIndex*10+9]=parameterIndex as Int64;
     functions[slotBase+8]=((functions[slotBase+8] as Integer)+1) as Int64;
     functions[slotBase+17]=((functions[slotBase+17] as Integer)+1) as Int64;
     state[4]=(localIndex+1) as Int64;
@@ -148,7 +124,7 @@ fn Stage8BFullFindLocal(source: Slice<Byte>, nodes: Slice<Int64>, locals: Slice<
     let bestScope: Integer = -1;
     let bestVisible: Integer = -1;
     while (i >= 0) {
-        let b: Integer = i*STAGE8B_LOCAL_STRIDE;
+        let b: Integer = i*10;
         if ((locals[b] as Integer) == fnIndex &&
             position >= (locals[b+6] as Integer) &&
             position >= (locals[b+7] as Integer) &&
@@ -227,7 +203,7 @@ fn Stage8BFullCollectBlock(source: Slice<Byte>, nodes: Slice<Int64>, program: In
 }
 
 fn Stage8BFullPrepareFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, state: Slice<Int64>, functions: Slice<Int64>, locals: Slice<Int64>, symbols: Slice<Int64>, fnIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    let fb: Integer = fnIndex*STAGE8B_FN_STRIDE;
+    let fb: Integer = fnIndex*20;
     let body: Integer = functions[fb+4] as Integer;
     let signature: Integer = functions[fb+2] as Integer;
     let savedCount: Integer = 0;
@@ -246,7 +222,7 @@ fn Stage8BFullPrepareFunction(source: Slice<Byte>, nodes: Slice<Int64>, program:
         let localIndex: Integer = Stage8BFullAddLocal(state,functions,locals,fnIndex,nameNode,typeCode,bodyStart,bodyStart,bodyEnd,true,parameterIndex,en,ec);
         if (localIndex < 0) { return false; }
         // Parameter slots precede body locals. Hidden-result functions reserve slot 0.
-        locals[localIndex*STAGE8B_LOCAL_STRIDE+3]=(parameterIndex+shift) as Int64;
+        locals[localIndex*10+3]=(parameterIndex+shift) as Int64;
         let slotUnits: Integer = parameterIndex+shift+1;
         if ((functions[fb+17] as Integer) < slotUnits) { functions[fb+17]=slotUnits as Int64; }
         if (!Stage8BSemaAddSymbol(source,nodes,symbols,&savedCount,nameNode,typeCode,0,-1,en,ec)) { return false; }
