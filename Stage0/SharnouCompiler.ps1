@@ -1340,6 +1340,7 @@ function Get-IRBuiltinSpec {
  switch -CaseSensitive ($Builtin) {
  'AbiNonvolatileProbe' { return [pscustomobject]@{Name='sh_abi_nonvolatile_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@()} }
  'StringLength' { return [pscustomobject]@{Name='sh_string_length';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@()} }
+ 'StringFromBytes' { return [pscustomobject]@{Name='sh_string_from_bytes';ParameterTypes=@('Slice<UInt8>');ReturnType='String';RuntimeImports=@()} }
  'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
  'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
  'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
@@ -2363,6 +2364,10 @@ function Emit-BuiltinCall {
         'StringLength' {
             Emit-StringExpression -Node $Node.Arguments[0]
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
+            return
+        }
+        'StringFromBytes' {
+            Emit-Expression -Node $Node.Arguments[0]
             return
         }
         'CommandLine' {
@@ -4684,6 +4689,11 @@ function Emit-IRBuiltinCall {
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
+        'StringFromBytes' {
+            Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
         'CommandLine' {
             $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
             $script:TempDepth=$baseDepth+1
@@ -5323,6 +5333,7 @@ $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new(
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_string_from_bytes'; Builtin = 'StringFromBytes'; ParameterTypes = @('Slice<UInt8>'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'command_line'; Builtin = 'CommandLine'; ParameterTypes = @(); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'read_file'; Builtin = 'ReadFile'; ParameterTypes = @('String'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },

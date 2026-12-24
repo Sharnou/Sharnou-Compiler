@@ -41,6 +41,18 @@ fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCo
     if (valueCode == 11) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 54 && (source[start+4] as Integer) == 52; }
     if (valueCode == 12) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 54 && (source[start+5] as Integer) == 52; }
     if (valueCode == 13) { return length == 3 && (source[start] as Integer) == 108 && (source[start+1] as Integer) == 101 && (source[start+2] as Integer) == 110; }
+    if (valueCode == 14) {
+        return length == 20 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 &&
+            (source[start+3] as Integer)==115 && (source[start+4] as Integer)==116 && (source[start+5] as Integer)==114 && (source[start+6] as Integer)==105 &&
+            (source[start+7] as Integer)==110 && (source[start+8] as Integer)==103 && (source[start+9] as Integer)==95 &&
+            (source[start+10] as Integer)==102 && (source[start+11] as Integer)==114 && (source[start+12] as Integer)==111 && (source[start+13] as Integer)==109 &&
+            (source[start+14] as Integer)==95 && (source[start+15] as Integer)==98 && (source[start+16] as Integer)==121 &&
+            (source[start+17] as Integer)==116 && (source[start+18] as Integer)==101 && (source[start+19] as Integer)==115;
+    }
+    if (valueCode == 15) {
+        return length == 6 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 &&
+            (source[start+3] as Integer)==108 && (source[start+4] as Integer)==111 && (source[start+5] as Integer)==103;
+    }
     return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
@@ -153,6 +165,20 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             let at: Integer = Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&ao,en,ec);
             if (at == 2 || at >= 20000) { return 3; }
             *en=arg; *ec=34; return -1;
+        }
+        if (Stage8BSemaText(source,nodes,callee,14)) {
+            if (argc != 1 || arg < 0) { *en=n; *ec=35; return -1; }
+            let ao: Integer=-1;
+            let at: Integer=Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&ao,en,ec);
+            if (at != 20005) { *en=arg; *ec=36; return -1; }
+            return 2;
+        }
+        if (Stage8BSemaText(source,nodes,callee,15)) {
+            if (argc != 1 || arg < 0) { *en=n; *ec=37; return -1; }
+            let ao: Integer=-1;
+            let at: Integer=Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&ao,en,ec);
+            if (at != 2) { *en=arg; *ec=38; return -1; }
+            return 3;
         }
         let functionNode: Integer = Stage8BSemaFindFunction(source,nodes,program,callee);
         if (functionNode < 0) { *en=callee; *ec=35; return -1; }
