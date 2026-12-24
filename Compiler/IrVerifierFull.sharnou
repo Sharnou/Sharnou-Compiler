@@ -266,8 +266,31 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                     let db: Integer=defBlock[used] as Integer;
                     let di: Integer=defInstruction[used] as Integer;
-                    if((db==b && di>=insIndex) || (db!=b && dom[b*blocksForFunction+db]==0 as Int64)){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,318);
+                    if(opcode==27){
+                        let incomingPredecessor: Integer=-1;
+                        let incomingOrdinal: Integer=0;
+                        let row: Integer=0;
+                        while(row<phiCount){
+                            if((phiRows[row*2] as Integer)==insIndex){
+                                if(incomingOrdinal==operandIndex){incomingPredecessor=phiRows[row*2+1] as Integer;break;}
+                                incomingOrdinal=incomingOrdinal+1;
+                            }
+                            row=row+1;
+                        }
+                        if(incomingPredecessor<firstBlock || incomingPredecessor>=firstBlock+blocksForFunction){
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,356);
+                        }
+                        let predecessorLocal: Integer=incomingPredecessor-firstBlock;
+                        let predecessorBase: Integer=incomingPredecessor*12;
+                        let predecessorEnd: Integer=(blocks[predecessorBase+8] as Integer)+(blocks[predecessorBase+9] as Integer);
+                        if((db==predecessorLocal && di>=predecessorEnd) ||
+                           (db!=predecessorLocal && dom[predecessorLocal*blocksForFunction+db]==0 as Int64)){
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,357);
+                        }
+                    }else{
+                        if((db==b && di>=insIndex) || (db!=b && dom[b*blocksForFunction+db]==0 as Int64)){
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,318);
+                        }
                     }
                     operandIndex=operandIndex+1;
                 }
@@ -293,6 +316,10 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if(opCount!=2 || ta!=tc || ta!=typeCode || !Stage8BFullVerifyTypeNumeric(ta)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,324);}
                 }
                 if(opcode==10){
+                    if(opCount!=2 || ta!=tc || typeCode!=1 ||
+                       (instructions[ins+8] as Integer)<110 || (instructions[ins+8] as Integer)>115){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,325);
+                    }
                     if(opCount!=2 || ta!=tc || typeCode!=1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,325);}
                 }
                 if(opcode==11){
@@ -376,7 +403,29 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                 }
                 if(opcode==25){
-                    if(!Stage8BFullVerifyTypeStruct(typeCode)){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,340);}
+                    let structNode: Integer=instructions[ins+8] as Integer;
+                    let declaredCount: Integer=0;
+                    let fieldIndex: Integer=0;
+                    while(fieldIndex<fieldCount){
+                        if((fields[fieldIndex*6] as Integer)==structNode){declaredCount=declaredCount+1;}
+                        fieldIndex=fieldIndex+1;
+                    }
+                    if(!Stage8BFullVerifyTypeStruct(typeCode) || typeCode!=40000+structNode || opCount!=declaredCount){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,340);
+                    }
+                    let ordinal: Integer=0;
+                    fieldIndex=0;
+                    while(fieldIndex<fieldCount){
+                        let fb: Integer=fieldIndex*6;
+                        if((fields[fb] as Integer)==structNode){
+                            let actual: Integer=regTypes[fn*1024+(operands[opStart+ordinal] as Integer)] as Integer;
+                            if(actual!=(fields[fb+2] as Integer)){
+                                return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,358);
+                            }
+                            ordinal=ordinal+1;
+                        }
+                        fieldIndex=fieldIndex+1;
+                    }
                 }
                 if(opcode==26){
                     if(opCount!=1 || result!=-1){return Stage8BFullVerifyFail(en,ec,instructions[ins+10] as Integer,341);}
