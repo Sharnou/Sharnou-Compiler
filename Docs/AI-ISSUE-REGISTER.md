@@ -1027,3 +1027,15 @@ The documentation-bearing HEAD `595fa852a67dee1022a0b0fcb19a2c711a90fefa` passed
 The four documentation-head Stage 8B artifacts (IDs 17766829880, 17768697910, 17768492274, 17767897785) were downloaded and audited. Each ZIP is 132,674 bytes; 19/19 payload files match across all four lanes and against the code/test-head payloads. Strict JSON parsing passes for all three IR outputs and the manifest. All seven executable payloads independently parse as AMD64 PE32+; Stage1MiddleEnd.exe remains 533,504 bytes with SHA-256 `0643e6e03f2d5e09094aebb0247515d9c96938a944715609f9f48f440c2a2167`, 31 imports / 4 DLLs, DIR64 relocation and 71 valid .pdata/.xdata unwind records.
 
 This closes the exact-head CI gate for `595fa852a67dee1022a0b0fcb19a2c711a90fefa`. The current scope limitation remains: only literal-print entry programs are lowered, and the verifier contract is not yet applied to a complete actual module. Overall Stage 8B remains **DEFER / NOT ACCEPTED**. This register correction is documentation-only; its new HEAD must receive its own four exact-head workflow runs.
+
+
+---
+
+## Stage 8B semantic-flow / IR-boundary continuation — 2026-12-24
+
+- Branch `stage8b-selfhost-ir-verifier-20261224`; PR #284; code/test HEAD `0db1c2e36e85fe5ce4697a7164d3b2b044e11a95`, base Stage 8A `d01df0d462b67da05fb61e63f966b6b3a89d3c1f`.
+- The existing source-text ABI fix uses `Slice<Byte>` with source-span offsets, not a `String` parameter. A new test probes a `String` function signature and requires it to pass Sema before the intentionally incomplete builder rejects the function declaration.
+- Sema now snapshots move/borrow-owner state at `if` joins and loop boundaries; divergent branch moves and loop-dependent outer-owner moves are rejected. Two negative fixtures exercise those cases.
+- IR builder helpers now live in `Compiler/IrBuilder.sharnou`; the driver imports the separate builder/verifier modules. The only implemented source lowering remains top-level integer-literal `print`. A new pre-serialization verifier checks the actual supported literal-print CFG and virtual-register def/use sequence; other verifier contracts remain helper-level or synthetic and are not a complete walk of arbitrary emitted modules.
+- Stage8B tests are expanded to three literal-print positive cases, 16 semantic negative cases, and a String-parameter Sema boundary check (28 expected assertions, pending execution). The four exact-code/test-head Windows runs 51591933753 / 51591933748 / 51591945873 / 51591945915 were IN_PROGRESS when this entry was written. No results are asserted until raw exact-head status/log/artifact inspection.
+- **Disposition: DEFER / NOT ACCEPTED.** Full function/CFG/struct/pointer/slice/call lowering and complete actual-module verifier coverage remain unimplemented. PR #284 stays OPEN / DRAFT / UNMERGED; default branch and PRs #270–#283 remain untouched.
