@@ -1357,7 +1357,7 @@ fn Stage8BFullWriteTextPart4(index: Integer): Boolean {
     if(index==18){let ignored: Integer=sh_write(",\"IndexedWrite\":true");return ignored>=-2147483647;}
     if(index==19){let ignored: Integer=sh_write(",\"BoundsGuard\":true");return ignored>=-2147483647;}
     if(index==20){let ignored: Integer=sh_write(",\"NullGuard\":true");return ignored>=-2147483647;}
-    if(index==21){let ignored: Integer=sh_write("{\"Predicate\":");return ignored>=-2147483647;}
+    if(index==21){let ignored: Integer=sh_write("{\"Operator\":");return ignored>=-2147483647;}
     if(index==22){let ignored: Integer=sh_write("{\"StructType\":");return ignored>=-2147483647;}
     if(index==23){let ignored: Integer=sh_write(",\"FieldName\":");return ignored>=-2147483647;}
     return false;
