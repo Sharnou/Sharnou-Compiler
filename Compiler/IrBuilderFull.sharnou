@@ -214,7 +214,7 @@ fn Stage8BFullFindField(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Sli
     let i: Integer=0;
     while(i<count){
         let b: Integer=i*6;
-        if((fields[b] as Integer)==structNode && Stage8BSemaSame(source,nodes,fields[b+1] as Integer,nameNode)){return i;}
+        if((fields[b] as Integer)==structNode && Stage8BSemaSame(source,nodes,Stage8BFullGet(nodes,fields[b+1] as Integer,2),nameNode)){return i;}
         i=i+1;
     }
     return -1;
@@ -803,7 +803,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         while(fi<(workspace[0+(6)] as Integer)){
             let fb: Integer=fi*6;
             if((fields[fb] as Integer)==structNode){
-                let initNode: Integer=Stage8BFullFindInitializer(nodes,node,fields[fb+1] as Integer,source);
+                let initNode: Integer=Stage8BFullFindInitializer(nodes,node,Stage8BFullGet(nodes,fields[fb+1] as Integer,2),source);
                 if(initNode<0){*en=node;*ec=188;return -1;}
                 let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,initNode,3),en,ec);
                 if(value<0 || Stage8BFullAppendOperand(workspace,value)<0){return -1;}
