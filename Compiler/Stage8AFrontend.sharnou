@@ -25,6 +25,16 @@ if (inputLength < 0 || inputLength >= 4096) {
             inputBytes[copyIndex] = sh_memory_byte_at(copyIndex) as Byte;
             copyIndex = copyIndex + 1;
         }
+        // TEMPORARY Stage 8A input-path diagnostic; removed after root cause is isolated.
+        let stage8aByte0: Integer = inputBytes[0] as Integer;
+        let stage8aByte1: Integer = inputBytes[1] as Integer;
+        let stage8aScratch0: Integer = sh_memory_byte_at(0);
+        let stage8aScratch1: Integer = sh_memory_byte_at(1);
+        print("STAGE8A_DIAG");
+        print(stage8aByte0);
+        print(stage8aByte1);
+        print(stage8aScratch0);
+        print(stage8aScratch1);
         let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
 
 let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
