@@ -5568,7 +5568,7 @@ if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too la
 # This keeps the legacy RVAs for small code while allowing .text to grow beyond 4096 bytes.
 $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
-if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
+if ($script:DataLength -gt 0x2000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 8192." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
 $idataVirtualSpan = Align-Up -Value 0x800 -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
