@@ -19,6 +19,23 @@ function Record-Stage8B {
     if ($Pass) { $script:Passed++; Write-Host ("PASS: " + $Name) -ForegroundColor Green }
     else { $script:Failed++; Write-Host ("FAIL: " + $Name + " - " + $Detail) -ForegroundColor Red }
 }
+function Test-Stage8BStrictJsonText {
+    param([string] $Text)
+    $inString = $false
+    $escaped = $false
+    for ($i = 0; $i -lt $Text.Length; $i++) {
+        $ch = $Text[$i]
+        if ($inString) {
+            if ($escaped) { $escaped = $false; continue }
+            if ($ch -eq '\') { $escaped = $true; continue }
+            if ($ch -eq '"') { $inString = $false; continue }
+            if ([int][char]$ch -lt 0x20) { return $false }
+        } elseif ($ch -eq '"') {
+            $inString = $true
+        }
+    }
+    return (-not $inString -and -not $escaped)
+}
 function Invoke-Stage8BProcess {
     param([string] $Executable)
     Push-Location $repoRoot
@@ -90,6 +107,7 @@ try {
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
         if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + ": " + $stage1Run.Text) }
         $irText = $stage1Run.Text
+        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name) }
         $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
         [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
