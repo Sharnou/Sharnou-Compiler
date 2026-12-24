@@ -137,9 +137,9 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             if (at == 2 || at >= 20000) { return 3; }
             *en=arg; *ec=34; return -1;
         }
-        let fn: Integer = Stage8BSemaFindFunction(nodes,program,callee);
-        if (fn < 0) { *en=callee; *ec=35; return -1; }
-        let sig: Integer = Stage8BSemaGet(nodes,fn,2);
+        let functionNode: Integer = Stage8BSemaFindFunction(nodes,program,callee);
+        if (functionNode < 0) { *en=callee; *ec=35; return -1; }
+        let sig: Integer = Stage8BSemaGet(nodes,functionNode,2);
         let parameter: Integer = Stage8BSemaGet(nodes,sig,3);
         let argument: Integer = arg;
         let seen: Integer = 0;
