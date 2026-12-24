@@ -1484,7 +1484,7 @@ function Set-IRFunctionLayout {
  if($null -eq $Context){throw "IR function $($Function.Name) has no frame context."}
  $spillDefinitions=[System.Collections.Generic.List[object]]::new()
  foreach($block in $Function.Blocks){foreach($instruction in $block.Instructions){if($null -ne $instruction.Result -and $instruction.Op -cne 'Alloca'){$spillDefinitions.Add($instruction)}}}
- $requiredTemps=[Math]::Max([int]$Context.TempSlots,([int]$spillDefinitions.Count+1))
+ $requiredTemps=[Math]::Max(([int]$Context.TempSlots+[int]$spillDefinitions.Count),([int]$spillDefinitions.Count+1))
  if($requiredTemps -gt [int]$Context.TempSlots){
   $Context.TempSlots=$requiredTemps
   $Context.ScratchPosition=[int](0x80+([int]$Context.SlotCount*16)+([int]$Context.TempSlots*16))
