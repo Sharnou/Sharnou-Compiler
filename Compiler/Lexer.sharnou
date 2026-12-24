@@ -84,13 +84,13 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
         if (ch > 127) {
             appendResult = Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
             failed = true;
-        } else if (ch == 32 || ch == 9 || ch == 10 || ch == 13) {
+        } else { if (ch == 32 || ch == 9 || ch == 10 || ch == 13) {
             if (ch == 13) {
                 i = i + 1;
                 if (i < len(source) && (source[i] as Integer) == 10) { i = i + 1; }
                 line = line + 1;
                 column = 1;
-            } else if (ch == 10) {
+            } else { if (ch == 10) {
                 i = i + 1;
                 line = line + 1;
                 column = 1;
@@ -98,7 +98,8 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 i = i + 1;
                 column = column + 1;
             }
-        } else if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
+}
+        } else { if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
             i = i + 2;
             column = column + 2;
             while (i < len(source) && (source[i] as Integer) != 10 && (source[i] as Integer) != 13 && !failed) {
@@ -111,7 +112,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                     column = column + 1;
                 }
             }
-        } else if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 42) {
+        } else { if (ch == 47 && i + 1 < len(source) && (source[i + 1] as Integer) == 42) {
             let commentStart: Integer = i;
             let commentLine: Integer = line;
             let commentColumn: Integer = column;
@@ -123,11 +124,11 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 if (commentByte > 127) {
                     appendResult = Stage8LexerAppend(output, &tokenCount, -1, i, 1, line, column);
                     failed = true;
-                } else if (commentByte == 42 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
+                } else { if (commentByte == 42 && i + 1 < len(source) && (source[i + 1] as Integer) == 47) {
                     i = i + 2;
                     column = column + 2;
                     closed = true;
-                } else if (commentByte == 13 || commentByte == 10) {
+                } else { if (commentByte == 13 || commentByte == 10) {
                     if ((source[i] as Integer) == 13) {
                         i = i + 1;
                         if (i < len(source) && (source[i] as Integer) == 10) { i = i + 1; }
@@ -140,12 +141,13 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                     i = i + 1;
                     column = column + 1;
                 }
+}}
             }
             if (!closed && !failed) {
                 appendResult = Stage8LexerAppend(output, &tokenCount, -1, commentStart, i - commentStart, commentLine, commentColumn);
                 failed = true;
             }
-        } else if (ch == 34) {
+        } else { if (ch == 34) {
             let stringStart: Integer = i;
             let stringLine: Integer = line;
             let stringColumn: Integer = column;
@@ -159,7 +161,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                     i = i + 1;
                     column = column + 1;
                     closed = true;
-                } else if (current == 92) {
+                } else { if (current == 92) {
                     let escapeStart: Integer = i;
                     i = i + 1;
                     column = column + 1;
@@ -176,12 +178,13 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                             column = column + 1;
                         }
                     }
-                } else if (current == 10 || current == 13 || current < 32 || current > 126) {
+                } else { if (current == 10 || current == 13 || current < 32 || current > 126) {
                     invalid = true;
                 } else {
                     i = i + 1;
                     column = column + 1;
                 }
+}}
             }
             if (!closed || invalid) {
                 appendResult = Stage8LexerAppend(output, &tokenCount, -1, stringStart, i - stringStart, stringLine, stringColumn);
@@ -189,7 +192,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             } else {
                 appendResult = Stage8LexerAppend(output, &tokenCount, 3, stringStart, i - stringStart, stringLine, stringColumn);
             }
-        } else if (Stage8LexerDigit(ch)) {
+        } else { if (Stage8LexerDigit(ch)) {
             let numberStart: Integer = i;
             let numberColumn: Integer = column;
             while (i < len(source) && Stage8LexerDigit(source[i] as Integer)) {
@@ -197,7 +200,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 column = column + 1;
             }
             appendResult = Stage8LexerAppend(output, &tokenCount, 2, numberStart, i - numberStart, line, numberColumn);
-        } else if (Stage8LexerLetter(ch)) {
+        } else { if (Stage8LexerLetter(ch)) {
             let wordStart: Integer = i;
             let wordColumn: Integer = column;
             while (i < len(source) && Stage8LexerLetterOrDigit(source[i] as Integer)) {
@@ -213,13 +216,14 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             if (i + 1 < len(source)) { next = source[i + 1] as Integer; }
             let pairKind: Integer = -1;
             if (ch == 38 && next == 38) { pairKind = 117; }
-            else if (ch == 124 && next == 124) { pairKind = 118; }
-            else if (ch == 61 && next == 61) { pairKind = 119; }
-            else if (ch == 33 && next == 61) { pairKind = 120; }
-            else if (ch == 60 && next == 61) { pairKind = 121; }
-            else if (ch == 62 && next == 61) { pairKind = 122; }
-            else if (ch == 45 && next == 62) { pairKind = 123; }
-            else if (ch == 46 && next == 46) { pairKind = 124; }
+            else { if (ch == 124 && next == 124) { pairKind = 118; }
+            else { if (ch == 61 && next == 61) { pairKind = 119; }
+            else { if (ch == 33 && next == 61) { pairKind = 120; }
+            else { if (ch == 60 && next == 61) { pairKind = 121; }
+            else { if (ch == 62 && next == 61) { pairKind = 122; }
+            else { if (ch == 45 && next == 62) { pairKind = 123; }
+            else { if (ch == 46 && next == 46) { pairKind = 124; }
+}}}}}}}
 
             if (pairKind >= 0) {
                 i = i + 2;
@@ -228,24 +232,25 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
             } else {
                 let singleKind: Integer = -1;
                 if (ch == 123) { singleKind = 100; }
-                else if (ch == 125) { singleKind = 101; }
-                else if (ch == 40) { singleKind = 102; }
-                else if (ch == 41) { singleKind = 103; }
-                else if (ch == 91) { singleKind = 104; }
-                else if (ch == 93) { singleKind = 105; }
-                else if (ch == 59) { singleKind = 106; }
-                else if (ch == 44) { singleKind = 107; }
-                else if (ch == 58) { singleKind = 108; }
-                else if (ch == 61) { singleKind = 109; }
-                else if (ch == 43) { singleKind = 110; }
-                else if (ch == 45) { singleKind = 111; }
-                else if (ch == 42) { singleKind = 112; }
-                else if (ch == 47) { singleKind = 113; }
-                else if (ch == 33) { singleKind = 114; }
-                else if (ch == 60) { singleKind = 115; }
-                else if (ch == 62) { singleKind = 116; }
-                else if (ch == 46) { singleKind = 125; }
-                else if (ch == 38) { singleKind = 126; }
+                else { if (ch == 125) { singleKind = 101; }
+                else { if (ch == 40) { singleKind = 102; }
+                else { if (ch == 41) { singleKind = 103; }
+                else { if (ch == 91) { singleKind = 104; }
+                else { if (ch == 93) { singleKind = 105; }
+                else { if (ch == 59) { singleKind = 106; }
+                else { if (ch == 44) { singleKind = 107; }
+                else { if (ch == 58) { singleKind = 108; }
+                else { if (ch == 61) { singleKind = 109; }
+                else { if (ch == 43) { singleKind = 110; }
+                else { if (ch == 45) { singleKind = 111; }
+                else { if (ch == 42) { singleKind = 112; }
+                else { if (ch == 47) { singleKind = 113; }
+                else { if (ch == 33) { singleKind = 114; }
+                else { if (ch == 60) { singleKind = 115; }
+                else { if (ch == 62) { singleKind = 116; }
+                else { if (ch == 46) { singleKind = 125; }
+                else { if (ch == 38) { singleKind = 126; }
+}}}}}}}}}}}}}}}}}}
 
                 if (singleKind < 0) {
                     appendResult = Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);
@@ -257,6 +262,7 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 }
             }
         }
+}}}}}}
     }
 
     appendResult = Stage8LexerAppend(output, &tokenCount, 0, len(source), 0, line, column);
