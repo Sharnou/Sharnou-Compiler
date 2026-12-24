@@ -1,3 +1,4 @@
+import "IrBuilderFull.sharnou";
 import "Ast.sharnou";
 
 // Stage 8B source-AST to SharnouIR.v2 lowering helpers.

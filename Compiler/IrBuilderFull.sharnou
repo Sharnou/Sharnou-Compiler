@@ -275,7 +275,7 @@ fn Stage8BFullReadStringByte(source: Slice<Byte>, nodes: Slice<Int64>, stringNod
             i=i+1;
             if(i>=end){return -1;}
             let escaped: Integer=source[i] as Integer;
-            if(escaped==110){ch=10;}else if(escaped==114){ch=13;}else if(escaped==116){ch=9;}else{ch=escaped;}
+            if(escaped==110){ch=10;}else{if(escaped==114){ch=13;}else{if(escaped==116){ch=9;}else{ch=escaped;}}}
         }
         if(outIndex==decodedIndex){return ch;}
         outIndex=outIndex+1; i=i+1;
