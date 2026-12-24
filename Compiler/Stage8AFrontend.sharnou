@@ -3,7 +3,10 @@ import "Parser.sharnou";
 
 // Native Stage 1 frontend driver. Test-Stage8A.ps1 replaces Input.sharnou
 // between invocations; the executable and its compiled lexer/parser stay fixed.
+print("STAGE8_TRACE_BEFORE_READ_FILE");
 let inputText: String = read_file("Build/Stage8AEvidence/Input.sharnou");
+print("STAGE8_TRACE_AFTER_READ_FILE");
+print(len(inputText));
 let inputBytes: Byte[] = new Byte[len(inputText)];
 let copyIndex: Integer = 0;
 while (copyIndex < len(inputText)) {
@@ -15,7 +18,10 @@ let source: Slice<Byte> = inputBytes[0..len(inputBytes)];
 let tokenCapacity: Integer = (len(source) + 1) * 5 + 1;
 let tokenStorage: Int64[] = new Int64[tokenCapacity];
 let tokens: Slice<Int64> = tokenStorage[0..len(tokenStorage)];
+print("STAGE8_TRACE_BEFORE_LEXER");
 let tokenCount: Integer = Stage8LexerTokenize(source, tokens);
+print("STAGE8_TRACE_AFTER_LEXER");
+print(tokenCount);
 
 let errorIndex: Integer = 0;
 let lexicalError: Boolean = false;
@@ -39,7 +45,10 @@ if (!lexicalError) {
     let nodeStorage: Int64[] = new Int64[nodeCapacity];
     let nodes: Slice<Int64> = nodeStorage[0..len(nodeStorage)];
     let nodeCount: Integer = 0;
-    let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
+    print("STAGE8_TRACE_BEFORE_PARSER");
+let root: Integer = Stage8ParserParse(tokens, nodes, &nodeCount);
+print("STAGE8_TRACE_AFTER_PARSER");
+print(root);
 
     if (root < 0) {
         print("REJECT_PARSE");
