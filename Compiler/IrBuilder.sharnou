@@ -297,6 +297,10 @@ fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, 
         item=Stage8BBuilderGet(nodes,item,4);
     }
     if (count <= 0) { *en=root; *ec=97; return false; }
+    // Check the exact Const/Print definition and use order, entry->epilogue
+    // edge, and both terminators before serializing the corresponding JSON.
+    let verifyCode: Integer = 0;
+    if (!Stage8BVerifyLiteralPrintIR(values,count,&verifyCode)) { *en=root; *ec=112+verifyCode; return false; }
     print("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Functions\":[{\"IRKind\":\"FunctionIR\",\"Name\":\"__entry\",\"ReturnType\":\"Void\",\"EntryBlock\":\"entry\",\"Parameters\":[],\"LocalSlots\":[],");
     print("\"RegisterSlots\":[");
     let emittedSlotDescriptorCount: Integer = Stage8BEmitRegSlots(values,count);
