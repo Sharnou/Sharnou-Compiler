@@ -1,3 +1,4 @@
+import "IrVerifierFull.sharnou";
 import "Ast.sharnou";
 import "Sema.sharnou";
 
@@ -546,7 +547,19 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         return Stage8BFullEmitConst(workspace,fnIndex,3,node,value);
     }
     if(kind==22){
-        return Stage8BFullEmitConst(workspace,fnIndex,2,node,0);
+        let state: Slice<Int64>=Stage8BFullState(workspace);
+        let strings: Slice<Int64>=workspace[134080..134592];
+        let poolIndex: Integer=state[13] as Integer;
+        if(poolIndex<0 || poolIndex>=128){*en=node;*ec=171;return -1;}
+        strings[poolIndex*4]=node as Int64;
+        state[13]=(poolIndex+1) as Int64;
+        let result: Integer=Stage8BFullEmitConst(workspace,fnIndex,2,node,0);
+        if(result<0){return -1;}
+        let ins: Slice<Int64>=Stage8BFullInstructions(workspace);
+        let ix: Integer=(state[2] as Integer)-1;
+        ins[ix*14+8]=poolIndex as Int64;
+        ins[ix*14+9]=1 as Int64;
+        return result;
     }
     if(kind==23){
         return Stage8BFullEmitConst(workspace,fnIndex,1,node,Stage8BFullGet(nodes,node,9));
@@ -1154,4 +1167,223 @@ fn Stage8BFullPrepareAllFunctions(source: Slice<Byte>, nodes: Slice<Int64>, prog
         f=f+1;
     }
     return true;
+}
+
+fn Stage8BFullWriteText(text: String): Boolean {
+    let ignored: Integer=sh_log(text);
+    return ignored>=-2147483647;
+}
+fn Stage8BFullWriteInteger(value: Integer): Boolean {
+    let storage: Byte[]=new Byte[24];
+    let bytes: Slice<Byte>=storage[0..len(storage)];
+    let pos: Integer=24;
+    let number: Integer=value;
+    let negative: Boolean=false;
+    if(number<0){negative=true;number=0-number;}
+    if(number==0){pos=pos-1;bytes[pos]=48 as Byte;}
+    while(number>0 && pos>0){
+        let digit: Integer=number%10;
+        pos=pos-1;
+        bytes[pos]=(48+digit) as Byte;
+        number=number/10;
+    }
+    if(negative && pos>0){pos=pos-1;bytes[pos]=45 as Byte;}
+    let written: Integer=sh_log(sh_string_from_bytes(bytes[pos..len(bytes)]));
+    return written>=-2147483647;
+}
+fn Stage8BFullWriteBoolean(value: Boolean): Boolean {
+    if(value){return Stage8BFullWriteText("true");}
+    return Stage8BFullWriteText("false");
+}
+fn Stage8BFullWriteSpanRaw(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer): Boolean {
+    if(node<0){return false;}
+    let start: Integer=Stage8BFullGet(nodes,node,5);
+    let end: Integer=Stage8BFullGet(nodes,node,6);
+    if(start<0 || end<start || end>len(source)){return false;}
+    let ignored: Integer=sh_log(sh_string_from_bytes(source[start..end]));
+    return ignored>=-2147483647;
+}
+fn Stage8BFullWriteJsonName(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer): Boolean {
+    if(!Stage8BFullWriteText("\"")){return false;}
+    if(!Stage8BFullWriteSpanRaw(source,nodes,node)){return false;}
+    return Stage8BFullWriteText("\"");
+}
+fn Stage8BFullWriteJsonLiteral(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer): Boolean {
+    let length: Integer=Stage8BFullStringLength(source,nodes,node);
+    if(length<0 || length>8000){return false;}
+    let storage: Byte[]=new Byte[8192];
+    let bytes: Slice<Byte>=storage[0..len(storage)];
+    let output: Integer=0;
+    bytes[output]=34 as Byte; output=output+1;
+    let i: Integer=0;
+    while(i<length){
+        let value: Integer=Stage8BFullReadStringByte(source,nodes,node,i);
+        if(value<0 || value>127){return false;}
+        if(value==34 || value==92){
+            bytes[output]=92 as Byte; output=output+1;
+            bytes[output]=value as Byte; output=output+1;
+        }else{
+            if(value==10){bytes[output]=92 as Byte;output=output+1;bytes[output]=110 as Byte;output=output+1;}
+            else{
+                if(value==13){bytes[output]=92 as Byte;output=output+1;bytes[output]=114 as Byte;output=output+1;}
+                else{
+                    if(value==9){bytes[output]=92 as Byte;output=output+1;bytes[output]=116 as Byte;output=output+1;}
+                    else{
+                        if(value<32){
+                            bytes[output]=92 as Byte;output=output+1;
+                            bytes[output]=117 as Byte;output=output+1;
+                            bytes[output]=48 as Byte;output=output+1;
+                            bytes[output]=48 as Byte;output=output+1;
+                            let high: Integer=value/16;
+                            let low: Integer=value%16;
+                            if(high<10){bytes[output]=(48+high) as Byte;}else{bytes[output]=(87+high) as Byte;}
+                            output=output+1;
+                            if(low<10){bytes[output]=(48+low) as Byte;}else{bytes[output]=(87+low) as Byte;}
+                            output=output+1;
+                        }else{bytes[output]=value as Byte;output=output+1;}
+                    }
+                }
+            }
+        }
+        i=i+1;
+    }
+    bytes[output]=34 as Byte; output=output+1;
+    let ignored: Integer=sh_log(sh_string_from_bytes(bytes[0..output]));
+    return ignored>=-2147483647;
+}
+fn Stage8BFullWritePoolId(index: Integer): Boolean {
+    if(!Stage8BFullWriteText("\"str_")){return false;}
+    if(!Stage8BFullWriteInteger(index)){return false;}
+    return Stage8BFullWriteText("\"");
+}
+fn Stage8BFullWriteTypeRaw(source: Slice<Byte>, nodes: Slice<Int64>, typeCode: Integer): Boolean {
+    if(typeCode==0){return Stage8BFullWriteText("Void");}
+    if(typeCode==1){return Stage8BFullWriteText("Boolean");}
+    if(typeCode==2){return Stage8BFullWriteText("String");}
+    if(typeCode==3){return Stage8BFullWriteText("Integer");}
+    if(typeCode==4){return Stage8BFullWriteText("Int8");}
+    if(typeCode==5){return Stage8BFullWriteText("UInt8");}
+    if(typeCode==6){return Stage8BFullWriteText("Int16");}
+    if(typeCode==7){return Stage8BFullWriteText("UInt16");}
+    if(typeCode==8){return Stage8BFullWriteText("Int32");}
+    if(typeCode==9){return Stage8BFullWriteText("UInt32");}
+    if(typeCode==10){return Stage8BFullWriteText("Int64");}
+    if(typeCode==11){return Stage8BFullWriteText("UInt64");}
+    if(typeCode>=10000 && typeCode<20000){
+        if(!Stage8BFullWriteText("Ptr<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode-10000)){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    if(typeCode>=20000 && typeCode<30000){
+        if(!Stage8BFullWriteText("Slice<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode-20000)){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    if(typeCode>=30000 && typeCode<40000){
+        if(!Stage8BFullWriteText("Array<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode-30000)){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    if(typeCode>=40000 && typeCode<50000){
+        let structNode: Integer=typeCode-40000;
+        return Stage8BFullWriteSpanRaw(source,nodes,Stage8BFullGet(nodes,structNode,2));
+    }
+    if(typeCode>=50000 && typeCode<60000){
+        if(!Stage8BFullWriteText("Ptr<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode-10000)){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    if(typeCode>=60000 && typeCode<70000){
+        if(!Stage8BFullWriteText("Slice<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,40000+(typeCode-60000))){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    if(typeCode>=70000 && typeCode<80000){
+        if(!Stage8BFullWriteText("Array<")){return false;}
+        if(!Stage8BFullWriteTypeRaw(source,nodes,40000+(typeCode-70000))){return false;}
+        return Stage8BFullWriteText(">");
+    }
+    return false;
+}
+fn Stage8BFullWriteType(source: Slice<Byte>, nodes: Slice<Int64>, typeCode: Integer): Boolean {
+    if(!Stage8BFullWriteText("\"")){return false;}
+    if(!Stage8BFullWriteTypeRaw(source,nodes,typeCode)){return false;}
+    return Stage8BFullWriteText("\"");
+}
+fn Stage8BFullWriteRegisterId(index: Integer): Boolean {
+    if(!Stage8BFullWriteText("\"%v")){return false;}
+    if(!Stage8BFullWriteInteger(index)){return false;}
+    return Stage8BFullWriteText("\"");
+}
+fn Stage8BFullWriteOperand(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, register: Integer): Boolean {
+    let regTypes: Slice<Int64>=Stage8BFullRegisterTypes(workspace);
+    if(register<0 || register>=1024){return false;}
+    if(!Stage8BFullWriteText("{\"Kind\":\"Reg\",\"Id\":")){return false;}
+    if(!Stage8BFullWriteRegisterId(register)){return false;}
+    if(!Stage8BFullWriteText(",\"Type\":")){return false;}
+    if(!Stage8BFullWriteType(source,nodes,regTypes[fnIndex*1024+register] as Integer)){return false;}
+    return Stage8BFullWriteText("}");
+}
+fn Stage8BFullBlockLabel(workspace: Slice<Int64>, blockIndex: Integer): Boolean {
+    let blocks: Slice<Int64>=Stage8BFullBlocks(workspace);
+    if(blockIndex<0 || blockIndex>=(Stage8BFullState(workspace)[1] as Integer)){return false;}
+    let kind: Integer=blocks[blockIndex*12+1] as Integer;
+    let id: Integer=blocks[blockIndex*12+2] as Integer;
+    if(kind==0){return Stage8BFullWriteText("\"entry\"");}
+    if(kind==1){return Stage8BFullWriteText("\"epilogue\"");}
+    if(kind==2){if(!Stage8BFullWriteText("\"if.then_")){return false;}}
+    if(kind==3){if(!Stage8BFullWriteText("\"if.else_")){return false;}}
+    if(kind==4){if(!Stage8BFullWriteText("\"if.merge_")){return false;}}
+    if(kind==5){if(!Stage8BFullWriteText("\"while.cond_")){return false;}}
+    if(kind==6){if(!Stage8BFullWriteText("\"while.body_")){return false;}}
+    if(kind==7){if(!Stage8BFullWriteText("\"while.exit_")){return false;}}
+    if(kind==8){if(!Stage8BFullWriteText("\"logic.short_")){return false;}}
+    if(kind==9){if(!Stage8BFullWriteText("\"logic.rhs_")){return false;}}
+    if(kind==10){if(!Stage8BFullWriteText("\"logic.merge_")){return false;}}
+    if(kind<2 || kind>10){return false;}
+    if(!Stage8BFullWriteInteger(id)){return false;}
+    return Stage8BFullWriteText("\"");
+}
+fn Stage8BFullWriteImport(name: String, dll: String, offset: Integer): Boolean {
+    if(!Stage8BFullWriteText("{\"Name\":")){return false;}
+    if(!Stage8BFullWriteText(name) || !Stage8BFullWriteText(",\"Dll\":") || !Stage8BFullWriteText(dll)){return false;}
+    if(!Stage8BFullWriteText(",\"IatOffset\":") || !Stage8BFullWriteInteger(offset)){return false;}
+    if(!Stage8BFullWriteText(",\"CanonicalIatRva\":") || !Stage8BFullWriteInteger(12288+offset)){return false;}
+    return Stage8BFullWriteText(",\"CallingConvention\":\"Microsoft-x64\",\"ArgumentRegisters\":[\"RCX\",\"RDX\",\"R8\",\"R9\"],\"ShadowSpaceBytes\":32,\"StackAlignment\":16,\"CallerStackCleanup\":true}");
+}
+fn Stage8BFullWriteRuntimeImports(): Boolean {
+    if(!Stage8BFullWriteText("[")){return false;}
+    let comma: Boolean=false;
+    if(comma){Stage8BFullWriteText(",");} if(!Stage8BFullWriteImport("\"GetStdHandle\"","\"KERNEL32.dll\"",112)){return false;} comma=true;
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"WriteFile\"","\"KERNEL32.dll\"",120)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"ExitProcess\"","\"KERNEL32.dll\"",128)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"wsprintfA\"","\"USER32.dll\"",144)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CreateFileA\"","\"KERNEL32.dll\"",160)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"GetFileSizeEx\"","\"KERNEL32.dll\"",168)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"ReadFile\"","\"KERNEL32.dll\"",176)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CloseHandle\"","\"KERNEL32.dll\"",184)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"GetModuleHandleA\"","\"KERNEL32.dll\"",192)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CreateThread\"","\"KERNEL32.dll\"",200)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"WaitForSingleObject\"","\"KERNEL32.dll\"",208)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CreateMutexA\"","\"KERNEL32.dll\"",216)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"ReleaseMutex\"","\"KERNEL32.dll\"",224)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CreateWindowExA\"","\"USER32.dll\"",240)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"ShowWindow\"","\"USER32.dll\"",248)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"UpdateWindow\"","\"USER32.dll\"",256)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"PeekMessageA\"","\"USER32.dll\"",264)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"TranslateMessage\"","\"USER32.dll\"",272)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"DispatchMessageA\"","\"USER32.dll\"",280)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"DestroyWindow\"","\"USER32.dll\"",288)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"D3D11CreateDeviceAndSwapChain\"","\"D3D11.dll\"",304)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"CreateDXGIFactory\"","\"DXGI.dll\"",320)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"QueryPerformanceCounter\"","\"KERNEL32.dll\"",336)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"QueryPerformanceFrequency\"","\"KERNEL32.dll\"",344)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"IsWindow\"","\"USER32.dll\"",360)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"GetProcessHeap\"","\"KERNEL32.dll\"",376)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"HeapAlloc\"","\"KERNEL32.dll\"",384)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"HeapFree\"","\"KERNEL32.dll\"",392)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"GetCommandLineA\"","\"KERNEL32.dll\"",400)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"RtlMoveMemory\"","\"KERNEL32.dll\"",408)){return false;}
+    Stage8BFullWriteText(","); if(!Stage8BFullWriteImport("\"lstrlenA\"","\"KERNEL32.dll\"",416)){return false;}
+    return Stage8BFullWriteText("]");
 }
