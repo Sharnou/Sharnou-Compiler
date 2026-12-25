@@ -5302,7 +5302,7 @@ function Emit-IRModuleFromInstructions {
  Emit-Prologue -Context $script:MainContext
  Emit-IRFunctionFromInstructions -Function $entry[0] -Prefix '__ir_entry' -Entry $true
  Mark-CodeLabel -Label '__runtime_fail'
- Emit-Bytes -Bytes ([byte[]]@(0xB9,0x15,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
+ Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
  Mark-CodeLabel -Label '__runtime_read_file_fail'
  Emit-Bytes -Bytes ([byte[]]@(0xB9,0x0C,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
  foreach($function in @($Module.Functions|Where-Object{-not [bool]$_.IsEntry}|Sort-Object Index)){
