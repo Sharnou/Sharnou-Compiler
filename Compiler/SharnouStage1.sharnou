@@ -136,7 +136,7 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
     sh_process_exit(1);
 }
 let linkError: Integer=0;
-if(!Stage8CPeLinkAndWrite(outputPath,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
+if(!Stage8CPeLinkAndWrite(&outputPath,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     sh_process_exit(1);
 }
