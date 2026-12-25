@@ -60,25 +60,21 @@ if(executableArgument<0 || inputLength<0 || outputLength<0){
 
 let inputPath: String=sh_string_from_bytes(argumentB[0..inputLength]);
 let outputPath: String=sh_string_from_bytes(argumentC[0..outputLength]);
-// Use the bounded file reader already exercised by Stage 8A. It reads into
-// the compiler's 4 KiB scratch buffer; allocate owned storage before the read,
-// then copy the bytes immediately before any other scratch-using operation.
-let sourceLength: Integer=sh_file_size(inputPath);
-if(sourceLength<=0 || sourceLength>4096){
-    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 4 KiB.");
+// Read the complete source into an owned heap-backed String. The Stage0
+// read_file runtime uses the reviewed Win64 call-frame path for GetFileSizeEx,
+// ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
+let sourceText: String=read_file(inputPath);
+let sourceLength: Integer=len(sourceText);
+if(sourceLength<=0 || sourceLength>1048576){
+    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 1 MiB.");
     let exitResult2: Integer=sh_process_exit(21);
 }
 
 let sourceStorage: Byte[]=new Byte[sourceLength];
 let source: Slice<Byte> =sourceStorage[0..len(sourceStorage)];
-let readCount: Integer=sh_asset_read_count(inputPath,sourceLength);
-if(readCount!=sourceLength){
-    let ignored: Integer=sh_log("Stage1: source file read failed or was truncated.");
-    let exitResult3: Integer=sh_process_exit(21);
-}
 let sourceIndex: Integer=0;
 while(sourceIndex<sourceLength){
-    source[sourceIndex]=sh_memory_byte_at(sourceIndex) as Byte;
+    source[sourceIndex]=sourceText[sourceIndex];
     sourceIndex=sourceIndex+1;
 }
 
