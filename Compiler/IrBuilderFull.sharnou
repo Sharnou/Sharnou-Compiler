@@ -583,7 +583,6 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
 fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if(node<0){*en=node;*ec=170;return -1;}
     let kind: Integer=Stage8BFullGet(nodes,node,0);
-    if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_EXPR"); print(node); print(kind); print(Stage8BFullGet(nodes,node,1));}
     let regTypes: Slice<Int64> =workspace[82624..115392];
     if(kind==21){
         let value: Int64=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
@@ -941,7 +940,6 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     let locals: Slice<Int64> =workspace[77504..82624];
     let regTypes: Slice<Int64> =workspace[82624..115392];
     let kind: Integer=Stage8BFullGet(nodes,node,0);
-    if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_STMT"); print(node); print(kind);}
     if(kind==8){
         let current: Integer=Stage8BFullGet(nodes,node,2);
         while(current>=0){
@@ -1139,13 +1137,9 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let functions: Slice<Int64> =workspace[64..704];
     let fnBase: Integer=fnIndex*20;
     let body: Integer=functions[fnBase+4] as Integer;
-    if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_00_BEGIN");}
-    if(fnIndex==0){print("DBG_FN0_00_ENTRY");}
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
-    if(fnIndex==0){print("DBG_FN0_01_BLOCK");}
     if(entryBlock<0){*en=body;*ec=230;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
-    if(fnIndex==0){print("DBG_FN0_02_CURRENT");}
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
@@ -1161,8 +1155,6 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
-    if(fnIndex==0){print("DBG_FN0_03_ALLOCAS");}
-    if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_01_ALLOCAS");}
     li=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1180,8 +1172,6 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
-    if(fnIndex==0){print("DBG_FN0_04_PARAMS");}
-    if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_02_PARAMS");}
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
         while(item>=0){
@@ -1192,20 +1182,14 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
-        if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_03_BODY");}
-        if(fnIndex==0){print("DBG_FN0_05_BEFORE_BODY");print(body);}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
-        if(fnIndex==0){print("DBG_FN0_06_AFTER_BODY");}
-        if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_04_BODY_DONE");}
     }
-    if(fnIndex==0){print("DBG_FN0_07_AFTER_STATEMENTS");}
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
         if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
         if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
     }
-    if(fnIndex==0){print("DBG_FN0_08_BEFORE_EPILOGUE");}
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
     if(epilogue<0){*en=body;*ec=234;return false;}
     functions[fnBase+13]=epilogue as Int64;
@@ -2556,14 +2540,17 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<134592){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
-    workspace[63]=1 as Int64;
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    // Materialize the workspace slice descriptor in this frame before the
+    // high-arity LowerFunction call. This avoids forwarding a stack-passed
+    // Slice parameter directly into the callee's stack argument area.
+    let loweringWorkspace: Slice<Int64> =workspace[0..len(workspace)];
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0] as Integer;
     while(functionIndex<functionCount){
-        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
+        if(!Stage8BFullLowerFunction(source,nodes,root,loweringWorkspace,functionIndex,en,ec)){return false;}
         functionIndex=functionIndex+1;
     }
     if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
