@@ -18,12 +18,23 @@ fn Stage8CX64PutI32(buffer: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): 
     }
     return true;
 }
-fn Stage8CX64PutI64(buffer: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): Boolean {
-    let v: Integer=value; let i: Integer=0;
+fn Stage8CX64PutI64(buffer: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Boolean {
+    // Preserve all 64 bits even when the language-level Integer is 32-bit.
+    // The negative path uses -(v+1) so INT64_MIN is representable without
+    // signed overflow while extracting the two's-complement byte sequence.
+    let v: Int64=value; let i: Integer=0;
     while(i<8){
         let octet: Integer=0;
-        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude-(magnitude/256)*256);magnitude=magnitude/256;v=-(magnitude+1);}
-        else{octet=v-(v/256)*256;v=v/256;}
+        if(v<0 as Int64){
+            let magnitude: Int64=-(v+(1 as Int64));
+            let low: Integer=(magnitude-(magnitude/(256 as Int64))*(256 as Int64)) as Integer;
+            octet=255-low;
+            magnitude=magnitude/(256 as Int64);
+            v=-(magnitude+(1 as Int64));
+        }else{
+            octet=(v-(v/(256 as Int64))*(256 as Int64)) as Integer;
+            v=v/(256 as Int64);
+        }
         if(!Stage8CX64PutByte(buffer,cursor,octet)){return false;}
         i=i+1;
     }
@@ -306,8 +317,8 @@ fn Stage8CX64EmitMovRdxPower(code: Slice<Byte>, cursor: Ptr<Integer>, exponent: 
             Stage8CX64PutByte(code,cursor,0) && Stage8CX64PutByte(code,cursor,128);
     }
     if(exponent<0 || exponent>62){return false;}
-    let value: Integer=1;let bit: Integer=0;
-    while(bit<exponent){value=value*2;bit=bit+1;}
+    let value: Int64=1 as Int64;let bit: Integer=0;
+    while(bit<exponent){value=value*(2 as Int64);bit=bit+1;}
     return Stage8CX64PutI64(code,cursor,value);
 }
 fn Stage8CX64EmitNormalizeNumeric(code: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
@@ -363,8 +374,8 @@ fn Stage8CX64EmitCheckedCast(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Sl
     if(targetSigned){
         if(sourceSigned){
             if(sourceBits>targetBits){
-                let limit: Integer=1;let bit: Integer=1;
-                while(bit<targetBits){limit=limit*2;bit=bit+1;}
+                let limit: Int64=1 as Int64;let bit: Integer=1;
+                while(bit<targetBits){limit=limit*(2 as Int64);bit=bit+1;}
                 if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,186) ||
                    !Stage8CX64PutI64(code,cursor,-limit) ||
                    !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,57) ||
@@ -721,7 +732,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     let x: Integer=instructionIndex*14;
     let op: Integer=ins[x+2] as Integer; let resultReg: Integer=ins[x+3] as Integer;
     let typeCode: Integer=ins[x+4] as Integer; let start: Integer=ins[x+5] as Integer; let count: Integer=ins[x+6] as Integer;
-    let metaA: Integer=ins[x+8] as Integer; let metaB: Integer=ins[x+9] as Integer;
+    let metaA64: Int64=ins[x+8]; let metaA: Integer=ins[x+8] as Integer; let metaB: Integer=ins[x+9] as Integer;
     if(resultReg<0 && op!=5 && op!=18 && op!=19 && op!=26){return false;}
     let resultSlot: Integer=0; if(resultReg>=0){resultSlot=regSlots[resultReg] as Integer;}
     let a: Integer=-1;let b: Integer=-1;let z: Integer=-1;
@@ -743,7 +754,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
             return true;
         }
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,184) ||
-           !Stage8CX64PutI64(code,cursor,metaA) || !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+           !Stage8CX64PutI64(code,cursor,metaA64) || !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         return true;
     }
     if(op==2){return true;}
