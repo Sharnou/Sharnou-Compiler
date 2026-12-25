@@ -1,0 +1,207 @@
+import "CodeGenX64.sharnou";
+
+// PE32+ file writer. No host assembler or linker is used: the complete image,
+// import tables, base relocation, exception directory and unwind records are
+// assembled into a byte buffer and committed with the Win64 write_file API.
+fn Stage8CPeAlign(value: Integer, alignment: Integer): Integer {
+    if(value<0 || alignment<=0){return -1;}
+    return ((value+alignment-1)/alignment)*alignment;
+}
+fn Stage8CPeByte(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(offset<0 || offset>=len(buffer)){return false;}
+    buffer[offset]=value as Byte;return true;
+}
+fn Stage8CPeU16(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(value<0 || value>65535 || offset<0 || offset+2>len(buffer)){return false;}
+    buffer[offset]=(value%256) as Byte;buffer[offset+1]=(value/256) as Byte;return true;
+}
+fn Stage8CPeU32(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(offset<0 || offset+4>len(buffer)){return false;}
+    let v: Integer=value;let i: Integer=0;
+    while(i<4){
+        let octet: Integer=0;
+        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude%256);magnitude=magnitude/256;v=-(magnitude+1);}
+        else{octet=v%256;v=v/256;}
+        buffer[offset+i]=octet as Byte;i=i+1;
+    }
+    return true;
+}
+fn Stage8CPeU64(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(offset<0 || offset+8>len(buffer)){return false;}
+    let v: Integer=value;let i: Integer=0;
+    while(i<8){buffer[offset+i]=(v%256) as Byte;v=v/256;i=i+1;}
+    return true;
+}
+fn Stage8CPeAscii(buffer: Slice<Byte>, offset: Integer, value: String): Boolean {
+    if(offset<0 || offset+len(value)+1>len(buffer)){return false;}
+    let i: Integer=0;while(i<len(value)){buffer[offset+i]=value[i] as Byte;i=i+1;}
+    buffer[offset+len(value)]=0 as Byte;return true;
+}
+fn Stage8CPeCopyBytes(destination: Slice<Byte>, destinationOffset: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
+    if(destinationOffset<0 || sourceLength<0 || sourceLength>len(source) || destinationOffset+sourceLength>len(destination)){return false;}
+    let i: Integer=0;while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}return true;
+}
+fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: Integer, lookupOffset: Integer, iatOffset: Integer, dllOffset: Integer, dllName: String, names: Slice<String>, nameCursor: Ptr<Integer>): Boolean {
+    if(len(names)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
+       iatOffset<0 || dllOffset<0 || *nameCursor<0){return false;}
+    let descriptorRva: Integer=idataRva+lookupOffset;
+    let dllRva: Integer=idataRva+dllOffset;
+    let iatRva: Integer=idataRva+iatOffset;
+    if(!Stage8CPeU32(idata,descriptorOffset,descriptorRva) ||
+       !Stage8CPeU32(idata,descriptorOffset+4,0) || !Stage8CPeU32(idata,descriptorOffset+8,0) ||
+       !Stage8CPeU32(idata,descriptorOffset+12,dllRva) || !Stage8CPeU32(idata,descriptorOffset+16,iatRva) ||
+       !Stage8CPeAscii(idata,dllOffset,dllName)){return false;}
+    let i: Integer=0;
+    while(i<len(names)){
+        let api: String=names[i];
+        let n: Integer=*nameCursor;
+        if(n+len(api)+3>len(idata)){return false;}
+        if(!Stage8CPeU16(idata,n,0) || !Stage8CPeAscii(idata,n+2,api)){return false;}
+        let nameRva: Integer=idataRva+n;
+        if(!Stage8CPeU64(idata,lookupOffset+i*8,nameRva) || !Stage8CPeU64(idata,iatOffset+i*8,nameRva)){return false;}
+        *nameCursor=n+2+len(api)+1;
+        if(*nameCursor%2!=0){*nameCursor=*nameCursor+1;}
+        i=i+1;
+    }
+    return true;
+}
+fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
+    let i: Integer=0;while(i<len(idata)){idata[i]=0 as Byte;i=i+1;}
+    let names0Storage: String[]=new String[3];let names0: Slice<String>=names0Storage[0..3];
+    names0[0]="GetStdHandle";names0[1]="WriteFile";names0[2]="ExitProcess";
+    let names1Storage: String[]=new String[1];let names1: Slice<String>=names1Storage[0..1];names1[0]="wsprintfA";
+    let names2Storage: String[]=new String[9];let names2: Slice<String>=names2Storage[0..9];
+    names2[0]="CreateFileA";names2[1]="GetFileSizeEx";names2[2]="ReadFile";names2[3]="CloseHandle";names2[4]="GetModuleHandleA";names2[5]="CreateThread";names2[6]="WaitForSingleObject";names2[7]="CreateMutexA";names2[8]="ReleaseMutex";
+    let names3Storage: String[]=new String[7];let names3: Slice<String>=names3Storage[0..7];
+    names3[0]="CreateWindowExA";names3[1]="ShowWindow";names3[2]="UpdateWindow";names3[3]="PeekMessageA";names3[4]="TranslateMessage";names3[5]="DispatchMessageA";names3[6]="DestroyWindow";
+    let names4Storage: String[]=new String[1];let names4: Slice<String>=names4Storage[0..1];names4[0]="D3D11CreateDeviceAndSwapChain";
+    let names5Storage: String[]=new String[1];let names5: Slice<String>=names5Storage[0..1];names5[0]="CreateDXGIFactory";
+    let names6Storage: String[]=new String[2];let names6: Slice<String>=names6Storage[0..2];names6[0]="QueryPerformanceCounter";names6[1]="QueryPerformanceFrequency";
+    let names7Storage: String[]=new String[1];let names7: Slice<String>=names7Storage[0..1];names7[0]="IsWindow";
+    let names8Storage: String[]=new String[6];let names8: Slice<String>=names8Storage[0..6];
+    names8[0]="GetProcessHeap";names8[1]="HeapAlloc";names8[2]="HeapFree";names8[3]="GetCommandLineA";names8[4]="RtlMoveMemory";names8[5]="lstrlenA";
+    let cursor: Integer=640;
+    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,"KERNEL32.dll",names0,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,"USER32.dll",names1,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,544,"KERNEL32.dll",names2,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,560,"USER32.dll",names3,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,576,"D3D11.dll",names4,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,592,"DXGI.dll",names5,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,608,"KERNEL32.dll",names6,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,624,"USER32.dll",names7,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,640,"KERNEL32.dll",names8,&cursor)){return false;}
+    // IMAGE_IMPORT_DESCRIPTOR[9] at +0xB4 remains zero and terminates the table.
+    return cursor<1792;
+}
+fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, dataRva: Integer, idataRva: Integer, textRva: Integer): Boolean {
+    let i: Integer=0;
+    while(i<fixupCount){
+        let b: Integer=i*4;let at: Integer=fixups[b] as Integer;let kind: Integer=fixups[b+1] as Integer;let target: Integer=fixups[b+2] as Integer;
+        if(at<0 || at+4>codeLength){return false;}
+        let targetRva: Integer=0;
+        if(kind==1){if(target<0 || target>=len(labels)){return false;}targetRva=textRva+(labels[target] as Integer);}
+        else{if(kind==2){if(target<0 || target*2+1>=len(functionOffsets)){return false;}targetRva=textRva+(functionOffsets[target*2] as Integer);}
+        else{if(kind==3){targetRva=idataRva+target;}
+        else{if(kind==4){targetRva=dataRva+target;}else{return false;}}}}
+        let displacement: Integer=targetRva-(textRva+at+4);
+        if(!Stage8CPeU32(code,at,displacement)){return false;}
+        i=i+1;
+    }
+    return true;
+}
+fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, data: Slice<Byte>, dataLength: Integer, runtimeFunctions: Slice<Int64>, functionCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
+    if(len(path)==0 || codeLength<=0 || codeLength>1048576 || dataLength<8 || dataLength>1048576 ||
+       functionCount<1 || functionCount>32 || functionCount*12>len(runtimeFunctions) ||
+       fixupCount<0 || fixupCount*4>len(fixups)){*errorCode=1;return false;}
+    let textRva: Integer=4096;let textVirtual: Integer=Stage8CPeAlign(codeLength,4096);
+    let dataRva: Integer=textRva+textVirtual;let dataVirtual: Integer=Stage8CPeAlign(dataLength,4096);
+    let idataRva: Integer=dataRva+dataVirtual;let relocRva: Integer=idataRva+4096;
+    let pdataLength: Integer=functionCount*12;let pdataVirtual: Integer=Stage8CPeAlign(pdataLength,4096);
+    let pdataRva: Integer=relocRva+4096;let xdataRva: Integer=pdataRva+pdataVirtual;
+    let xdataLength: Integer=functionCount*12;let xdataVirtual: Integer=Stage8CPeAlign(xdataLength,4096);
+    let sizeOfImage: Integer=xdataRva+xdataVirtual;
+    let textRaw: Integer=Stage8CPeAlign(codeLength,512);let dataRaw: Integer=Stage8CPeAlign(dataLength,512);
+    let idataRaw: Integer=2048;let relocRaw: Integer=512;let pdataRaw: Integer=Stage8CPeAlign(pdataLength,512);
+    let xdataRaw: Integer=Stage8CPeAlign(xdataLength,512);
+    let rawText: Integer=1024;let rawData: Integer=rawText+textRaw;let rawIdata: Integer=rawData+dataRaw;
+    let rawReloc: Integer=rawIdata+idataRaw;let rawPdata: Integer=rawReloc+relocRaw;let rawXdata: Integer=rawPdata+pdataRaw;
+    let total: Integer=rawXdata+xdataRaw;
+    let imageStorage: Byte[]=new Byte[total];let image: Slice<Byte>=imageStorage[0..len(imageStorage)];
+    let idataStorage: Byte[]=new Byte[2048];let idata: Slice<Byte>=idataStorage[0..len(idataStorage)];
+    let pdataStorage: Byte[]=new Byte[pdataLength];let pdata: Slice<Byte>=pdataStorage[0..len(pdataStorage)];
+    let xdataStorage: Byte[]=new Byte[xdataLength];let xdata: Slice<Byte>=xdataStorage[0..len(xdataStorage)];
+    let relocStorage: Byte[]=new Byte[12];let reloc: Slice<Byte>=relocStorage[0..12];
+    if(!Stage8CPeBuildImports(idata,idataRva) ||
+       !Stage8CPePatchCode(code,codeLength,fixups,fixupCount,labels,functionOffsets,dataRva,idataRva,textRva)){*errorCode=2;return false;}
+    let i: Integer=0;
+    while(i<functionCount){
+        let start: Integer=runtimeFunctions[i*4] as Integer;let end: Integer=runtimeFunctions[i*4+1] as Integer;
+        let frameSize: Integer=runtimeFunctions[i*4+2] as Integer;
+        if(start<0 || end<=start || end>codeLength || frameSize<4096 || frameSize%16!=0 || (i>0 && start<(runtimeFunctions[(i-1)*4+1] as Integer))){*errorCode=3;return false;}
+        if(!Stage8CPeU32(pdata,i*12,textRva+start) || !Stage8CPeU32(pdata,i*12+4,textRva+end) ||
+           !Stage8CPeU32(pdata,i*12+8,xdataRva+i*12)){*errorCode=4;return false;}
+        // UNWIND_INFO v1: PUSH_NONVOL RBP, SET_FPREG, ALLOC_LARGE.
+        if(!Stage8CPeByte(xdata,i*12,1) || !Stage8CPeByte(xdata,i*12+1,21) ||
+           !Stage8CPeByte(xdata,i*12+2,4) || !Stage8CPeByte(xdata,i*12+3,5) ||
+           !Stage8CPeByte(xdata,i*12+4,21) || !Stage8CPeByte(xdata,i*12+5,1) ||
+           !Stage8CPeU16(xdata,i*12+6,frameSize/8) ||
+           !Stage8CPeByte(xdata,i*12+8,4) || !Stage8CPeByte(xdata,i*12+9,3) ||
+           !Stage8CPeByte(xdata,i*12+10,1) || !Stage8CPeByte(xdata,i*12+11,80)){*errorCode=5;return false;}
+        i=i+1;
+    }
+    // One DIR64 relocation covers the absolute image-base anchor at .rdata+0.
+    if(!Stage8CPeU32(reloc,0,dataRva) || !Stage8CPeU32(reloc,4,12) ||
+       !Stage8CPeU16(reloc,8,40960) || !Stage8CPeU16(reloc,10,0)){*errorCode=6;return false;}
+    // DOS + PE signature and COFF header.
+    if(!Stage8CPeU16(image,0,23117) || !Stage8CPeU32(image,60,128) ||
+       !Stage8CPeU32(image,128,17744) || !Stage8CPeU16(image,132,34404) ||
+       !Stage8CPeU16(image,134,6) || !Stage8CPeU16(image,148,240) ||
+       !Stage8CPeU16(image,150,34)){*errorCode=7;return false;}
+    let o: Integer=152;
+    if(!Stage8CPeU16(image,o,523) || !Stage8CPeByte(image,o+2,14) ||
+       !Stage8CPeU32(image,o+4,textRaw) || !Stage8CPeU32(image,o+8,dataRaw+idataRaw+relocRaw+pdataRaw+xdataRaw) ||
+       !Stage8CPeU32(image,o+16,0) || !Stage8CPeU32(image,o+20,textRva) ||
+       !Stage8CPeU64(image,o+24,5368709120) ||
+       !Stage8CPeU32(image,o+32,4096) || !Stage8CPeU32(image,o+36,512) ||
+       !Stage8CPeU16(image,o+40,6) || !Stage8CPeU16(image,o+48,6) ||
+       !Stage8CPeU32(image,o+56,sizeOfImage) || !Stage8CPeU32(image,o+60,1024) ||
+       !Stage8CPeU32(image,o+64,0) || !Stage8CPeU16(image,o+68,3) ||
+       !Stage8CPeU16(image,o+70,33088) ||
+       !Stage8CPeU64(image,o+72,1048576) || !Stage8CPeU64(image,o+80,4096) ||
+       !Stage8CPeU64(image,o+88,1048576) || !Stage8CPeU64(image,o+96,4096) ||
+       !Stage8CPeU32(image,o+108,16)){*errorCode=8;return false;}
+    // Import, exception and base-relocation directories.
+    if(!Stage8CPeU32(image,o+120,idataRva+1792) || !Stage8CPeU32(image,o+124,200) ||
+       !Stage8CPeU32(image,o+144,pdataRva) || !Stage8CPeU32(image,o+148,pdataLength) ||
+       !Stage8CPeU32(image,o+176,relocRva) || !Stage8CPeU32(image,o+180,12)){*errorCode=9;return false;}
+    // Six exact ordered sections: .text/.rdata/.idata/.reloc/.pdata/.xdata.
+    let sh: Integer=392;
+    let namesStorage: String[]=new String[6];let names: Slice<String>=namesStorage[0..6];
+    names[0]=".text";names[1]=".rdata";names[2]=".idata";names[3]=".reloc";names[4]=".pdata";names[5]=".xdata";
+    let virtuals: Int64[]=new Int64[6];let raws: Int64[]=new Int64[6];let rvas: Int64[]=new Int64[6];let rawOffsets: Int64[]=new Int64[6];let flags: Int64[]=new Int64[6];
+    virtuals[0]=codeLength as Int64;virtuals[1]=dataLength as Int64;virtuals[2]=2048;virtuals[3]=12;virtuals[4]=pdataLength as Int64;virtuals[5]=xdataLength as Int64;
+    raws[0]=textRaw as Int64;raws[1]=dataRaw as Int64;raws[2]=idataRaw as Int64;raws[3]=relocRaw as Int64;raws[4]=pdataRaw as Int64;raws[5]=xdataRaw as Int64;
+    rvas[0]=textRva as Int64;rvas[1]=dataRva as Int64;rvas[2]=idataRva as Int64;rvas[3]=relocRva as Int64;rvas[4]=pdataRva as Int64;rvas[5]=xdataRva as Int64;
+    rawOffsets[0]=rawText as Int64;rawOffsets[1]=rawData as Int64;rawOffsets[2]=rawIdata as Int64;rawOffsets[3]=rawReloc as Int64;rawOffsets[4]=rawPdata as Int64;rawOffsets[5]=rawXdata as Int64;
+    flags[0]=1610612768;flags[1]=1073741888;flags[2]=3221225536;flags[3]=1107296320;flags[4]=1073741888;flags[5]=1073741888;
+    let si: Integer=0;
+    while(si<6){
+        let base: Integer=sh+si*40;
+        if(!Stage8CPeAscii(image,base,names[si]) || !Stage8CPeU32(image,base+8,virtuals[si] as Integer) ||
+           !Stage8CPeU32(image,base+12,rvas[si] as Integer) || !Stage8CPeU32(image,base+16,raws[si] as Integer) ||
+           !Stage8CPeU32(image,base+20,rawOffsets[si] as Integer) || !Stage8CPeU32(image,base+36,flags[si] as Integer)){*errorCode=10;return false;}
+        si=si+1;
+    }
+    // Place the data payload, then write the relocation anchor in its first qword.
+    if(!Stage8CPeCopyBytes(image,rawText,code,codeLength) ||
+       !Stage8CPeCopyBytes(image,rawData,data,dataLength) ||
+       !Stage8CPeU64(image,rawData,5368713216) ||
+       !Stage8CPeCopyBytes(image,rawIdata,idata,2048) ||
+       !Stage8CPeCopyBytes(image,rawReloc,reloc,12) ||
+       !Stage8CPeCopyBytes(image,rawPdata,pdata,pdataLength) ||
+       !Stage8CPeCopyBytes(image,rawXdata,xdata,xdataLength)){*errorCode=11;return false;}
+    let bytes: String=sh_string_from_bytes(image[0..total]);
+    let written: Integer=write_file(path,bytes);
+    if(written!=total){*errorCode=12;return false;}
+    return true;
+}
