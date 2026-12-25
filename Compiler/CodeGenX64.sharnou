@@ -355,21 +355,17 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
            !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(resultSlot+8,frameSize)) ||
            !Stage8CX64PutI32(code,cursor,0)){return false;}
     }
-    let operandIndex: Integer=0;let fieldIndex: Integer=0;
+    let operandIndex: Integer=0;let fieldIndex: Integer=0;let lastFieldIndex: Integer=-1;
     while(fieldIndex<fieldCount){
-        let fi: Integer=0;let matchIndex: Integer=-1;
-        while(fi<fieldCount){
-            let fb: Integer=0;
-            let scan: Integer=0;
-            while(scan<fieldCount){
-                let candidate: Integer=scan;
-                let candidateBase: Integer=candidate*6;
-                if((fields[candidateBase] as Integer)==structNode && candidate>=operandIndex){matchIndex=candidate;break;}
-                scan=scan+1;
-            }
-            break;
+        let matchIndex: Integer=-1;
+        let scan: Integer=lastFieldIndex+1;
+        while(scan<workspace[6] as Integer){
+            let candidateBase: Integer=scan*6;
+            if((fields[candidateBase] as Integer)==structNode){matchIndex=scan;break;}
+            scan=scan+1;
         }
         if(matchIndex<0 || operandIndex>=count){return false;}
+        lastFieldIndex=matchIndex;
         let fieldBase: Integer=matchIndex*6;
         let fieldOffset: Integer=fields[fieldBase+3] as Integer;
         let fieldWidth: Integer=fields[fieldBase+4] as Integer;
@@ -542,8 +538,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         if(count<2 || count>3 || !Stage8CX64EmitLoadPair(code,cursor,a,regSlots,frameSize) ||
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize)){return false;}
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,57) ||
-           !Stage8CX64PutByte(code,cursor,208) ||
-           !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,131,257)){return false;}
+           !Stage8CX64PutByte(code,cursor,208)){return false;}
+        let lowFailCondition: Integer=131;if(count==3){lowFailCondition=135;}
+        if(!Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,lowFailCondition,257)){return false;}
         if(count==3){
             if(!Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
                !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
@@ -603,22 +600,26 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==22){return Stage8CX64EmitArrayAlloc(source,nodes,code,cursor,fixups,fixupCount,regSlots,regOps,regTypes,a,metaA,resultSlot,frameSize,program);}
     if(op==23){
         if(count!=3 || !Stage8CX64EmitLoadPair(code,cursor,a,regSlots,frameSize) ||
+           !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+           !Stage8CX64PutByte(code,cursor,194)){return false;}
+        let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
+        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&widthErrorNode,&widthErrorCode);
+        if(elementWidth<=0 || !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
+           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
+           !Stage8CX64PutByte(code,cursor,192) ||
+           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,105) ||
+           !Stage8CX64PutByte(code,cursor,192) || !Stage8CX64PutI32(code,cursor,elementWidth) ||
+           !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,1) ||
+           !Stage8CX64PutByte(code,cursor,208) ||
+           !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+        if(!Stage8CX64EmitLoadValue(code,cursor,z,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,193) ||
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
-           !Stage8CX64PutByte(code,cursor,200)){return false;}
-        let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
-        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&widthErrorNode,&widthErrorCode);
-        if(elementWidth<=0){return false;}
-        if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,105) ||
-           !Stage8CX64PutByte(code,cursor,200) || !Stage8CX64PutI32(code,cursor,elementWidth) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) ||
+           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,41) ||
            !Stage8CX64PutByte(code,cursor,193) ||
-           !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
-        if(!Stage8CX64EmitLoadValue(code,cursor,z,regSlots,regOps,frameSize) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,43) ||
-           !Stage8CX64PutByte(code,cursor,194) ||
+           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
+           !Stage8CX64PutByte(code,cursor,202) ||
            !Stage8CX64EmitStoreEdx(code,cursor,resultSlot+8,frameSize)){return false;}
         return true;
     }
