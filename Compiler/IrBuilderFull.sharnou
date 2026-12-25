@@ -588,7 +588,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let value: Int64=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
         if(value<0 as Int64){return -1;}
         let literalType: Integer=3; // ordinary Integer literals remain signed 32-bit
-        if(value>2147483647 as Int64){literalType=11;} // retain large explicit-cast operands as Int64
+        if(value>2147483647 as Int64){literalType=10;} // Stage0 classifies larger positive literals as signed Int64
         return Stage8BFullEmitConst(workspace,fnIndex,literalType,node,value);
     }
     if(kind==22){
