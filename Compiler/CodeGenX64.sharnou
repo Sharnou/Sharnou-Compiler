@@ -77,6 +77,10 @@ fn Stage8CX64EmitStoreEdx(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer
     return Stage8CX64PutByte(code,cursor,137) && Stage8CX64PutByte(code,cursor,149) &&
         Stage8CX64PutI32(code,cursor,Stage8CX64Disp(slot,frameSize));
 }
+fn Stage8CX64EmitStoreRdx(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer): Boolean {
+    return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,137) &&
+        Stage8CX64PutByte(code,cursor,149) && Stage8CX64PutI32(code,cursor,Stage8CX64Disp(slot,frameSize));
+}
 fn Stage8CX64EmitLeaRax(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer): Boolean {
     return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,141) &&
         Stage8CX64PutByte(code,cursor,133) && Stage8CX64PutI32(code,cursor,Stage8CX64Disp(slot,frameSize));
@@ -99,7 +103,7 @@ fn Stage8CX64EmitLoadPair(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer,
 }
 fn Stage8CX64EmitStorePair(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer): Boolean {
     return Stage8CX64EmitStoreRax(code,cursor,slot,frameSize) &&
-        Stage8CX64EmitStoreEdx(code,cursor,slot+8,frameSize);
+        Stage8CX64EmitStoreRdx(code,cursor,slot+8,frameSize);
 }
 fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSize: Integer, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, iatGetStdHandle: Integer, frame: Integer): Boolean {
     if(frameSize<4096 || frameSize%16!=0){return false;}
@@ -593,7 +597,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         if(op==21){return true;}
         if(!Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         if(typeCode==2 || (typeCode>=20000 && typeCode<30000) || (typeCode>=60000 && typeCode<70000)){
-            if(!Stage8CX64EmitStoreEdx(code,cursor,resultSlot+8,frameSize)){return false;}
+            if(!Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
         }
         return true;
     }
@@ -620,7 +624,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,193) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,202) ||
-           !Stage8CX64EmitStoreEdx(code,cursor,resultSlot+8,frameSize)){return false;}
+           !Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
         return true;
     }
     if(op==24){
