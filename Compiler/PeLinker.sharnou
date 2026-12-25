@@ -26,6 +26,10 @@ fn Stage8CPeU32(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
     }
     return true;
 }
+fn Stage8CPeU64Parts(buffer: Slice<Byte>, offset: Integer, low: Integer, high: Integer): Boolean {
+    if(offset<0 || offset+8>len(buffer)){return false;}
+    return Stage8CPeU32(buffer,offset,low) && Stage8CPeU32(buffer,offset+4,high);
+}
 fn Stage8CPeU64(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
     if(offset<0 || offset+8>len(buffer)){return false;}
     let v: Integer=value;let i: Integer=0;
@@ -174,7 +178,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
     if(!Stage8CPeU16(image,o,523) || !Stage8CPeByte(image,o+2,14) ||
        !Stage8CPeU32(image,o+4,textRaw) || !Stage8CPeU32(image,o+8,dataRaw+idataRaw+relocRaw+pdataRaw+xdataRaw) ||
        !Stage8CPeU32(image,o+16,textRva) || !Stage8CPeU32(image,o+20,textRva) ||
-       !Stage8CPeU64(image,o+24,5368709120) ||
+       !Stage8CPeU64Parts(image,o+24,1073741824,1) ||
        !Stage8CPeU32(image,o+32,4096) || !Stage8CPeU32(image,o+36,512) ||
        !Stage8CPeU16(image,o+40,6) || !Stage8CPeU16(image,o+48,6) ||
        !Stage8CPeU32(image,o+56,sizeOfImage) || !Stage8CPeU32(image,o+60,1024) ||
@@ -214,7 +218,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
     // Place the data payload, then write the relocation anchor in its first qword.
     if(!Stage8CPeCopyBytes(image,rawText,code,codeLength) ||
        !Stage8CPeCopyBytes(image,rawData,data,dataLength) ||
-       !Stage8CPeU64(image,rawData,5368713216) ||
+       !Stage8CPeU64Parts(image,rawData,1073745920,1) ||
        !Stage8CPeCopyBytes(image,rawIdata,idata,2048) ||
        !Stage8CPeCopyBytes(image,rawReloc,reloc,12) ||
        !Stage8CPeCopyBytes(image,rawPdata,pdata,pdataLength) ||
