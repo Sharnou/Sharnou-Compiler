@@ -2461,3 +2461,26 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
     if(!Stage8BFullWriteModule(source,nodes,root,workspace)){*en=root;*ec=252;return false;}
     return true;
 }
+
+
+// Stage 8C consumes the exact verified in-memory ModuleIR workspace. Unlike
+// Stage8BFullLowerProgram, this entry point deliberately does not serialize
+// JSON to stdout or allocate a second hidden workspace.
+fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<134592){*en=root;*ec=270;return false;}
+    let i: Integer=0;
+    while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
+    if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
+    if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    let functionIndex: Integer=0;
+    let functionCount: Integer=workspace[0] as Integer;
+    while(functionIndex<functionCount){
+        if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
+        functionIndex=functionIndex+1;
+    }
+    if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
+    let verifyCode: Integer=0;
+    if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=271+verifyCode;return false;}
+    return true;
+}
