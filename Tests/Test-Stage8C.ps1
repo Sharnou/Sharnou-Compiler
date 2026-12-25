@@ -79,7 +79,21 @@ while (i < 6) {
     let shouldAdd: Boolean = (i < 4 && true) || false;
     if (shouldAdd) { total = total + twice(i); } else { total = total - 1; }
 }
+let source: Int32 = 255;
+let wrapped: Int8 = source as trunc Int8;
+let extended: Int16 = wrapped as Int16;
+let signed: Int8 = -1;
+let unsigned: UInt8 = 255;
+let signedLess: Boolean = signed < (0 as Int8);
+let unsignedGreater: Boolean = unsigned > (1 as UInt8);
+let signedQuotient: Int32 = -9 / (2 as Int32);
+let unsignedQuotient: UInt32 = (9 as UInt32) / (2 as UInt32);
 print(total);
+print(extended);
+print(signedLess);
+print(unsignedGreater);
+print(signedQuotient);
+print(unsignedQuotient);
 '@
         },
         [pscustomobject]@{
