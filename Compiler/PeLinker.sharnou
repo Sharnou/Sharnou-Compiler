@@ -67,8 +67,11 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
     let iatRva: Integer=idataRva+iatOffset;
     if(!Stage8CPeU32(idata,descriptorOffset,descriptorRva) ||
        !Stage8CPeU32(idata,descriptorOffset+4,0) || !Stage8CPeU32(idata,descriptorOffset+8,0) ||
-       !Stage8CPeU32(idata,descriptorOffset+12,dllRva) || !Stage8CPeU32(idata,descriptorOffset+16,iatRva) ||
-       !Stage8CPeAscii(idata,dllOffset,&dllName)){return false;}
+       !Stage8CPeU32(idata,descriptorOffset+12,dllRva) || !Stage8CPeU32(idata,descriptorOffset+16,iatRva)){return false;}
+    if(dllOffset+len(dllName)+1>len(idata)){return false;}
+    let dllIndex: Integer=0;
+    while(dllIndex<len(dllName)){idata[dllOffset+dllIndex]=dllName[dllIndex] as Byte;dllIndex=dllIndex+1;}
+    idata[dllOffset+dllIndex]=0 as Byte;
     let i: Integer=0;let start: Integer=0;
     while(start<len(apiList)){
         let finish: Integer=start;
