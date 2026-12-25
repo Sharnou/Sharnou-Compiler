@@ -2541,3 +2541,78 @@ This evidence append itself changes only documentation and creates a new branch 
 - `Tests/Test-Stage8B.ps1` now contains three end-to-end full-language fixtures covering nested loops/branches/arithmetic/short-circuit/direct calls, struct/field/pointer access, and arrays/slices/bounds/string literals. For each it invokes Stage1, checks the emitted ModuleIR schema/functions/ops/terminators, invokes Stage0 verification and IR-only compilation, PE-verifies reference and IR executables, and compares stdout/exit code. It also mutates actual emitted modules to test duplicate SSA and missing NullCheck/BoundsCheck rejection.
 - **Qualification caveat:** this is a complex, newly connected implementation. The four exact-head Windows Server 2022 push/pull_request Stage and cumulative workflows, raw logs, manifests, and PE artifacts remain the authoritative gates. Do not infer PASS from this source change or the workflow declaration. Any compiler, verifier, runtime, fixture, or artifact discrepancy requires REVISE and another exact-head run. No artifact audit or SUCCESS claim is made by this documentation entry.
 - Current disposition: **Stage 8B-2 DEFER / NOT ACCEPTED** pending all four exact-head Windows workflows and independent raw PE/import/unwind/artifact audit, plus inspection of the full lowering behavior against each requested language construct. PR #285 remains OPEN / DRAFT / UNMERGED; no promotion or merge.
+
+
+## Stage 8B-2 exact code/test-head qualification — 2026-12-25
+
+**Candidate branch:** `stage8b2-full-ir-lowering-20261224`  
+**PR:** [#285](https://github.com/Sharnou/Sharnou-Compiler/pull/285), base `stage8b-selfhost-ir-verifier-20261224` at `2792dffb6d61e3fc992a83405a13bfde83b36ea0`.  
+**Code/test HEAD:** `0b844197103972baced7961c77dca82c5ec33e02` (parent `572786797ef9dec5a86c9daa5264e83a9e0c8267`).  
+**Disposition:** exact-head CI and independent PE/artifact audit PASS for the declared fixtures and tests; overall milestone remains **DEFER / NOT ACCEPTED** pending owner review. PR #285 remains OPEN / DRAFT / UNMERGED.
+
+### Failure diagnosis and targeted correction
+
+The first exact-head attempt at `572786797ef9dec5a86c9daa5264e83a9e0c8267` failed in `full-03-arrays-slices-strings.sharnou`. Stage1 emitted `REJECT_LOWERING` with AST node 28 and diagnostic 603 (outer code 251 + full-verifier code 352). The verifier's code-352 guard requires `SliceMake` to reuse the exact descriptor/range operand span from its preceding `BoundsCheck`. The original `SliceMake` lowering emitted the bounds check, then appended a second copy of the same three operands; the `SliceMake` therefore referenced a different operand span. The failure was not a malformed fixture or a PE/runtime problem.
+
+Commit `0b844197103972baced7961c77dca82c5ec33e02` changes only `Compiler/IrBuilderFull.sharnou`: capture the operand cursor before the bounds-check emission and reuse the `BoundsCheck` operand span for `SliceMake`, removing the redundant second append. The verifier and schema registries were not changed. The exact raw Windows logs on the corrected HEAD show all three full fixtures lower and validate, and show the guard-mutation tests rejecting missing `NullCheck` / `BoundsCheck` as expected.
+
+### Exact-head Windows Server 2022 runs — code/test HEAD
+
+All four required runs below have `head_sha=0b844197103972baced7961c77dca82c5ec33e02`, concluded SUCCESS, and contain no failed job steps:
+
+| Lane | Workflow run | Job | Result |
+|---|---:|---:|---|
+| Push — Stage 7A–8B | [51689157877](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689157877) | `159783058307` (`windows-stage7a`) | SUCCESS |
+| Push — cumulative M1–M6 + Win64 ABI + Stage 7A–8B | [51689157955](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689157955) | `159783059237` (`windows-m6-83`) | SUCCESS |
+| pull_request — Stage 7A–8B | [51689164969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689164969) | `159783079307` (`windows-stage7a`) | SUCCESS |
+| pull_request — cumulative M1–M6 + Win64 ABI + Stage 7A–8B | [51689164974](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689164974) | `159783079760` (`windows-m6-83`) | SUCCESS |
+
+The cumulative PR raw log records 457/457 functional/regression checks, plus 6/6 source-encoding self-tests: M1–M6 83/83; stack-probe/unwind 6/6; RBX/nonvolatile Win64 runtime ABI 24/24; typed Win64 ABI planner 61/61; Stage 7A 23/23; Stage 7B 39/39; Stage 7C 70/70; Stage 7D 57/57; Stage 7E 16/16; Stage 8A 37/37; Stage 8B 41/41. The other three exact-head raw logs also report the Stage 8B suite as 41 passed / 0 failed / 41 total. Stage 7A–8B workflow logs print the combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E + Stage 8A + Stage 8B result as PASS.
+
+Stage 8B's 41 checks include three pre-existing positive IR cases, the three full fixtures, Stage0 ModuleIR validation, Stage0-to-IR executable stdout/exit parity, duplicate-SSA negative mutations, the missing-`NullCheck` and missing-`BoundsCheck` mutations, and 16 fail-closed semantic rejection cases with source locations. The full fixture reference/IR runtime outputs are:
+- `full-01-control-flow-calls`: `7`, exit 0.
+- `full-02-struct-pointer`: `4`, exit 0.
+- `full-03-arrays-slices-strings`: `2|22|slice-ok`, exit 0.
+
+The Stage8B evidence manifest in each artifact is `Sharnou.Stage8B.MiddleEnd.Evidence.v1`, `Result=PASS`, `Passed=41`, `Failed=0`, `Total=41`, target Windows Server 2022 / AMD64 / PE32+, schema `SharnouIR.v2`.
+
+### Downloaded artifact integrity and push/PR payload comparison
+
+All four `stage8b-selfhost-ir-verifier-0b844197...` artifacts (two push, two pull_request) were downloaded. GitHub artifact metadata and local archive SHA-256 agree; each ZIP is 389,227 bytes and contains 41 members:
+
+| Lane | Artifact ID | Bytes | ZIP SHA-256 |
+|---|---:|---:|---|
+| Push Stage 7A–8B | [17811010934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689157877/artifacts/17811010934) | 389,227 | `1ce33d34628eaf1a8366d7dcf9e67045f46c6b67763cbda41559215d1022ff03` |
+| Push cumulative | [17811081635](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689157955/artifacts/17811081635) | 389,227 | `c767cb4982a03b62b724890240bec3b963ba65ed0ca4d34e8d4158da9c73b309` |
+| pull_request Stage 7A–8B | [17811295433](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689164969/artifacts/17811295433) | 389,227 | `b43f5989aa3dd3aec3a2a7bad93078c545e793aa6226719c68b83e9106d82a2a` |
+| pull_request cumulative | [17810503611](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/51689164974/artifacts/17810503611) | 389,227 | `6a2e5f41e920c1c801b2f7d1c6b87acf029a79193977bd247e449a94eb7a2dd9` |
+
+The ZIP archives have different archive-level hashes (normal per-run ZIP metadata), but all four have exactly the same 41 member names and every member's uncompressed bytes match byte-for-byte across all four archives.
+
+### Independent raw PE audit
+
+An independent Python standard-library parser inspected all 13 executables in each downloaded archive. All 52 per-archive executable inspections passed with zero parse/audit errors. Every PE is AMD64 machine `0x8664`, PE32+ optional-header magic `0x20B`, with exactly the ordered six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, `DllCharacteristics=0x8140`, section/file alignments `0x1000/0x200`, correctly located/aligned import directories, 8-byte-aligned ILT/IAT tables, DIR64 relocation entries, sorted non-overlapping `.pdata` function ranges, and bounded Version 1 `.xdata` unwind records with recognized unwind operations.
+
+The 13 audited executables are one `Stage1MiddleEnd.exe`, three `Stage0-reference-0*.exe`, three full-fixture `*.stage0.exe` reference outputs, and all six Stage1-emitted IR-only `*.ir.exe` outputs (three positive and three full fixtures). Each has nine import descriptors, 31 named imports across `KERNEL32.dll`, `USER32.dll`, `D3D11.dll`, and `DXGI.dll`, and one DIR64 relocation. The Stage1 middle-end PE is 1,477,120 bytes with SHA-256 `c216574bb3211f8e10ca464caaa5a3ab1295ca00aa513ca140dc757c8acd25e5`; it has 177 strictly sorted/non-overlapping `.pdata` rows and 177 distinct bounded Version 1 `.xdata` records. The same Stage1 executable bytes are present in all four archives.
+
+Executable SHA-256 inventory (identical in all four archives):
+
+| Executable | Bytes | SHA-256 |
+|---|---:|---|
+| `Stage1MiddleEnd.exe` | 1,477,120 | `c216574bb3211f8e10ca464caaa5a3ab1295ca00aa513ca140dc757c8acd25e5` |
+| `Stage0-reference-01.exe` | 5,632 | `b76d54ee07b21defdff2000e594ff8a3e413a5f3cb1df844328c903aa399d542` |
+| `Stage0-reference-02.exe` | 5,632 | `b7238d7a520ec193b8350ff3c568f99179ee1cc52541c3653503044d381d9139` |
+| `Stage0-reference-03.exe` | 6,144 | `8dd5ebcb50793b2661f914c0ac936cac905787f4e9306cd1a5f8a10eb5c1c3f6` |
+| `full-01-control-flow-calls.stage0.exe` | 7,168 | `12bc9397c04a9e5d710606698e629ec1958a8d7b2aa931c97d37b091e4d8adc4` |
+| `full-02-struct-pointer.stage0.exe` | 6,656 | `10e6539369498c50daf83474de433fc5a818c6317c9e47b47d4061fab6e617bc` |
+| `full-03-arrays-slices-strings.stage0.exe` | 8,192 | `919684651bf93be70432249014ea9e0c9dc2f4c24ecfc5eb1519120db0f1f8cc` |
+| `positive-01.ir.exe` | 5,632 | `65e4191278516fd30878fc594568e2f363769fe9a33c4a484144dd658e5b1f44` |
+| `positive-02.ir.exe` | 5,632 | `49c081548c5e828b6622fa5173fa68bbdb8c0276eaac56e55040984d4b0591c4` |
+| `positive-03.ir.exe` | 6,144 | `40afb8f8eb33335067ec72a4b87b642333fd12b16ce80af8d1d343699962420a` |
+| `full-01-control-flow-calls.ir.exe` | 7,168 | `166dbd62103bda04e0473d6c7bd11f3a9b8bb069938b68cc9aeb5b202470ae52` |
+| `full-02-struct-pointer.ir.exe` | 6,656 | `4c2f5a5673b1eee4354613c94527f84e1fc772723609a8907df9ab2c95db2592` |
+| `full-03-arrays-slices-strings.ir.exe` | 8,192 | `88caed7bda26a510d11a7530be70036b9ef65188df3ba2e99e1ed342341e4e77` |
+
+### Qualification boundary and next check
+
+This records CI qualification for the declared Stage 8B-2 fixtures, semantic negatives, verifier mutations, generated IR and PE artifacts. It is not an owner acceptance, merge authorization, release approval, or general proof of every possible Sharnou source program. Keep Stage 8B-2 **DEFER / NOT ACCEPTED** until owner review resolves the remaining acceptance scope. The documentation-only commit created by this evidence append has its own new HEAD; rerun all four Windows Server 2022 lanes on that exact documentation-bearing HEAD before describing the branch's final tip as fully requalified. Do not modify the default branch or PRs #270–#284.
