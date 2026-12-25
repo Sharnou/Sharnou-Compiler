@@ -100,6 +100,18 @@ fn Stage8CX64EmitLoadValueOrAddress(code: Slice<Byte>, cursor: Ptr<Integer>, reg
     if((regOps[reg] as Integer)==2){return Stage8CX64EmitLoadAddress(code,cursor,reg,regSlots,regOps,frameSize);}
     return Stage8CX64EmitLoadValue(code,cursor,reg,regSlots,regOps,frameSize);
 }
+fn Stage8CX64EmitLoadByReferenceArgument(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, frameSize: Integer): Boolean {
+    if(reg<0 || reg>=len(regSlots) || reg>=len(regOps) || reg>=len(regTypes)){return false;}
+    let typeCode: Integer=regTypes[reg] as Integer;
+    // Win64 passes 16-byte String, Slice and aggregate values indirectly.
+    // A local Alloca is already the descriptor address; a computed value
+    // resides in a 16-byte spill slot, whose address must be passed instead.
+    if(typeCode==2 || (typeCode>=20000 && typeCode<40000) || (typeCode>=40000 && typeCode<50000) || (typeCode>=60000 && typeCode<80000)){
+        if((regOps[reg] as Integer)==2){return Stage8CX64EmitLoadAddress(code,cursor,reg,regSlots,regOps,frameSize);}
+        return Stage8CX64EmitLeaRax(code,cursor,regSlots[reg] as Integer,frameSize);
+    }
+    return Stage8CX64EmitLoadValueOrAddress(code,cursor,reg,regSlots,regOps,frameSize);
+}
 fn Stage8CX64EmitLoadPair(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer, regSlots: Slice<Int64>, frameSize: Integer): Boolean {
     if(reg<0 || reg>=len(regSlots)){return false;}
     let slot: Integer=regSlots[reg] as Integer;
@@ -931,7 +943,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         }
         while(argIndex<count){
             let valueReg: Integer=operands[start+argIndex] as Integer;
-            if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
+            if(!Stage8CX64EmitLoadByReferenceArgument(code,cursor,valueReg,regSlots,regOps,regTypes,frameSize)){return false;}
             let abiIndex: Integer=argIndex+hiddenArgument;
             if(abiIndex==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
             else{if(abiIndex==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
