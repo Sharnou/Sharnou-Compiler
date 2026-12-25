@@ -134,9 +134,7 @@ fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Sli
        !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) ||
        !Stage8CX64PutByte(code,cursor,8) ||
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
-       !Stage8CX64PutByte(code,cursor,195) ||
-       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,131) ||
-       !Stage8CX64PutByte(code,cursor,235) || !Stage8CX64PutByte(code,cursor,8)){return false;}
+       !Stage8CX64PutByte(code,cursor,195)){return false;}
     labels[259]=(*cursor) as Int64;
     if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,251) ||
        !Stage8CX64PutI32(code,cursor,4096)){return false;}
