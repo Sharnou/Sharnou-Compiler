@@ -95,6 +95,11 @@ fn Stage8CX64EmitLoadValue(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer
     if(reg<0 || reg>=len(regSlots) || (regOps[reg] as Integer)==2){return false;}
     return Stage8CX64EmitLoadRax(code,cursor,regSlots[reg] as Integer,frameSize);
 }
+fn Stage8CX64EmitLoadValueOrAddress(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, frameSize: Integer): Boolean {
+    if(reg<0 || reg>=len(regOps)){return false;}
+    if((regOps[reg] as Integer)==2){return Stage8CX64EmitLoadAddress(code,cursor,reg,regSlots,regOps,frameSize);}
+    return Stage8CX64EmitLoadValue(code,cursor,reg,regSlots,regOps,frameSize);
+}
 fn Stage8CX64EmitLoadPair(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer, regSlots: Slice<Int64>, frameSize: Integer): Boolean {
     if(reg<0 || reg>=len(regSlots)){return false;}
     let slot: Integer=regSlots[reg] as Integer;
@@ -550,7 +555,7 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
         let fieldWidth: Integer=fields[fieldBase+4] as Integer;
         let valueReg: Integer=operands[start+operandIndex] as Integer;
         if(valueReg<0 || valueReg>=len(regSlots) || fieldOffset<0 || fieldOffset+fieldWidth>structSize ||
-           !Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
+           !Stage8CX64EmitLoadValueOrAddress(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
         let disp: Integer=Stage8CX64Disp(resultSlot+fieldOffset,frameSize);
         if(fieldWidth==1){
             if(!Stage8CX64PutByte(code,cursor,136) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutI32(code,cursor,disp)){return false;}
@@ -636,7 +641,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
                !Stage8CX64PutByte(code,cursor,8)){return false;}
         }else{
-            if(!Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
+            if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,regSlots,regOps,frameSize) ||
                !Stage8CX64EmitStoreScalarAtR10(code,cursor,regTypes[b] as Integer)){return false;}
         }
         return true;
@@ -784,7 +789,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         }
         while(argIndex<count){
             let valueReg: Integer=operands[start+argIndex] as Integer;
-            if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
+            if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
             let abiIndex: Integer=argIndex+hiddenArgument;
             if(abiIndex==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
             else{if(abiIndex==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
@@ -966,7 +971,7 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
                        !Stage8CX64PutByte(code,cursor,82) || !Stage8CX64PutByte(code,cursor,8)){return false;}
                 }
             }else{
-                if(valueReg>=0 && !Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
+                if(valueReg>=0 && !Stage8CX64EmitLoadValueOrAddress(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
             }
             if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,141) ||
                !Stage8CX64PutByte(code,cursor,101) || !Stage8CX64PutByte(code,cursor,0) ||
