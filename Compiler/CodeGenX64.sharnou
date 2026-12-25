@@ -156,6 +156,12 @@ fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSiz
        !Stage8CX64PutByte(code,cursor,232) || !Stage8CX64EmitRel32(code,cursor,fixups,fixupCount,1,256)){return false;}
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
        !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,frameSize)){return false;}
+     // Preserve incoming Win64 argument registers across GetStdHandle.
+     // These reserved slots are below 128, before the IR-local frame range.
+     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(88,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,149) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(96,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(104,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(112,frameSize))){return false;}
     // Cache the standard output handle in the fixed runtime slot at 0x78.
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) ||
        !Stage8CX64PutByte(code,cursor,193) || !Stage8CX64PutI32(code,cursor,-11) ||
@@ -165,6 +171,11 @@ fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSiz
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) ||
        !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,32) ||
        !Stage8CX64EmitStoreRax(code,cursor,120,frameSize)){return false;}
+     // Restore the four register arguments before the parameter-spill pass.
+     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(88,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,149) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(96,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(104,frameSize)) ||
+        !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(112,frameSize))){return false;}
     return true;
 }
 fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Slice<Int64>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>): Boolean {
