@@ -40,6 +40,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Separate push and pull_request lanes; newer commits supersede stale branch runs.
+  group: stage7a-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows-stage7a:
     runs-on: windows-2022

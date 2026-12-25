@@ -40,11 +40,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep push and pull_request qualification lanes independent for the same source branch.
-  # Isolate each source revision/event; stale PR/push runs cannot cancel or block the exact-head qualification run.
-  group: milestone6-baseline-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
-  # Queue superseding same-event runs instead of terminating an in-flight qualification lane.
-  cancel-in-progress: false
+  # Keep push and pull_request lanes independent while superseding obsolete revisions
+  # of this same source branch so only the exact current head consumes a runner.
+  group: milestone6-baseline-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows-m6-83:
