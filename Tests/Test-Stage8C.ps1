@@ -39,9 +39,14 @@ function Invoke-Stage8CProcess {
     if (-not $process.Start()) { throw ("Unable to start process: " + $Executable) }
     $outTask = $process.StandardOutput.ReadToEndAsync()
     $errTask = $process.StandardError.ReadToEndAsync()
-    $process.WaitForExit()
+    $timedOut = -not $process.WaitForExit(60000)
+    if ($timedOut) {
+        try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
+        $process.WaitForExit()
+    }
     return [pscustomobject]@{
-        ExitCode=[int]$process.ExitCode
+        ExitCode=$(if ($timedOut) { -2 } else { [int]$process.ExitCode })
+        TimedOut=[bool]$timedOut
         StdOut=$outTask.GetAwaiter().GetResult()
         StdErr=$errTask.GetAwaiter().GetResult()
     }
@@ -173,15 +178,15 @@ print("slice-ok");
         Invoke-Stage8CStage0Compile -Source $sourcePath -Output $referenceExe
         & $peVerifierPath -Path $referenceExe
         $referenceRun = Invoke-Stage8CProcess -Executable $referenceExe
-        if ($referenceRun.ExitCode -ne 0) { throw ("Stage0 reference did not exit 0 for " + $case.Name + ": " + $referenceRun.StdErr) }
+        if ($referenceRun.TimedOut -or $referenceRun.ExitCode -ne 0) { throw ("Stage0 reference did not exit 0 for " + $case.Name + ": " + $referenceRun.StdErr) }
 
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$stage1ExePath)
-        if ($compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $stage1ExePath -PathType Leaf)) {
+        if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $stage1ExePath -PathType Leaf)) {
             throw ("Stage1 compiler failed for " + $case.Name + "; Exit=" + $compileRun.ExitCode + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
         }
         & $peVerifierPath -Path $stage1ExePath
         $stage1Run = Invoke-Stage8CProcess -Executable $stage1ExePath
-        if ($stage1Run.ExitCode -ne $referenceRun.ExitCode -or $stage1Run.StdOut -cne $referenceRun.StdOut) {
+        if ($stage1Run.TimedOut -or $stage1Run.ExitCode -ne $referenceRun.ExitCode -or $stage1Run.StdOut -cne $referenceRun.StdOut) {
             throw ("Stage1/native runtime mismatch for " + $case.Name + ". Stage0Exit=" + $referenceRun.ExitCode + " Stage0=[" + $referenceRun.StdOut + "] Stage1Exit=" + $stage1Run.ExitCode + " Stage1=[" + $stage1Run.StdOut + "]")
         }
         Record-Stage8C -Name ("Self-hosted codegen/PE runtime matches Stage0: " + $case.Name) -Pass $true
@@ -206,7 +211,7 @@ print("slice-ok");
         [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
         if (Test-Path -LiteralPath $mustNotExist) { Remove-Item -LiteralPath $mustNotExist -Force }
         $run = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$mustNotExist)
-        if ($run.ExitCode -eq 0 -or (Test-Path -LiteralPath $mustNotExist)) {
+        if ($run.TimedOut -or $run.ExitCode -eq 0 -or (Test-Path -LiteralPath $mustNotExist)) {
             throw ("Stage1 compiler returned success or created an output while rejecting " + $case.Name + "; Exit=" + $run.ExitCode + "; outputExists=" + (Test-Path -LiteralPath $mustNotExist) + "; stdout=[" + $run.StdOut + "]; stderr=[" + $run.StdErr + "]")
         }
         Record-Stage8C -Name ("Fail-closed Stage1 " + $case.Expected + " rejection: " + $case.Name) -Pass $true
@@ -222,12 +227,12 @@ print("slice-ok");
         $exePath = Join-Path $evidenceRoot ($case.Name + '.exe')
         [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$exePath)
-        if ($compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+        if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
             throw ("Stage1 failed to emit a guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
         }
         & $peVerifierPath -Path $exePath
         $guardRun = Invoke-Stage8CProcess -Executable $exePath
-        if ($guardRun.ExitCode -ne 21) {
+        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 21) {
             throw ("Runtime guard did not terminate safely with classified exit code 21 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
         }
         Record-Stage8C -Name ("Native runtime guard terminates safely: " + $case.Name) -Pass $true
