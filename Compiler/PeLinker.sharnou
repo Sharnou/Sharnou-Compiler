@@ -103,7 +103,7 @@ fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int6
 }
 fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, data: Slice<Byte>, dataLength: Integer, runtimeFunctions: Slice<Int64>, functionCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
     if(len(path)==0 || codeLength<=0 || codeLength>1048576 || dataLength<8 || dataLength>1048576 ||
-       functionCount<1 || functionCount>32 || functionCount*12>len(runtimeFunctions) ||
+       functionCount<1 || functionCount>32 || functionCount*4>len(runtimeFunctions) ||
        fixupCount<0 || fixupCount*4>len(fixups)){*errorCode=1;return false;}
     let textRva: Integer=4096;let textVirtual: Integer=Stage8CPeAlign(codeLength,4096);
     let dataRva: Integer=textRva+textVirtual;let dataVirtual: Integer=Stage8CPeAlign(dataLength,4096);
