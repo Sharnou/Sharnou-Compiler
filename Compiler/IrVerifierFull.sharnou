@@ -479,7 +479,10 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(opcode==34){
                     if(opCount!=1 || ta!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,361);}
                 }
-                if(opcode<1 || opcode>34){
+                if(opcode==35){
+                    if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
+                }
+                if(opcode<1 || opcode>35){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
                 // A guarded dereference must be preceded in this block by

@@ -678,6 +678,22 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(value<0){return -1;}
             return Stage8BFullEmitBuiltin(workspace,fnIndex,34,3,node,value,true);
         }
+        if(Stage8BSemaText(source,nodes,calleeNode,20)){
+            let pathNode: Integer=Stage8BFullGet(nodes,node,3);
+            let contentNode: Integer=Stage8BFullGet(nodes,pathNode,4);
+            if(Stage8BFullGet(nodes,node,9)!=2 || pathNode<0 || contentNode<0 || Stage8BFullGet(nodes,contentNode,4)>=0){*en=node;*ec=201;return -1;}
+            let pathReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,pathNode,en,ec);
+            if(pathReg<0){return -1;}
+            let contentReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,contentNode,en,ec);
+            if(contentReg<0){return -1;}
+            let state: Slice<Int64> =workspace[0..64];
+            let start: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,pathReg)<0 || Stage8BFullAppendOperand(workspace,contentReg)<0){*en=node;*ec=202;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,35,3,node,0,0,true);
+            let instructionIndex: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,start,2)){*en=node;*ec=203;return -1;}
+            return result;
+        }
         let target: Integer=Stage8BFullFnForName(source,nodes,workspace,calleeNode);
         if(target<0){*en=calleeNode;*ec=173;return -1;}
         let targetFn: Slice<Int64> =workspace[64..704];
@@ -1559,6 +1575,7 @@ fn Stage8BFullWriteTextPart10(index: Integer): Boolean {
     if(index==1){let ignored: Integer=sh_write("\"ReadFile\"");return ignored>=-2147483647;}
     if(index==2){let ignored: Integer=sh_write("\"ProcessExit\"");return ignored>=-2147483647;}
     if(index==3){let ignored: Integer=sh_write("\"WriteStdoutRaw\"");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"WriteFile\"");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteText(index: Integer): Boolean {
@@ -1923,6 +1940,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==32){return Stage8BFullWriteText(241);}
     if(opcode==33){return Stage8BFullWriteText(242);}
     if(opcode==34){return Stage8BFullWriteText(243);}
+    if(opcode==35){return Stage8BFullWriteText(244);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2140,7 +2158,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==30){
         return Stage8BFullWriteText(129);
     }
-    if(opcode>=31 && opcode<=34){return Stage8BFullWriteText(23);}
+    if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
 fn Stage8BFullWriteInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {
