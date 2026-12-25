@@ -686,10 +686,16 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
     if(term==2){
         let yes: Integer=blocks[b+4] as Integer;let no: Integer=blocks[b+5] as Integer;let condition: Integer=blocks[b+6] as Integer;
         if(!Stage8CX64EmitLoadValue(code,cursor,condition,regSlots,regOps,frameSize) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192)){return false;}
-        if(!Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,no)){return false;}
-        if(!Stage8CX64EmitPhiEdge(workspace,code,cursor,blockIndex,yes,frameSize,regSlots,fixups,fixupCount) ||
+           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
+           !Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,132)){return false;}
+        let localDisplacement: Integer=*cursor;
+        if(!Stage8CX64PutI32(code,cursor,0) ||
+           !Stage8CX64EmitPhiEdge(workspace,code,cursor,blockIndex,yes,frameSize,regSlots,fixups,fixupCount) ||
            !Stage8CX64EmitJump(code,cursor,fixups,fixupCount,yes)){return false;}
+        let noPath: Integer=*cursor;
+        if(!Stage8CX64PutI32(code,localDisplacement,noPath-(localDisplacement+4)) ||
+           !Stage8CX64EmitPhiEdge(workspace,code,cursor,blockIndex,no,frameSize,regSlots,fixups,fixupCount) ||
+           !Stage8CX64EmitJump(code,cursor,fixups,fixupCount,no)){return false;}
         return true;
     }
     if(term==3){
