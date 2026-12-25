@@ -348,6 +348,17 @@ fn Stage8BFullFindLogBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode:
     return Stage8BSemaText(source,nodes,nameNode,15);
 }
 
+fn Stage8BFullEmitBuiltin(workspace: Slice<Int64>, fnIndex: Integer, opcode: Integer, resultType: Integer, node: Integer, argumentReg: Integer, hasArgument: Boolean): Integer {
+    let state: Slice<Int64> =workspace[0..64];
+    let start: Integer=state[3] as Integer;
+    let count: Integer=0;
+    if(hasArgument){if(Stage8BFullAppendOperand(workspace,argumentReg)<0){return -1;}count=1;}
+    let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,opcode,resultType,node,0,0,true);
+    let instructionIndex: Integer=(state[2] as Integer)-1;
+    if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,start,count)){return -1;}
+    return result;
+}
+
 
 fn Stage8BFullSetInstructionOperands(workspace: Slice<Int64>, instructionIndex: Integer, start: Integer, count: Integer): Boolean {
     let ins: Slice<Int64> =workspace[3776..61120];
@@ -641,6 +652,31 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             let ix: Integer=(state[2] as Integer)-1;
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,1)){*en=node;*ec=196;return -1;}
             return result;
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,16)){
+            if(Stage8BFullGet(nodes,node,9)!=0){*en=node;*ec=197;return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,31,2,node,-1,false);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,17)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=198;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,32,2,node,value,true);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,18)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=199;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,33,3,node,value,true);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,19)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=200;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,34,3,node,value,true);
         }
         let target: Integer=Stage8BFullFnForName(source,nodes,workspace,calleeNode);
         if(target<0){*en=calleeNode;*ec=173;return -1;}
@@ -1518,6 +1554,13 @@ fn Stage8BFullWriteTextPart9(index: Integer): Boolean {
     if(index==5){let ignored: Integer=sh_write("\"lstrlenA\"");return ignored>=-2147483647;}
     return false;
 }
+fn Stage8BFullWriteTextPart10(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("\"CommandLine\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"ReadFile\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"ProcessExit\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"WriteStdoutRaw\"");return ignored>=-2147483647;}
+    return false;
+}
 fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<24){return Stage8BFullWriteTextPart0(index-0);}
     if(index<48){return Stage8BFullWriteTextPart1(index-24);}
@@ -1529,6 +1572,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<192){return Stage8BFullWriteTextPart7(index-168);}
     if(index<216){return Stage8BFullWriteTextPart8(index-192);}
     if(index<240){return Stage8BFullWriteTextPart9(index-216);}
+    if(index<264){return Stage8BFullWriteTextPart10(index-240);}
     return false;
 }
 
@@ -1875,6 +1919,10 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==27){return Stage8BFullWriteText(84);}
     if(opcode==28){return Stage8BFullWriteText(85);}
     if(opcode==29 || opcode==30){return Stage8BFullWriteText(86);}
+    if(opcode==31){return Stage8BFullWriteText(240);}
+    if(opcode==32){return Stage8BFullWriteText(241);}
+    if(opcode==33){return Stage8BFullWriteText(242);}
+    if(opcode==34){return Stage8BFullWriteText(243);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2092,6 +2140,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==30){
         return Stage8BFullWriteText(129);
     }
+    if(opcode>=31 && opcode<=34){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
 fn Stage8BFullWriteInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {

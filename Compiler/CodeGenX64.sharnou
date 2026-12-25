@@ -485,6 +485,91 @@ fn Stage8CX64EmitPrint(source: Slice<Byte>, nodes: Slice<Int64>, code: Slice<Byt
        !Stage8CX64EmitStdoutWrite(code,cursor,fixups,fixupCount,frameSize)){return false;}
     return Stage8CX64EmitStdoutNewline(code,cursor,fixups,fixupCount,frameSize);
 }
+fn Stage8CX64EmitCommandLine(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, resultSlot: Integer, frameSize: Integer): Boolean {
+    // RSP-relative scratch is beyond the 32-byte Win64 shadow space.
+    if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,48) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,400) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,40) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,416) ||
+       !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,40) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,48) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize) ||
+       !Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
+    return true;
+}
+fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, pathReg: Integer, resultSlot: Integer, frameSize: Integer): Boolean {
+    if(!Stage8CX64EmitLoadPair(code,cursor,pathReg,regSlots,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,96) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,2147483648) ||
+       !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1) ||
+       !Stage8CX64PutByte(code,cursor,69) || !Stage8CX64PutByte(code,cursor,49) || !Stage8CX64PutByte(code,cursor,201) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,32) || !Stage8CX64PutI32(code,cursor,3) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,40) || !Stage8CX64PutI32(code,cursor,128) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,48) || !Stage8CX64PutI32(code,cursor,0) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,160) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,168) ||
+       !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,0) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,133,257) ||
+       !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) || !Stage8CX64PutI32(code,cursor,1048576) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,257) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,376) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,8) ||
+       !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) ||
+       !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,192) || !Stage8CX64PutByte(code,cursor,1) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,384) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
+       !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) ||
+       !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,72) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,32) || !Stage8CX64PutI32(code,cursor,0) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,176) ||
+       !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,72) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) || !Stage8CX64PutByte(code,cursor,208) ||
+       !Stage8CX64PutByte(code,cursor,198) || !Stage8CX64PutByte(code,cursor,0) || !Stage8CX64PutByte(code,cursor,0) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,184) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
+       !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,72) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,96) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize) ||
+       !Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
+    return true;
+}
+fn Stage8CX64EmitProcessExit(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, valueReg: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, frameSize: Integer): Boolean {
+    if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,32) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,128) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,32) ||
+       !Stage8CX64PutByte(code,cursor,204)){return false;}
+    return true;
+}
+fn Stage8CX64EmitRawWrite(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, regSlots: Slice<Int64>, regOps: Slice<Int64>, frameSize: Integer, valueReg: Integer, resultSlot: Integer): Boolean {
+    if(!Stage8CX64EmitLoadPair(code,cursor,valueReg,regSlots,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,208) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194) ||
+       !Stage8CX64EmitStdoutWrite(code,cursor,fixups,fixupCount,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+    return true;
+}
 fn Stage8CX64EmitArrayAlloc(source: Slice<Byte>, nodes: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, sizeReg: Integer, elementType: Integer, resultSlot: Integer, frameSize: Integer, program: Integer): Boolean {
     let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
     let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,elementType,0,&widthErrorNode,&widthErrorCode);
@@ -846,6 +931,10 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         return true;
     }
     if(op==25){return Stage8CX64EmitAggregateInit(workspace,code,cursor,operands,start,count,metaA,resultSlot,frameSize,regSlots,regOps);}
+    if(op==31){return Stage8CX64EmitCommandLine(code,cursor,fixups,fixupCount,resultSlot,frameSize);}
+    if(op==32){return Stage8CX64EmitReadFile(code,cursor,fixups,fixupCount,labels,regSlots,regOps,regTypes,a,resultSlot,frameSize);}
+    if(op==33){return Stage8CX64EmitProcessExit(code,cursor,fixups,fixupCount,a,regSlots,regOps,frameSize);}
+    if(op==34){return Stage8CX64EmitRawWrite(code,cursor,fixups,fixupCount,regSlots,regOps,frameSize,a,resultSlot);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,regSlots,regOps,regTypes,a,frameSize);
