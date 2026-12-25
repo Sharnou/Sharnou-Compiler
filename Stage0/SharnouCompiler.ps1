@@ -1346,6 +1346,7 @@ function Get-IRBuiltinSpec {
  'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
  'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
  'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
+ 'ProcessExit' { return [pscustomobject]@{Name='sh_process_exit';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@('ExitProcess')} }
  'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
  'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
  'WriteStdoutRaw' { return [pscustomobject]@{Name='sh_write';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
@@ -4696,6 +4697,13 @@ function Emit-IRBuiltinCall {
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
+        'ProcessExit' {
+            Emit-IRLoadValueRax -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # ECX = process exit code
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3080) # ExitProcess
+            Emit-Bytes -Bytes ([byte[]]@(0xCC)) # unreachable if the Win32 contract is honored
+            return
+        }
         'StringLength' {
             Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
@@ -5360,6 +5368,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'command_line'; Builtin = 'CommandLine'; ParameterTypes = @(); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'read_file'; Builtin = 'ReadFile'; ParameterTypes = @('String'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_process_exit'; Builtin = 'ProcessExit'; ParameterTypes = @('Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_write'; Builtin = 'WriteStdoutRaw'; ParameterTypes = @('String'); ReturnType = 'Integer' },
