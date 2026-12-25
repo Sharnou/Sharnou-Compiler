@@ -2543,10 +2543,12 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
-    // The LowerFunction call expands three slices into six ABI slots and
-    // crosses the Win64 register/stack argument boundary. Materialize every
-    // caller parameter that occupies an outgoing stack slot so the backend
-    // never forwards an incoming stack argument directly into another call.
+    // The LowerFunction call expands its slice values across the Win64
+    // register/stack boundary. Re-home every incoming parameter in this
+    // frame before forwarding it; do not forward incoming slice descriptors
+    // or stack-passed scalar/pointer arguments into the high-arity call.
+    let loweringSource: Slice<Byte> =source[0..len(source)];
+    let loweringNodes: Slice<Int64> =nodes[0..len(nodes)];
     let loweringRoot: Integer=root;
     let loweringWorkspace: Slice<Int64> =workspace[0..len(workspace)];
     let loweringErrorNode: Ptr<Integer> =en;
@@ -2554,7 +2556,7 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0] as Integer;
     while(functionIndex<functionCount){
-        if(!Stage8BFullLowerFunction(source,nodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
+        if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
         functionIndex=functionIndex+1;
     }
     if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
