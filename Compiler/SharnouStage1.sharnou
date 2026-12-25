@@ -6,6 +6,9 @@ import "IrVerifierFull.sharnou";
 import "CodeGenX64.sharnou";
 import "PeLinker.sharnou";
 
+// Stage1 CLI error exits are stable and classified: 20 usage, 21 input bounds,
+// 22 lexer capacity, 23 lexical token, 24 parser, 25 semantic, 26 IR lowering,
+// 27 IR verifier, 28 x64 codegen, 29 PE linker.
 // Extract one Windows command-line argument. The output includes a trailing
 // NUL byte so it may be passed safely to the native Win32 file APIs.
 fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice<Byte>): Integer {
@@ -52,7 +55,7 @@ let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumen
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
 if(executableArgument<0 || inputLength<0 || outputLength<0){
     let ignored: Integer=sh_log("usage: Stage1Compiler.exe <input.sharnou> <output.exe>");
-    let exitResult1: Integer=sh_process_exit(1);
+    let exitResult1: Integer=sh_process_exit(20);
 }
 
 let inputPath: String=sh_string_from_bytes(argumentB[0..inputLength]);
@@ -61,7 +64,7 @@ let sourceText: String=read_file(inputPath);
 let sourceLength: Integer=len(sourceText);
 if(sourceLength<=0 || sourceLength>1048576){
     let ignored: Integer=sh_log("Stage1: source file is empty or exceeds 1 MiB.");
-    let exitResult2: Integer=sh_process_exit(1);
+    let exitResult2: Integer=sh_process_exit(21);
 }
 
 let sourceStorage: Byte[]=new Byte[sourceLength];
@@ -74,7 +77,7 @@ let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
 if(tokenCount<=0 || tokenCount*5+1>len(tokens)){
     let ignored: Integer=sh_log("Stage1: lexical analysis failed.");
-    let exitResult3: Integer=sh_process_exit(1);
+    let exitResult3: Integer=sh_process_exit(22);
 }
 let tokenIndex: Integer=0;
 let lexicalFailure: Boolean=false;
@@ -85,7 +88,7 @@ while(tokenIndex<tokenCount){
 }
 if(lexicalFailure){
     let ignored: Integer=sh_log("Stage1: lexical analysis rejected an invalid token.");
-    let exitResult4: Integer=sh_process_exit(1);
+    let exitResult4: Integer=sh_process_exit(23);
 }
 
 let nodeStorage: Int64[]=new Int64[(tokenCount+16)*20];
@@ -94,7 +97,7 @@ let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
 if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
     let ignored: Integer=sh_log("Stage1: syntax analysis failed.");
-    let exitResult5: Integer=sh_process_exit(1);
+    let exitResult5: Integer=sh_process_exit(24);
 }
 let errorNode: Integer=-1;
 let errorCode: Integer=0;
@@ -102,18 +105,18 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
     print(errorCode);
     if(errorNode>=0){print(nodes[errorNode*10+7]);print(nodes[errorNode*10+8]);}else{print(-1);print(-1);}
-    let exitResult6: Integer=sh_process_exit(1);
+    let exitResult6: Integer=sh_process_exit(25);
 }
 
 let workspaceStorage: Int64[]=new Int64[134592];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
-    let exitResult7: Integer=sh_process_exit(1);
+    let exitResult7: Integer=sh_process_exit(26);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
-    let exitResult8: Integer=sh_process_exit(1);
+    let exitResult8: Integer=sh_process_exit(27);
 }
 
 let codeStorage: Byte[]=new Byte[1048576];
@@ -135,13 +138,13 @@ let fixupCount: Integer=0;
 let backendError: Integer=0;
 if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLength,labels,functionOffsets,runtimeFunctions,&runtimeCount,fixups,&fixupCount,&backendError)){
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
-    let exitResult9: Integer=sh_process_exit(1);
+    let exitResult9: Integer=sh_process_exit(28);
 }
 let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
 let linkError: Integer=0;
 if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
-    let exitResult10: Integer=sh_process_exit(1);
+    let exitResult10: Integer=sh_process_exit(29);
 }
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
 let exitResult11: Integer=sh_process_exit(0);
