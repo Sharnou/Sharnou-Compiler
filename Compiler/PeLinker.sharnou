@@ -41,8 +41,8 @@ fn Stage8CPeCopyBytes(destination: Slice<Byte>, destinationOffset: Integer, sour
     if(destinationOffset<0 || sourceLength<0 || sourceLength>len(source) || destinationOffset+sourceLength>len(destination)){return false;}
     let i: Integer=0;while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}return true;
 }
-fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: Integer, lookupOffset: Integer, iatOffset: Integer, dllOffset: Integer, dllName: String, names: Slice<String>, nameCursor: Ptr<Integer>): Boolean {
-    if(len(names)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
+fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: Integer, lookupOffset: Integer, iatOffset: Integer, dllOffset: Integer, dllName: String, apiList: String, nameCursor: Ptr<Integer>): Boolean {
+    if(len(apiList)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
        iatOffset<0 || dllOffset<0 || *nameCursor<0){return false;}
     let descriptorRva: Integer=idataRva+lookupOffset;
     let dllRva: Integer=idataRva+dllOffset;
@@ -51,46 +51,38 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
        !Stage8CPeU32(idata,descriptorOffset+4,0) || !Stage8CPeU32(idata,descriptorOffset+8,0) ||
        !Stage8CPeU32(idata,descriptorOffset+12,dllRva) || !Stage8CPeU32(idata,descriptorOffset+16,iatRva) ||
        !Stage8CPeAscii(idata,dllOffset,dllName)){return false;}
-    let i: Integer=0;
-    while(i<len(names)){
-        let api: String=names[i];
+    let i: Integer=0;let start: Integer=0;
+    while(start<len(apiList)){
+        let finish: Integer=start;
+        while(finish<len(apiList) && apiList[finish]!=';'){finish=finish+1;}
+        if(finish<=start){return false;}
         let n: Integer=*nameCursor;
-        if(n+len(api)+3>len(idata)){return false;}
-        if(!Stage8CPeU16(idata,n,0) || !Stage8CPeAscii(idata,n+2,api)){return false;}
+        let nameLength: Integer=finish-start;
+        if(n+nameLength+3>len(idata)){return false;}
+        if(!Stage8CPeU16(idata,n,0)){return false;}
+        let j: Integer=0;while(j<nameLength){idata[n+2+j]=apiList[start+j] as Byte;j=j+1;}
+        idata[n+2+nameLength]=0 as Byte;
         let nameRva: Integer=idataRva+n;
         if(!Stage8CPeU64(idata,lookupOffset+i*8,nameRva) || !Stage8CPeU64(idata,iatOffset+i*8,nameRva)){return false;}
-        *nameCursor=n+2+len(api)+1;
+        *nameCursor=n+2+nameLength+1;
         if(*nameCursor%2!=0){*nameCursor=*nameCursor+1;}
-        i=i+1;
+        i=i+1;start=finish+1;
     }
+    if(i<1){return false;}
     return true;
 }
 fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
     let i: Integer=0;while(i<len(idata)){idata[i]=0 as Byte;i=i+1;}
-    let names0Storage: String[]=new String[3];let names0: Slice<String>=names0Storage[0..3];
-    names0[0]="GetStdHandle";names0[1]="WriteFile";names0[2]="ExitProcess";
-    let names1Storage: String[]=new String[1];let names1: Slice<String>=names1Storage[0..1];names1[0]="wsprintfA";
-    let names2Storage: String[]=new String[9];let names2: Slice<String>=names2Storage[0..9];
-    names2[0]="CreateFileA";names2[1]="GetFileSizeEx";names2[2]="ReadFile";names2[3]="CloseHandle";names2[4]="GetModuleHandleA";names2[5]="CreateThread";names2[6]="WaitForSingleObject";names2[7]="CreateMutexA";names2[8]="ReleaseMutex";
-    let names3Storage: String[]=new String[7];let names3: Slice<String>=names3Storage[0..7];
-    names3[0]="CreateWindowExA";names3[1]="ShowWindow";names3[2]="UpdateWindow";names3[3]="PeekMessageA";names3[4]="TranslateMessage";names3[5]="DispatchMessageA";names3[6]="DestroyWindow";
-    let names4Storage: String[]=new String[1];let names4: Slice<String>=names4Storage[0..1];names4[0]="D3D11CreateDeviceAndSwapChain";
-    let names5Storage: String[]=new String[1];let names5: Slice<String>=names5Storage[0..1];names5[0]="CreateDXGIFactory";
-    let names6Storage: String[]=new String[2];let names6: Slice<String>=names6Storage[0..2];names6[0]="QueryPerformanceCounter";names6[1]="QueryPerformanceFrequency";
-    let names7Storage: String[]=new String[1];let names7: Slice<String>=names7Storage[0..1];names7[0]="IsWindow";
-    let names8Storage: String[]=new String[6];let names8: Slice<String>=names8Storage[0..6];
-    names8[0]="GetProcessHeap";names8[1]="HeapAlloc";names8[2]="HeapFree";names8[3]="GetCommandLineA";names8[4]="RtlMoveMemory";names8[5]="lstrlenA";
     let cursor: Integer=640;
-    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,"KERNEL32.dll",names0,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,"USER32.dll",names1,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,544,"KERNEL32.dll",names2,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,560,"USER32.dll",names3,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,576,"D3D11.dll",names4,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,592,"DXGI.dll",names5,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,608,"KERNEL32.dll",names6,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,624,"USER32.dll",names7,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,640,"KERNEL32.dll",names8,&cursor)){return false;}
-    // IMAGE_IMPORT_DESCRIPTOR[9] at +0xB4 remains zero and terminates the table.
+    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,"KERNEL32.dll","GetStdHandle;WriteFile;ExitProcess;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,"USER32.dll","wsprintfA;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,512,"KERNEL32.dll","CreateFileA;GetFileSizeEx;ReadFile;CloseHandle;GetModuleHandleA;CreateThread;WaitForSingleObject;CreateMutexA;ReleaseMutex;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,528,"USER32.dll","CreateWindowExA;ShowWindow;UpdateWindow;PeekMessageA;TranslateMessage;DispatchMessageA;DestroyWindow;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,544,"D3D11.dll","D3D11CreateDeviceAndSwapChain;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,560,"DXGI.dll","CreateDXGIFactory;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,512,"KERNEL32.dll","QueryPerformanceCounter;QueryPerformanceFrequency;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,528,"USER32.dll","IsWindow;",&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,512,"KERNEL32.dll","GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA;",&cursor)){return false;}
     return cursor<1792;
 }
 fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, dataRva: Integer, idataRva: Integer, textRva: Integer): Boolean {
@@ -172,26 +164,25 @@ fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, d
        !Stage8CPeU32(image,o+108,16)){*errorCode=8;return false;}
     // Import, exception and base-relocation directories.
     if(!Stage8CPeU32(image,o+120,idataRva+1792) || !Stage8CPeU32(image,o+124,200) ||
-       !Stage8CPeU32(image,o+144,pdataRva) || !Stage8CPeU32(image,o+148,pdataLength) ||
-       !Stage8CPeU32(image,o+176,relocRva) || !Stage8CPeU32(image,o+180,12)){*errorCode=9;return false;}
+       !Stage8CPeU32(image,o+136,pdataRva) || !Stage8CPeU32(image,o+140,pdataLength) ||
+       !Stage8CPeU32(image,o+152,relocRva) || !Stage8CPeU32(image,o+156,12)){*errorCode=9;return false;}
     // Six exact ordered sections: .text/.rdata/.idata/.reloc/.pdata/.xdata.
     let sh: Integer=392;
-    let namesStorage: String[]=new String[6];let names: Slice<String>=namesStorage[0..6];
-    names[0]=".text";names[1]=".rdata";names[2]=".idata";names[3]=".reloc";names[4]=".pdata";names[5]=".xdata";
-    let virtuals: Int64[]=new Int64[6];let raws: Int64[]=new Int64[6];let rvas: Int64[]=new Int64[6];let rawOffsets: Int64[]=new Int64[6];let flags: Int64[]=new Int64[6];
-    virtuals[0]=codeLength as Int64;virtuals[1]=dataLength as Int64;virtuals[2]=2048;virtuals[3]=12;virtuals[4]=pdataLength as Int64;virtuals[5]=xdataLength as Int64;
-    raws[0]=textRaw as Int64;raws[1]=dataRaw as Int64;raws[2]=idataRaw as Int64;raws[3]=relocRaw as Int64;raws[4]=pdataRaw as Int64;raws[5]=xdataRaw as Int64;
-    rvas[0]=textRva as Int64;rvas[1]=dataRva as Int64;rvas[2]=idataRva as Int64;rvas[3]=relocRva as Int64;rvas[4]=pdataRva as Int64;rvas[5]=xdataRva as Int64;
-    rawOffsets[0]=rawText as Int64;rawOffsets[1]=rawData as Int64;rawOffsets[2]=rawIdata as Int64;rawOffsets[3]=rawReloc as Int64;rawOffsets[4]=rawPdata as Int64;rawOffsets[5]=rawXdata as Int64;
-    flags[0]=1610612768;flags[1]=1073741888;flags[2]=3221225536;flags[3]=1107296320;flags[4]=1073741888;flags[5]=1073741888;
-    let si: Integer=0;
-    while(si<6){
-        let base: Integer=sh+si*40;
-        if(!Stage8CPeAscii(image,base,names[si]) || !Stage8CPeU32(image,base+8,virtuals[si] as Integer) ||
-           !Stage8CPeU32(image,base+12,rvas[si] as Integer) || !Stage8CPeU32(image,base+16,raws[si] as Integer) ||
-           !Stage8CPeU32(image,base+20,rawOffsets[si] as Integer) || !Stage8CPeU32(image,base+36,flags[si] as Integer)){*errorCode=10;return false;}
-        si=si+1;
-    }
+    let virtual0: Integer=codeLength;let virtual1: Integer=dataLength;let virtual2: Integer=2048;let virtual3: Integer=12;let virtual4: Integer=pdataLength;let virtual5: Integer=xdataLength;
+    let rawSize0: Integer=textRaw;let rawSize1: Integer=dataRaw;let rawSize2: Integer=idataRaw;let rawSize3: Integer=relocRaw;let rawSize4: Integer=pdataRaw;let rawSize5: Integer=xdataRaw;
+    let rva0: Integer=textRva;let rva1: Integer=dataRva;let rva2: Integer=idataRva;let rva3: Integer=relocRva;let rva4: Integer=pdataRva;let rva5: Integer=xdataRva;
+    let off0: Integer=rawText;let off1: Integer=rawData;let off2: Integer=rawIdata;let off3: Integer=rawReloc;let off4: Integer=rawPdata;let off5: Integer=rawXdata;
+    if(!Stage8CPeAscii(image,sh,".text") || !Stage8CPeU32(image,sh+8,virtual0) || !Stage8CPeU32(image,sh+12,rva0) || !Stage8CPeU32(image,sh+16,rawSize0) || !Stage8CPeU32(image,sh+20,off0) || !Stage8CPeU32(image,sh+36,1610612768)){*errorCode=10;return false;}
+    sh=sh+40;
+    if(!Stage8CPeAscii(image,sh,".rdata") || !Stage8CPeU32(image,sh+8,virtual1) || !Stage8CPeU32(image,sh+12,rva1) || !Stage8CPeU32(image,sh+16,rawSize1) || !Stage8CPeU32(image,sh+20,off1) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
+    sh=sh+40;
+    if(!Stage8CPeAscii(image,sh,".idata") || !Stage8CPeU32(image,sh+8,virtual2) || !Stage8CPeU32(image,sh+12,rva2) || !Stage8CPeU32(image,sh+16,rawSize2) || !Stage8CPeU32(image,sh+20,off2) || !Stage8CPeU32(image,sh+36,3221225536)){*errorCode=10;return false;}
+    sh=sh+40;
+    if(!Stage8CPeAscii(image,sh,".reloc") || !Stage8CPeU32(image,sh+8,virtual3) || !Stage8CPeU32(image,sh+12,rva3) || !Stage8CPeU32(image,sh+16,rawSize3) || !Stage8CPeU32(image,sh+20,off3) || !Stage8CPeU32(image,sh+36,1107296320)){*errorCode=10;return false;}
+    sh=sh+40;
+    if(!Stage8CPeAscii(image,sh,".pdata") || !Stage8CPeU32(image,sh+8,virtual4) || !Stage8CPeU32(image,sh+12,rva4) || !Stage8CPeU32(image,sh+16,rawSize4) || !Stage8CPeU32(image,sh+20,off4) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
+    sh=sh+40;
+    if(!Stage8CPeAscii(image,sh,".xdata") || !Stage8CPeU32(image,sh+8,virtual5) || !Stage8CPeU32(image,sh+12,rva5) || !Stage8CPeU32(image,sh+16,rawSize5) || !Stage8CPeU32(image,sh+20,off5) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
     // Place the data payload, then write the relocation anchor in its first qword.
     if(!Stage8CPeCopyBytes(image,rawText,code,codeLength) ||
        !Stage8CPeCopyBytes(image,rawData,data,dataLength) ||
