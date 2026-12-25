@@ -112,6 +112,8 @@ fn makeWindow(): Slice<Int64> {
 let window: Slice<Int64> = makeWindow();
 print(len(window));
 print(window[0]);
+let text: String = "slice-ok";
+print(text[0]);
 print("slice-ok");
 '@
         }
