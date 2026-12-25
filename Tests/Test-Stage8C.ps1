@@ -1,0 +1,200 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$compilerPath = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$stage1Source = Join-Path $repoRoot 'Compiler\SharnouStage1.sharnou'
+$peVerifierPath = Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+$evidenceRoot = Join-Path $repoRoot 'Build\Stage8CEvidence'
+$encoding = [Text.UTF8Encoding]::new($false)
+$script:Passed = 0
+$script:Failed = 0
+$script:Positive = [Collections.Generic.List[object]]::new()
+$script:Negative = [Collections.Generic.List[object]]::new()
+$script:RuntimeGuards = [Collections.Generic.List[object]]::new()
+
+function Record-Stage8C {
+    param([string] $Name,[bool] $Pass,[string] $Detail = '')
+    if ($Pass) { $script:Passed++; Write-Host ("PASS: " + $Name) -ForegroundColor Green }
+    else { $script:Failed++; Write-Host ("FAIL: " + $Name + " - " + $Detail) -ForegroundColor Red }
+}
+function Quote-Stage8CArgument {
+    param([string] $Value)
+    return '"' + $Value.Replace('`','``').Replace('"','\"') + '"'
+}
+function Invoke-Stage8CProcess {
+    param([string] $Executable,[string[]] $Arguments = @())
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $Executable
+    $psi.Arguments = (($Arguments | ForEach-Object { Quote-Stage8CArgument -Value ([string]$_) }) -join ' ')
+    $psi.WorkingDirectory = $repoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    if (-not $process.Start()) { throw ("Unable to start process: " + $Executable) }
+    $outTask = $process.StandardOutput.ReadToEndAsync()
+    $errTask = $process.StandardError.ReadToEndAsync()
+    $process.WaitForExit()
+    return [pscustomobject]@{
+        ExitCode=[int]$process.ExitCode
+        StdOut=$outTask.GetAwaiter().GetResult()
+        StdErr=$errTask.GetAwaiter().GetResult()
+    }
+}
+function Invoke-Stage8CStage0Compile {
+    param([string] $Source,[string] $Output)
+    & $compilerPath -Source $Source -Output $Output
+    if (-not (Test-Path -LiteralPath $Output -PathType Leaf)) {
+        throw ("Stage0 did not emit expected PE: " + $Output)
+    }
+}
+if (Test-Path -LiteralPath $evidenceRoot) { Remove-Item -LiteralPath $evidenceRoot -Recurse -Force }
+$null = New-Item -ItemType Directory -Path $evidenceRoot -Force
+
+try {
+    if (-not (Test-Path -LiteralPath $stage1Source -PathType Leaf)) { throw 'Compiler/SharnouStage1.sharnou is missing.' }
+    $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
+    Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
+    Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
+    & $peVerifierPath -Path $stage1Exe
+    Record-Stage8C -Name 'Verify Stage1Compiler.exe AMD64 PE32+ imports, sections and unwind metadata' -Pass $true
+    $stage1Hash = (Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash
+
+    $positiveCases = @(
+        [pscustomobject]@{
+            Name='full-01-control-flow-calls'
+            Source=@'
+fn twice(value: Integer): Integer { return value * 2; }
+let total: Integer = 0;
+let i: Integer = 0;
+while (i < 6) {
+    i = i + 1;
+    if (i == 2) { continue; }
+    if (i == 5) { break; }
+    let shouldAdd: Boolean = (i < 4 && true) || false;
+    if (shouldAdd) { total = total + twice(i); } else { total = total - 1; }
+}
+print(total);
+'@
+        },
+        [pscustomobject]@{
+            Name='full-02-struct-pointer'
+            Source=@'
+struct Counter { value: Integer; }
+fn increment(value: Integer): Integer { return value + 1; }
+let counter: Counter = Counter { value: 3 };
+let pointer: Ptr<Counter> = &counter;
+pointer->value = increment(pointer->value);
+print(counter.value);
+'@
+        },
+        [pscustomobject]@{
+            Name='full-03-arrays-slices-strings'
+            Source=@'
+let values: Int64[] = new Int64[4];
+values[0] = 11 as Int64;
+values[1] = 22 as Int64;
+values[2] = 33 as Int64;
+values[3] = 44 as Int64;
+let window: Slice<Int64> = values[1..3];
+print(len(window));
+print(window[0]);
+print("slice-ok");
+'@
+        }
+    )
+    foreach ($case in $positiveCases) {
+        $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $referenceExe = Join-Path $evidenceRoot ($case.Name + '.stage0.exe')
+        $stage1ExePath = Join-Path $evidenceRoot ($case.Name + '.stage1.exe')
+        [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
+        Invoke-Stage8CStage0Compile -Source $sourcePath -Output $referenceExe
+        & $peVerifierPath -Path $referenceExe
+        $referenceRun = Invoke-Stage8CProcess -Executable $referenceExe
+        if ($referenceRun.ExitCode -ne 0) { throw ("Stage0 reference did not exit 0 for " + $case.Name + ": " + $referenceRun.StdErr) }
+
+        $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$stage1ExePath)
+        if ($compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $stage1ExePath -PathType Leaf)) {
+            throw ("Stage1 compiler failed for " + $case.Name + "; Exit=" + $compileRun.ExitCode + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
+        }
+        & $peVerifierPath -Path $stage1ExePath
+        $stage1Run = Invoke-Stage8CProcess -Executable $stage1ExePath
+        if ($stage1Run.ExitCode -ne $referenceRun.ExitCode -or $stage1Run.StdOut -cne $referenceRun.StdOut) {
+            throw ("Stage1/native runtime mismatch for " + $case.Name + ". Stage0Exit=" + $referenceRun.ExitCode + " Stage0=[" + $referenceRun.StdOut + "] Stage1Exit=" + $stage1Run.ExitCode + " Stage1=[" + $stage1Run.StdOut + "]")
+        }
+        Record-Stage8C -Name ("Self-hosted codegen/PE runtime matches Stage0: " + $case.Name) -Pass $true
+        $script:Positive.Add([pscustomobject]@{
+            Fixture=$case.Name
+            Stage0ExeSHA256=(Get-FileHash -LiteralPath $referenceExe -Algorithm SHA256).Hash
+            Stage1ExeSHA256=(Get-FileHash -LiteralPath $stage1ExePath -Algorithm SHA256).Hash
+            ExpectedStdOut=$referenceRun.StdOut
+            ExitCode=$stage1Run.ExitCode
+        })
+    }
+
+    $negativeCases = @(
+        [pscustomobject]@{Name='lexical-invalid-byte';Source='let value: Integer = 1; @';Expected='lexical'},
+        [pscustomobject]@{Name='syntax-missing-expression';Source='let value: Integer = ;';Expected='syntax'},
+        [pscustomobject]@{Name='semantic-type-mismatch';Source='let value: Integer = "not-an-integer";';Expected='semantic'},
+        [pscustomobject]@{Name='borrow-after-move';Source='let owner: Int64[] = new Int64[2]; let moved: Int64[] = owner; print(len(owner));';Expected='borrow'}
+    )
+    foreach ($case in $negativeCases) {
+        $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $mustNotExist = Join-Path $evidenceRoot ($case.Name + '.must-not-exist.exe')
+        [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
+        if (Test-Path -LiteralPath $mustNotExist) { Remove-Item -LiteralPath $mustNotExist -Force }
+        $run = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$mustNotExist)
+        if ($run.ExitCode -ne 1 -or (Test-Path -LiteralPath $mustNotExist)) {
+            throw ("Stage1 compiler did not fail closed for " + $case.Name + "; Exit=" + $run.ExitCode + "; outputExists=" + (Test-Path -LiteralPath $mustNotExist) + "; stdout=[" + $run.StdOut + "]; stderr=[" + $run.StdErr + "]")
+        }
+        Record-Stage8C -Name ("Fail-closed Stage1 " + $case.Expected + " rejection: " + $case.Name) -Pass $true
+        $script:Negative.Add([pscustomobject]@{Name=$case.Name;Category=$case.Expected;ExitCode=$run.ExitCode;OutputCreated=$false})
+    }
+
+    $guardCases = @(
+        [pscustomobject]@{Name='runtime-null-check';Source='let pointer: Ptr<Integer> = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'}
+    )
+    foreach ($case in $guardCases) {
+        $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $exePath = Join-Path $evidenceRoot ($case.Name + '.exe')
+        [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
+        $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$exePath)
+        if ($compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+            throw ("Stage1 failed to emit a guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
+        }
+        & $peVerifierPath -Path $exePath
+        $guardRun = Invoke-Stage8CProcess -Executable $exePath
+        if ($guardRun.ExitCode -ne 1) {
+            throw ("Runtime guard did not terminate safely with exit code 1 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
+        }
+        Record-Stage8C -Name ("Native runtime guard terminates safely: " + $case.Name) -Pass $true
+        $script:RuntimeGuards.Add([pscustomobject]@{Name=$case.Name;ExitCode=$guardRun.ExitCode;PEVerified=$true;ExeSHA256=(Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash})
+    }
+} catch {
+    Record-Stage8C -Name 'Stage 8C-1 end-to-end qualification' -Pass $false -Detail $_.Exception.Message
+    throw
+}
+
+$manifest = [pscustomobject]@{
+    Schema='Sharnou.Stage8C1.SelfHostingCodeGenPE.Evidence.v1'
+    Result=$(if ($script:Failed -eq 0) { 'PASS' } else { 'FAIL' })
+    Passed=$script:Passed
+    Failed=$script:Failed
+    Total=($script:Passed+$script:Failed)
+    Target=[pscustomobject]@{OS='Windows Server 2022';Architecture='AMD64';ObjectFormat='PE32+'}
+    Stage1Compiler=[pscustomobject]@{Source='Compiler/SharnouStage1.sharnou';Executable='Stage1Compiler.exe';SHA256=$stage1Hash}
+    Positive=@($script:Positive)
+    Negative=@($script:Negative)
+    RuntimeGuards=@($script:RuntimeGuards)
+}
+$manifestPath = Join-Path $evidenceRoot 'stage8c1-selfhost-codegen-pe-evidence.json'
+[IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 24),$encoding)
+Write-Host ("Stage 8C-1 self-hosting x64 codegen/PE tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+if ($script:Failed -ne 0) { throw 'Stage 8C-1 self-hosting codegen/PE qualification failed.' }
+Write-Host 'Stage 8C-1 self-hosted x64 backend and PE32+ linker: PASS' -ForegroundColor Green
