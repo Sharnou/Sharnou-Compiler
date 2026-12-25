@@ -1140,9 +1140,12 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let fnBase: Integer=fnIndex*20;
     let body: Integer=functions[fnBase+4] as Integer;
     if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_00_BEGIN");}
+    if(fnIndex==0){print("DBG_FN0_00_ENTRY");}
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
+    if(fnIndex==0){print("DBG_FN0_01_BLOCK");}
     if(entryBlock<0){*en=body;*ec=230;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
+    if(fnIndex==0){print("DBG_FN0_02_CURRENT");}
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
@@ -1158,6 +1161,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if(fnIndex==0){print("DBG_FN0_03_ALLOCAS");}
     if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_01_ALLOCAS");}
     li=0;
     while(li<totalLocals){
@@ -1176,6 +1180,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if(fnIndex==0){print("DBG_FN0_04_PARAMS");}
     if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_02_PARAMS");}
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
@@ -1188,15 +1193,19 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
     }else{
         if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_03_BODY");}
+        if(fnIndex==0){print("DBG_FN0_05_BEFORE_BODY");print(body);}
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+        if(fnIndex==0){print("DBG_FN0_06_AFTER_BODY");}
         if((workspace[63] as Integer)==1 && fnIndex==3){print("DBG_F3_04_BODY_DONE");}
     }
+    if(fnIndex==0){print("DBG_FN0_07_AFTER_STATEMENTS");}
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
         if(returnType!=0 && (functions[fnBase+5] as Integer)==0){*en=body;*ec=233;return false;}
         if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
     }
+    if(fnIndex==0){print("DBG_FN0_08_BEFORE_EPILOGUE");}
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
     if(epilogue<0){*en=body;*ec=234;return false;}
     functions[fnBase+13]=epilogue as Int64;
