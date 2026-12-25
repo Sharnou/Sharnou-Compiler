@@ -135,8 +135,9 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
     let exitResult9: Integer=sh_process_exit(1);
 }
+let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
 let linkError: Integer=0;
-if(!Stage8CPeLinkAndWrite(argumentC[0..outputLength],code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
+if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(1);
 }
