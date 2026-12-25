@@ -550,6 +550,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
                !Stage8CX64PutByte(code,cursor,194) ||
                !Stage8CX64EmitLoadValue(code,cursor,z,regSlots,regOps,frameSize) ||
+               !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,57) ||
+               !Stage8CX64PutByte(code,cursor,208) ||
+               !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,257) ||
                !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,57) ||
                !Stage8CX64PutByte(code,cursor,208) ||
                !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,130,257)){return false;}
