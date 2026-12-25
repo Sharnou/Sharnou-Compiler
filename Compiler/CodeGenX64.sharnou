@@ -11,8 +11,8 @@ fn Stage8CX64PutI32(buffer: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): 
     let v: Integer=value; let i: Integer=0;
     while(i<4){
         let octet: Integer=0;
-        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude%256);magnitude=magnitude/256;v=-(magnitude+1);}
-        else{octet=v%256;v=v/256;}
+        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude-(magnitude/256)*256);magnitude=magnitude/256;v=-(magnitude+1);}
+        else{octet=v-(v/256)*256;v=v/256;}
         if(!Stage8CX64PutByte(buffer,cursor,octet)){return false;}
         i=i+1;
     }
@@ -22,8 +22,8 @@ fn Stage8CX64PutI64(buffer: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): 
     let v: Integer=value; let i: Integer=0;
     while(i<8){
         let octet: Integer=0;
-        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude%256);magnitude=magnitude/256;v=-(magnitude+1);}
-        else{octet=v%256;v=v/256;}
+        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude-(magnitude/256)*256);magnitude=magnitude/256;v=-(magnitude+1);}
+        else{octet=v-(v/256)*256;v=v/256;}
         if(!Stage8CX64PutByte(buffer,cursor,octet)){return false;}
         i=i+1;
     }
@@ -106,7 +106,7 @@ fn Stage8CX64EmitStorePair(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Intege
         Stage8CX64EmitStoreRdx(code,cursor,slot+8,frameSize);
 }
 fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSize: Integer, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, iatGetStdHandle: Integer, frame: Integer): Boolean {
-    if(frameSize<4096 || frameSize%16!=0){return false;}
+    if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){return false;}
     if(!Stage8CX64PutByte(code,cursor,85) || !Stage8CX64PutByte(code,cursor,72) ||
        !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,229)){return false;}
     if(!Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,frameSize) ||
@@ -567,7 +567,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         let hiddenArgument: Integer=0;if(op==21){hiddenArgument=1;}
         let callFrame: Integer=32;
         if(count+hiddenArgument>4){callFrame=32+((count+hiddenArgument-4)*8);}
-        if(callFrame%16!=0){callFrame=callFrame+8;}
+        if((callFrame-(callFrame/16)*16)!=0){callFrame=callFrame+8;}
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
            !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
         let argIndex: Integer=0;
@@ -747,7 +747,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         let regSlots: Slice<Int64>=regSlotsStorage[0..len(regSlotsStorage)];
         let regOps: Slice<Int64>=regOpsStorage[0..len(regOpsStorage)];
         let regTypes: Slice<Int64>=regTypesStorage[0..len(regTypesStorage)];
-        if(frameSize<4096 || frameSize%16!=0 || !Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes) ||
+        if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0 || !Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes) ||
            !Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize) ||
            !Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
