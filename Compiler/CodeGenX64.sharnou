@@ -791,7 +791,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
             else{let off: Integer=32+(abiIndex-4)*8;
                 if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
                    !Stage8CX64PutByte(code,cursor,132) || !Stage8CX64PutByte(code,cursor,36) ||
-                   !Stage8CX64PutByte(code,cursor,off)){return false;}
+                   !Stage8CX64PutI32(code,cursor,off)){return false;}
             }}}}
             argIndex=argIndex+1;
         }
