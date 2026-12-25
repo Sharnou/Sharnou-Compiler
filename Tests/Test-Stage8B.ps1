@@ -46,6 +46,31 @@ function Invoke-Stage8BProcess {
         return [pscustomobject]@{ ExitCode=$code; Lines=$lines; Text=($lines -join [Environment]::NewLine) }
     } finally { Pop-Location }
 }
+function Invoke-Stage8BVerifyIR {
+    param([string] $IRPath,[string] $SentinelPath)
+    $stdout = Join-Path $evidenceRoot 'verify-ir.stdout.txt'
+    $stderr = Join-Path $evidenceRoot 'verify-ir.stderr.txt'
+    $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-VerifyIRJsonPath',$IRPath,'-Output',$SentinelPath)
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    $psi.Arguments = (($argv | ForEach-Object { '"' + ([string]$_).Replace('"','\\"') + '"' }) -join ' ')
+    $psi.WorkingDirectory = $repoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    if (-not $process.Start()) { throw 'Unable to start Stage0 IR verifier child process.' }
+    $outTask = $process.StandardOutput.ReadToEndAsync()
+    $errTask = $process.StandardError.ReadToEndAsync()
+    $process.WaitForExit()
+    $outText = $outTask.GetAwaiter().GetResult()
+    $errText = $errTask.GetAwaiter().GetResult()
+    [IO.File]::WriteAllText($stdout,$outText,$encoding)
+    [IO.File]::WriteAllText($stderr,$errText,$encoding)
+    return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$outText;StdErr=$errText}
+}
 function Invoke-Stage8BCompileIR {
     param([string] $IRPath,[string] $ExePath)
     $stdout = Join-Path $evidenceRoot 'compile-ir.stdout.txt'
@@ -105,12 +130,12 @@ try {
 
         [IO.File]::WriteAllText($inputPath,[string]$case.Source,$encoding)
         $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
-        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + ": " + $stage1Run.Text) }
+        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd process failed for " + $case.Name + "; ExitCode=" + $stage1Run.ExitCode + "; Output=[" + $stage1Run.Text + "]") }
         $irText = $stage1Run.Text
-        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name) }
         $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
         $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
         [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
+        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON string escaping/control characters for " + $case.Name + "; RawOutput=" + $rawOutputPath) }
         try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1MiddleEnd did not emit valid SharnouIR.v2 JSON for " + $case.Name + ". ParserError=[" + $_.Exception.Message + "] RawOutput=" + $rawOutputPath + " Output=[" + $irText + "]") }
         if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Stage1 emitted the wrong IR module kind/schema for " + $case.Name) }
         $entryFunction = @($irModule.Functions | Where-Object { [string]$_.Name -ceq '__entry' })
@@ -145,17 +170,171 @@ try {
         $script:PositiveEvidence.Add([pscustomobject]@{Fixture=$case.Name;IR=($stem+'.ir.json');Stage1MiddleEndSHA256=(Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash;IRExeSHA256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash;ExpectedOutput=($referenceRun.Lines -join '|');ExitCode=$irRun.ExitCode})
     }
 
-    # String parameters are represented by the original source byte buffer and
-    # byte offsets. The semantic pass must accept this signature; the current
-    # narrow lowerer then rejects the function declaration explicitly.
-    $stringAbiPath = Join-Path $evidenceRoot 'string-parameter-abi.sharnou'
-    [IO.File]::WriteAllText($stringAbiPath,'fn echo(value: String): String { return value; } print(1);',$encoding)
-    [IO.File]::WriteAllText($inputPath,'fn echo(value: String): String { return value; } print(1);',$encoding)
-    $stringAbiRun = Invoke-Stage8BProcess -Executable $stage1Exe
-    if ($stringAbiRun.ExitCode -ne 0 -or $stringAbiRun.Lines.Count -lt 4 -or [string]$stringAbiRun.Lines[0] -cne 'REJECT_LOWERING' -or [string]$stringAbiRun.Lines[3] -cne '95') {
-        throw ("String parameter semantic/ABI probe did not pass Sema before the expected narrow-lowering rejection: " + $stringAbiRun.Text)
+    # Full Stage 8B-2 source-to-IR execution fixtures.
+    $fullCoverageCases = @(
+        [pscustomobject]@{
+            Name='full-01-control-flow-calls.sharnou'
+            Source=@'
+fn twice(value: Integer): Integer { return value * 2; }
+let total: Integer = 0;
+let i: Integer = 0;
+while (i < 6) {
+    i = i + 1;
+    if (i == 2) { continue; }
+    if (i == 5) { break; }
+    let shouldAdd: Boolean = (i < 4 && true) || false;
+    if (shouldAdd) { total = total + twice(i); } else { total = total - 1; }
+}
+print(total);
+'@
+            RequiredFunctions=@('__entry','twice')
+            RequiredOps=@('Alloca','Param','Load','Store','Add','Subtract','Multiply','Compare','Phi','CallDirect','Print')
+            RequiredTerminators=@('CondBr','Br','Ret')
+        },
+        [pscustomobject]@{
+            Name='full-02-struct-pointer.sharnou'
+            Source=@'
+struct Counter { value: Integer; }
+fn increment(value: Integer): Integer { return value + 1; }
+let counter: Counter = Counter { value: 3 };
+let pointer: Ptr<Counter> = &counter;
+pointer->value = increment(pointer->value);
+print(counter.value);
+'@
+            RequiredFunctions=@('__entry','increment')
+            RequiredOps=@('Alloca','Param','Store','Load','FieldAddr','NullCheck','Add','CallDirect','Print')
+            RequiredTerminators=@()
+        },
+        [pscustomobject]@{
+            Name='full-03-arrays-slices-strings.sharnou'
+            Source=@'
+let values: Int64[] = new Int64[4];
+values[0] = 11 as Int64;
+values[1] = 22 as Int64;
+values[2] = 33 as Int64;
+values[3] = 44 as Int64;
+let window: Slice<Int64> = values[1..3];
+print(len(window));
+print(window[0]);
+print("slice-ok");
+'@
+            RequiredFunctions=@('__entry')
+            RequiredOps=@('ArrayAlloc','BoundsCheck','IndexAddr','Load','Store','SliceMake','Len','Const','Print')
+            RequiredTerminators=@()
+        }
+    )
+    $fullIndex = 0
+    foreach ($case in $fullCoverageCases) {
+        $fullIndex++
+        $fixturePath = Join-Path $evidenceRoot ([string]$case.Name)
+        [IO.File]::WriteAllText($fixturePath,[string]$case.Source,$encoding)
+        $stem = [IO.Path]::GetFileNameWithoutExtension([string]$case.Name)
+        $referenceExe = Join-Path $evidenceRoot ($stem + '.stage0.exe')
+        & $compilerPath -Source $fixturePath -Output $referenceExe
+        if (-not (Test-Path -LiteralPath $referenceExe -PathType Leaf)) { throw ("Stage0 reference PE missing for " + $case.Name) }
+        & $peVerifierPath -Path $referenceExe
+        $referenceRun = Invoke-Stage8BProcess -Executable $referenceExe
+        if ($referenceRun.ExitCode -ne 0) { throw ("Stage0 reference failed for " + $case.Name + ": " + $referenceRun.Text) }
+
+        [IO.File]::WriteAllText($inputPath,[string]$case.Source,$encoding)
+        $stage1Run = Invoke-Stage8BProcess -Executable $stage1Exe
+        if ($stage1Run.ExitCode -ne 0) { throw ("Stage1MiddleEnd failed for " + $case.Name + ": " + $stage1Run.Text) }
+        $irText = $stage1Run.Text
+        $rawOutputPath = Join-Path $evidenceRoot ($stem + '.stage1-stdout.txt')
+        [IO.File]::WriteAllText($rawOutputPath,$irText,$encoding)
+        if (-not (Test-Stage8BStrictJsonText -Text $irText)) { throw ("Stage1 emitted invalid JSON escaping for " + $case.Name + "; RawOutput=" + $rawOutputPath) }
+        try { $irModule = $irText | ConvertFrom-Json } catch { throw ("Stage1 IR is not strict JSON for " + $case.Name + "; RawOutput=" + $rawOutputPath + ": " + $_.Exception.Message) }
+        if ([string]$irModule.IRKind -cne 'ModuleIR' -or [string]$irModule.Schema -cne 'SharnouIR.v2') { throw ("Wrong ModuleIR schema for " + $case.Name) }
+        $functions = @($irModule.Functions)
+        $functionNames = @($functions | ForEach-Object { [string]$_.Name })
+        foreach ($expectedFunction in $case.RequiredFunctions) {
+            if ($functionNames -cnotcontains [string]$expectedFunction) { throw ("Missing expected function " + $expectedFunction + " in " + $case.Name) }
+        }
+        $allBlocks = @($functions | ForEach-Object { $_.BasicBlocks })
+        $allInstructions = @($allBlocks | ForEach-Object { $_.Instructions })
+        $opNames = @($allInstructions | ForEach-Object { [string]$_.Op })
+        foreach ($requiredOp in $case.RequiredOps) {
+            if ($opNames -cnotcontains [string]$requiredOp) { throw ("Missing required IR opcode " + $requiredOp + " in " + $case.Name + ". Actual=[" + ($opNames -join ',') + "]") }
+        }
+        $terminatorOps = @($allBlocks | ForEach-Object { [string]$_.Terminator.Op } | Select-Object -Unique)
+        foreach ($requiredTerminator in @($case.RequiredTerminators)) {
+            if ($terminatorOps -cnotcontains [string]$requiredTerminator) {
+                throw ("Missing required IR block terminator " + $requiredTerminator + " in " + $case.Name + ". Actual=[" + ($terminatorOps -join ',') + "]")
+            }
+        }
+        if (@($allBlocks | Where-Object { $null -eq $_.Terminator -or [string]$_.Terminator.Op -notin @('Br','CondBr','Ret') }).Count -ne 0) {
+            throw ("IR contains a block without a supported terminator in " + $case.Name)
+        }
+        $irPath = Join-Path $evidenceRoot ($stem + '.ir.json')
+        [IO.File]::WriteAllText($irPath,$irText,$encoding)
+        Record-Stage8B -Name ("Stage1 lowers complete fixture to SharnouIR.v2: " + $case.Name) -Pass $true
+
+        $verifySentinel = Join-Path $evidenceRoot ($stem + '.verify-only.exe')
+        $verify = Invoke-Stage8BVerifyIR -IRPath $irPath -SentinelPath $verifySentinel
+        if ($verify.ExitCode -ne 0 -or (Test-Path -LiteralPath $verifySentinel)) {
+            throw ("Stage0 VerifyIRJsonPath rejected " + $case.Name + ". stdout=[" + $verify.StdOut + "] stderr=[" + $verify.StdErr + "]")
+        }
+        Record-Stage8B -Name ("Stage0 validates complete ModuleIR: " + $case.Name) -Pass $true
+
+        $irExe = Join-Path $evidenceRoot ($stem + '.ir.exe')
+        $compile = Invoke-Stage8BCompileIR -IRPath $irPath -ExePath $irExe
+        if ($compile.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $irExe -PathType Leaf)) {
+            throw ("CompileIRJsonPath failed for " + $case.Name + ". stdout=[" + $compile.StdOut + "] stderr=[" + $compile.StdErr + "]")
+        }
+        & $peVerifierPath -Path $irExe
+        $irRun = Invoke-Stage8BProcess -Executable $irExe
+        if ($irRun.ExitCode -ne $referenceRun.ExitCode -or ($irRun.Lines -join '|') -cne ($referenceRun.Lines -join '|')) {
+            throw ("Stage0 source/IR stdout or exit mismatch for " + $case.Name + ". SourceExit=" + $referenceRun.ExitCode + " Source=[" + $referenceRun.Text + "] IRExit=" + $irRun.ExitCode + " IR=[" + $irRun.Text + "]")
+        }
+        Record-Stage8B -Name ("CompileIRJsonPath PE stdout/exit matches Stage0: " + $case.Name) -Pass $true
+
+        # Mutate a real module by assigning one SSA result to two instructions.
+        # The Stage0 verifier must reject it and must not create an executable.
+        $mutated = $irText | ConvertFrom-Json
+        $resultInstructions = @($mutated.Functions | ForEach-Object { $_.BasicBlocks | ForEach-Object { $_.Instructions } } | Where-Object { $null -ne $_.Result })
+        if ($resultInstructions.Count -lt 2) { throw ("Not enough SSA definitions for verifier mutation test in " + $case.Name) }
+        $resultInstructions[1].Result = $resultInstructions[0].Result
+        $badPath = Join-Path $evidenceRoot ($stem + '.duplicate-ssa.ir.json')
+        [IO.File]::WriteAllText($badPath,($mutated | ConvertTo-Json -Depth 100),$encoding)
+        $badExe = Join-Path $evidenceRoot ($stem + '.duplicate-ssa.must-not-exist.exe')
+        $badVerify = Invoke-Stage8BVerifyIR -IRPath $badPath -SentinelPath $badExe
+        if ($badVerify.ExitCode -eq 0 -or (Test-Path -LiteralPath $badExe)) {
+            throw ("Stage0 verifier accepted duplicate SSA definition for " + $case.Name)
+        }
+        Record-Stage8B -Name ("Stage0 verifier rejects duplicate SSA definitions: " + $case.Name) -Pass $true
+
+        if ($case.Name -like 'full-02-*' -or $case.Name -like 'full-03-*') {
+            $guardName = if ($case.Name -like 'full-02-*') { 'NullCheck' } else { 'BoundsCheck' }
+            $guardModule = $irText | ConvertFrom-Json
+            $guardRemoved = $false
+            foreach ($function in @($guardModule.Functions)) {
+                foreach ($block in @($function.BasicBlocks)) {
+                    $priorCount = @($block.Instructions).Count
+                    if (-not $guardRemoved -and $priorCount -gt 0) {
+                        $kept = @($block.Instructions | Where-Object { if (-not $guardRemoved -and [string]$_.Op -ceq $guardName) { $guardRemoved=$true; $false } else { $true } })
+                        $block.Instructions = $kept
+                    }
+                }
+            }
+            if (-not $guardRemoved) { throw ("Required " + $guardName + " was not emitted in " + $case.Name) }
+            $badGuardPath = Join-Path $evidenceRoot ($stem + '.missing-' + $guardName + '.ir.json')
+            [IO.File]::WriteAllText($badGuardPath,($guardModule | ConvertTo-Json -Depth 100),$encoding)
+            $badGuardExe = Join-Path $evidenceRoot ($stem + '.missing-' + $guardName + '.must-not-exist.exe')
+            $badGuardVerify = Invoke-Stage8BVerifyIR -IRPath $badGuardPath -SentinelPath $badGuardExe
+            if ($badGuardVerify.ExitCode -eq 0 -or (Test-Path -LiteralPath $badGuardExe)) {
+                throw ("Stage0 verifier accepted a missing " + $guardName + " in " + $case.Name)
+            }
+            Record-Stage8B -Name ("Stage0 verifier rejects missing " + $guardName + ": " + $case.Name) -Pass $true
+        }
+
+        $script:PositiveEvidence.Add([pscustomobject]@{
+            Fixture=$case.Name;IR=($stem+'.ir.json')
+            FunctionNames=$functionNames;OpcodeNames=$opNames
+            Stage1MiddleEndSHA256=(Get-FileHash -LiteralPath $stage1Exe -Algorithm SHA256).Hash
+            IRExeSHA256=(Get-FileHash -LiteralPath $irExe -Algorithm SHA256).Hash
+            ExpectedOutput=($referenceRun.Lines -join '|');ExitCode=$irRun.ExitCode
+        })
     }
-    Record-Stage8B -Name 'String parameter signature passes byte-slice semantic ABI analysis' -Pass $true
 
     # Invalid programs must be rejected by the self-hosted semantic pass before any IR is printed.
     $negativeCases = @(

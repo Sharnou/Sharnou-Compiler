@@ -560,7 +560,9 @@ function Parse-Primary {
                 if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
                 if($isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type)){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Struct type '{0}' cannot cross the external/native Win64 ABI boundary for '{1}' by value." -f $callArguments[$argIndex].Type,$name)}
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
-                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or (Test-DescriptorType -Type $callArguments[$argIndex].Type))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
+                $allowInlineStringFromBytes = $false
+                if($isBuiltin){$allowInlineStringFromBytes = ([string]$target.Builtin -ceq 'StringFromBytes' -and $callArguments[$argIndex].Type -ceq 'Slice<UInt8>')}
+                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
                     $owner=$callArguments[$argIndex].Symbol
@@ -1340,11 +1342,13 @@ function Get-IRBuiltinSpec {
  switch -CaseSensitive ($Builtin) {
  'AbiNonvolatileProbe' { return [pscustomobject]@{Name='sh_abi_nonvolatile_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@()} }
  'StringLength' { return [pscustomobject]@{Name='sh_string_length';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@()} }
+ 'StringFromBytes' { return [pscustomobject]@{Name='sh_string_from_bytes';ParameterTypes=@('Slice<UInt8>');ReturnType='String';RuntimeImports=@()} }
  'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
  'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
  'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
  'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
  'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
+ 'WriteStdoutRaw' { return [pscustomobject]@{Name='sh_write';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
  'MemoryFill' { return [pscustomobject]@{Name='sh_memory_fill';ParameterTypes=@('Integer','Integer');ReturnType='Integer';RuntimeImports=@()} }
  'MemoryByteAt' { return [pscustomobject]@{Name='sh_memory_byte_at';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@()} }
  'FileExists' { return [pscustomobject]@{Name='sh_file_exists';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('CreateFileA','CloseHandle')} }
@@ -2365,6 +2369,10 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
             return
         }
+        'StringFromBytes' {
+            Emit-Expression -Node $Node.Arguments[0]
+            return
+        }
         'CommandLine' {
             $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
             $script:TempDepth=$baseDepth+1
@@ -2375,6 +2383,16 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2)) # EDX = byte length
             Emit-LoadRaxFrame -SlotPosition $pointerSlot
             $script:TempDepth=$baseDepth
+            return
+        }
+        'WriteStdoutRaw' {
+            # Raw stdout fragment writer for machine-readable streams; unlike sh_log,
+            # this intrinsic deliberately does not append a CRLF.
+            Emit-StringExpression -Node $Node.Arguments[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)) # R8D = byte length
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX = string data
+            Emit-WriteCall
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
             return
         }
         'Log' {
@@ -4684,6 +4702,11 @@ function Emit-IRBuiltinCall {
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
+        'StringFromBytes' {
+            Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
         'CommandLine' {
             $pointerSlot=Get-TempSlotPosition -Depth $baseDepth
             $script:TempDepth=$baseDepth+1
@@ -4694,6 +4717,16 @@ function Emit-IRBuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x89,0xC2)) # EDX = byte length
             Emit-LoadRaxFrame -SlotPosition $pointerSlot
             $script:TempDepth=$baseDepth
+            Emit-IRSaveResult -Instruction $Instruction
+            return
+        }
+        'WriteStdoutRaw' {
+            # Preserve exact byte concatenation for machine-readable stdout streams.
+            Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)) # R8D = byte length
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # RDX = string data
+            Emit-WriteCall
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
@@ -5323,11 +5356,13 @@ $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new(
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_string_from_bytes'; Builtin = 'StringFromBytes'; ParameterTypes = @('Slice<UInt8>'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'command_line'; Builtin = 'CommandLine'; ParameterTypes = @(); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'read_file'; Builtin = 'ReadFile'; ParameterTypes = @('String'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_write'; Builtin = 'WriteStdoutRaw'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_fill'; Builtin = 'MemoryFill'; ParameterTypes = @('Integer', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_byte_at'; Builtin = 'MemoryByteAt'; ParameterTypes = @('Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_file_exists'; Builtin = 'FileExists'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -5555,7 +5590,7 @@ if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too la
 # This keeps the legacy RVAs for small code while allowing .text to grow beyond 4096 bytes.
 $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
-if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
+if ($script:DataLength -gt 0x2000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 8192." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
 $idataVirtualSpan = Align-Up -Value 0x800 -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000

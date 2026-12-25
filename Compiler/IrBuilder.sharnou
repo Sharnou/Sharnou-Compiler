@@ -1,3 +1,4 @@
+import "IrBuilderFull.sharnou";
 import "Ast.sharnou";
 
 // Stage 8B source-AST to SharnouIR.v2 lowering helpers.
@@ -282,39 +283,5 @@ fn Stage8BEmitImports(): Integer {
 }
 
 fn Stage8BLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    if (root < 0 || Stage8BBuilderGet(nodes,root,0) != 1) { *en=root; *ec=94; return false; }
-    let valueStorage: Int64[] = new Int64[128];
-    let values: Slice<Int64> = valueStorage[0..len(valueStorage)];
-    let count: Integer = 0;
-    let item: Integer = Stage8BBuilderGet(nodes,root,2);
-    while (item >= 0) {
-        if (Stage8BBuilderGet(nodes,item,0) != 16) { *en=item; *ec=95; return false; }
-        if (count >= 128) { *en=item; *ec=96; return false; }
-        let value: Integer = Stage8BBuilderReadInt(source,nodes,Stage8BBuilderGet(nodes,item,2),en,ec);
-        if (value < 0) { return false; }
-        values[count]=value as Int64;
-        count=count+1;
-        item=Stage8BBuilderGet(nodes,item,4);
-    }
-    if (count <= 0) { *en=root; *ec=97; return false; }
-    // Check the exact Const/Print definition and use order, entry->epilogue
-    // edge, and both terminators before serializing the corresponding JSON.
-    let verifyCode: Integer = 0;
-    if (!Stage8BVerifyLiteralPrintIR(values,count,&verifyCode)) { *en=root; *ec=112+verifyCode; return false; }
-    print("{\"IRKind\":\"ModuleIR\",\"Schema\":\"SharnouIR.v2\",\"Target\":{\"Architecture\":\"AMD64\",\"OperatingSystem\":\"Windows\",\"ObjectFormat\":\"PE32+\",\"CallingConvention\":\"Microsoft-x64\",\"PointerSize\":8,\"Endianness\":\"Little\"},\"Functions\":[{\"IRKind\":\"FunctionIR\",\"Name\":\"__entry\",\"ReturnType\":\"Void\",\"EntryBlock\":\"entry\",\"Parameters\":[],\"LocalSlots\":[],");
-    print("\"RegisterSlots\":[");
-    let emittedSlotDescriptorCount: Integer = Stage8BEmitRegSlots(values,count);
-    print("],\"FrameSize\":");
-    print(4256+count*16);
-    print(",\"HasSret\":false,\"HasHiddenResultSlot\":false,\"HiddenResultSlot\":null,\"BasicBlocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
-    let emittedEntryInstructionCount: Integer = Stage8BEmitInstrs(values,count);
-    print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
-    print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"Blocks\":[{\"IRKind\":\"BasicBlockIR\",\"Label\":\"entry\",\"Instructions\":[");
-    let emittedCompatibilityInstructionCount: Integer = Stage8BEmitInstrs(values,count);
-    print("],\"Terminator\":{\"Op\":\"Br\",\"Target\":\"epilogue\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}},{\"IRKind\":\"BasicBlockIR\",\"Label\":\"epilogue\",\"Instructions\":[],\"Terminator\":{\"Op\":");
-    print("\"Ret\",\"Target\":\"\",\"TrueTarget\":\"\",\"FalseTarget\":\"\",\"Condition\":null,\"Operand\":null}}],\"IsEntry\":true,\"Index\":-1}],\"Structs\":[],\"StructLayouts\":[],\"StringLiterals\":[],\"ReadOnlyData\":[{\"PoolId\":\"runtime.print_newline\",\"Kind\":\"PrintNewline\",\"Value\":\"\\r\\n\",\"Encoding\":\"ASCII\",\"Bytes\":[13,10,0],\"Offset\":null,\"OffsetPolicy\":\"LinkerAssigned\"}],");
-    print("\"RuntimeImports\":[");
-    let emittedRuntimeImportCount: Integer = Stage8BEmitImports();
-    print("]}");
-    return true;
+    return Stage8BFullLowerProgram(source,nodes,root,en,ec);
 }
