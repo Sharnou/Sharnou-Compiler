@@ -669,7 +669,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,193) ||
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize)){return false;}
         if(op==6){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) || !Stage8CX64PutByte(code,cursor,200)){return false;}}
-        if(op==7){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,41) || !Stage8CX64PutByte(code,cursor,200)){return false;}}
+        if(op==7){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,41) ||
+            !Stage8CX64PutByte(code,cursor,193) || !Stage8CX64PutByte(code,cursor,72) ||
+            !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,200)){return false;}}
         if(op==8){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,175) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
         return Stage8CX64EmitNormalizeNumeric(code,cursor,typeCode) &&
             Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
