@@ -54,7 +54,7 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
     let i: Integer=0;let start: Integer=0;
     while(start<len(apiList)){
         let finish: Integer=start;
-        while(finish<len(apiList) && apiList[finish]!=';'){finish=finish+1;}
+        while(finish<len(apiList) && (apiList[finish] as Integer)!=59){finish=finish+1;}
         if(finish<=start){return false;}
         let n: Integer=*nameCursor;
         let nameLength: Integer=finish-start;
@@ -152,7 +152,7 @@ fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, d
     let o: Integer=152;
     if(!Stage8CPeU16(image,o,523) || !Stage8CPeByte(image,o+2,14) ||
        !Stage8CPeU32(image,o+4,textRaw) || !Stage8CPeU32(image,o+8,dataRaw+idataRaw+relocRaw+pdataRaw+xdataRaw) ||
-       !Stage8CPeU32(image,o+16,0) || !Stage8CPeU32(image,o+20,textRva) ||
+       !Stage8CPeU32(image,o+16,textRva) || !Stage8CPeU32(image,o+20,textRva) ||
        !Stage8CPeU64(image,o+24,5368709120) ||
        !Stage8CPeU32(image,o+32,4096) || !Stage8CPeU32(image,o+36,512) ||
        !Stage8CPeU16(image,o+40,6) || !Stage8CPeU16(image,o+48,6) ||
