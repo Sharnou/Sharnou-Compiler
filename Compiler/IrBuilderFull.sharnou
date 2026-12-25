@@ -947,6 +947,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         return true;
     }
     if(kind==9){
+        print("DBG_DECL_00_BEGIN"); print(node);
         let nameNode: Integer=Stage8BFullGet(nodes,node,2);
         let valueNode: Integer=Stage8BFullGet(nodes,node,3);
         // This is the declaration's own identifier node. Resolve by node identity,
@@ -963,9 +964,12 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             searchLocal=searchLocal-1;
         }
         if(localIndex<0){*en=node;*ec=200;return false;}
+        print("DBG_DECL_01_LOCAL"); print(localIndex);
         let localType: Integer=locals[localIndex*10+2] as Integer;
+        print("DBG_DECL_02_EXPR");
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
         if(valueReg<0){return false;}
+        print("DBG_DECL_03_VALUE"); print(valueReg);
         if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(localType)){
             valueReg=Stage8BFullEmitConst(workspace,fnIndex,localType,valueNode,0);
             if(valueReg<0){return false;}
@@ -1140,6 +1144,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
+    print("DBG_FN_00_BEGIN"); print(totalLocals);
     let li: Integer=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1152,6 +1157,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    print("DBG_FN_01_ALLOCAS");
     li=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1169,18 +1175,24 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    print("DBG_FN_02_PARAMS");
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
         while(item>=0){
             let k: Integer=Stage8BFullGet(nodes,item,0);
+            print("DBG_FN_NODE"); print(item); print(k);
             if(k!=2 && k!=4 && k!=5){
                 if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){return false;}
             }
+            print("DBG_FN_NODE_DONE");
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
+        print("DBG_FN_BODY_BEGIN");
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+        print("DBG_FN_BODY_DONE");
     }
+    print("DBG_FN_03_BODY_DONE");
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
