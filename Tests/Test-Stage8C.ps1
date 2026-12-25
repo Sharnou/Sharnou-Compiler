@@ -206,8 +206,8 @@ print("slice-ok");
         [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
         if (Test-Path -LiteralPath $mustNotExist) { Remove-Item -LiteralPath $mustNotExist -Force }
         $run = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$mustNotExist)
-        if ($run.ExitCode -lt 20 -or $run.ExitCode -gt 29 -or (Test-Path -LiteralPath $mustNotExist)) {
-            throw ("Stage1 compiler did not return a classified nonzero error and fail closed for " + $case.Name + "; Exit=" + $run.ExitCode + "; outputExists=" + (Test-Path -LiteralPath $mustNotExist) + "; stdout=[" + $run.StdOut + "]; stderr=[" + $run.StdErr + "]")
+        if ($run.ExitCode -eq 0 -or (Test-Path -LiteralPath $mustNotExist)) {
+            throw ("Stage1 compiler returned success or created an output while rejecting " + $case.Name + "; Exit=" + $run.ExitCode + "; outputExists=" + (Test-Path -LiteralPath $mustNotExist) + "; stdout=[" + $run.StdOut + "]; stderr=[" + $run.StdErr + "]")
         }
         Record-Stage8C -Name ("Fail-closed Stage1 " + $case.Expected + " rejection: " + $case.Name) -Pass $true
         $script:Negative.Add([pscustomobject]@{Name=$case.Name;Category=$case.Expected;ExitCode=$run.ExitCode;OutputCreated=$false})

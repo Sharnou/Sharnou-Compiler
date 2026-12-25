@@ -534,17 +534,17 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,48) || !Stage8CX64PutI32(code,cursor,0) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,160) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,260) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,168) ||
        !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,260) ||
        !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,0) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,133,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,133,260) ||
        !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) || !Stage8CX64PutI32(code,cursor,1048576) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,260) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,376) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
        !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,8) ||
@@ -552,7 +552,7 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
        !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,192) || !Stage8CX64PutByte(code,cursor,1) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,384) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,260) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,56) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
@@ -561,7 +561,7 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,32) || !Stage8CX64PutI32(code,cursor,0) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,176) ||
        !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192) ||
-       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257) ||
+       !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,260) ||
        !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,72) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,80) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) || !Stage8CX64PutByte(code,cursor,208) ||
@@ -1142,7 +1142,7 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
 }
 fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, code: Slice<Byte>, codeLength: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, labels: Slice<Int64>, functionOffsets: Slice<Int64>, runtimeFunctions: Slice<Int64>, runtimeCount: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
     if(root<0 || len(workspace)<134592 || len(code)<4096 || len(data)<512 ||
-       len(labels)<260 || len(functionOffsets)<64 || len(runtimeFunctions)<128 || len(fixups)<8192){*errorCode=1;return false;}
+       len(labels)<261 || len(functionOffsets)<64 || len(runtimeFunctions)<128 || len(fixups)<8192){*errorCode=1;return false;}
     let functions: Slice<Int64> =workspace[64..704];let blocks: Slice<Int64> =workspace[704..3776];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let functionCount: Integer=workspace[0] as Integer;
@@ -1188,11 +1188,19 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     // Runtime trap is a non-returning leaf target. Its import uses a fresh
     // 32-byte shadow store and never returns to a caller with invalid state.
     labels[257]=(*codeLength) as Int64;
-    if(!Stage8CX64PutByte(code,codeLength,185) || !Stage8CX64PutI32(code,codeLength,1) ||
+    if(!Stage8CX64PutByte(code,codeLength,185) || !Stage8CX64PutI32(code,codeLength,21) ||
        !Stage8CX64PutByte(code,codeLength,72) || !Stage8CX64PutByte(code,codeLength,131) ||
        !Stage8CX64PutByte(code,codeLength,236) || !Stage8CX64PutByte(code,codeLength,32) ||
        !Stage8CX64EmitIatCall(code,codeLength,fixups,fixupCount,128) ||
        !Stage8CX64PutByte(code,codeLength,204)){*errorCode=301;return false;}
+    // File-open/read/heap failures in the Stage1 source loader use a distinct
+    // exit code so CI distinguishes source acquisition from CFG/IR guards.
+    labels[260]=(*codeLength) as Int64;
+    if(!Stage8CX64PutByte(code,codeLength,185) || !Stage8CX64PutI32(code,codeLength,12) ||
+       !Stage8CX64PutByte(code,codeLength,72) || !Stage8CX64PutByte(code,codeLength,131) ||
+       !Stage8CX64PutByte(code,codeLength,236) || !Stage8CX64PutByte(code,codeLength,32) ||
+       !Stage8CX64EmitIatCall(code,codeLength,fixups,fixupCount,128) ||
+       !Stage8CX64PutByte(code,codeLength,204)){*errorCode=303;return false;}
     if(*codeLength<=0){*errorCode=302;return false;}
     return true;
 }
