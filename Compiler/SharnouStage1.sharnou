@@ -34,7 +34,7 @@ fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice
 let command: String=command_line();
 let commandLength: Integer=len(command);
 let commandStorage: Byte[]=new Byte[commandLength];
-let commandBytes: Slice<Byte>=commandStorage[0..len(commandStorage)];
+let commandBytes: Slice<Byte> =commandStorage[0..len(commandStorage)];
 let commandIndex: Integer=0;
 while(commandIndex<commandLength){
     commandBytes[commandIndex]=command[commandIndex];
@@ -43,9 +43,9 @@ while(commandIndex<commandLength){
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
-let argumentA: Slice<Byte>=argumentAStorage[0..len(argumentAStorage)];
-let argumentB: Slice<Byte>=argumentBStorage[0..len(argumentBStorage)];
-let argumentC: Slice<Byte>=argumentCStorage[0..len(argumentCStorage)];
+let argumentA: Slice<Byte> =argumentAStorage[0..len(argumentAStorage)];
+let argumentB: Slice<Byte> =argumentBStorage[0..len(argumentBStorage)];
+let argumentC: Slice<Byte> =argumentCStorage[0..len(argumentCStorage)];
 let commandCursor: Integer=0;
 let executableArgument: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentA);
 let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentB);
@@ -65,12 +65,12 @@ if(sourceLength<=0 || sourceLength>1048576){
 }
 
 let sourceStorage: Byte[]=new Byte[sourceLength];
-let source: Slice<Byte>=sourceStorage[0..len(sourceStorage)];
+let source: Slice<Byte> =sourceStorage[0..len(sourceStorage)];
 let sourceIndex: Integer=0;
 while(sourceIndex<sourceLength){source[sourceIndex]=sourceText[sourceIndex];sourceIndex=sourceIndex+1;}
 
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
-let tokens: Slice<Int64>=tokenStorage[0..len(tokenStorage)];
+let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
 if(tokenCount<=0 || tokenCount*5+1>len(tokens)){
     let ignored: Integer=sh_log("Stage1: lexical analysis failed.");
@@ -89,7 +89,7 @@ if(lexicalFailure){
 }
 
 let nodeStorage: Int64[]=new Int64[(tokenCount+16)*20];
-let nodes: Slice<Int64>=nodeStorage[0..len(nodeStorage)];
+let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
 if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
@@ -104,7 +104,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 }
 
 let workspaceStorage: Int64[]=new Int64[134592];
-let workspace: Slice<Int64>=workspaceStorage[0..len(workspaceStorage)];
+let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
     sh_process_exit(1);
@@ -120,12 +120,12 @@ let labelsStorage: Int64[]=new Int64[260];
 let functionOffsetsStorage: Int64[]=new Int64[64];
 let runtimeFunctionsStorage: Int64[]=new Int64[128];
 let fixupsStorage: Int64[]=new Int64[32768];
-let code: Slice<Byte>=codeStorage[0..len(codeStorage)];
-let data: Slice<Byte>=dataStorage[0..len(dataStorage)];
-let labels: Slice<Int64>=labelsStorage[0..len(labelsStorage)];
-let functionOffsets: Slice<Int64>=functionOffsetsStorage[0..len(functionOffsetsStorage)];
-let runtimeFunctions: Slice<Int64>=runtimeFunctionsStorage[0..len(runtimeFunctionsStorage)];
-let fixups: Slice<Int64>=fixupsStorage[0..len(fixupsStorage)];
+let code: Slice<Byte> =codeStorage[0..len(codeStorage)];
+let data: Slice<Byte> =dataStorage[0..len(dataStorage)];
+let labels: Slice<Int64> =labelsStorage[0..len(labelsStorage)];
+let functionOffsets: Slice<Int64> =functionOffsetsStorage[0..len(functionOffsetsStorage)];
+let runtimeFunctions: Slice<Int64> =runtimeFunctionsStorage[0..len(runtimeFunctionsStorage)];
+let fixups: Slice<Int64> =fixupsStorage[0..len(fixupsStorage)];
 let codeLength: Integer=0;
 let dataLength: Integer=0;
 let runtimeCount: Integer=0;

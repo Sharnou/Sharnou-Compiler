@@ -139,11 +139,11 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
     let rawText: Integer=1024;let rawData: Integer=rawText+textRaw;let rawIdata: Integer=rawData+dataRaw;
     let rawReloc: Integer=rawIdata+idataRaw;let rawPdata: Integer=rawReloc+relocRaw;let rawXdata: Integer=rawPdata+pdataRaw;
     let total: Integer=rawXdata+xdataRaw;
-    let imageStorage: Byte[]=new Byte[total];let image: Slice<Byte>=imageStorage[0..len(imageStorage)];
-    let idataStorage: Byte[]=new Byte[2048];let idata: Slice<Byte>=idataStorage[0..len(idataStorage)];
-    let pdataStorage: Byte[]=new Byte[pdataLength];let pdata: Slice<Byte>=pdataStorage[0..len(pdataStorage)];
-    let xdataStorage: Byte[]=new Byte[xdataLength];let xdata: Slice<Byte>=xdataStorage[0..len(xdataStorage)];
-    let relocStorage: Byte[]=new Byte[12];let reloc: Slice<Byte>=relocStorage[0..12];
+    let imageStorage: Byte[]=new Byte[total];let image: Slice<Byte> =imageStorage[0..len(imageStorage)];
+    let idataStorage: Byte[]=new Byte[2048];let idata: Slice<Byte> =idataStorage[0..len(idataStorage)];
+    let pdataStorage: Byte[]=new Byte[pdataLength];let pdata: Slice<Byte> =pdataStorage[0..len(pdataStorage)];
+    let xdataStorage: Byte[]=new Byte[xdataLength];let xdata: Slice<Byte> =xdataStorage[0..len(xdataStorage)];
+    let relocStorage: Byte[]=new Byte[12];let reloc: Slice<Byte> =relocStorage[0..12];
     if(!Stage8CPeBuildImports(idata,idataRva) ||
        !Stage8CPePatchCode(code,codeLength,fixups,fixupCount,labels,functionOffsets,dataRva,idataRva,textRva)){*errorCode=2;return false;}
     let i: Integer=0;
