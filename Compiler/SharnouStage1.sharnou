@@ -101,7 +101,7 @@ if(lexicalFailure){
     let exitResult4: Integer=sh_process_exit(15);
 }
 
-let nodeStorage: Int64[]=new Int64[(tokenCount+16)*20];
+let nodeStorage: Int64[]=new Int64[((tokenCount+8)*3)*10];
 let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
