@@ -230,6 +230,12 @@ fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slic
                !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(slot,frameSize))){return false;}
         }}}}
         if(abiIndex<4 && !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(slot,frameSize))){return false;}
+        let parameterType: Integer=locals[localBase+2] as Integer;
+        if(parameterType>=1 && parameterType<=11){
+            if(!Stage8CX64EmitLoadRax(code,cursor,slot,frameSize) ||
+               !Stage8CX64EmitNormalizeNumeric(code,cursor,parameterType) ||
+               !Stage8CX64EmitStoreRax(code,cursor,slot,frameSize)){return false;}
+        }
         p=p+1;
     }
     return true;
@@ -277,6 +283,13 @@ fn Stage8CX64EmitMovRdxPower(code: Slice<Byte>, cursor: Ptr<Integer>, exponent: 
     return Stage8CX64PutI64(code,cursor,value);
 }
 fn Stage8CX64EmitNormalizeNumeric(code: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
+    if(typeCode==1){
+        return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,133) &&
+            Stage8CX64PutByte(code,cursor,192) && Stage8CX64PutByte(code,cursor,15) &&
+            Stage8CX64PutByte(code,cursor,149) && Stage8CX64PutByte(code,cursor,192) &&
+            Stage8CX64PutByte(code,cursor,15) && Stage8CX64PutByte(code,cursor,182) &&
+            Stage8CX64PutByte(code,cursor,192);
+    }
     if(typeCode==4){
         return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,15) &&
             Stage8CX64PutByte(code,cursor,190) && Stage8CX64PutByte(code,cursor,192);
@@ -474,7 +487,7 @@ fn Stage8CX64EmitArrayAlloc(source: Slice<Byte>, nodes: Slice<Int64>, code: Slic
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) ||
        !Stage8CX64PutByte(code,cursor,192) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,140,257) ||
-       !Stage8CX64PutByte(code,cursor,61) || !Stage8CX64PutI32(code,cursor,65536) ||
+       !Stage8CX64PutByte(code,cursor,61) || !Stage8CX64PutI32(code,cursor,1048576) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,257) ||
        !Stage8CX64EmitStoreEax(code,cursor,96,frameSize) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,105) ||

@@ -70,6 +70,9 @@ try {
             Name='full-01-control-flow-calls'
             Source=@'
 fn twice(value: Integer): Integer { return value * 2; }
+fn narrowRoundTrip(value: Int8): Int8 { return value + (1 as Int8); }
+let narrowArgument: Int8 = 127 as Int8;
+let narrowResult: Int8 = narrowRoundTrip(narrowArgument);
 let total: Integer = 0;
 let i: Integer = 0;
 while (i < 6) {
@@ -103,6 +106,7 @@ print(extended);
 print(narrowSigned);
 print(narrowUnsigned);
 print(narrowNegative);
+print(narrowResult);
 print(signedLess);
 print(unsignedGreater);
 print(signedQuotient);
