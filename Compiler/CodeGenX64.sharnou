@@ -351,8 +351,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     }
     if(op==17){
         if(!Stage8CX64EmitLoadPair(code,cursor,a,regSlots,frameSize) ||
-           !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,137) ||
-           !Stage8CX64PutByte(code,cursor,208) ||
+           !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+           !Stage8CX64PutByte(code,cursor,194) ||
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
            !Stage8CX64PutByte(code,cursor,192)){return false;}
@@ -380,10 +380,13 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,208) ||
            !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,131,257)){return false;}
         if(count==3){
-            if(!Stage8CX64EmitLoadValue(code,cursor,z,regSlots,regOps,frameSize) ||
-               !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,57) ||
+            if(!Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
+               !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+               !Stage8CX64PutByte(code,cursor,194) ||
+               !Stage8CX64EmitLoadValue(code,cursor,z,regSlots,regOps,frameSize) ||
+               !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,57) ||
                !Stage8CX64PutByte(code,cursor,208) ||
-               !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,257)){return false;}
+               !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,130,257)){return false;}
         }
         return true;
     }
@@ -559,11 +562,15 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
         let valueReg: Integer=blocks[b+7] as Integer;
         if(valueReg>=0){
             if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
-            let typeCode: Integer=0;
-            if(valueReg<len(regOps)){typeCode=0;}
         }
         if(isEntry){
-            if(!Stage8CX64PutByte(code,cursor,185) || !Stage8CX64PutI32(code,cursor,0) ||
+            if(valueReg>=0){
+                if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}
+            }else{
+                if(!Stage8CX64PutByte(code,cursor,185) || !Stage8CX64PutI32(code,cursor,0)){return false;}
+            }
+            if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) ||
+               !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,32) ||
                !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) ||
                !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,32) ||
                !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,128)){return false;}
