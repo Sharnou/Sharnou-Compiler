@@ -526,7 +526,7 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
     if(!Stage8CX64EmitLoadPair(code,cursor,pathReg,regSlots,frameSize) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,96) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
-       !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,2147483648) ||
+       !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,-2147483648) ||
        !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1) ||
        !Stage8CX64PutByte(code,cursor,69) || !Stage8CX64PutByte(code,cursor,49) || !Stage8CX64PutByte(code,cursor,201) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,32) || !Stage8CX64PutI32(code,cursor,3) ||
