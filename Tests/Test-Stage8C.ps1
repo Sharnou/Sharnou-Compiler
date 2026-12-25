@@ -95,8 +95,14 @@ let max32: UInt32 = 4294967295;
 let unsignedHigh: UInt64 = (4294967295 as UInt64) * (4294967295 as UInt64);
 let unsignedHighGreater: Boolean = unsignedHigh > (1 as UInt64);
 let unsignedHighQuotient: UInt64 = unsignedHigh / (3 as UInt64);
+let narrowSigned: Int8 = (127 as Int8) + (1 as Int8);
+let narrowUnsigned: UInt8 = (255 as UInt8) + (1 as UInt8);
+let narrowNegative: Int8 = -(1 as Int8);
 print(total);
 print(extended);
+print(narrowSigned);
+print(narrowUnsigned);
+print(narrowNegative);
 print(signedLess);
 print(unsignedGreater);
 print(signedQuotient);
@@ -122,6 +128,10 @@ let pointer: Ptr<Counter> = &counter;
 pointer->value = increment(pointer->value);
 print(counter.value);
 print(counter.extra);
+let small: Int32 = 41 as Int32;
+let smallPointer: Ptr<Int32> = &small;
+*smallPointer = 42 as Int32;
+print(*smallPointer);
 '@
         },
         [pscustomobject]@{
@@ -138,6 +148,11 @@ fn makeWindow(): Slice<Int64> {
 let window: Slice<Int64> = makeWindow();
 print(len(window));
 print(window[0]);
+let bytes: Byte[] = new Byte[3];
+bytes[0] = 65 as Byte;
+bytes[1] = 66 as Byte;
+bytes[2] = 67 as Byte;
+print(bytes[1]);
 let text: String = "slice-ok";
 print(text[0]);
 print("slice-ok");

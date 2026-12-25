@@ -105,6 +105,44 @@ fn Stage8CX64EmitStorePair(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Intege
     return Stage8CX64EmitStoreRax(code,cursor,slot,frameSize) &&
         Stage8CX64EmitStoreRdx(code,cursor,slot+8,frameSize);
 }
+fn Stage8CX64EmitLoadScalarAtRax(code: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
+    // RAX is an address. Load the declared primitive width and extend it.
+    if(typeCode==1 || typeCode==5){
+        return Stage8CX64PutByte(code,cursor,15) && Stage8CX64PutByte(code,cursor,182) && Stage8CX64PutByte(code,cursor,0);
+    }
+    if(typeCode==4){
+        return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,15) &&
+            Stage8CX64PutByte(code,cursor,190) && Stage8CX64PutByte(code,cursor,0);
+    }
+    if(typeCode==6){
+        return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,15) &&
+            Stage8CX64PutByte(code,cursor,191) && Stage8CX64PutByte(code,cursor,0);
+    }
+    if(typeCode==7){
+        return Stage8CX64PutByte(code,cursor,15) && Stage8CX64PutByte(code,cursor,183) && Stage8CX64PutByte(code,cursor,0);
+    }
+    if(typeCode==8){
+        return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,99) && Stage8CX64PutByte(code,cursor,0);
+    }
+    if(typeCode==9){
+        return Stage8CX64PutByte(code,cursor,139) && Stage8CX64PutByte(code,cursor,0);
+    }
+    return Stage8CX64PutByte(code,cursor,72) && Stage8CX64PutByte(code,cursor,139) && Stage8CX64PutByte(code,cursor,0);
+}
+fn Stage8CX64EmitStoreScalarAtR10(code: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
+    // R10 is the destination address and RAX contains the value.
+    if(typeCode==1 || typeCode==4 || typeCode==5){
+        return Stage8CX64PutByte(code,cursor,65) && Stage8CX64PutByte(code,cursor,136) && Stage8CX64PutByte(code,cursor,2);
+    }
+    if(typeCode==6 || typeCode==7){
+        return Stage8CX64PutByte(code,cursor,102) && Stage8CX64PutByte(code,cursor,65) &&
+            Stage8CX64PutByte(code,cursor,137) && Stage8CX64PutByte(code,cursor,2);
+    }
+    if(typeCode==8 || typeCode==9){
+        return Stage8CX64PutByte(code,cursor,65) && Stage8CX64PutByte(code,cursor,137) && Stage8CX64PutByte(code,cursor,2);
+    }
+    return Stage8CX64PutByte(code,cursor,73) && Stage8CX64PutByte(code,cursor,137) && Stage8CX64PutByte(code,cursor,2);
+}
 fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSize: Integer, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, iatGetStdHandle: Integer, frame: Integer): Boolean {
     if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){return false;}
     if(!Stage8CX64PutByte(code,cursor,85) || !Stage8CX64PutByte(code,cursor,72) ||
@@ -569,7 +607,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                !Stage8CX64PutByte(code,cursor,8) ||
                !Stage8CX64EmitStorePair(code,cursor,resultSlot,frameSize)){return false;}
         }else{
-            if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,0) ||
+            if(!Stage8CX64EmitLoadScalarAtRax(code,cursor,typeCode) ||
                !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         }
         return true;
@@ -586,8 +624,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                !Stage8CX64PutByte(code,cursor,8)){return false;}
         }else{
             if(!Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
-               !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
-               !Stage8CX64PutByte(code,cursor,2)){return false;}
+               !Stage8CX64EmitStoreScalarAtR10(code,cursor,regTypes[b] as Integer)){return false;}
         }
         return true;
     }
@@ -611,7 +648,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                    !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,247) ||
                    !Stage8CX64PutByte(code,cursor,249)){return false;}
             }
-            return Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
+            return Stage8CX64EmitNormalizeNumeric(code,cursor,typeCode) &&
+                Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
         }
         if(!Stage8CX64EmitLoadValue(code,cursor,a,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
@@ -620,7 +658,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         if(op==6){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) || !Stage8CX64PutByte(code,cursor,200)){return false;}}
         if(op==7){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,41) || !Stage8CX64PutByte(code,cursor,200)){return false;}}
         if(op==8){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,175) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
-        return Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
+        return Stage8CX64EmitNormalizeNumeric(code,cursor,typeCode) &&
+            Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
     }
     if(op==10){
         return Stage8CX64EmitCompare(code,cursor,a,b,metaA,regSlots,regOps,regTypes,frameSize,resultSlot);
@@ -639,7 +678,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         if(!Stage8CX64EmitLoadValue(code,cursor,a,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,247) ||
            !Stage8CX64PutByte(code,cursor,216)){return false;}
-        return Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
+        return Stage8CX64EmitNormalizeNumeric(code,cursor,typeCode) &&
+            Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
     }
     if(op==14 || op==15){
         let sourceType: Integer=regTypes[a] as Integer;
