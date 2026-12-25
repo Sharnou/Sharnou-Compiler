@@ -4784,22 +4784,30 @@ function Emit-IRBuiltinCall {
             $readCountScratch=$script:ActiveContext.ScratchPosition+0x1000
             $script:TempDepth=$baseDepth+5
             Emit-CreateFileForPath -PathSlot $pathSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-StoreRaxFrame -SlotPosition $handleSlot
             Emit-LoadRcxFrame -SlotPosition $handleSlot
             Emit-LeaRdxFrame -SlotPosition $fileSizeScratch
             Emit-Win64CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
-            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
-            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
-            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
             Emit-StoreRaxFrame -SlotPosition $sizeSlot
-            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            # Allocate the returned String buffer here so allocation failure is
+            # classified as a Stage1 source-read error, not the generic runtime guard.
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3178) # GetProcessHeap
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1,0xBA,0x08,0x00,0x00,0x00))
+            Emit-LoadRaxFrame -SlotPosition $sizeSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3180) # HeapAlloc
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-StoreRaxFrame -SlotPosition $bufferSlot
             Emit-Win64ExternalCall -Name 'ReadFile' -Arguments @(
                 @{Kind='FrameQword';Type='Ptr<UInt8>';SlotPosition=$handleSlot},
@@ -4808,7 +4816,7 @@ function Emit-IRBuiltinCall {
                 @{Kind='FrameAddress';Type='Ptr<UInt32>';SlotPosition=$readCountScratch},
                 @{Kind='Null';Type='Ptr<UInt8>'}
             )
-            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $readCountScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-LoadRaxFrame -SlotPosition $bufferSlot
@@ -5294,7 +5302,9 @@ function Emit-IRModuleFromInstructions {
  Emit-Prologue -Context $script:MainContext
  Emit-IRFunctionFromInstructions -Function $entry[0] -Prefix '__ir_entry' -Entry $true
  Mark-CodeLabel -Label '__runtime_fail'
- Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
+ Emit-Bytes -Bytes ([byte[]]@(0xB9,0x15,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
+ Mark-CodeLabel -Label '__runtime_read_file_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0xB9,0x0C,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
  foreach($function in @($Module.Functions|Where-Object{-not [bool]$_.IsEntry}|Sort-Object Index)){
   $descriptor=$script:Functions[[string]$function.Name]
   Mark-CodeLabel -Label $descriptor.Label
