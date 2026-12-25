@@ -8,7 +8,7 @@ import "PeLinker.sharnou";
 
 // Extract one Windows command-line argument. The output includes a trailing
 // NUL byte so it may be passed safely to the native Win32 file APIs.
-fn Stage8CNextArgument(command: String, cursor: Ptr<Integer>, output: Slice<Byte>): Integer {
+fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice<Byte>): Integer {
     let total: Integer=len(command);
     while(*cursor<total && ((command[*cursor] as Integer)==32 || (command[*cursor] as Integer)==9)){*cursor=*cursor+1;}
     if(*cursor>=total){return -1;}
@@ -33,6 +33,13 @@ fn Stage8CNextArgument(command: String, cursor: Ptr<Integer>, output: Slice<Byte
 
 let command: String=command_line();
 let commandLength: Integer=len(command);
+let commandStorage: Byte[]=new Byte[commandLength];
+let commandBytes: Slice<Byte>=commandStorage[0..len(commandStorage)];
+let commandIndex: Integer=0;
+while(commandIndex<commandLength){
+    commandBytes[commandIndex]=command[commandIndex];
+    commandIndex=commandIndex+1;
+}
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
@@ -40,9 +47,9 @@ let argumentA: Slice<Byte>=argumentAStorage[0..len(argumentAStorage)];
 let argumentB: Slice<Byte>=argumentBStorage[0..len(argumentBStorage)];
 let argumentC: Slice<Byte>=argumentCStorage[0..len(argumentCStorage)];
 let commandCursor: Integer=0;
-let executableArgument: Integer=Stage8CNextArgument(command,&commandCursor,argumentA);
-let inputLength: Integer=Stage8CNextArgument(command,&commandCursor,argumentB);
-let outputLength: Integer=Stage8CNextArgument(command,&commandCursor,argumentC);
+let executableArgument: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentA);
+let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentB);
+let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
 if(executableArgument<0 || inputLength<0 || outputLength<0){
     let ignored: Integer=sh_log("usage: Stage1Compiler.exe <input.sharnou> <output.exe>");
     sh_process_exit(1);
