@@ -434,7 +434,7 @@ fn Stage8CX64EmitStdoutNewline(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: 
 fn Stage8CX64EmitPrint(source: Slice<Byte>, nodes: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, valueReg: Integer, frameSize: Integer): Boolean {
     if(valueReg<0 || valueReg>=len(regSlots)){return false;}
     let valueType: Integer=regTypes[valueReg] as Integer;
-    if(valueType==2 || (valueType>=20000 && valueType<30000) || (valueType>=60000 && valueType<70000)){
+    if(valueType==2 || (valueType>=20000 && valueType<40000) || (valueType>=60000 && valueType<80000)){
         if(!Stage8CX64EmitLoadPair(code,cursor,valueReg,regSlots,frameSize) ||
            !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,208) ||
@@ -800,7 +800,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
         if(op==21){return true;}
         if(!Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
-        if(typeCode==2 || (typeCode>=20000 && typeCode<30000) || (typeCode>=60000 && typeCode<70000)){
+        if(typeCode==2 || (typeCode>=20000 && typeCode<40000) || (typeCode>=40000 && typeCode<50000) || (typeCode>=60000 && typeCode<80000)){
             if(!Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
         }
         return true;
