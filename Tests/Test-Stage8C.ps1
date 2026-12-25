@@ -101,12 +101,15 @@ print(counter.extra);
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings'
             Source=@'
-let values: Int64[] = new Int64[4];
-values[0] = 11 as Int64;
-values[1] = 22 as Int64;
-values[2] = 33 as Int64;
-values[3] = 44 as Int64;
-let window: Slice<Int64> = values[1..3];
+fn makeWindow(): Slice<Int64> {
+    let values: Int64[] = new Int64[4];
+    values[0] = 11 as Int64;
+    values[1] = 22 as Int64;
+    values[2] = 33 as Int64;
+    values[3] = 44 as Int64;
+    return values[1..3];
+}
+let window: Slice<Int64> = makeWindow();
 print(len(window));
 print(window[0]);
 print("slice-ok");
