@@ -208,7 +208,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
     sh=sh+40;
     if(!Stage8CPeAscii(image,sh,1) || !Stage8CPeU32(image,sh+8,virtual1) || !Stage8CPeU32(image,sh+12,rva1) || !Stage8CPeU32(image,sh+16,rawSize1) || !Stage8CPeU32(image,sh+20,off1) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,2) || !Stage8CPeU32(image,sh+8,virtual2) || !Stage8CPeU32(image,sh+12,rva2) || !Stage8CPeU32(image,sh+16,rawSize2) || !Stage8CPeU32(image,sh+20,off2) || !Stage8CPeU32(image,sh+36,3221225536)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,2) || !Stage8CPeU32(image,sh+8,virtual2) || !Stage8CPeU32(image,sh+12,rva2) || !Stage8CPeU32(image,sh+16,rawSize2) || !Stage8CPeU32(image,sh+20,off2) || !Stage8CPeU32(image,sh+36,-1073741760)){*errorCode=10;return false;}
     sh=sh+40;
     if(!Stage8CPeAscii(image,sh,3) || !Stage8CPeU32(image,sh+8,virtual3) || !Stage8CPeU32(image,sh+12,rva3) || !Stage8CPeU32(image,sh+16,rawSize3) || !Stage8CPeU32(image,sh+20,off3) || !Stage8CPeU32(image,sh+36,1107296320)){*errorCode=10;return false;}
     sh=sh+40;
