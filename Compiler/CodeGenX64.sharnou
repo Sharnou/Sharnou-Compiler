@@ -396,10 +396,12 @@ fn Stage8CX64EmitPrint(source: Slice<Byte>, nodes: Slice<Int64>, code: Slice<Byt
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
        !Stage8CX64PutByte(code,cursor,192)){return false;}
     let formatOffset: Integer=*dataLength;
+    // The IR primitive IDs are: Int8=4, UInt8=5, Int16=6,
+    // UInt16=7, Int32=8, UInt32=9, Int64=10, UInt64=11.
     let format: String="%I64d";
-    if(valueType==10 || valueType==12){format="%I64u";}
-    if(valueType==8 || valueType==9){format="%d";}
-    if(valueType==4 || valueType==5 || valueType==6 || valueType==7){format="%d";}
+    if(valueType==11){format="%I64u";}
+    if(valueType==8 || valueType==4 || valueType==6){format="%d";}
+    if(valueType==9 || valueType==5 || valueType==7){format="%u";}
     let fi: Integer=0;
     while(fi<len(format)){
         if(*dataLength>=len(data)){return false;}

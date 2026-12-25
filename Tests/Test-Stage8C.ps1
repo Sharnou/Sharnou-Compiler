@@ -89,12 +89,23 @@ let unsignedGreater: Boolean = unsigned > (1 as UInt8);
 let signedDividend: Int32 = -9;
 let signedQuotient: Int32 = signedDividend / (2 as Int32);
 let unsignedQuotient: UInt32 = (9 as UInt32) / (2 as UInt32);
+let max8: UInt8 = 255;
+let max16: UInt16 = 65535;
+let max32: UInt32 = 4294967295;
+let unsignedHigh: UInt64 = (4294967295 as UInt64) * (4294967295 as UInt64);
+let unsignedHighGreater: Boolean = unsignedHigh > (1 as UInt64);
+let unsignedHighQuotient: UInt64 = unsignedHigh / (3 as UInt64);
 print(total);
 print(extended);
 print(signedLess);
 print(unsignedGreater);
 print(signedQuotient);
 print(unsignedQuotient);
+print(max8);
+print(max16);
+print(max32);
+print(unsignedHighGreater);
+print(unsignedHighQuotient);
 '@
         },
         [pscustomobject]@{
