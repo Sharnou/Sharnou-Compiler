@@ -85,16 +85,17 @@ print(total);
         [pscustomobject]@{
             Name='full-02-struct-pointer'
             Source=@'
-struct Counter { value: Integer; }
-fn makeCounter(value: Integer): Counter {
-    let result: Counter = Counter { value: value };
+struct Counter { value: Int64; extra: Int64; }
+fn makeCounter(value: Int64): Counter {
+    let result: Counter = Counter { value: value, extra: value + (1 as Int64) };
     return result;
 }
-fn increment(value: Integer): Integer { return value + 1; }
-let counter: Counter = makeCounter(3);
+fn increment(value: Int64): Int64 { return value + (1 as Int64); }
+let counter: Counter = makeCounter(3 as Int64);
 let pointer: Ptr<Counter> = &counter;
 pointer->value = increment(pointer->value);
 print(counter.value);
+print(counter.extra);
 '@
         },
         [pscustomobject]@{
