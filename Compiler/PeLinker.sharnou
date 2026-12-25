@@ -32,8 +32,7 @@ fn Stage8CPeU64(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
     while(i<8){buffer[offset+i]=(v-(v/256)*256) as Byte;v=v/256;i=i+1;}
     return true;
 }
-fn Stage8CPeAscii(buffer: Slice<Byte>, offset: Integer, valuePtr: Ptr<String>): Boolean {
-    let value: String=*valuePtr;
+fn Stage8CPeAscii(buffer: Slice<Byte>, offset: Integer, value: String): Boolean {
     if(offset<0 || offset+len(value)+1>len(buffer)){return false;}
     let i: Integer=0;while(i<len(value)){buffer[offset+i]=value[i] as Byte;i=i+1;}
     buffer[offset+len(value)]=0 as Byte;return true;
@@ -42,9 +41,7 @@ fn Stage8CPeCopyBytes(destination: Slice<Byte>, destinationOffset: Integer, sour
     if(destinationOffset<0 || sourceLength<0 || sourceLength>len(source) || destinationOffset+sourceLength>len(destination)){return false;}
     let i: Integer=0;while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}return true;
 }
-fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: Integer, lookupOffset: Integer, iatOffset: Integer, dllOffset: Integer, dllNamePtr: Ptr<String>, apiListPtr: Ptr<String>, nameCursor: Ptr<Integer>): Boolean {
-    let dllName: String=*dllNamePtr;
-    let apiList: String=*apiListPtr;
+fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: Integer, lookupOffset: Integer, iatOffset: Integer, dllOffset: Integer, dllName: String, apiList: String, nameCursor: Ptr<Integer>): Boolean {
     if(len(apiList)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
        iatOffset<0 || dllOffset<0 || *nameCursor<0){return false;}
     let descriptorRva: Integer=idataRva+lookupOffset;
@@ -86,15 +83,15 @@ fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
     let dll6: String="KERNEL32.dll"; let api6: String="QueryPerformanceCounter;QueryPerformanceFrequency;";
     let dll7: String="USER32.dll"; let api7: String="IsWindow;";
     let dll8: String="KERNEL32.dll"; let api8: String="GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA;";
-    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,&dll0,&api0,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,&dll1,&api1,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,512,&dll2,&api2,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,528,&dll3,&api3,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,544,&dll4,&api4,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,560,&dll5,&api5,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,512,&dll6,&api6,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,528,&dll7,&api7,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,512,&dll8,&api8,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,dll0,api0,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,dll1,api1,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,512,dll2,api2,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,528,dll3,api3,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,544,dll4,api4,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,560,dll5,api5,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,512,dll6,api6,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,528,dll7,api7,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,512,dll8,api8,&cursor)){return false;}
     return cursor<1792;
 }
 fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, dataRva: Integer, idataRva: Integer, textRva: Integer): Boolean {
@@ -113,8 +110,7 @@ fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int6
     }
     return true;
 }
-fn Stage8CPeLinkAndWrite(pathPtr: Ptr<String>, code: Slice<Byte>, codeLength: Integer, data: Slice<Byte>, dataLength: Integer, runtimeFunctions: Slice<Int64>, functionCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
-    let path: String=*pathPtr;
+fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, data: Slice<Byte>, dataLength: Integer, runtimeFunctions: Slice<Int64>, functionCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
     if(len(path)==0 || codeLength<=0 || codeLength>1048576 || dataLength<8 || dataLength>1048576 ||
        functionCount<1 || functionCount>32 || functionCount*4>len(runtimeFunctions) ||
        fixupCount<0 || fixupCount*4>len(fixups)){*errorCode=1;return false;}
@@ -192,17 +188,17 @@ fn Stage8CPeLinkAndWrite(pathPtr: Ptr<String>, code: Slice<Byte>, codeLength: In
     let rawSize0: Integer=textRaw;let rawSize1: Integer=dataRaw;let rawSize2: Integer=idataRaw;let rawSize3: Integer=relocRaw;let rawSize4: Integer=pdataRaw;let rawSize5: Integer=xdataRaw;
     let rva0: Integer=textRva;let rva1: Integer=dataRva;let rva2: Integer=idataRva;let rva3: Integer=relocRva;let rva4: Integer=pdataRva;let rva5: Integer=xdataRva;
     let off0: Integer=rawText;let off1: Integer=rawData;let off2: Integer=rawIdata;let off3: Integer=rawReloc;let off4: Integer=rawPdata;let off5: Integer=rawXdata;
-    if(!Stage8CPeAscii(image,sh,&sectionText) || !Stage8CPeU32(image,sh+8,virtual0) || !Stage8CPeU32(image,sh+12,rva0) || !Stage8CPeU32(image,sh+16,rawSize0) || !Stage8CPeU32(image,sh+20,off0) || !Stage8CPeU32(image,sh+36,1610612768)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionText) || !Stage8CPeU32(image,sh+8,virtual0) || !Stage8CPeU32(image,sh+12,rva0) || !Stage8CPeU32(image,sh+16,rawSize0) || !Stage8CPeU32(image,sh+20,off0) || !Stage8CPeU32(image,sh+36,1610612768)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,&sectionRdata) || !Stage8CPeU32(image,sh+8,virtual1) || !Stage8CPeU32(image,sh+12,rva1) || !Stage8CPeU32(image,sh+16,rawSize1) || !Stage8CPeU32(image,sh+20,off1) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionRdata) || !Stage8CPeU32(image,sh+8,virtual1) || !Stage8CPeU32(image,sh+12,rva1) || !Stage8CPeU32(image,sh+16,rawSize1) || !Stage8CPeU32(image,sh+20,off1) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,&sectionIdata) || !Stage8CPeU32(image,sh+8,virtual2) || !Stage8CPeU32(image,sh+12,rva2) || !Stage8CPeU32(image,sh+16,rawSize2) || !Stage8CPeU32(image,sh+20,off2) || !Stage8CPeU32(image,sh+36,3221225536)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionIdata) || !Stage8CPeU32(image,sh+8,virtual2) || !Stage8CPeU32(image,sh+12,rva2) || !Stage8CPeU32(image,sh+16,rawSize2) || !Stage8CPeU32(image,sh+20,off2) || !Stage8CPeU32(image,sh+36,3221225536)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,&sectionReloc) || !Stage8CPeU32(image,sh+8,virtual3) || !Stage8CPeU32(image,sh+12,rva3) || !Stage8CPeU32(image,sh+16,rawSize3) || !Stage8CPeU32(image,sh+20,off3) || !Stage8CPeU32(image,sh+36,1107296320)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionReloc) || !Stage8CPeU32(image,sh+8,virtual3) || !Stage8CPeU32(image,sh+12,rva3) || !Stage8CPeU32(image,sh+16,rawSize3) || !Stage8CPeU32(image,sh+20,off3) || !Stage8CPeU32(image,sh+36,1107296320)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,&sectionPdata) || !Stage8CPeU32(image,sh+8,virtual4) || !Stage8CPeU32(image,sh+12,rva4) || !Stage8CPeU32(image,sh+16,rawSize4) || !Stage8CPeU32(image,sh+20,off4) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionPdata) || !Stage8CPeU32(image,sh+8,virtual4) || !Stage8CPeU32(image,sh+12,rva4) || !Stage8CPeU32(image,sh+16,rawSize4) || !Stage8CPeU32(image,sh+20,off4) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
     sh=sh+40;
-    if(!Stage8CPeAscii(image,sh,&sectionXdata) || !Stage8CPeU32(image,sh+8,virtual5) || !Stage8CPeU32(image,sh+12,rva5) || !Stage8CPeU32(image,sh+16,rawSize5) || !Stage8CPeU32(image,sh+20,off5) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
+    if(!Stage8CPeAscii(image,sh,sectionXdata) || !Stage8CPeU32(image,sh+8,virtual5) || !Stage8CPeU32(image,sh+12,rva5) || !Stage8CPeU32(image,sh+16,rawSize5) || !Stage8CPeU32(image,sh+20,off5) || !Stage8CPeU32(image,sh+36,1073741888)){*errorCode=10;return false;}
     // Place the data payload, then write the relocation anchor in its first qword.
     if(!Stage8CPeCopyBytes(image,rawText,code,codeLength) ||
        !Stage8CPeCopyBytes(image,rawData,data,dataLength) ||
