@@ -35,9 +35,11 @@ fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice
 }
 
 let command: String=command_line();
+print("DBG00_COMMAND_LINE");
 let commandLength: Integer=len(command);
 let commandStorage: Byte[]=new Byte[commandLength];
 let commandBytes: Slice<Byte> =commandStorage[0..len(commandStorage)];
+print("DBG01_COMMAND_STORAGE");
 let commandIndex: Integer=0;
 while(commandIndex<commandLength){
     commandBytes[commandIndex]=command[commandIndex];
@@ -51,8 +53,11 @@ let argumentB: Slice<Byte> =argumentBStorage[0..len(argumentBStorage)];
 let argumentC: Slice<Byte> =argumentCStorage[0..len(argumentCStorage)];
 let commandCursor: Integer=0;
 let executableArgument: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentA);
+print("DBG02_ARG_EXE");
 let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentB);
+print("DBG03_ARG_INPUT");
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
+print("DBG04_ARG_OUTPUT");
 if(executableArgument<0 || inputLength<0 || outputLength<0){
     let ignored: Integer=sh_log("usage: Stage1Compiler.exe <input.sharnou> <output.exe>");
     let exitResult1: Integer=sh_process_exit(11);
@@ -64,6 +69,7 @@ let outputPath: String=sh_string_from_bytes(argumentC[0..outputLength]);
 // read_file runtime uses the reviewed Win64 call-frame path for GetFileSizeEx,
 // ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
 let sourceText: String=read_file(inputPath);
+print("DBG05_READ_FILE");
 let sourceLength: Integer=len(sourceText);
 if(sourceLength<=0 || sourceLength>1048576){
     let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 1 MiB.");
@@ -85,6 +91,7 @@ while(sourceIndex<sourceLength){
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
 let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
+print("DBG06_LEXER");
 if(tokenCount<=0 || tokenCount*5+1>len(tokens)){
     let ignored: Integer=sh_log("Stage1: lexical analysis failed.");
     let exitResult3: Integer=sh_process_exit(14);
@@ -105,12 +112,14 @@ let nodeStorage: Int64[]=new Int64[((tokenCount+8)*3)*10];
 let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
+print("DBG07_PARSER");
 if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
     let ignored: Integer=sh_log("Stage1: syntax analysis failed.");
     let exitResult5: Integer=sh_process_exit(16);
 }
 let errorNode: Integer=-1;
 let errorCode: Integer=0;
+print("DBG08_BEFORE_SEMA");
 if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
     print(errorCode);
@@ -120,10 +129,12 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 
 let workspaceStorage: Int64[]=new Int64[134592];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
+print("DBG09_BEFORE_LOWER");
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
     let exitResult7: Integer=sh_process_exit(18);
 }
+print("DBG10_BEFORE_VERIFY");
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
     let exitResult8: Integer=sh_process_exit(19);
@@ -146,12 +157,14 @@ let dataLength: Integer=0;
 let runtimeCount: Integer=0;
 let fixupCount: Integer=0;
 let backendError: Integer=0;
+print("DBG11_BEFORE_CODEGEN");
 if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLength,labels,functionOffsets,runtimeFunctions,&runtimeCount,fixups,&fixupCount,&backendError)){
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
     let exitResult9: Integer=sh_process_exit(20);
 }
 let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
 let linkError: Integer=0;
+print("DBG12_BEFORE_LINK");
 if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(21);
