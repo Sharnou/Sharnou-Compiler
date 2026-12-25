@@ -21,6 +21,6 @@ try {
     $global:LASTEXITCODE = 0
     Write-Host 'Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E + Stage 8A + Stage 8B + Stage 8C-1 result: PASS' -ForegroundColor Green
 } catch {
-    Write-Host "Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E + Stage 8A + Stage 8B result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Combined Stage 7A + Stage 7B + Stage 7C + Stage 7D + Stage 7E + Stage 8A + Stage 8B + Stage 8C-1 result: FAIL - $($_.Exception.Message)" -ForegroundColor Red
     throw
 }

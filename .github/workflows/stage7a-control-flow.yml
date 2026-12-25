@@ -37,6 +37,7 @@ on:
       - stage8a-selfhost-frontend-20261224
       - stage8b-selfhost-ir-verifier-20261224
       - stage8b2-full-ir-lowering-20261224
+      - stage8c1-selfhost-codegen-pe-20261225
 permissions:
   contents: read
 
@@ -68,7 +69,7 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
-      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B
+      - name: Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B / 8C-1
         shell: powershell
         env:
           SHARNOU_IR_TRACE: '1'
