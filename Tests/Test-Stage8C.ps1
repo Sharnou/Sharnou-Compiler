@@ -70,6 +70,7 @@ try {
             Name='full-01-control-flow-calls'
             Source=@'
 fn twice(value: Integer): Integer { return value * 2; }
+fn sumFive(a: Integer, b: Integer, c: Integer, d: Integer, e: Integer): Integer { return a + b + c + d + e; }
 fn narrowRoundTrip(value: Int8): Int8 { return value + (1 as Int8); }
 let narrowArgument: Int8 = 127 as Int8;
 let narrowResult: Int8 = narrowRoundTrip(narrowArgument);
@@ -102,6 +103,7 @@ let narrowSigned: Int8 = (127 as Int8) + (1 as Int8);
 let narrowUnsigned: UInt8 = (255 as UInt8) + (1 as UInt8);
 let narrowNegative: Int8 = -(1 as Int8);
 print(total);
+print(sumFive(1, 2, 3, 4, 5));
 print(extended);
 print(narrowSigned);
 print(narrowUnsigned);
