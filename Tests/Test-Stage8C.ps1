@@ -86,8 +86,12 @@ print(total);
             Name='full-02-struct-pointer'
             Source=@'
 struct Counter { value: Integer; }
+fn makeCounter(value: Integer): Counter {
+    let result: Counter = Counter { value: value };
+    return result;
+}
 fn increment(value: Integer): Integer { return value + 1; }
-let counter: Counter = Counter { value: 3 };
+let counter: Counter = makeCounter(3);
 let pointer: Ptr<Counter> = &counter;
 pointer->value = increment(pointer->value);
 print(counter.value);

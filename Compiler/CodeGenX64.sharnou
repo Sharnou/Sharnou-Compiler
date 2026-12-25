@@ -684,7 +684,7 @@ fn Stage8CX64EmitPhiEdge(workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr
     }
     return true;
 }
-fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, blockIndex: Integer, frameSize: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, isEntry: Boolean): Boolean {
+fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, blockIndex: Integer, frameSize: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, isEntry: Boolean, fnIndex: Integer): Boolean {
     let blocks: Slice<Int64>=workspace[704..3776];let b: Integer=blockIndex*12;
     let term: Integer=blocks[b+3] as Integer;
     if(term==1){
@@ -709,12 +709,12 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
     }
     if(term==3){
         let valueReg: Integer=blocks[b+7] as Integer;
-        if(valueReg>=0){
-            if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
-        }
+        let functions: Slice<Int64>=workspace[64..704];
+        let returnType: Integer=functions[fnIndex*20+3] as Integer;
         if(isEntry){
             if(valueReg>=0){
-                if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}
+                if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize) ||
+                   !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}
             }else{
                 if(!Stage8CX64PutByte(code,cursor,185) || !Stage8CX64PutI32(code,cursor,0)){return false;}
             }
@@ -722,6 +722,41 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
                !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,32) ||
                !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,128)){return false;}
         }else{
+            let usesSret: Boolean=(returnType>=20000 && returnType<30000) ||
+                (returnType>=40000 && returnType<50000) ||
+                (returnType>=60000 && returnType<70000);
+            if(usesSret){
+                if(valueReg<0 ||
+                   !Stage8CX64EmitLoadRax(code,cursor,128,frameSize) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+                   !Stage8CX64PutByte(code,cursor,194) ||
+                   !Stage8CX64EmitLoadPair(code,cursor,valueReg,regSlots,frameSize) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+                   !Stage8CX64PutByte(code,cursor,2)){return false;}
+                let copySecond: Boolean=(returnType>=20000 && returnType<30000) ||
+                    (returnType>=60000 && returnType<70000);
+                if(returnType>=40000 && returnType<50000){
+                    let structNode: Integer=returnType-40000;
+                    let structs: Slice<Int64>=workspace[115392..115904];
+                    let structCount: Integer=workspace[5] as Integer;
+                    let structSize: Integer=0;let structIndex: Integer=0;let foundStruct: Boolean=false;
+                    while(structIndex<structCount){
+                        let sb: Integer=structIndex*4;
+                        if((structs[sb] as Integer)==structNode){
+                            structSize=structs[sb+1] as Integer;foundStruct=true;break;
+                        }
+                        structIndex=structIndex+1;
+                    }
+                    if(!foundStruct || structSize<=0 || structSize>16){return false;}
+                    copySecond=structSize>8;
+                }
+                if(copySecond){
+                    if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+                       !Stage8CX64PutByte(code,cursor,82) || !Stage8CX64PutByte(code,cursor,8)){return false;}
+                }
+            }else{
+                if(valueReg>=0 && !Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
+            }
             if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,141) ||
                !Stage8CX64PutByte(code,cursor,101) || !Stage8CX64PutByte(code,cursor,0) ||
                !Stage8CX64PutByte(code,cursor,93) || !Stage8CX64PutByte(code,cursor,195)){return false;}
@@ -766,7 +801,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,regSlots,regOps,regTypes,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
                 ii=ii+1;
             }
-            if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,regSlots,regOps,fixups,fixupCount,fnIndex==0)){*errorCode=200+blockIndex;return false;}
+            if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,regSlots,regOps,fixups,fixupCount,fnIndex==0,fnIndex)){*errorCode=200+blockIndex;return false;}
             bi=bi+1;
         }
         functionOffsets[fnIndex*2+1]=(*codeLength) as Int64;
