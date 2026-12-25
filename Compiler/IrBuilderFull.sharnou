@@ -2534,20 +2534,30 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
 // Stage8BFullLowerProgram, this entry point deliberately does not serialize
 // JSON to stdout or allocate a second hidden workspace.
 fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    print("DBG_LOWER_00_ENTRY");
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<134592){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
+    print("DBG_LOWER_01_ZEROED");
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
+    print("DBG_LOWER_02_STRUCTS");
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    print("DBG_LOWER_03_FUNCTIONS");
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    print("DBG_LOWER_04_PREPARED");
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0] as Integer;
     while(functionIndex<functionCount){
+        print("DBG_LOWER_FN");
+        print(functionIndex);
         if(!Stage8BFullLowerFunction(source,nodes,root,workspace,functionIndex,en,ec)){return false;}
         functionIndex=functionIndex+1;
     }
+    print("DBG_LOWER_05_LOWERED");
     if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
+    print("DBG_LOWER_06_NORMALIZED");
     let verifyCode: Integer=0;
     if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=271+verifyCode;return false;}
+    print("DBG_LOWER_07_VERIFIED");
     return true;
 }
