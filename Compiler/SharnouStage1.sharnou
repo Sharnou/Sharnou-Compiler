@@ -100,6 +100,8 @@ let errorNode: Integer=-1;
 let errorCode: Integer=0;
 if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
+    print(errorCode);
+    if(errorNode>=0){print(nodes[errorNode*10+7]);print(nodes[errorNode*10+8]);}else{print(-1);print(-1);}
     let exitResult6: Integer=sh_process_exit(1);
 }
 
