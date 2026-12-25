@@ -125,18 +125,17 @@ fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Sli
     if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,226) ||
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,195) ||
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,235) || !Stage8CX64PutByte(code,cursor,8)){return false;}
-    let loopAt: Integer=*cursor;
+    labels[259]=(*cursor) as Int64;
     if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,251) ||
        !Stage8CX64PutI32(code,cursor,4096)){return false;}
-    if(!Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,130,257)){return false;}
+    if(!Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,130,258)){return false;}
     if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,234) ||
        !Stage8CX64PutI32(code,cursor,4096) || !Stage8CX64PutByte(code,cursor,65) ||
        !Stage8CX64PutByte(code,cursor,246) || !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,0) ||
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,235) ||
        !Stage8CX64PutI32(code,cursor,4096)){return false;}
-    let backDisp: Integer=*cursor;
-    if(!Stage8CX64PutByte(code,cursor,233) || !Stage8CX64PutI32(code,cursor,loopAt-(*cursor))){return false;}
-    labels[257]=(*cursor) as Int64;
+    if(!Stage8CX64EmitJump(code,cursor,fixups,fixupCount,259)){return false;}
+    labels[258]=(*cursor) as Int64;
     if(!Stage8CX64PutByte(code,cursor,77) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,219) ||
        !Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,132) ||
        !Stage8CX64PutI32(code,cursor,7) ||
@@ -219,7 +218,7 @@ fn Stage8CX64EmitCompare(code: Slice<Byte>, cursor: Ptr<Integer>, lhs: Integer, 
     if(!Stage8CX64EmitLoadValue(code,cursor,rhs,regSlots,regOps,frameSize)){return false;}
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,57) || !Stage8CX64PutByte(code,cursor,200)){return false;}
     let cc: Integer=132;
-    if(operator==119){cc=148;}else{if(operator==120){cc=149;}else{if(operator==115){cc=140;}else{if(operator==116){cc=143;}else{if(operator==121){cc=142;}else{if(operator==122){cc=141;}else{return false;}}}}}}
+    if(operator==119){cc=148;}else{if(operator==120){cc=149;}else{if(operator==115){cc=156;}else{if(operator==116){cc=159;}else{if(operator==121){cc=158;}else{if(operator==122){cc=157;}else{return false;}}}}}}
     if(!Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,cc) ||
        !Stage8CX64PutByte(code,cursor,192) || !Stage8CX64PutByte(code,cursor,15) ||
        !Stage8CX64PutByte(code,cursor,182) || !Stage8CX64PutByte(code,cursor,192) ||
@@ -343,17 +342,18 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     }
     if(op==17){
         if(!Stage8CX64EmitLoadPair(code,cursor,a,regSlots,frameSize) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
-           !Stage8CX64PutByte(code,cursor,193) ||
+           !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,137) ||
+           !Stage8CX64PutByte(code,cursor,208) ||
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
-           !Stage8CX64PutByte(code,cursor,200) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,105) ||
-           !Stage8CX64PutByte(code,cursor,200)){return false;}
-        let typeWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&metaB,&metaB);
-        if(typeWidth<=0 || !Stage8CX64PutI32(code,cursor,typeWidth) ||
-           !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,1) ||
-           !Stage8CX64PutByte(code,cursor,193) ||
+           !Stage8CX64PutByte(code,cursor,192)){return false;}
+        let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
+        let typeWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&widthErrorNode,&widthErrorCode);
+        if(typeWidth<=0 || !Stage8CX64PutByte(code,cursor,72) ||
+           !Stage8CX64PutByte(code,cursor,105) || !Stage8CX64PutByte(code,cursor,192) ||
+           !Stage8CX64PutI32(code,cursor,typeWidth) ||
+           !Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,1) ||
+           !Stage8CX64PutByte(code,cursor,208) ||
            !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         return true;
     }
@@ -383,8 +383,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         let targetFunction: Integer=metaA;
         let functionCount: Integer=workspace[0] as Integer;
         if(targetFunction<0 || targetFunction>=functionCount || count>12){return false;}
+        let hiddenArgument: Integer=0;if(op==21){hiddenArgument=1;}
         let callFrame: Integer=32;
-        if(count+(op==21 as Integer)>4){callFrame=32+((count+(op==21 as Integer)-4)*8);}
+        if(count+hiddenArgument>4){callFrame=32+((count+hiddenArgument-4)*8);}
         if(callFrame%16!=0){callFrame=callFrame+8;}
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
            !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
@@ -395,12 +396,12 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
             if(!Stage8CX64EmitLoadRax(code,cursor,128,frameSize)){return false;}
             if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
                !Stage8CX64PutByte(code,cursor,193)){return false;}
-            argIndex=1;
+            argIndex=0;
         }
         while(argIndex<count){
             let valueReg: Integer=operands[start+argIndex] as Integer;
             if(!Stage8CX64EmitLoadValue(code,cursor,valueReg,regSlots,regOps,frameSize)){return false;}
-            let abiIndex: Integer=argIndex+(op==21 as Integer);
+            let abiIndex: Integer=argIndex+hiddenArgument;
             if(abiIndex==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
             else{if(abiIndex==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
             else{if(abiIndex==2){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
@@ -430,7 +431,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64EmitLoadValue(code,cursor,b,regSlots,regOps,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
            !Stage8CX64PutByte(code,cursor,200)){return false;}
-        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&metaB,&metaB);
+        let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
+        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&widthErrorNode,&widthErrorCode);
         if(elementWidth<=0){return false;}
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,105) ||
            !Stage8CX64PutByte(code,cursor,200) || !Stage8CX64PutI32(code,cursor,elementWidth) ||
@@ -565,13 +567,13 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
 }
 fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, code: Slice<Byte>, codeLength: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, labels: Slice<Int64>, functionOffsets: Slice<Int64>, runtimeFunctions: Slice<Int64>, runtimeCount: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
     if(root<0 || len(workspace)<134592 || len(code)<4096 || len(data)<512 ||
-       len(labels)<258 || len(functionOffsets)<64 || len(runtimeFunctions)<128 || len(fixups)<8192){*errorCode=1;return false;}
+       len(labels)<260 || len(functionOffsets)<64 || len(runtimeFunctions)<128 || len(fixups)<8192){*errorCode=1;return false;}
     let functions: Slice<Int64>=workspace[64..704];let blocks: Slice<Int64>=workspace[704..3776];
     let instructions: Slice<Int64>=workspace[3776..61120];
     let functionCount: Integer=workspace[0] as Integer;
     let blockCount: Integer=workspace[1] as Integer;
     *codeLength=0;*dataLength=8;*runtimeCount=0;*fixupCount=0;
-    let i: Integer=0;while(i<258){labels[i]=0 as Int64;i=i+1;}
+    let i: Integer=0;while(i<260){labels[i]=0 as Int64;i=i+1;}
     i=0;while(i<len(data)){data[i]=0 as Byte;i=i+1;}
     let newlineOffset: Integer=*dataLength;
     data[*dataLength]=13 as Byte;*dataLength=*dataLength+1;data[*dataLength]=10 as Byte;*dataLength=*dataLength+1;
