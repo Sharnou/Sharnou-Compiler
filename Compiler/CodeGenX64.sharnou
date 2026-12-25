@@ -130,11 +130,14 @@ fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Sli
     // Reconstruct the caller's pre-CALL RSP and use RAX (requested frame
     // size) as the remaining byte count. Probe every page and the final
     // partial page before the caller executes SUB RSP, frameSize.
-    if(!Stage8CX64PutByte(code,cursor,76) || !Stage8CX64PutByte(code,cursor,141) ||
-       !Stage8CX64PutByte(code,cursor,84) || !Stage8CX64PutByte(code,cursor,36) ||
-       !Stage8CX64PutByte(code,cursor,8) ||
+    // At helper entry RSP points to the CALL return address. R11 tracks
+    // frameSize-8 so that R10-(frameSize-8) reaches callerRSP-frameSize.
+    if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+       !Stage8CX64PutByte(code,cursor,226) ||
        !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
-       !Stage8CX64PutByte(code,cursor,195)){return false;}
+       !Stage8CX64PutByte(code,cursor,195) ||
+       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,131) ||
+       !Stage8CX64PutByte(code,cursor,235) || !Stage8CX64PutByte(code,cursor,8)){return false;}
     labels[259]=(*cursor) as Int64;
     if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,251) ||
        !Stage8CX64PutI32(code,cursor,4096)){return false;}

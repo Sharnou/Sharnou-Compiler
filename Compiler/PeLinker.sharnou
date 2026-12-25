@@ -161,7 +161,8 @@ fn Stage8CPeLinkAndWrite(path: String, code: Slice<Byte>, codeLength: Integer, d
        !Stage8CPeU16(image,o+70,33088) ||
        !Stage8CPeU64(image,o+72,1048576) || !Stage8CPeU64(image,o+80,4096) ||
        !Stage8CPeU64(image,o+88,1048576) || !Stage8CPeU64(image,o+96,4096) ||
-       !Stage8CPeU32(image,o+108,16)){*errorCode=8;return false;}
+       !Stage8CPeU32(image,o+108,16) ||
+       !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,320)){*errorCode=8;return false;}
     // Import, exception and base-relocation directories.
     if(!Stage8CPeU32(image,o+120,idataRva+1792) || !Stage8CPeU32(image,o+124,200) ||
        !Stage8CPeU32(image,o+136,pdataRva) || !Stage8CPeU32(image,o+140,pdataLength) ||
