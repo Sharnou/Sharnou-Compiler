@@ -766,11 +766,22 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,194)){return false;}
         if((regTypes[b] as Integer)==2 || ((regTypes[b] as Integer)>=20000 && (regTypes[b] as Integer)<40000) || ((regTypes[b] as Integer)>=40000 && (regTypes[b] as Integer)<50000) || ((regTypes[b] as Integer)>=60000 && (regTypes[b] as Integer)<80000)){
-            if(!Stage8CX64EmitLoadPair(code,cursor,b,regSlots,frameSize) ||
-               !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
-               !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,73) ||
-               !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
-               !Stage8CX64PutByte(code,cursor,8)){return false;}
+            // Aggregate/slice parameters arrive by reference under Win64.
+            // The Param result is the descriptor address; copy its two qwords.
+            if((instructions[ix*14+13] as Integer)==1){
+                if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,regSlots,regOps,frameSize) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,195) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,3) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,83) || !Stage8CX64PutByte(code,cursor,8) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,2) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) || !Stage8CX64PutByte(code,cursor,8)){return false;}
+            }else{
+                if(!Stage8CX64EmitLoadPair(code,cursor,b,regSlots,frameSize) ||
+                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+                   !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,73) ||
+                   !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
+                   !Stage8CX64PutByte(code,cursor,8)){return false;}
+            }
         }else{
             if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,regSlots,regOps,frameSize) ||
                !Stage8CX64EmitStoreScalarAtR10(code,cursor,regTypes[b] as Integer)){return false;}
