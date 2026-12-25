@@ -202,7 +202,7 @@ fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slic
     let paramCount: Integer=functions[fnIndex*20+7] as Integer;
     if(hiddenShift==1){
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
-           !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(128,frameSize))){return false;}
+           !Stage8CX64PutByte(code,cursor,141) || !Stage8CX64PutI32(code,cursor,Stage8CX64Disp(88,frameSize))){return false;}
     }
     let p: Integer=0;
     while(p<paramCount){
@@ -770,11 +770,12 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
         let argIndex: Integer=0;
         if(op==21){
-            // Keep the caller's temporary sret destination in the reserved
-            // scratch slot at RBP-88; slot 128 can be the caller's first local.
+            // Keep the caller's temporary sret destination in reserved slot RBP-112.
+            // Slot 88 is independently reserved for this function's own
+            // hidden return pointer, and 128+ is allocated to IR locals.
             if(!Stage8CX64EmitLeaRax(code,cursor,resultSlot,frameSize) ||
-               !Stage8CX64EmitStoreRax(code,cursor,88,frameSize)){return false;}
-            if(!Stage8CX64EmitLoadRax(code,cursor,88,frameSize)){return false;}
+               !Stage8CX64EmitStoreRax(code,cursor,112,frameSize)){return false;}
+            if(!Stage8CX64EmitLoadRax(code,cursor,112,frameSize)){return false;}
             if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
                !Stage8CX64PutByte(code,cursor,193)){return false;}
             argIndex=0;
@@ -935,7 +936,7 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
                 (returnType>=60000 && returnType<80000);
             if(usesSret){
                 if(valueReg<0 ||
-                   !Stage8CX64EmitLoadRax(code,cursor,128,frameSize) ||
+                   !Stage8CX64EmitLoadRax(code,cursor,88,frameSize) ||
                    !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
                    !Stage8CX64PutByte(code,cursor,194) ||
                    !Stage8CX64EmitLoadPair(code,cursor,valueReg,regSlots,frameSize) ||
