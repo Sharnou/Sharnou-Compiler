@@ -63,6 +63,15 @@ $null = New-Item -ItemType Directory -Path $evidenceRoot -Force
 
 try {
     if (-not (Test-Path -LiteralPath $stage1Source -PathType Leaf)) { throw 'Compiler/SharnouStage1.sharnou is missing.' }
+    $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
+    $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
+    $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
+    if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(context: Ptr<Stage8CX64EmitContext>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
+        $codegenSource -notmatch 'Stage8CX64EmitInstruction\(&emitContext,' -or
+        $codegenSource -match 'DBG_' -or $irBuilderSource -match 'DBG_' -or $stage1SourceText -match 'DBG_') {
+        throw 'Stage 8C-1 codegen context/trace hygiene invariant failed.'
+    }
+    Record-Stage8C -Name 'Bound instruction selector ABI and removed temporary compiler traces' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
@@ -181,6 +190,9 @@ print("slice-ok");
         if ($referenceRun.TimedOut -or $referenceRun.ExitCode -ne 0) { throw ("Stage0 reference did not exit 0 for " + $case.Name + ": " + $referenceRun.StdErr) }
 
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$stage1ExePath)
+        if ($compileRun.StdOut -match 'DBG_' -or $compileRun.StdErr -match 'DBG_') {
+            throw ("Stage1 emitted temporary debug trace output for " + $case.Name)
+        }
         if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $stage1ExePath -PathType Leaf)) {
             throw ("Stage1 compiler failed for " + $case.Name + "; Exit=" + $compileRun.ExitCode + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
         }

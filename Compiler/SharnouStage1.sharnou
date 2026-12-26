@@ -124,13 +124,10 @@ if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&e
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
     let exitResult7: Integer=sh_process_exit(18);
 }
-print("DBG_STAGE1_AFTER_LOWER");
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
     let exitResult8: Integer=sh_process_exit(19);
 }
-print("DBG_STAGE1_AFTER_VERIFY");
-
 let codeStorage: Byte[]=new Byte[1048576];
 let dataStorage: Byte[]=new Byte[1048576];
 let labelsStorage: Int64[]=new Int64[261];
@@ -148,19 +145,15 @@ let dataLength: Integer=0;
 let runtimeCount: Integer=0;
 let fixupCount: Integer=0;
 let backendError: Integer=0;
-print("DBG_STAGE1_BEFORE_CODEGEN");
 if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLength,labels,functionOffsets,runtimeFunctions,&runtimeCount,fixups,&fixupCount,&backendError)){
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
     let exitResult9: Integer=sh_process_exit(20);
 }
-print("DBG_STAGE1_AFTER_CODEGEN");
 let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
 let linkError: Integer=0;
-print("DBG_STAGE1_BEFORE_LINK");
 if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(21);
 }
-print("DBG_STAGE1_AFTER_LINK");
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
 let exitResult11: Integer=sh_process_exit(0);
