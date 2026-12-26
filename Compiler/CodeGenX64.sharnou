@@ -756,6 +756,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     let typeCode: Integer=ins[x+4] as Integer; let start: Integer=ins[x+5] as Integer; let count: Integer=ins[x+6] as Integer;
     print(op);
     let metaA64: Int64=ins[x+8]; let metaA: Integer=ins[x+8] as Integer; let metaB: Integer=ins[x+9] as Integer;
+    print(instructionIndex); print(op); print(resultReg); print(typeCode); print(count); print(metaA64);
     if(resultReg<0 && op!=5 && op!=18 && op!=19 && op!=26){return false;}
     let resultSlot: Integer=0; if(resultReg>=0){resultSlot=regSlots[resultReg] as Integer;}
     let a: Integer=-1;let b: Integer=-1;let z: Integer=-1;
@@ -776,7 +777,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
                !Stage8CX64EmitStorePair(code,cursor,resultSlot,frameSize)){return false;}
             return true;
         }
+         print("CG_STAGE_BOUNDARY_CONST_BEFORE");
         if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,184) ||
+         print("CG_STAGE_BOUNDARY_CONST_AFTER_I64_STORE");
            !Stage8CX64PutI64(code,cursor,metaA64) || !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         return true;
     }
