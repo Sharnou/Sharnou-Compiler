@@ -249,6 +249,7 @@ fn Stage8CX64EmitCopyDescriptorArgument(code: Slice<Byte>, cursor: Ptr<Integer>,
 }
 fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slice<Int64>, fnIndex: Integer, frameSize: Integer): Boolean {
     let functions: Slice<Int64> =workspace[64..704];
+    print("CG_TRACE_FUNCTIONS_SLICE");
     let locals: Slice<Int64> =workspace[77504..82624];
     let hiddenShift: Integer=functions[fnIndex*20+16] as Integer;
     let paramCount: Integer=functions[fnIndex*20+7] as Integer;
@@ -298,7 +299,9 @@ fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slic
 fn Stage8CX64BuildRegisterMap(workspace: Slice<Int64>, fnIndex: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>): Boolean {
     let functions: Slice<Int64> =workspace[64..704];
     let blocks: Slice<Int64> =workspace[704..3776];
+    print("CG_TRACE_BLOCKS_SLICE");
     let instructions: Slice<Int64> =workspace[3776..61120];
+    print("CG_TRACE_INSTRUCTIONS_SLICE");
     let first: Integer=functions[fnIndex*20+9] as Integer;
     let count: Integer=functions[fnIndex*20+10] as Integer;
     let i: Integer=0;
@@ -1175,19 +1178,28 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     let instructions: Slice<Int64> =workspace[3776..61120];
     let functionCount: Integer=workspace[0] as Integer;
     let blockCount: Integer=workspace[1] as Integer;
+    print("CG_TRACE_BEFORE_CODELEN");
     *codeLength=0;
+    print("CG_TRACE_AFTER_CODELEN");
     *dataLength=8;
+    print("CG_TRACE_AFTER_DATALEN");
     *runtimeCount=0;
+    print("CG_TRACE_AFTER_RUNTIMECOUNT");
     *fixupCount=0;
+    print("CG_TRACE_AFTER_FIXUPCOUNT");
     let i: Integer=0;while(i<260){labels[i]=0 as Int64;i=i+1;}
+    print("CG_TRACE_AFTER_LABELS");
     i=0;while(i<len(data)){data[i]=0 as Byte;i=i+1;}
+    print("CG_TRACE_AFTER_DATA_ZERO");
     let newlineOffset: Integer=*dataLength;
     data[*dataLength]=13 as Byte;
     *dataLength=*dataLength+1;
     data[*dataLength]=10 as Byte;
     *dataLength=*dataLength+1;
+    print("CG_TRACE_AFTER_NEWLINE");
     let fnIndex: Integer=0;
     while(fnIndex<functionCount){
+        print("CG_TRACE_FUNCTION_BEGIN");
         let fb: Integer=fnIndex*20;let frameSize: Integer=functions[fb+12] as Integer;
         let startOffset: Integer=*codeLength;
         functionOffsets[fnIndex*2]=startOffset as Int64;
@@ -1198,9 +1210,15 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         let regOps: Slice<Int64> =regOpsStorage[0..len(regOpsStorage)];
         let regTypes: Slice<Int64> =regTypesStorage[0..len(regTypesStorage)];
         if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){*errorCode=10+fnIndex;return false;}
+        print("CG_TRACE_BEFORE_REGMAP");
         if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes)){*errorCode=10+fnIndex;return false;}
+        print("CG_TRACE_AFTER_REGMAP");
+        print("CG_TRACE_BEFORE_PROLOGUE");
         if(!Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("CG_TRACE_AFTER_PROLOGUE");
+        print("CG_TRACE_BEFORE_PARAMS");
         if(!Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("CG_TRACE_AFTER_PARAMS");
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
         let bi: Integer=0;
         while(bi<count){
