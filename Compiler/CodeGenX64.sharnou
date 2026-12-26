@@ -696,6 +696,7 @@ fn Stage8CX64EmitArrayAlloc(source: Slice<Byte>, nodes: Slice<Int64>, code: Slic
 }
 fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, structNode: Integer, resultSlot: Integer, frameSize: Integer, regSlots: Slice<Int64>, regOps: Slice<Int64>): Boolean {
     let structs: Slice<Int64> =workspace[115392..115904];let fields: Slice<Int64> =workspace[115904..122048];
+    print("CG_STAGE_BOUNDARY_INSTRUCTION_FIELDS");
     let structCount: Integer=workspace[5] as Integer;let fieldCount: Integer=workspace[6] as Integer;
     let structSize: Integer=0;let structFields: Integer=0;let structIndex: Integer=0;let found: Boolean=false;
     while(structIndex<structCount){
@@ -744,13 +745,16 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
     return true;
 }
 fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer): Boolean {
+    print("CG_STAGE_BOUNDARY_INSTRUCTION_ENTER");
     let ins: Slice<Int64> =workspace[3776..61120];
+    print("CG_STAGE_BOUNDARY_INSTRUCTION_INS");
     let operands: Slice<Int64> =workspace[61120..77504];
     let structs: Slice<Int64> =workspace[115392..115904];
     let fields: Slice<Int64> =workspace[115904..122048];
     let x: Integer=instructionIndex*14;
     let op: Integer=ins[x+2] as Integer; let resultReg: Integer=ins[x+3] as Integer;
     let typeCode: Integer=ins[x+4] as Integer; let start: Integer=ins[x+5] as Integer; let count: Integer=ins[x+6] as Integer;
+    print(op);
     let metaA64: Int64=ins[x+8]; let metaA: Integer=ins[x+8] as Integer; let metaB: Integer=ins[x+9] as Integer;
     if(resultReg<0 && op!=5 && op!=18 && op!=19 && op!=26){return false;}
     let resultSlot: Integer=0; if(resultReg>=0){resultSlot=regSlots[resultReg] as Integer;}
@@ -1226,7 +1230,9 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
+                print("CG_STAGE_BOUNDARY_BEFORE_INSTRUCTION_CALL");
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,regSlots,regOps,regTypes,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
+                print("CG_STAGE_BOUNDARY_AFTER_INSTRUCTION_CALL");
                 ii=ii+1;
             }
             if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,regSlots,regOps,fixups,fixupCount,fnIndex==0,fnIndex)){*errorCode=200+blockIndex;return false;}
