@@ -1156,7 +1156,11 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     if(root<0 || len(workspace)<134592 || len(code)<4096 || len(data)<512 ||
        len(labels)<261 || len(functionOffsets)<64 || len(runtimeFunctions)<128 || len(fixups)<8192){*errorCode=1;return false;}
     print("DBG_CODEGEN_VALID");
-    let functions: Slice<Int64> =workspace[64..704];let blocks: Slice<Int64> =workspace[704..3776];
+    print("DBG_CODEGEN_BEFORE_FUNCTIONS_SLICE");
+    let functions: Slice<Int64> =workspace[64..704];
+    print("DBG_CODEGEN_AFTER_FUNCTIONS_SLICE");
+    let blocks: Slice<Int64> =workspace[704..3776];
+    print("DBG_CODEGEN_AFTER_BLOCKS_SLICE");
     let instructions: Slice<Int64> =workspace[3776..61120];
     print("DBG_CODEGEN_SLICES_READY");
     let functionCount: Integer=workspace[0] as Integer;
