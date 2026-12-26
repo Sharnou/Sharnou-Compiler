@@ -73,7 +73,7 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
-        $codegenSource -match 'DBG_|TRACE_' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
+        $codegenSource -match 'DBG_|TRACE_|CG_STAGE_BOUNDARY_' -or $codegenSource -match '\bprint\s*\(' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
     Record-Stage8C -Name 'Verified Win64 fat-value forwarding for indirect slice parameters and clean trace hygiene' -Pass $true
