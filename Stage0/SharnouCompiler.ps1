@@ -4216,6 +4216,15 @@ function Emit-IRAddressRax {
  }
  Emit-IRLoadValueRax -Value $Value
 }
+function Emit-IRFatValueAddressRax {
+ param([object]$Value)
+ $definition=Get-IRDefinition -Value $Value
+ # Forwarded indirect parameters already hold the caller's descriptor address.
+ # LEA of their local slot would pass pointer-to-pointer and corrupt Slice args.
+ if([string]$definition.Op -ceq 'Alloca'){Emit-IRAddressRax -Value $Value;return}
+ # Non-Alloca fat values live in their 16-byte IR spill slot.
+ Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $Value)
+}
 function Emit-IRCopyMemory {
  param([int]$DestinationTemp,[int]$SourceTemp,[int]$Size)
  if($Size -le 0){throw "IR memory copy size must be positive: $Size."}
@@ -5030,7 +5039,7 @@ function Emit-IRCall {
  if($Sret){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $Instruction);Emit-StoreRaxFrame -SlotPosition $argBase}
  for($i=0;$i -lt $argCount;$i++){
   $arg=$Instruction.Operands[$i];$slot=Get-TempSlotPosition -Depth ($base+$shift+$i)
-  if((Test-StructType -Type ([string]$arg.Type)) -or (Test-IRFatValueType -Type ([string]$arg.Type))){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $arg)}
+  if((Test-StructType -Type ([string]$arg.Type)) -or (Test-IRFatValueType -Type ([string]$arg.Type))){Emit-IRFatValueAddressRax -Value $arg}
   else{Emit-IRLoadValueRax -Value $arg}
   Emit-StoreRaxFrame -SlotPosition $slot
  }

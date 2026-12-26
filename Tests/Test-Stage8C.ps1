@@ -66,16 +66,17 @@ try {
     $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
     $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
-    if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(context: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
-        $codegenSource -notmatch 'let emitContextStorage: Int64\[\]=new Int64\[13\]' -or
-        $codegenSource -notmatch 'Stage8CX64EmitInstruction\(emitContext,insStart\+ii,frameSize,root\)' -or
-        $codegenSource -match 'Ptr<Stage8CX64EmitContext>|struct Stage8CX64EmitContext' -or
+    $stage0SourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1') -Raw
+    if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, regSlots: Slice<Int64>, regOps: Slice<Int64>, regTypes: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
+        $codegenSource -notmatch 'Stage8CX64EmitInstruction\(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,regSlots,regOps,regTypes,insStart\+ii,frameSize,root\)' -or
         $codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
+        $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
+        $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $codegenSource -match 'DBG_|TRACE_' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
-        throw 'Stage 8C-1 selector-context/trace-hygiene invariant failed.'
+        throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
-    Record-Stage8C -Name 'Verified 13-slot Win64 selector context, indirect descriptor copying and clean trace hygiene' -Pass $true
+    Record-Stage8C -Name 'Verified Win64 fat-value forwarding for indirect slice parameters and clean trace hygiene' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
