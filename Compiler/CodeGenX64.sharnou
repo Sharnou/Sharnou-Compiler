@@ -949,6 +949,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         let functionIndex: Integer=ins[x] as Integer;
         let targetFunction: Integer=metaA;
         let functionCount: Integer=workspace[0] as Integer;
+    print("DBG_CG_AFTER_SLICE_VIEWS");
         if(targetFunction<0 || targetFunction>=functionCount || count>12){return false;}
         let hiddenArgument: Integer=0;if(op==21){hiddenArgument=1;}
         let callFrame: Integer=32;
@@ -1179,15 +1180,19 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     *dataLength=8;
     *runtimeCount=0;
     *fixupCount=0;
+    print("DBG_CG_AFTER_OUTPUT_RESET");
     let i: Integer=0;while(i<260){labels[i]=0 as Int64;i=i+1;}
     i=0;while(i<len(data)){data[i]=0 as Byte;i=i+1;}
+    print("DBG_CG_AFTER_DATA_CLEAR");
     let newlineOffset: Integer=*dataLength;
     data[*dataLength]=13 as Byte;
     *dataLength=*dataLength+1;
     data[*dataLength]=10 as Byte;
     *dataLength=*dataLength+1;
+    print("DBG_CG_AFTER_NEWLINE");
     let fnIndex: Integer=0;
     while(fnIndex<functionCount){
+        print("DBG_CG_FUNCTION_BEGIN");
         let fb: Integer=fnIndex*20;let frameSize: Integer=functions[fb+12] as Integer;
         let startOffset: Integer=*codeLength;
         functionOffsets[fnIndex*2]=startOffset as Int64;
@@ -1197,10 +1202,17 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         let regSlots: Slice<Int64> =regSlotsStorage[0..len(regSlotsStorage)];
         let regOps: Slice<Int64> =regOpsStorage[0..len(regOpsStorage)];
         let regTypes: Slice<Int64> =regTypesStorage[0..len(regTypesStorage)];
+        print("DBG_CG_REGISTERS_READY");
         if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){*errorCode=10+fnIndex;return false;}
+        print("DBG_CG_BEFORE_REGMAP");
         if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CG_AFTER_REGMAP");
+        print("DBG_CG_BEFORE_PROLOGUE");
         if(!Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CG_AFTER_PROLOGUE");
+        print("DBG_CG_BEFORE_PARAMS");
         if(!Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CG_AFTER_PARAMS");
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
         let bi: Integer=0;
         while(bi<count){
@@ -1208,7 +1220,9 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
+                print("DBG_CG_BEFORE_INSTRUCTION");
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,regSlots,regOps,regTypes,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
+                print("DBG_CG_AFTER_INSTRUCTION");
                 ii=ii+1;
             }
             if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,regSlots,regOps,fixups,fixupCount,fnIndex==0,fnIndex)){*errorCode=200+blockIndex;return false;}
