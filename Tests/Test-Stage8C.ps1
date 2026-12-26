@@ -66,8 +66,8 @@ try {
     $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
     $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
-    if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(context: Ptr<Stage8CX64EmitContext>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
-        $codegenSource -notmatch 'Stage8CX64EmitInstruction\(&emitContext,' -or
+    if ($codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(' -or
+        $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -match 'DBG_' -or $irBuilderSource -match 'DBG_' -or $stage1SourceText -match 'DBG_') {
         throw 'Stage 8C-1 codegen context/trace hygiene invariant failed.'
     }
