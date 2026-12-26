@@ -2569,8 +2569,12 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
         functionIndex=functionIndex+1;
     }
+    if((workspace[63] as Integer)==8301){print("DBG_LOWER_AFTER_FUNCTIONS");}
     if(!Stage8BFullNormalizeInstructions(workspace,en,ec)){return false;}
+    if((workspace[63] as Integer)==8301){print("DBG_LOWER_AFTER_NORMALIZE");}
     let verifyCode: Integer=0;
     if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=271+verifyCode;return false;}
+    if((workspace[63] as Integer)==8301){print("DBG_LOWER_AFTER_VERIFY");}
+    if((workspace[63] as Integer)==8301){print("DBG_LOWER_BEFORE_RETURN");}
     return true;
 }
