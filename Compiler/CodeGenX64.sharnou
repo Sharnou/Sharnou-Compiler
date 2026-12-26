@@ -1179,7 +1179,13 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     i=0;while(i<len(data)){data[i]=0 as Byte;i=i+1;}
     print("DBG_CODEGEN_DATA_READY");
     let newlineOffset: Integer=*dataLength;
-    data[*dataLength]=13 as Byte;*dataLength=*dataLength+1;data[*dataLength]=10 as Byte;*dataLength=*dataLength+1;
+    print("DBG_CODEGEN_NEWLINE_OFFSET_READY");
+    data[*dataLength]=13 as Byte;
+    print("DBG_CODEGEN_FIRST_NEWLINE_READY");
+    *dataLength=*dataLength+1;
+    data[*dataLength]=10 as Byte;
+    print("DBG_CODEGEN_SECOND_NEWLINE_READY");
+    *dataLength=*dataLength+1;
     let fnIndex: Integer=0;
     while(fnIndex<functionCount){
         let fb: Integer=fnIndex*20;let frameSize: Integer=functions[fb+12] as Integer;
