@@ -772,9 +772,6 @@ fn Stage8CX64EmitInstruction(context: Ptr<Stage8CX64EmitContext>, instructionInd
     let regSlots: Slice<Int64> =context->regSlots;
     let regOps: Slice<Int64> =context->regOps;
     let regTypes: Slice<Int64> =context->regTypes;
-    print("TRACE_SELECTOR_ENTER");
-    print(instructionIndex);
-    print(len(workspace));
     let ins: Slice<Int64> =workspace[3776..61120];
     let operands: Slice<Int64> =workspace[61120..77504];
     let structs: Slice<Int64> =workspace[115392..115904];
@@ -783,7 +780,6 @@ fn Stage8CX64EmitInstruction(context: Ptr<Stage8CX64EmitContext>, instructionInd
     let op: Integer=ins[x+2] as Integer; let resultReg: Integer=ins[x+3] as Integer;
     let typeCode: Integer=ins[x+4] as Integer; let start: Integer=ins[x+5] as Integer; let count: Integer=ins[x+6] as Integer;
     let metaA64: Int64=ins[x+8]; let metaA: Integer=ins[x+8] as Integer; let metaB: Integer=ins[x+9] as Integer;
-    print("TRACE_SELECTOR_ARGS_READY");
     if(resultReg<0 && op!=5 && op!=18 && op!=19 && op!=26){return false;}
     let resultSlot: Integer=0; if(resultReg>=0){resultSlot=regSlots[resultReg] as Integer;}
     let a: Integer=-1;let b: Integer=-1;let z: Integer=-1;
@@ -1258,10 +1254,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
-                print("TRACE_BEFORE_SELECTOR_CALL");
-                print(insStart+ii);
                 if(!Stage8CX64EmitInstruction(emitContext,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
-                print("TRACE_AFTER_SELECTOR_CALL");
                 ii=ii+1;
             }
             if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,regSlots,regOps,fixups,fixupCount,fnIndex==0,fnIndex)){*errorCode=200+blockIndex;return false;}
