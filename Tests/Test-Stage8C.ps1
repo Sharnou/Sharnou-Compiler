@@ -66,12 +66,15 @@ try {
     $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
     $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
-    if ($codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer\)' -or
+    if ($codegenSource -notmatch 'struct Stage8CX64EmitContext' -or
+        $codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(context: Ptr<Stage8CX64EmitContext>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
+        $codegenSource -notmatch 'Stage8CX64EmitInstruction\(emitContext,insStart\+ii,frameSize,root\)' -or
+        $codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
-        $codegenSource -match 'DBG_' -or $irBuilderSource -match 'DBG_' -or $stage1SourceText -match 'DBG_') {
-        throw 'Stage 8C-1 codegen context/trace hygiene invariant failed.'
+        $codegenSource -match 'DBG_|TRACE_' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
+        throw 'Stage 8C-1 selector-context/trace-hygiene invariant failed.'
     }
-    Record-Stage8C -Name 'Verified indirect Win64 descriptor copying and removed temporary compiler traces' -Pass $true
+    Record-Stage8C -Name 'Verified bounded Win64 selector context, indirect descriptor copying and clean trace hygiene' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
