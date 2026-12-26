@@ -69,6 +69,7 @@ try {
     if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(context: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
         $codegenSource -notmatch 'let emitContextStorage: Int64\[\]=new Int64\[13\]' -or
         $codegenSource -notmatch 'Stage8CX64EmitInstruction\(emitContext,insStart\+ii,frameSize,root\)' -or
+        $codegenSource -match 'Ptr<Stage8CX64EmitContext>|struct Stage8CX64EmitContext' -or
         $codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -match 'DBG_|TRACE_' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {

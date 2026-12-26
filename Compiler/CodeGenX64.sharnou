@@ -745,7 +745,6 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
     }
     return true;
 }
-fn Stage8CX64EmitInstruction(context: Ptr<Stage8CX64EmitContext>, instructionIndex: Integer, frameSize: Integer, program: Integer): Boolean {
 fn Stage8CX64EmitInstruction(context: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer): Boolean {
     let sourceDescriptor: Ptr<Slice<Byte>> =context[0] as Ptr<Slice<Byte>>;
     let source: Slice<Byte> =*sourceDescriptor;
