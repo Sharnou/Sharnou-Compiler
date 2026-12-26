@@ -234,16 +234,50 @@ fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Sli
        !Stage8CX64PutByte(code,cursor,0) || !Stage8CX64PutByte(code,cursor,195)){return false;}
     return true;
 }
-fn Stage8CX64EmitCopyDescriptorArgument(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer): Boolean {
-    // Win64 passes 16-byte String/Slice/aggregate parameters indirectly.
-    // The incoming slot contains a pointer to the caller's descriptor, not
-    // the descriptor itself. Copy both qwords into this function's local slot.
-    return Stage8CX64EmitLoadRax(code,cursor,slot,frameSize) &&
-        Stage8CX64PutByte(code,cursor,73) && Stage8CX64PutByte(code,cursor,137) && Stage8CX64PutByte(code,cursor,194) &&
-        Stage8CX64PutByte(code,cursor,73) && Stage8CX64PutByte(code,cursor,139) && Stage8CX64PutByte(code,cursor,2) &&
-        Stage8CX64EmitStoreRax(code,cursor,slot,frameSize) &&
-        Stage8CX64PutByte(code,cursor,73) && Stage8CX64PutByte(code,cursor,139) && Stage8CX64PutByte(code,cursor,66) && Stage8CX64PutByte(code,cursor,8) &&
-        Stage8CX64EmitStoreRax(code,cursor,slot+8,frameSize);
+fn Stage8CX64RawPutByte(buffer: Ptr<Byte>, cursor: Ptr<Integer>, capacity: Integer, value: Integer): Boolean {
+    if(*cursor<0 || *cursor>=capacity){return false;}
+    buffer[*cursor]=value as Byte;
+    *cursor=*cursor+1;
+    return true;
+}
+fn Stage8CX64RawPutI32(buffer: Ptr<Byte>, cursor: Ptr<Integer>, capacity: Integer, value: Integer): Boolean {
+    let v: Integer=value;let i: Integer=0;
+    while(i<4){
+        let octet: Integer=0;
+        if(v<0){let magnitude: Integer=-(v+1);octet=255-(magnitude-(magnitude/256)*256);magnitude=magnitude/256;v=-(magnitude+1);}
+        else{octet=v-(v/256)*256;v=v/256;}
+        if(!Stage8CX64RawPutByte(buffer,cursor,capacity,octet)){return false;}
+        i=i+1;
+    }
+    return true;
+}
+fn Stage8CX64EmitCopyDescriptorArgumentRaw(buffer: Ptr<Byte>, cursor: Ptr<Integer>, capacity: Integer, slot: Integer, frameSize: Integer): Boolean {
+    // This low-level emitter deliberately uses only pointer/scalar parameters:
+    // using Slice-taking emitters here would recurse while copying their own
+    // incoming 16-byte Slice descriptors.
+    if(!Stage8CX64RawPutByte(buffer,cursor,capacity,72) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,139) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,133) ||
+       !Stage8CX64RawPutI32(buffer,cursor,capacity,Stage8CX64Disp(slot,frameSize)) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,73) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,137) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,194) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,73) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,139) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,2) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,72) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,137) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,133) ||
+       !Stage8CX64RawPutI32(buffer,cursor,capacity,Stage8CX64Disp(slot,frameSize)) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,73) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,139) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,66) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,8) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,72) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,137) ||
+       !Stage8CX64RawPutByte(buffer,cursor,capacity,133) ||
+       !Stage8CX64RawPutI32(buffer,cursor,capacity,Stage8CX64Disp(slot+8,frameSize))){return false;}
+    return true;
 }
 fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slice<Int64>, fnIndex: Integer, frameSize: Integer): Boolean {
     let functions: Slice<Int64> =workspace[64..704];
@@ -283,7 +317,7 @@ fn Stage8CX64EmitParams(code: Slice<Byte>, cursor: Ptr<Integer>, workspace: Slic
         let parameterType: Integer=locals[localBase+2] as Integer;
         if(parameterType==2 || (parameterType>=20000 && parameterType<40000) ||
            (parameterType>=40000 && parameterType<50000) || (parameterType>=60000 && parameterType<80000)){
-            if(!Stage8CX64EmitCopyDescriptorArgument(code,cursor,slot,frameSize)){return false;}
+            if(!Stage8CX64EmitCopyDescriptorArgumentRaw(&code[0],cursor,len(code),slot,frameSize)){return false;}
         }else{if(parameterType>=1 && parameterType<=11){
             if(!Stage8CX64EmitLoadRax(code,cursor,slot,frameSize) ||
                !Stage8CX64EmitNormalizeNumeric(code,cursor,parameterType) ||
