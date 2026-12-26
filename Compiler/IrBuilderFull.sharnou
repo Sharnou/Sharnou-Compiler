@@ -1134,12 +1134,15 @@ fn Stage8BFullPrepareEntry(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     return Stage8BFullCollectBlock(source,nodes,program,workspace,0,program,0,symbols,&count,en,ec);
 }
 fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if((workspace[63] as Integer)==8301){print("DBG_FN_ENTER");}
     let functions: Slice<Int64> =workspace[64..704];
     let fnBase: Integer=fnIndex*20;
     let body: Integer=functions[fnBase+4] as Integer;
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_ADDBLOCK");}
     if(entryBlock<0){*en=body;*ec=230;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_SETCURRENT");}
     let locals: Slice<Int64> =workspace[77504..82624];
     let instructions: Slice<Int64> =workspace[3776..61120];
     let totalLocals: Integer=workspace[0+(4)] as Integer;
@@ -1155,6 +1158,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_ALLOCA_LOOP");}
     li=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1172,6 +1176,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_PARAMS_LOOP");}
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
         while(item>=0){
@@ -1184,6 +1189,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     }else{
         if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
     }
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_BODY");}
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
     if(current>=0){
@@ -1191,6 +1197,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         if(!Stage8BFullAddReturn(workspace,fnIndex,current,-1) || !Stage8BFullSetTerm(workspace,current,1,-1,-1,-1,-1)){return false;}
     }
     let epilogue: Integer=Stage8BFullAddBlock(workspace,fnIndex,1,0);
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_EPILOGUE_BLOCK");}
     if(epilogue<0){*en=body;*ec=234;return false;}
     functions[fnBase+13]=epilogue as Int64;
     let returns: Slice<Int64> =workspace[122048..125120];
@@ -1245,6 +1252,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
     }
     if(!Stage8BFullSetTerm(workspace,epilogue,3,-1,-1,-1,resultReg)){*en=body;*ec=237;return false;}
+    if((workspace[63] as Integer)==8301){print("DBG_FN_AFTER_TERMINATOR");}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=body;*ec=252;return false;}
     let ins: Slice<Int64> =workspace[3776..61120];
     let totalIns: Integer=workspace[0+(2)] as Integer;
@@ -1264,6 +1272,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let frame: Integer=4240+((slotUnits+spillCount+selectorTemps)*16);
     frame=((frame+15)/16)*16;
     functions[fnBase+12]=frame as Int64;
+    if((workspace[63] as Integer)==8301){print("DBG_FN_COMPLETE");}
     return true;
 }
 fn Stage8BFullCreateFunctions(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
@@ -2547,6 +2556,7 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     // register/stack boundary. Re-home every incoming parameter in this
     // frame before forwarding it; do not forward incoming slice descriptors
     // or stack-passed scalar/pointer arguments into the high-arity call.
+    workspace[63]=8301 as Int64;
     let loweringSource: Slice<Byte> =source[0..len(source)];
     let loweringNodes: Slice<Int64> =nodes[0..len(nodes)];
     let loweringRoot: Integer=root;
