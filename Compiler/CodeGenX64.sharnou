@@ -1158,11 +1158,22 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     print("DBG_CODEGEN_VALID");
     let functions: Slice<Int64> =workspace[64..704];let blocks: Slice<Int64> =workspace[704..3776];
     let instructions: Slice<Int64> =workspace[3776..61120];
+    print("DBG_CODEGEN_SLICES_READY");
     let functionCount: Integer=workspace[0] as Integer;
     let blockCount: Integer=workspace[1] as Integer;
-    *codeLength=0;*dataLength=8;*runtimeCount=0;*fixupCount=0;
+    print("DBG_CODEGEN_COUNTS_READY");
+    *codeLength=0;
+    print("DBG_CODEGEN_CODE_LENGTH_READY");
+    *dataLength=8;
+    print("DBG_CODEGEN_DATA_LENGTH_READY");
+    *runtimeCount=0;
+    print("DBG_CODEGEN_RUNTIME_COUNT_READY");
+    *fixupCount=0;
+    print("DBG_CODEGEN_FIXUP_COUNT_READY");
     let i: Integer=0;while(i<260){labels[i]=0 as Int64;i=i+1;}
+    print("DBG_CODEGEN_LABELS_READY");
     i=0;while(i<len(data)){data[i]=0 as Byte;i=i+1;}
+    print("DBG_CODEGEN_DATA_READY");
     let newlineOffset: Integer=*dataLength;
     data[*dataLength]=13 as Byte;*dataLength=*dataLength+1;data[*dataLength]=10 as Byte;*dataLength=*dataLength+1;
     let fnIndex: Integer=0;
