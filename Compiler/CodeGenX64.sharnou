@@ -1187,8 +1187,10 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     print("DBG_CODEGEN_SECOND_NEWLINE_READY");
     *dataLength=*dataLength+1;
     let fnIndex: Integer=0;
+    print("DBG_CODEGEN_BEFORE_FUNCTION_LOOP");
     while(fnIndex<functionCount){
         let fb: Integer=fnIndex*20;let frameSize: Integer=functions[fb+12] as Integer;
+        print("DBG_CODEGEN_FRAME_SIZE_READY");
         let startOffset: Integer=*codeLength;
         functionOffsets[fnIndex*2]=startOffset as Int64;
         runtimeFunctions[fnIndex*4]=startOffset as Int64;
@@ -1197,9 +1199,14 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         let regSlots: Slice<Int64> =regSlotsStorage[0..len(regSlotsStorage)];
         let regOps: Slice<Int64> =regOpsStorage[0..len(regOpsStorage)];
         let regTypes: Slice<Int64> =regTypesStorage[0..len(regTypesStorage)];
-        if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0 || !Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes) ||
-           !Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize) ||
-           !Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CODEGEN_REG_ARRAYS_READY");
+        if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){*errorCode=10+fnIndex;return false;}
+        if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,regSlots,regOps,regTypes)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CODEGEN_REGISTER_MAP_READY");
+        if(!Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CODEGEN_PROLOGUE_READY");
+        if(!Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
+        print("DBG_CODEGEN_PARAMS_READY");
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
         let bi: Integer=0;
         while(bi<count){
