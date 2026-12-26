@@ -1346,6 +1346,7 @@ function Get-IRBuiltinSpec {
  'CommandLine' { return [pscustomobject]@{Name='command_line';ParameterTypes=@();ReturnType='String';RuntimeImports=@('GetCommandLineA','lstrlenA')} }
  'ReadFile' { return [pscustomobject]@{Name='read_file';ParameterTypes=@('String');ReturnType='String';RuntimeImports=@('CreateFileA','GetFileSizeEx','GetProcessHeap','HeapAlloc','ReadFile','CloseHandle')} }
  'WriteFile' { return [pscustomobject]@{Name='write_file';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@('CreateFileA','WriteFile','CloseHandle')} }
+ 'ProcessExit' { return [pscustomobject]@{Name='sh_process_exit';ParameterTypes=@('Integer');ReturnType='Integer';RuntimeImports=@('ExitProcess')} }
  'StringEqual' { return [pscustomobject]@{Name='sh_string_equal';ParameterTypes=@('String','String');ReturnType='Integer';RuntimeImports=@()} }
  'Log' { return [pscustomobject]@{Name='sh_log';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
  'WriteStdoutRaw' { return [pscustomobject]@{Name='sh_write';ParameterTypes=@('String');ReturnType='Integer';RuntimeImports=@('GetStdHandle','WriteFile')} }
@@ -4215,6 +4216,15 @@ function Emit-IRAddressRax {
  }
  Emit-IRLoadValueRax -Value $Value
 }
+function Emit-IRFatValueAddressRax {
+ param([object]$Value)
+ $definition=Get-IRDefinition -Value $Value
+ # Forwarded indirect parameters already hold the caller's descriptor address.
+ # LEA of their local slot would pass pointer-to-pointer and corrupt Slice args.
+ if([string]$definition.Op -ceq 'Alloca'){Emit-IRAddressRax -Value $Value;return}
+ # Non-Alloca fat values live in their 16-byte IR spill slot.
+ Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $Value)
+}
 function Emit-IRCopyMemory {
  param([int]$DestinationTemp,[int]$SourceTemp,[int]$Size)
  if($Size -le 0){throw "IR memory copy size must be positive: $Size."}
@@ -4696,6 +4706,13 @@ function Emit-IRBuiltinCall {
             Emit-IRSaveResult -Instruction $Instruction
             return
         }
+        'ProcessExit' {
+            Emit-IRLoadValueRax -Value $Instruction.Operands[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # ECX = process exit code
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3080) # ExitProcess
+            Emit-Bytes -Bytes ([byte[]]@(0xCC)) # unreachable if the Win32 contract is honored
+            return
+        }
         'StringLength' {
             Emit-IRLoadDescriptor -Value $Instruction.Operands[0]
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0))
@@ -4776,22 +4793,30 @@ function Emit-IRBuiltinCall {
             $readCountScratch=$script:ActiveContext.ScratchPosition+0x1000
             $script:TempDepth=$baseDepth+5
             Emit-CreateFileForPath -PathSlot $pathSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-StoreRaxFrame -SlotPosition $handleSlot
             Emit-LoadRcxFrame -SlotPosition $handleSlot
             Emit-LeaRdxFrame -SlotPosition $fileSizeScratch
             Emit-Win64CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
-            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
-            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
-            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
             Emit-StoreRaxFrame -SlotPosition $sizeSlot
-            Emit-HeapBufferAllocation -ByteCountSlot $sizeSlot
+            # Allocate the returned String buffer here so allocation failure is
+            # classified as a Stage1 source-read error, not the generic runtime guard.
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3178) # GetProcessHeap
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1,0xBA,0x08,0x00,0x00,0x00))
+            Emit-LoadRaxFrame -SlotPosition $sizeSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))
+            Emit-Win64CallIat -TargetRva ([UInt32]0x3180) # HeapAlloc
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-StoreRaxFrame -SlotPosition $bufferSlot
             Emit-Win64ExternalCall -Name 'ReadFile' -Arguments @(
                 @{Kind='FrameQword';Type='Ptr<UInt8>';SlotPosition=$handleSlot},
@@ -4800,7 +4825,7 @@ function Emit-IRBuiltinCall {
                 @{Kind='FrameAddress';Type='Ptr<UInt32>';SlotPosition=$readCountScratch},
                 @{Kind='Null';Type='Ptr<UInt8>'}
             )
-            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+            Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $readCountScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-LoadRaxFrame -SlotPosition $bufferSlot
@@ -5014,7 +5039,7 @@ function Emit-IRCall {
  if($Sret){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $Instruction);Emit-StoreRaxFrame -SlotPosition $argBase}
  for($i=0;$i -lt $argCount;$i++){
   $arg=$Instruction.Operands[$i];$slot=Get-TempSlotPosition -Depth ($base+$shift+$i)
-  if((Test-StructType -Type ([string]$arg.Type)) -or (Test-IRFatValueType -Type ([string]$arg.Type))){Emit-LeaRaxFrame -SlotPosition (Get-IRSlotPosition -Value $arg)}
+  if((Test-StructType -Type ([string]$arg.Type)) -or (Test-IRFatValueType -Type ([string]$arg.Type))){Emit-IRFatValueAddressRax -Value $arg}
   else{Emit-IRLoadValueRax -Value $arg}
   Emit-StoreRaxFrame -SlotPosition $slot
  }
@@ -5287,6 +5312,8 @@ function Emit-IRModuleFromInstructions {
  Emit-IRFunctionFromInstructions -Function $entry[0] -Prefix '__ir_entry' -Entry $true
  Mark-CodeLabel -Label '__runtime_fail'
  Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
+ Mark-CodeLabel -Label '__runtime_read_file_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0xB9,0x0C,0x00,0x00,0x00,0x48,0x83,0xEC,0x20));Emit-CallIat -TargetRva ([UInt32]0x3080);Emit-Bytes -Bytes ([byte[]]@(0xCC))
  foreach($function in @($Module.Functions|Where-Object{-not [bool]$_.IsEntry}|Sort-Object Index)){
   $descriptor=$script:Functions[[string]$function.Name]
   Mark-CodeLabel -Label $descriptor.Label
@@ -5360,6 +5387,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'command_line'; Builtin = 'CommandLine'; ParameterTypes = @(); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'read_file'; Builtin = 'ReadFile'; ParameterTypes = @('String'); ReturnType = 'String' },
     [pscustomobject]@{ Name = 'write_file'; Builtin = 'WriteFile'; ParameterTypes = @('String','String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_process_exit'; Builtin = 'ProcessExit'; ParameterTypes = @('Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_write'; Builtin = 'WriteStdoutRaw'; ParameterTypes = @('String'); ReturnType = 'Integer' },

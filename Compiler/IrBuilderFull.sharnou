@@ -282,23 +282,24 @@ fn Stage8BFullStringLength(source: Slice<Byte>, nodes: Slice<Int64>, stringNode:
     }
     return count;
 }
-fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
-    if(node<0){*en=node;*ec=130;return -1;}
+fn Stage8BFullParseUnsigned(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Int64 {
+    if(node<0){*en=node;*ec=130;return (-1) as Int64;}
     let nodeKind: Integer=Stage8BFullGet(nodes,node,0);
-    if(nodeKind!=21){*en=node;*ec=130;return -1;}
+    if(nodeKind!=21){*en=node;*ec=130;return (-1) as Int64;}
     let start: Integer=Stage8BFullGet(nodes,node,5);
     let end: Integer=Stage8BFullGet(nodes,node,6);
-    if(start<0){*en=node;*ec=131;return -1;}
-    if(end<=start){*en=node;*ec=131;return -1;}
-    if(end>len(source)){*en=node;*ec=131;return -1;}
-    if(end-start>18){*en=node;*ec=131;return -1;}
-    // At most 18 decimal digits are accepted; the largest value is below INT64_MAX.
-    let value: Integer=0; let i: Integer=start;
+    if(start<0){*en=node;*ec=131;return (-1) as Int64;}
+    if(end<=start){*en=node;*ec=131;return (-1) as Int64;}
+    if(end>len(source)){*en=node;*ec=131;return (-1) as Int64;}
+    if(end-start>18){*en=node;*ec=131;return (-1) as Int64;}
+    // Parse into Int64: Integer itself is a signed 32-bit type, while explicit
+    // casts such as 4294967295 as UInt32 must retain the full literal value.
+    let value: Int64=0 as Int64; let i: Integer=start;
     while(i<end){
         let digit: Integer=(source[i] as Integer)-48;
-        if(digit<0){*en=node;*ec=132;return -1;}
-        if(digit>9){*en=node;*ec=132;return -1;}
-        value=value*10+digit; i=i+1;
+        if(digit<0){*en=node;*ec=132;return (-1) as Int64;}
+        if(digit>9){*en=node;*ec=132;return (-1) as Int64;}
+        value=value*(10 as Int64)+(digit as Int64); i=i+1;
     }
     return value;
 }
@@ -348,6 +349,17 @@ fn Stage8BFullFindLogBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode:
     return Stage8BSemaText(source,nodes,nameNode,15);
 }
 
+fn Stage8BFullEmitBuiltin(workspace: Slice<Int64>, fnIndex: Integer, opcode: Integer, resultType: Integer, node: Integer, argumentReg: Integer, hasArgument: Boolean): Integer {
+    let state: Slice<Int64> =workspace[0..64];
+    let start: Integer=state[3] as Integer;
+    let count: Integer=0;
+    if(hasArgument){if(Stage8BFullAppendOperand(workspace,argumentReg)<0){return -1;}count=1;}
+    let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,opcode,resultType,node,0,0,true);
+    let instructionIndex: Integer=(state[2] as Integer)-1;
+    if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,start,count)){return -1;}
+    return result;
+}
+
 
 fn Stage8BFullSetInstructionOperands(workspace: Slice<Int64>, instructionIndex: Integer, start: Integer, count: Integer): Boolean {
     let ins: Slice<Int64> =workspace[3776..61120];
@@ -355,13 +367,13 @@ fn Stage8BFullSetInstructionOperands(workspace: Slice<Int64>, instructionIndex: 
     ins[instructionIndex*14+5]=start as Int64; ins[instructionIndex*14+6]=count as Int64;
     return true;
 }
-fn Stage8BFullEmitConst(workspace: Slice<Int64>, fnIndex: Integer, typeCode: Integer, node: Integer, valueCode: Integer): Integer {
+fn Stage8BFullEmitConst(workspace: Slice<Int64>, fnIndex: Integer, typeCode: Integer, node: Integer, valueCode: Int64): Integer {
     let state: Slice<Int64> =workspace[0..64];
     let ins: Slice<Int64> =workspace[3776..61120];
-    let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,1,typeCode,node,valueCode,0,true);
+    let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,1,typeCode,node,0,0,true);
     let ix: Integer=(state[2] as Integer)-1;
     if(ix<0){return -1;}
-    ins[ix*14+7]=node as Int64; ins[ix*14+8]=valueCode as Int64;
+    ins[ix*14+7]=node as Int64; ins[ix*14+8]=valueCode;
     ins[ix*14+5]=(state[3] as Integer) as Int64; ins[ix*14+6]=0 as Int64;
     return result;
 }
@@ -509,7 +521,7 @@ fn Stage8BFullLowerLogicalValue(source: Slice<Byte>, nodes: Slice<Int64>, progra
     if(!Stage8BFullSetCurrent(workspace,fnIndex,shortBlock)){return -1;}
     let shortConstant: Integer=0;
     if(isOr){shortConstant=1;}
-    let shortValue: Integer=Stage8BFullEmitConst(workspace,fnIndex,1,node,shortConstant);
+    let shortValue: Integer=Stage8BFullEmitConst(workspace,fnIndex,1,node,shortConstant as Int64);
     if(shortValue<0){*en=node;*ec=155;return -1;}
     if(!Stage8BFullSetTerm(workspace,shortBlock,1,mergeBlock,-1,-1,-1)){*en=node;*ec=156;return -1;}
     if(!Stage8BFullSetCurrent(workspace,fnIndex,rhsBlock)){return -1;}
@@ -573,10 +585,11 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     let kind: Integer=Stage8BFullGet(nodes,node,0);
     let regTypes: Slice<Int64> =workspace[82624..115392];
     if(kind==21){
-        let value: Integer=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
-        if(value<0){return -1;}
-        let emitted: Integer=Stage8BFullEmitConst(workspace,fnIndex,3,node,value);
-        return emitted;
+        let value: Int64=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
+        if(value<0 as Int64){return -1;}
+        let literalType: Integer=3; // ordinary Integer literals remain signed 32-bit
+        if(value>2147483647 as Int64){literalType=10;} // Stage0 classifies larger positive literals as signed Int64
+        return Stage8BFullEmitConst(workspace,fnIndex,literalType,node,value);
     }
     if(kind==22){
         let state: Slice<Int64> =workspace[0..64];
@@ -585,7 +598,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         if(poolIndex<0 || poolIndex>=128){*en=node;*ec=171;return -1;}
         strings[poolIndex*4]=node as Int64;
         state[13]=(poolIndex+1) as Int64;
-        let result: Integer=Stage8BFullEmitConst(workspace,fnIndex,2,node,0);
+        let result: Integer=Stage8BFullEmitConst(workspace,fnIndex,2,node,0 as Int64);
         if(result<0){return -1;}
         let ins: Slice<Int64> =workspace[3776..61120];
         let ix: Integer=(state[2] as Integer)-1;
@@ -594,10 +607,10 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         return result;
     }
     if(kind==23){
-        return Stage8BFullEmitConst(workspace,fnIndex,1,node,Stage8BFullGet(nodes,node,9));
+        return Stage8BFullEmitConst(workspace,fnIndex,1,node,Stage8BFullGet(nodes,node,9) as Int64);
     }
     if(kind==24){
-        return Stage8BFullEmitConst(workspace,fnIndex,0,node,0);
+        return Stage8BFullEmitConst(workspace,fnIndex,0,node,0 as Int64);
     }
     if(kind==20){
         let localIndex: Integer=Stage8BFullFindLocal(source,nodes,workspace,fnIndex,node);
@@ -642,6 +655,47 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,start,1)){*en=node;*ec=196;return -1;}
             return result;
         }
+        if(Stage8BSemaText(source,nodes,calleeNode,16)){
+            if(Stage8BFullGet(nodes,node,9)!=0){*en=node;*ec=197;return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,31,2,node,-1,false);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,17)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=198;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,32,2,node,value,true);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,18)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=199;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,33,3,node,value,true);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,19)){
+            let arg: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || arg<0 || Stage8BFullGet(nodes,arg,4)>=0){*en=node;*ec=200;return -1;}
+            let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
+            if(value<0){return -1;}
+            return Stage8BFullEmitBuiltin(workspace,fnIndex,34,3,node,value,true);
+        }
+        if(Stage8BSemaText(source,nodes,calleeNode,20)){
+            let pathNode: Integer=Stage8BFullGet(nodes,node,3);
+            let contentNode: Integer=Stage8BFullGet(nodes,pathNode,4);
+            if(Stage8BFullGet(nodes,node,9)!=2 || pathNode<0 || contentNode<0 || Stage8BFullGet(nodes,contentNode,4)>=0){*en=node;*ec=201;return -1;}
+            let pathReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,pathNode,en,ec);
+            if(pathReg<0){return -1;}
+            let contentReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,contentNode,en,ec);
+            if(contentReg<0){return -1;}
+            let state: Slice<Int64> =workspace[0..64];
+            let start: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,pathReg)<0 || Stage8BFullAppendOperand(workspace,contentReg)<0){*en=node;*ec=202;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,35,3,node,0,0,true);
+            let instructionIndex: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,start,2)){*en=node;*ec=203;return -1;}
+            return result;
+        }
         let target: Integer=Stage8BFullFnForName(source,nodes,workspace,calleeNode);
         if(target<0){*en=calleeNode;*ec=173;return -1;}
         let targetFn: Slice<Int64> =workspace[64..704];
@@ -676,7 +730,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             }else{
                 argReg=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,argNode,en,ec);
                 if(argReg>=0 && (regTypes[fnIndex*1024+argReg] as Integer)==0 && Stage8BFullIsPointerType(expected)){
-                    argReg=Stage8BFullEmitConst(workspace,fnIndex,expected,argNode,0);
+                    argReg=Stage8BFullEmitConst(workspace,fnIndex,expected,argNode,0 as Int64);
                 }
             }
             if(argReg<0){return -1;}
@@ -817,7 +871,8 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         if(value<0 || target<0){return -1;}
         let op: Integer=14;
         if(Stage8BFullGet(nodes,node,1)==22){op=15;}
-        return Stage8BFullEmitUnary(workspace,fnIndex,op,target,node,value);
+        let emitted: Integer=Stage8BFullEmitUnary(workspace,fnIndex,op,target,node,value);
+        return emitted;
     }
     if(kind==37){return Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,2),en,ec);}
     if(kind==39){
@@ -915,7 +970,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
         if(valueReg<0){return false;}
         if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(localType)){
-            valueReg=Stage8BFullEmitConst(workspace,fnIndex,localType,valueNode,0);
+            valueReg=Stage8BFullEmitConst(workspace,fnIndex,localType,valueNode,0 as Int64);
             if(valueReg<0){return false;}
         }
         let pointerReg: Integer=locals[localIndex*10+5] as Integer;
@@ -957,7 +1012,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(valueReg<0){return false;}
         let addressType: Integer=regTypes[fnIndex*1024+address] as Integer;
         let valueType: Integer=regTypes[fnIndex*1024+valueReg] as Integer;
-        if(valueType==0 && Stage8BFullIsPointerType(addressType-10000)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,addressType-10000,valueNode,0);}
+        if(valueType==0 && Stage8BFullIsPointerType(addressType-10000)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,addressType-10000,valueNode,0 as Int64);}
         let start: Integer=workspace[0+(3)] as Integer;
         if(Stage8BFullAppendOperand(workspace,address)<0 || Stage8BFullAppendOperand(workspace,valueReg)<0){*en=node;*ec=204;return false;}
         let unused: Integer=Stage8BFullAddInstruction(workspace,fnIndex,5,-1,node,slot,storeFlags,false);
@@ -1046,7 +1101,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             if(returnType==0){*en=valueNode;*ec=218;return false;}
             valueReg=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
             if(valueReg<0){return false;}
-            if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(returnType)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,returnType,valueNode,0);}
+            if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(returnType)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,returnType,valueNode,0 as Int64);}
             if((regTypes[fnIndex*1024+valueReg] as Integer)!=returnType){*en=valueNode;*ec=218;return false;}
         }else{
             if(returnType!=0){*en=node;*ec=222;return false;}
@@ -1518,6 +1573,14 @@ fn Stage8BFullWriteTextPart9(index: Integer): Boolean {
     if(index==5){let ignored: Integer=sh_write("\"lstrlenA\"");return ignored>=-2147483647;}
     return false;
 }
+fn Stage8BFullWriteTextPart10(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("\"CommandLine\"");return ignored>=-2147483647;}
+    if(index==1){let ignored: Integer=sh_write("\"ReadFile\"");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("\"ProcessExit\"");return ignored>=-2147483647;}
+    if(index==3){let ignored: Integer=sh_write("\"WriteStdoutRaw\"");return ignored>=-2147483647;}
+    if(index==4){let ignored: Integer=sh_write("\"WriteFile\"");return ignored>=-2147483647;}
+    return false;
+}
 fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<24){return Stage8BFullWriteTextPart0(index-0);}
     if(index<48){return Stage8BFullWriteTextPart1(index-24);}
@@ -1529,6 +1592,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<192){return Stage8BFullWriteTextPart7(index-168);}
     if(index<216){return Stage8BFullWriteTextPart8(index-192);}
     if(index<240){return Stage8BFullWriteTextPart9(index-216);}
+    if(index<264){return Stage8BFullWriteTextPart10(index-240);}
     return false;
 }
 
@@ -1875,6 +1939,11 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==27){return Stage8BFullWriteText(84);}
     if(opcode==28){return Stage8BFullWriteText(85);}
     if(opcode==29 || opcode==30){return Stage8BFullWriteText(86);}
+    if(opcode==31){return Stage8BFullWriteText(240);}
+    if(opcode==32){return Stage8BFullWriteText(241);}
+    if(opcode==33){return Stage8BFullWriteText(242);}
+    if(opcode==34){return Stage8BFullWriteText(243);}
+    if(opcode==35){return Stage8BFullWriteText(244);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2092,6 +2161,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==30){
         return Stage8BFullWriteText(129);
     }
+    if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
 fn Stage8BFullWriteInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, fnIndex: Integer, instructionIndex: Integer): Boolean {
@@ -2459,5 +2529,41 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
     let verifyCode: Integer=0;
     if(!Stage8BFullVerifyModule(workspace,en,&verifyCode)){*ec=251+verifyCode;return false;}
     if(!Stage8BFullWriteModule(source,nodes,root,workspace)){*en=root;*ec=252;return false;}
+    return true;
+}
+
+
+// Stage 8C consumes the exact verified in-memory ModuleIR workspace. Unlike
+// Stage8BFullLowerProgram, this entry point deliberately does not serialize
+// JSON to stdout or allocate a second hidden workspace.
+fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<134592){*en=root;*ec=270;return false;}
+    let i: Integer=0;
+    while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
+    if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
+    if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    // The LowerFunction call expands its slice values across the Win64
+    // register/stack boundary. Re-home every incoming parameter in this
+    // frame before forwarding it; do not forward incoming slice descriptors
+    // or stack-passed scalar/pointer arguments into the high-arity call.
+    let loweringSource: Slice<Byte> =source[0..len(source)];
+    let loweringNodes: Slice<Int64> =nodes[0..len(nodes)];
+    let loweringRoot: Integer=root;
+    let loweringWorkspace: Slice<Int64> =workspace[0..len(workspace)];
+    let loweringErrorNode: Ptr<Integer> =en;
+    let loweringErrorCode: Ptr<Integer> =ec;
+    let functionIndex: Integer=0;
+    let functionCount: Integer=workspace[0] as Integer;
+    while(functionIndex<functionCount){
+        if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
+        functionIndex=functionIndex+1;
+    }
+    // en/ec arrive as stack-passed arguments in this six-parameter
+    // Win64 entry point. Forward the frame-local pointer copies, not the
+    // incoming stack argument locations, into subsequent calls.
+    if(!Stage8BFullNormalizeInstructions(loweringWorkspace,loweringErrorNode,loweringErrorCode)){return false;}
+    let verifyCode: Integer=0;
+    if(!Stage8BFullVerifyModule(loweringWorkspace,loweringErrorNode,&verifyCode)){*loweringErrorCode=271+verifyCode;return false;}
     return true;
 }
