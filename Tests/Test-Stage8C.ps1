@@ -195,6 +195,8 @@ print("slice-ok");
         if ($referenceRun.TimedOut -or $referenceRun.ExitCode -ne 0) { throw ("Stage0 reference did not exit 0 for " + $case.Name + ": " + $referenceRun.StdErr) }
 
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$stage1ExePath)
+        [IO.File]::WriteAllText((Join-Path $evidenceRoot ($case.Name + '.stage1-compile.stdout.txt')),[string]$compileRun.StdOut,$encoding)
+        [IO.File]::WriteAllText((Join-Path $evidenceRoot ($case.Name + '.stage1-compile.stderr.txt')),[string]$compileRun.StdErr,$encoding)
         if ($compileRun.StdOut -match 'DBG_' -or $compileRun.StdErr -match 'DBG_') {
             throw ("Stage1 emitted temporary debug trace output for " + $case.Name)
         }
