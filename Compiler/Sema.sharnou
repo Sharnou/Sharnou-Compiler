@@ -64,13 +64,31 @@ fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer
     *en = n; *ec = code; return false;
 }
 fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }
+fn Stage8BSemaIsPointerType(typeCode: Integer): Boolean {
+    return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000) ||
+        (typeCode>=100000 && typeCode<1000000);
+}
+fn Stage8BSemaPointerTo(typeCode: Integer): Integer {
+    // Keep nested pointer encodings identical to the IR builder: a pointer to
+    // a pointer or compound descriptor moves into the extended +100000 band.
+    if ((typeCode>=10000 && typeCode<40000) || (typeCode>=50000 && typeCode<80000) ||
+        (typeCode>=100000 && typeCode<1000000)) { return 100000+typeCode; }
+    return 10000+typeCode;
+}
+fn Stage8BSemaPointeeType(pointerType: Integer): Integer {
+    if(pointerType>=100000 && pointerType<1000000){return pointerType-100000;}
+    if((pointerType>=10000 && pointerType<20000) || (pointerType>=50000 && pointerType<60000)){
+        return pointerType-10000;
+    }
+    return -1;
+}
 fn Stage8BSemaCompatible(a: Integer, b: Integer): Boolean {
     if (a == b) { return true; }
     // Null is accepted only for pointer values, never for scalar, String,
     // array, or Slice descriptors. Cross-width numeric implicit conversions
     // are rejected until an explicit conversion node exists.
-    if (a == 0) { return (b >= 10000 && b < 20000) || (b >= 50000 && b < 60000); }
-    if (b == 0) { return (a >= 10000 && a < 20000) || (a >= 50000 && a < 60000); }
+    if (a == 0) { return Stage8BSemaIsPointerType(b); }
+    if (b == 0) { return Stage8BSemaIsPointerType(a); }
     return false;
 }
 fn Stage8BSemaFindStruct(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, name: Integer): Integer {
@@ -87,7 +105,7 @@ fn Stage8BSemaType(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, n
     if (op == 200 || op == 201 || op == 202) {
         let inner: Integer = Stage8BSemaType(source,nodes,program,Stage8BSemaGet(nodes,n,2),en,ec);
         if (inner < 0) { return -1; }
-        if (op == 200) { return 10000 + inner; }
+        if (op == 200) { return Stage8BSemaPointerTo(inner); }
         if (op == 201) { return 20000 + inner; }
         return 30000 + inner;
     }
@@ -244,10 +262,11 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
                     if (borrowedSymbol >= 0) { *ownerOut=borrowedSymbol; }
                 }
             }
-            return 10000+childType;
+            return Stage8BSemaPointerTo(childType);
         }
         if (op == 112) {
-            if ((childType >= 10000 && childType < 20000) || (childType >= 50000 && childType < 60000)) { return childType-10000; }
+            let pointeeType: Integer=Stage8BSemaPointeeType(childType);
+            if(pointeeType>=0){return pointeeType;}
             *en=n; *ec=38; return -1;
         }
         if (op == 114) {
@@ -302,7 +321,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
     if (kind == 34) {
         let bo: Integer = -1;
         let bt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&bo,en,ec);
-        if ((bt >= 10000 && bt < 20000) || (bt >= 50000 && bt < 60000)) { bt=bt-10000; }
+        bt=Stage8BSemaPointeeType(bt);
         if (bt < 40000 || bt >= 50000) { *en=n; *ec=46; return -1; }
         let structure: Integer = bt-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
@@ -520,7 +539,7 @@ fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     if (t == 1 || t == 4 || t == 5) { return 1; }
     if (t == 6 || t == 7) { return 2; }
     if (t == 8 || t == 9) { return 4; }
-    if ((t >= 10000 && t < 40000) || (t >= 50000 && t < 80000)) { return 8; }
+    if ((t >= 10000 && t < 40000) || (t >= 50000 && t < 80000) || (t >= 100000 && t < 1000000)) { return 8; }
     if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
@@ -545,7 +564,7 @@ fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
     if (t == 8 || t == 9) { return 4; }
     if (t == 3 || t == 10 || t == 11) { return 8; }
     if (t == 2 || (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000)) { return 16; }
-    if ((t >= 10000 && t < 20000) || (t >= 50000 && t < 60000)) { return 8; }
+    if ((t >= 10000 && t < 20000) || (t >= 50000 && t < 60000) || (t >= 100000 && t < 1000000)) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
