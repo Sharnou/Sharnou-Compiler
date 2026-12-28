@@ -81,6 +81,7 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitStoreRax\(code,cursor,96,frameSize\)' -or
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
+        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
@@ -183,6 +184,9 @@ print(*smallPointer);
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings'
             Source=@'
+fn sumSixSlices(a: Slice<Int64>, b: Slice<Int64>, c: Slice<Int64>, d: Slice<Int64>, e: Slice<Int64>, f: Slice<Int64>): Integer {
+    return len(a) + len(b) + len(c) + len(d) + len(e) + len(f);
+}
 fn makeWindow(): Slice<Int64> {
     let values: Int64[] = new Int64[4];
     values[0] = 11 as Int64;
@@ -192,6 +196,7 @@ fn makeWindow(): Slice<Int64> {
     return values[1..3];
 }
 let window: Slice<Int64> = makeWindow();
+print(sumSixSlices(window, window, window, window, window, window));
 print(len(window));
 print(window[0]);
 let bytes: Byte[] = new Byte[3];
@@ -260,7 +265,9 @@ print("slice-ok");
 
     $guardCases = @(
         [pscustomobject]@{Name='runtime-null-check';Source='let pointer: Ptr<Integer> = null; print(*pointer);'},
-        [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'}
+        [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'},
+        [pscustomobject]@{Name='runtime-negative-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[-1]);'},
+        [pscustomobject]@{Name='runtime-array-size-overflow';Source='let values: Int64[] = new Int64[4294967297 as Int64]; print(len(values));'}
     )
     foreach ($case in $guardCases) {
         $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
