@@ -2740,7 +2740,7 @@ Executable inventory (the same bytes and hashes occur in all four archives):
 | full-01-control-flow-calls.stage0.exe | 14848 | 260dd0e96d2829d403d52a73b01c8dc71fb40b6a83e80e6049a0014f0a3b2c6f | 4 / 4 |
 | full-01-control-flow-calls.stage1.exe | 12800 | 70d11f77a5e707495dc54e0abb8e6cbe42b0d50feaf45f13b4520e7f3eed56ac | 4 / 4 |
 | full-02-struct-pointer.stage0.exe | 8192 | 411b48b70b1ffeda8d3fdeeb379d7ced29e240460f88e9828279228728e5fc1f | 3 / 3 |
-| full-02-struct-pointer.stage1.exe | 7680 | a18614c21b48a218023c3b9dedf3ca107aa50fc21dfd0b17ac8bc1ae3919630 | 3 / 3 |
+| full-02-struct-pointer.stage1.exe | 7680 | a18614c21b48a218023c3b9dedf3ca107aa50fc21dfd0b17acf8bc1ae3919630 | 3 / 3 |
 | full-03-arrays-slices-strings.stage0.exe | 12288 | 07607c1dd40fbf4093cace6891fdc230165a811c5d55ffc40f27ac13a5003405 | 4 / 4 |
 | full-03-arrays-slices-strings.stage1.exe | 11264 | dd756f927eccce459c6844e55c2cf8de7d58353ac9dd2477a6464ccf45f17924 | 4 / 4 |
 | runtime-array-size-overflow.exe | 6144 | 7f3492ae818ed69305b65cebf90aa5c81dc345bb8f4634f5151fb932745e5226 | 1 / 1 |
