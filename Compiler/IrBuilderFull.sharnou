@@ -886,23 +886,39 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             structIndex=structIndex+1;
         }
         if(!found){*en=node;*ec=187;return -1;}
-        let fieldStart: Integer=workspace[0+(3)] as Integer;
         let fields: Slice<Int64> =workspace[115904..122048];
-        let fi: Integer=0; let fieldCount: Integer=0;
+        // Lowering a field expression may append operands for its own
+        // instructions (Load, arithmetic, nested calls, casts, etc.). Keep
+        // the completed field-value registers in a private bounded list and
+        // append them only after every expression has been lowered, so the
+        // AggregateInit operand range is contiguous and cannot capture the
+        // temporary operands belonging to those nested instructions.
+        let fieldRegistersStorage: Int64[]=new Int64[1024];
+        let fieldRegisters: Slice<Int64> =fieldRegistersStorage[0..len(fieldRegistersStorage)];
+        let fieldRegisterCount: Integer=0;
+        let fi: Integer=0;
         while(fi<(workspace[0+(6)] as Integer)){
             let fb: Integer=fi*6;
             if((fields[fb] as Integer)==structNode){
                 let initNode: Integer=Stage8BFullFindInitializer(nodes,node,Stage8BFullGet(nodes,fields[fb+1] as Integer,2),source);
                 if(initNode<0){*en=node;*ec=188;return -1;}
                 let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,initNode,3),en,ec);
-                if(value<0 || Stage8BFullAppendOperand(workspace,value)<0){return -1;}
-                fieldCount=fieldCount+1;
+                if(value<0){return -1;}
+                if(fieldRegisterCount>=len(fieldRegisters)){*en=node;*ec=189;return -1;}
+                fieldRegisters[fieldRegisterCount]=value as Int64;
+                fieldRegisterCount=fieldRegisterCount+1;
             }
             fi=fi+1;
         }
-        let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,25,structType,node,structNode,fieldCount,true);
+        let fieldStart: Integer=workspace[0+(3)] as Integer;
+        let appendIndex: Integer=0;
+        while(appendIndex<fieldRegisterCount){
+            if(Stage8BFullAppendOperand(workspace,fieldRegisters[appendIndex] as Integer)<0){*en=node;*ec=189;return -1;}
+            appendIndex=appendIndex+1;
+        }
+        let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,25,structType,node,structNode,fieldRegisterCount,true);
         let ix: Integer=(workspace[0+(2)] as Integer)-1;
-        if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,fieldStart,fieldCount)){*en=node;*ec=189;return -1;}
+        if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,fieldStart,fieldRegisterCount)){*en=node;*ec=189;return -1;}
         return result;
     }
     *en=node;*ec=190;return -1;
