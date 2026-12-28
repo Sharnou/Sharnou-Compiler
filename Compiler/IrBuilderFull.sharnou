@@ -377,6 +377,27 @@ fn Stage8BFullEmitConst(workspace: Slice<Int64>, fnIndex: Integer, typeCode: Int
     ins[ix*14+5]=(state[3] as Integer) as Int64; ins[ix*14+6]=0 as Int64;
     return result;
 }
+fn Stage8BFullRetypeNullConstant(workspace: Slice<Int64>, fnIndex: Integer, valueReg: Integer, targetType: Integer, node: Integer): Boolean {
+    // Null is initially parsed as an untyped zero Const. Apply the expected
+    // pointer type to that existing definition instead of appending a second
+    // typed Const and leaving the verifier-visible untyped definition behind.
+    let state: Slice<Int64> =workspace[0..64];
+    let instructions: Slice<Int64> =workspace[3776..61120];
+    let regTypes: Slice<Int64> =workspace[82624..115392];
+    let registerIndex: Integer=fnIndex*1024+valueReg;
+    let instructionIndex: Integer=(state[2] as Integer)-1;
+    if(!Stage8BFullIsPointerType(targetType) || valueReg<0 || valueReg>=1024 ||
+       registerIndex<0 || registerIndex>=len(regTypes) || (regTypes[registerIndex] as Integer)!=0 ||
+       instructionIndex<0 || instructionIndex>=4096){return false;}
+    let x: Integer=instructionIndex*14;
+    if((instructions[x] as Integer)!=fnIndex || (instructions[x+2] as Integer)!=1 ||
+       (instructions[x+3] as Integer)!=valueReg || (instructions[x+4] as Integer)!=0 ||
+       (instructions[x+6] as Integer)!=0 || (instructions[x+7] as Integer)!=node ||
+       instructions[x+8]!=0 as Int64){return false;}
+    instructions[x+4]=targetType as Int64;
+    regTypes[registerIndex]=targetType as Int64;
+    return true;
+}
 fn Stage8BFullEmitUnary(workspace: Slice<Int64>, fnIndex: Integer, opcode: Integer, typeCode: Integer, node: Integer, operand: Integer): Integer {
     let state: Slice<Int64> =workspace[0..64];
     let start: Integer=state[3] as Integer;
@@ -730,7 +751,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             }else{
                 argReg=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,argNode,en,ec);
                 if(argReg>=0 && (regTypes[fnIndex*1024+argReg] as Integer)==0 && Stage8BFullIsPointerType(expected)){
-                    argReg=Stage8BFullEmitConst(workspace,fnIndex,expected,argNode,0 as Int64);
+                    if(!Stage8BFullRetypeNullConstant(workspace,fnIndex,argReg,expected,argNode)){*en=argNode;*ec=266;return -1;}
                 }
             }
             if(argReg<0){return -1;}
@@ -986,8 +1007,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         let valueReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,valueNode,en,ec);
         if(valueReg<0){return false;}
         if((regTypes[fnIndex*1024+valueReg] as Integer)==0 && Stage8BFullIsPointerType(localType)){
-            valueReg=Stage8BFullEmitConst(workspace,fnIndex,localType,valueNode,0 as Int64);
-            if(valueReg<0){return false;}
+            if(!Stage8BFullRetypeNullConstant(workspace,fnIndex,valueReg,localType,valueNode)){*en=valueNode;*ec=265;return false;}
         }
         let pointerReg: Integer=locals[localIndex*10+5] as Integer;
         let start: Integer=workspace[0+(3)] as Integer;
@@ -1028,7 +1048,9 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         if(valueReg<0){return false;}
         let addressType: Integer=regTypes[fnIndex*1024+address] as Integer;
         let valueType: Integer=regTypes[fnIndex*1024+valueReg] as Integer;
-        if(valueType==0 && Stage8BFullIsPointerType(addressType-10000)){valueReg=Stage8BFullEmitConst(workspace,fnIndex,addressType-10000,valueNode,0 as Int64);}
+        if(valueType==0 && Stage8BFullIsPointerType(addressType-10000)){
+            if(!Stage8BFullRetypeNullConstant(workspace,fnIndex,valueReg,addressType-10000,valueNode)){*en=valueNode;*ec=267;return false;}
+        }
         let start: Integer=workspace[0+(3)] as Integer;
         if(Stage8BFullAppendOperand(workspace,address)<0 || Stage8BFullAppendOperand(workspace,valueReg)<0){*en=node;*ec=204;return false;}
         let unused: Integer=Stage8BFullAddInstruction(workspace,fnIndex,5,-1,node,slot,storeFlags,false);
