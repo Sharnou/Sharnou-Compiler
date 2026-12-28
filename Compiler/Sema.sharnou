@@ -457,7 +457,9 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let tt: Integer = Stage8BSemaExpression(source,nodes,program,target,symbols,count,depth,&to,en,ec);
         let vo: Integer = -1;
         let vt: Integer = Stage8BSemaExpression(source,nodes,program,valueNode,symbols,count,depth,&vo,en,ec);
-        if (tt < 0 || vt < 0 || !Stage8BSemaCompatible(tt,vt)) { return Stage8BSemaFail(en,ec,valueNode,61); }
+        if (tt < 0 || vt < 0 || !Stage8BSemaCompatible(tt,vt)) {
+            *en=valueNode; *ec=610000+tt*100+vt; return false;
+        }
         if (Stage8BSemaGet(nodes,target,0) == 20) {
             let targetIndex: Integer = Stage8BSemaFindSymbol(source,nodes,symbols,*count,target);
             let k: Integer = 0;
