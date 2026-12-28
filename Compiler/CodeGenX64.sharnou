@@ -1052,7 +1052,13 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,194)){return false;}
         let widthErrorNode: Integer=0;let widthErrorCode: Integer=0;
-        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,metaA,0,&widthErrorNode,&widthErrorCode);
+        // SliceMake's result type encodes the element type. metaA is generic
+        // instruction metadata (currently 1 for this opcode), not a type ID.
+        // Derive the actual element type so Int64/struct slices scale offsets
+        // by their real in-memory width rather than one byte.
+        let elementType: Integer=Stage8BFullElementType(typeCode);
+        if(elementType<0){return false;}
+        let elementWidth: Integer=Stage8BSemaTypeWidth(source,nodes,program,elementType,0,&widthErrorNode,&widthErrorCode);
         if(elementWidth<=0 || !Stage8CX64EmitLoadValue(code,cursor,b,registerContext,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,99) ||
            !Stage8CX64PutByte(code,cursor,192) ||
