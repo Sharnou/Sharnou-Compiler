@@ -1240,14 +1240,17 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     let fnIndex: Integer=0;
     while(fnIndex<functionCount){
         let fb: Integer=fnIndex*20;let frameSize: Integer=functions[fb+12] as Integer;
+        print(900020);print(fnIndex);print(frameSize);
         let startOffset: Integer=*codeLength;
         functionOffsets[fnIndex*2]=startOffset as Int64;
         runtimeFunctions[fnIndex*4]=startOffset as Int64;
         runtimeFunctions[fnIndex*4+2]=frameSize as Int64;
         let registerContextStorage: Int64[]=new Int64[3072];
+        print(900021);
         let registerContext: Slice<Int64> =registerContextStorage[0..len(registerContextStorage)];
         if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){*errorCode=10+fnIndex;return false;}
         if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,registerContext)){*errorCode=10+fnIndex;return false;}
+        print(900022);
         if(!Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize)){*errorCode=10+fnIndex;return false;}
         if(!Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
@@ -1268,10 +1271,15 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             print(900003);
             bi=bi+1;
         }
+        print(900010);print(fnIndex);print(*codeLength);
         functionOffsets[fnIndex*2+1]=(*codeLength) as Int64;
+        print(900011);
         runtimeFunctions[fnIndex*4+1]=(*codeLength) as Int64;
+        print(900012);
         runtimeFunctions[fnIndex*4+3]=21 as Int64;
-        *runtimeCount=*runtimeCount+1;print(900004);print(fnIndex);fnIndex=fnIndex+1;
+        print(900013);
+        *runtimeCount=*runtimeCount+1;print(900004);print(fnIndex);
+        fnIndex=fnIndex+1;print(900015);
     }
     print(900005);
     if(!Stage8CX64EmitStackProbe(code,codeLength,labels,fixups,fixupCount)){*errorCode=300;return false;}
