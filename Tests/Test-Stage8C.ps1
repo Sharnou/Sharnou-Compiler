@@ -82,6 +82,9 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitStoreRax\(code,cursor,96,frameSize\)' -or
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
+        $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
+        $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(typeCode\)\)\{[\s\S]*?Stage8CX64EmitLoadRdx\(code,cursor,localSlot\+8,frameSize\)[\s\S]*?Stage8CX64EmitStorePair\(code,cursor,resultSlot,frameSize\)' -or
+        $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(valueType\)\)\{[\s\S]*?Stage8CX64EmitLoadPair\(code,cursor,b,registerContext,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
@@ -184,8 +187,13 @@ print(*smallPointer);
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings'
             Source=@'
+fn sliceLength(value: Slice<Int64>): Integer {
+    return len(value);
+}
 fn sumSixSlices(a: Slice<Int64>, b: Slice<Int64>, c: Slice<Int64>, d: Slice<Int64>, e: Slice<Int64>, f: Slice<Int64>): Integer {
-    return len(a) + len(b) + len(c) + len(d) + len(e) + len(f);
+    // Forward every parameter through another call. This checks both the
+    // fifth/sixth stack-passed descriptors and Param-result pair preservation.
+    return sliceLength(a) + sliceLength(b) + sliceLength(c) + sliceLength(d) + sliceLength(e) + sliceLength(f);
 }
 fn makeWindow(): Slice<Int64> {
     let values: Int64[] = new Int64[4];
