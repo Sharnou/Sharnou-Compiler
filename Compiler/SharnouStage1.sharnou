@@ -121,7 +121,6 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let workspaceStorage: Int64[]=new Int64[134592];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
-    print(880018);print(errorNode);print(errorCode);
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
     let exitResult7: Integer=sh_process_exit(18);
 }
@@ -148,24 +147,6 @@ let fixupCount: Integer=0;
 let backendError: Integer=0;
 if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLength,labels,functionOffsets,runtimeFunctions,&runtimeCount,fixups,&fixupCount,&backendError)){
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
-    if(backendError>=100000 && backendError<104096){
-        let failingInstruction: Integer=backendError-100000;
-        let instructionTable: Slice<Int64> =workspace[3776..61120];
-        let instructionBase: Integer=failingInstruction*14;
-        let sourceNode: Integer=instructionTable[instructionBase+7] as Integer;
-        print(failingInstruction);
-        print(instructionTable[instructionBase+2]);
-        print(sourceNode);
-        if(sourceNode>=0 && sourceNode<nodeCount){
-            print(nodes[sourceNode*10+7]);
-            print(nodes[sourceNode*10+8]);
-        }else{
-            print(-1);
-            print(-1);
-        }
-    }else{
-        print(backendError);
-    }
     let exitResult9: Integer=sh_process_exit(20);
 }
 let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];

@@ -1274,7 +1274,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){
                     // Preserve the exact failing instruction index for a
                     // source-located Stage1 code-generation diagnostic.
-                    *errorCode=100000+insStart+ii;return false;
+                    *errorCode=100+blockIndex;return false;
                 }
                 ii=ii+1;
             }

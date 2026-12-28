@@ -65,6 +65,7 @@ try {
     if (-not (Test-Path -LiteralPath $stage1Source -PathType Leaf)) { throw 'Compiler/SharnouStage1.sharnou is missing.' }
     $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
+    $irVerifierSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrVerifierFull.sharnou') -Raw
     $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
     $stage0SourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1') -Raw
     if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
@@ -80,12 +81,14 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
-        $codegenSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $irBuilderSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $stage1SourceText -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $codegenSource -notmatch 'let metaA: Integer=0;\s*if\(op!=1 \|\| typeCode==2\)\{metaA=ins\[x\+8\] as Integer;\}') {
+        $codegenSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $irBuilderSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $stage1SourceText -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $stage1SourceText -match 'print\s*\(\s*(?:880018|failingInstruction|backendError)\s*\)' -or $codegenSource -match '100000\+insStart\+ii' -or $irVerifierSource -notmatch 'let isNullPointerConstant: Boolean=Stage8BFullVerifyTypePointer\(typeCode\) && instructions\[ins\+8\]==0 as Int64;' -or $codegenSource -notmatch 'let metaA: Integer=0;\s*if\(op!=1 \|\| typeCode==2\)\{metaA=ins\[x\+8\] as Integer;\}') {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
     Record-Stage8C -Name 'Verified bounded register-context forwarding for Win64 fat arguments and clean trace hygiene' -Pass $true
     Record-Stage8C -Name 'NullCheck emits both loaded pointer values and stack-local address registers' -Pass $true
     Record-Stage8C -Name 'SliceMake derives element width from its result slice type' -Pass $true
+    Record-Stage8C -Name 'IR verifier accepts only zero-valued typed null pointer constants' -Pass $true
+    Record-Stage8C -Name 'Compiler success and failure paths contain no temporary numeric diagnostic traces' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
