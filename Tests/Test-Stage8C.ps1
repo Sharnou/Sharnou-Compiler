@@ -84,9 +84,14 @@ try {
         $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
+        $stage1SourceText -notmatch 'Stage8BLowerProgramToWorkspace' -or
+        $stage0SourceText -notmatch 'Stage8BSemaPointeeType' -or
+        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'fn Stage8BSemaPointerTo\(typeCode: Integer\): Integer' -or
         $irBuilderSource -notmatch 'Stage8BFullPointeeType\(addressType\)' -or
         $irBuilderSource -match 'Stage8BFullEmitUnary\(workspace,fnIndex,4,pt-10000,node,pointer\)' -or
         $irBuilderSource -match 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,addressType-10000,valueNode\)' -or
+        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'if \(a == 0\) \{ return Stage8BSemaIsPointerType\(b\); \}' -or
+        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'if \(t >= 100000 && t < 1000000\) \{ return 8; \}' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(typeCode\)\)\{[\s\S]*?Stage8CX64EmitLoadRdx\(code,cursor,localSlot\+8,frameSize\)[\s\S]*?Stage8CX64EmitStorePair\(code,cursor,resultSlot,frameSize\)' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(valueType\)\)\{[\s\S]*?Stage8CX64EmitLoadPair\(code,cursor,b,registerContext,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
@@ -278,7 +283,7 @@ print("slice-ok");
     $guardCases = @(
         [pscustomobject]@{Name='runtime-null-check';Source='let pointer: Ptr<Integer> = null; print(*pointer);'},
         [pscustomobject]@{Name='runtime-null-assignment-check';Source='let value: Integer = 1; let pointer: Ptr<Integer> = &value; pointer = null; print(*pointer);'},
-        [pscustomobject]@{Name='runtime-nested-pointer-assignment-check';Source='let value: Integer = 1; let pointer: Ptr<Integer> = &value; let outer: Ptr<Ptr<Integer>> = &pointer; *outer = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-nested-pointer-dereference-check';Source='let outer: Ptr<Ptr<Integer>> = null; print(**outer);'},
         [pscustomobject]@{Name='runtime-null-call-argument-check';Source='fn dereference(value: Ptr<Integer>): Integer { return *value; } print(dereference(null));'},
         [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'},
         [pscustomobject]@{Name='runtime-negative-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[-1]);'},
