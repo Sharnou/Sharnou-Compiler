@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param()
 
+# Re-run the full Windows qualification on the final documentation-bearing branch tip (no behavior change).
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
