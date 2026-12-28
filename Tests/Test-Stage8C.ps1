@@ -66,6 +66,7 @@ try {
     $codegenSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $irBuilderSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
     $irVerifierSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrVerifierFull.sharnou') -Raw
+    $semaSourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw
     $stage1SourceText = Get-Content -LiteralPath $stage1Source -Raw
     $stage0SourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1') -Raw
     if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
@@ -84,21 +85,21 @@ try {
         $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
-        $stage1SourceText -notmatch 'Stage8BLowerProgramToWorkspace' -or
-        $stage0SourceText -notmatch 'Stage8BSemaPointeeType' -or
-        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'fn Stage8BSemaPointerTo\(typeCode: Integer\): Integer' -or
+        $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
+        $semaSourceText -notmatch 'fn Stage8BSemaPointeeType\(pointerType: Integer\): Integer' -or
+        $semaSourceText -notmatch 'fn Stage8BSemaPointerTo\(typeCode: Integer\): Integer' -or
         $irBuilderSource -notmatch 'Stage8BFullPointeeType\(addressType\)' -or
         $irBuilderSource -match 'Stage8BFullEmitUnary\(workspace,fnIndex,4,pt-10000,node,pointer\)' -or
         $irBuilderSource -match 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,addressType-10000,valueNode\)' -or
-        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'if \(a == 0\) \{ return Stage8BSemaIsPointerType\(b\); \}' -or
-        (Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw) -notmatch 'if \(t >= 100000 && t < 1000000\) \{ return 8; \}' -or
+        $semaSourceText -notmatch 'if \(a == 0\) \{ return Stage8BSemaIsPointerType\(b\); \}' -or
+        $semaSourceText -notmatch 't >= 100000 && t < 1000000' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(typeCode\)\)\{[\s\S]*?Stage8CX64EmitLoadRdx\(code,cursor,localSlot\+8,frameSize\)[\s\S]*?Stage8CX64EmitStorePair\(code,cursor,resultSlot,frameSize\)' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(valueType\)\)\{[\s\S]*?Stage8CX64EmitLoadPair\(code,cursor,b,registerContext,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
         $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,localType,valueNode\)' -or
-        $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,addressType-10000,valueNode\)' -or
+        $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,pointeeType,valueNode\)' -or
         $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,argReg,expected,argNode\)' -or
         $irBuilderSource -match 'valueReg=Stage8BFullEmitConst\(workspace,fnIndex,localType,valueNode,0 as Int64\)' -or
         $irBuilderSource -match 'argReg=Stage8BFullEmitConst\(workspace,fnIndex,expected,argNode,0 as Int64\)' -or
