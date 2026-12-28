@@ -305,7 +305,14 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(a>=0){ta=regTypes[functionIndex*1024+a] as Integer;}
                 if(c>=0){tc=regTypes[functionIndex*1024+c] as Integer;}
                 if(opcode==1){
-                    if(opCount!=0 || typeCode<1 || typeCode>11){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,319);}
+                    // A typed null pointer is represented by a zero-valued
+                    // Const of pointer type. Permit exactly that form; do not
+                    // relax the primitive Const rule for non-zero values or
+                    // arbitrary aggregate/pointer payloads.
+                    let isNullPointerConstant: Boolean=Stage8BFullVerifyTypePointer(typeCode) && instructions[ins+8]==0 as Int64;
+                    if(opCount!=0 || ((typeCode<1 || typeCode>11) && !isNullPointerConstant)){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,319);
+                    }
                 }
                 if(opcode==2){
                     if(opCount!=0 || typeCode!=Stage8BFullVerifyPointerTo(instructions[ins+9] as Integer)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,320);}
@@ -467,7 +474,22 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(opcode==30){
                     if(opCount!=1 || ta!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,348);}
                 }
-                if(opcode<1 || opcode>30){
+                if(opcode==31){
+                    if(opCount!=0 || typeCode!=2){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,358);}
+                }
+                if(opcode==32){
+                    if(opCount!=1 || ta!=2 || typeCode!=2){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,359);}
+                }
+                if(opcode==33){
+                    if(opCount!=1 || !Stage8BFullVerifyTypeNumeric(ta) || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,360);}
+                }
+                if(opcode==34){
+                    if(opCount!=1 || ta!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,361);}
+                }
+                if(opcode==35){
+                    if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
+                }
+                if(opcode<1 || opcode>35){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
                 // A guarded dereference must be preceded in this block by
