@@ -81,14 +81,21 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
-        $codegenSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $irBuilderSource -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $stage1SourceText -match 'DBG_|TRACE_|print\s*\(\s*(?:900|910)\d{3}\s*\)' -or $stage1SourceText -match 'print\s*\(\s*(?:880018|failingInstruction|backendError)\s*\)' -or $codegenSource -match '100000\+insStart\+ii' -or $irVerifierSource -notmatch 'let isNullPointerConstant: Boolean=Stage8BFullVerifyTypePointer\(typeCode\) && instructions\[ins\+8\]==0 as Int64;' -or $codegenSource -notmatch 'let metaA: Integer=0;\s*if\(op!=1 \|\| typeCode==2\)\{metaA=ins\[x\+8\] as Integer;\}') {
+        $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
+        $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,localType,valueNode\)' -or
+        $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,valueReg,addressType-10000,valueNode\)' -or
+        $irBuilderSource -notmatch 'Stage8BFullRetypeNullConstant\(workspace,fnIndex,argReg,expected,argNode\)' -or
+        $irBuilderSource -match 'valueReg=Stage8BFullEmitConst\(workspace,fnIndex,localType,valueNode,0 as Int64\)' -or
+        $irBuilderSource -match 'argReg=Stage8BFullEmitConst\(workspace,fnIndex,expected,argNode,0 as Int64\)' -or
+        $irBuilderSource -match 'valueReg=Stage8BFullEmitConst\(workspace,fnIndex,addressType-10000,valueNode,0 as Int64\)' -or
+        $codegenSource -match 'DBG_|TRACE_|\bprint\s*\(' -or $irBuilderSource -match 'DBG_|TRACE_|\bprint\s*\(' -or $stage1SourceText -match 'DBG_|TRACE_|\bprint\s*\(' -or $codegenSource -match '100000\+insStart\+ii' -or $irVerifierSource -notmatch 'let isNullPointerConstant: Boolean=Stage8BFullVerifyTypePointer\(typeCode\) && instructions\[ins\+8\]==0 as Int64;' -or $codegenSource -notmatch 'let metaA: Integer=0;\s*if\(op!=1 \|\| typeCode==2\)\{metaA=ins\[x\+8\] as Integer;\}') {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
     Record-Stage8C -Name 'Verified bounded register-context forwarding for Win64 fat arguments and clean trace hygiene' -Pass $true
     Record-Stage8C -Name 'NullCheck emits both loaded pointer values and stack-local address registers' -Pass $true
     Record-Stage8C -Name 'SliceMake derives element width from its result slice type' -Pass $true
     Record-Stage8C -Name 'IR verifier accepts only zero-valued typed null pointer constants' -Pass $true
-    Record-Stage8C -Name 'Compiler success and failure paths contain no temporary numeric diagnostic traces' -Pass $true
+    Record-Stage8C -Name 'No print-based debug or diagnostic traces remain in Stage1 compiler sources' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true
