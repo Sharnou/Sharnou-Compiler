@@ -73,7 +73,7 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
-        $false -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
+        $codegenSource -match 'DBG_|TRACE_' -or $irBuilderSource -match 'DBG_|TRACE_' -or $stage1SourceText -match 'DBG_|TRACE_') {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
     Record-Stage8C -Name 'Verified Win64 fat-value forwarding for indirect slice parameters and clean trace hygiene' -Pass $true
@@ -197,11 +197,11 @@ print("slice-ok");
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$stage1ExePath)
         [IO.File]::WriteAllText((Join-Path $evidenceRoot ($case.Name + '.stage1-compile.stdout.txt')),[string]$compileRun.StdOut,$encoding)
         [IO.File]::WriteAllText((Join-Path $evidenceRoot ($case.Name + '.stage1-compile.stderr.txt')),[string]$compileRun.StdErr,$encoding)
-        if ($compileRun.StdOut -match 'DBG_' -or $compileRun.StdErr -match 'DBG_') {
-            throw ("Stage1 emitted temporary debug trace output for " + $case.Name)
-        }
         if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $stage1ExePath -PathType Leaf)) {
-            throw ("Stage1 compiler failed for " + $case.Name + "; Exit=" + $compileRun.ExitCode + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
+            throw ("Stage1 compiler failed for " + $case.Name + "; TimedOut=" + $compileRun.TimedOut + "; Exit=" + $compileRun.ExitCode + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
+        }
+        if ($compileRun.StdOut -match 'DBG_|TRACE_' -or $compileRun.StdErr -match 'DBG_|TRACE_') {
+            throw ("Stage1 emitted temporary diagnostic trace output for " + $case.Name)
         }
         & $peVerifierPath -Path $stage1ExePath
         $stage1Run = Invoke-Stage8CProcess -Executable $stage1ExePath
