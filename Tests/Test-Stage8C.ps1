@@ -108,13 +108,13 @@ try {
         $irBuilderSource -match 'argReg=Stage8BFullEmitConst\(workspace,fnIndex,expected,argNode,0 as Int64\)' -or
         $irBuilderSource -match 'valueReg=Stage8BFullEmitConst\(workspace,fnIndex,addressType-10000,valueNode,0 as Int64\)' -or
         $lexerSourceText -match 'DBG_|TRACE_|\bprint\s*\(' -or
-        $parserSourceText -match 'DBG_|TRACE_|\bprint\s*(' -or
-        $semaSourceText -match 'DBG_|TRACE_|\bprint\s*(' -or
-        $irBuilderSource -match 'DBG_|TRACE_|\bprint\s*(' -or
-        $irVerifierSource -match 'DBG_|TRACE_|\bprint\s*(' -or
-        $codegenSource -match 'DBG_|TRACE_|\bprint\s*(' -or
-        $peLinkerSource -match 'DBG_|TRACE_|\bprints*(' -or
-        $stage1SourceText -match 'DBG_|TRACE_|\bprints*(' -or
+        $parserSourceText -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $semaSourceText -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $irBuilderSource -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $irVerifierSource -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $codegenSource -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $peLinkerSource -match 'DBG_|TRACE_|\bprint\s*\(' -or
+        $stage1SourceText -match 'DBG_|TRACE_|\bprint\s*\(' -or
         $codegenSource -match '100000\+insStart\+ii' -or $irVerifierSource -notmatch 'let isNullPointerConstant: Boolean=Stage8BFullVerifyTypePointer\(typeCode\) && instructions\[ins\+8\]==0 as Int64;' -or $codegenSource -notmatch 'let metaA: Integer=0;\s*if\(op!=1 \|\| typeCode==2\)\{metaA=ins\[x\+8\] as Integer;\}') {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
@@ -312,6 +312,7 @@ print("slice-ok");
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$exePath)
         $guardCompileMessage = ([string]$compileRun.StdOut).TrimEnd([char[]]@([char]13,[char]10))
         if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf) -or
+            throw ("Stage1 failed to emit a clean guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
             $compileRun.StdErr.Length -ne 0 -or $guardCompileMessage -cne 'Stage1: PE32+ executable written.' -or
             $compileRun.StdOut -match 'DBG_|TRACE_|(?m)^\s*(?:900|910)\d{3}\s*$') {
         }
