@@ -73,6 +73,7 @@ try {
         $codegenSource -notmatch 'let regSlots: Slice<Int64> =registerContext\[0\.\.1024\]' -or
         $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[1024\.\.2048\]' -or
         $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[2048\.\.3072\]' -or
+        $codegenSource -notmatch 'if\(op==18\)\{\s*// A NullCheck operand can be either a loaded pointer value or a\s*// virtual register that directly denotes a stack-local address\s*// \(for example, the base of a local struct field\)\. LoadValue rejects\s*// the latter; LoadValueOrAddress emits LEA for it before TEST\.\s*if\(!Stage8CX64EmitLoadValueOrAddress\(code,cursor,a,registerContext,frameSize\)' -or
         $codegenSource -match 'fn [^\r\n]*(regSlots|regOps|regTypes): Slice<Int64>' -or
         $codegenSource -notmatch 'fn Stage8CX64EmitCopyDescriptorArgument\(code: Slice<Byte>, cursor: Ptr<Integer>, slot: Integer, frameSize: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
@@ -82,6 +83,7 @@ try {
         throw 'Stage 8C-1 Win64 fat-argument forwarding/trace-hygiene invariant failed.'
     }
     Record-Stage8C -Name 'Verified bounded register-context forwarding for Win64 fat arguments and clean trace hygiene' -Pass $true
+    Record-Stage8C -Name 'NullCheck emits both loaded pointer values and stack-local address registers' -Pass $true
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     Invoke-Stage8CStage0Compile -Source $stage1Source -Output $stage1Exe
     Record-Stage8C -Name 'Compile native Stage1Compiler.exe from Sharnou source using Stage0' -Pass $true

@@ -967,7 +967,11 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         return true;
     }
     if(op==18){
-        if(!Stage8CX64EmitLoadValue(code,cursor,a,registerContext,frameSize) ||
+        // A NullCheck operand can be either a loaded pointer value or a
+        // virtual register that directly denotes a stack-local address
+        // (for example, the base of a local struct field). LoadValue rejects
+        // the latter; LoadValueOrAddress emits LEA for it before TEST.
+        if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,a,registerContext,frameSize) ||
            !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) ||
            !Stage8CX64PutByte(code,cursor,192) ||
            !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,257)){return false;}
