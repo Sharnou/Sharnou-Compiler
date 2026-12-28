@@ -121,6 +121,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let workspaceStorage: Int64[]=new Int64[134592];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
+    print(880018);print(errorNode);print(errorCode);
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
     let exitResult7: Integer=sh_process_exit(18);
 }
