@@ -1266,7 +1266,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
                 print(traceInstruction);print(instructions[traceBase+2] as Integer);
                 print(instructions[traceBase+3] as Integer);print(instructions[traceBase+6] as Integer);
                 print(instructions[traceBase+8] as Integer);print(instructions[traceBase+9] as Integer);
-                if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,traceInstruction,frameSize,root)){
+                if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){
                     print(910001);print(traceInstruction);print(instructions[traceBase+2] as Integer);
                     *errorCode=100+blockIndex;return false;
                 }
