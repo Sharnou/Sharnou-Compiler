@@ -321,7 +321,16 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
     if (kind == 34) {
         let bo: Integer = -1;
         let bt: Integer = Stage8BSemaExpression(source,nodes,program,Stage8BSemaGet(nodes,n,2),symbols,count,depth,&bo,en,ec);
-        bt=Stage8BSemaPointeeType(bt);
+        // The parser normalizes 'base->field' to '*base' followed by
+        // the shared member-access node. That child can therefore already
+        // have the struct type (40000+structNode), whereas 'base.field'
+        // supplies a direct struct value. Decode only a still-pointer-typed
+        // base; never attempt to strip a pointee layer from an existing struct.
+        if (bt < 0) { return -1; }
+        if (Stage8BSemaIsPointerType(bt)) {
+            bt=Stage8BSemaPointeeType(bt);
+            if (bt < 0) { *en=n; *ec=46; return -1; }
+        }
         if (bt < 40000 || bt >= 50000) { *en=n; *ec=46; return -1; }
         let structure: Integer = bt-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
@@ -457,9 +466,7 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let tt: Integer = Stage8BSemaExpression(source,nodes,program,target,symbols,count,depth,&to,en,ec);
         let vo: Integer = -1;
         let vt: Integer = Stage8BSemaExpression(source,nodes,program,valueNode,symbols,count,depth,&vo,en,ec);
-        if (tt < 0 || vt < 0 || !Stage8BSemaCompatible(tt,vt)) {
-            *en=valueNode; *ec=610000+tt*100+vt; return false;
-        }
+        if (tt < 0 || vt < 0 || !Stage8BSemaCompatible(tt,vt)) { return Stage8BSemaFail(en,ec,valueNode,61); }
         if (Stage8BSemaGet(nodes,target,0) == 20) {
             let targetIndex: Integer = Stage8BSemaFindSymbol(source,nodes,symbols,*count,target);
             let k: Integer = 0;
