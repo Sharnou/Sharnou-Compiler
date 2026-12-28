@@ -2756,3 +2756,49 @@ Executable inventory (the same bytes and hashes occur in all four archives):
 Technical qualification for Stage 8C-1 is PASS on the above exact code/test head and all four workflows. This is not owner acceptance, merge authorization, release approval, or default-branch promotion. Keep PR #286 OPEN / DRAFT / UNMERGED and disposition DEFER / NOT ACCEPTED pending owner review. The default Sharnou-Compiler branch and PRs #270–#285 remain untouched.
 
 Proposed next candidate after owner review: Stage 8C-2 — deterministic self-hosted compiler bootstrap. It should prove Stage1Compiler.exe can compile the compiler source set into a Stage2Compiler.exe, then Stage2Compiler.exe can repeat the bootstrap; compare Stage1/Stage2/Stage3 compiler hashes and behavior; re-run the complete Stage 8C fixtures and negative/guard cases through the bootstrapped compiler; and independently audit every resulting PE/import/relocation/unwind structure. This is a proposal only: no new branch, scope selection, or implementation is authorized by this record.
+
+## Stage 8C-1 exact-head artifact re-audit — 2026-12-29 — source/evidence HEAD 54bd6ed2
+
+This entry records the exact documentation-bearing candidate HEAD that corrected the previously transcribed executable SHA-256 in the Stage 8C-1 inventory. Branch `stage8c1-selfhost-codegen-pe-20261225`, PR #286, exact checked-out HEAD `54bd6ed2bb197eee9f48d66dcf092826fbabea1c`; base `stage8b2-full-ir-lowering-20261224` @ `32de099354cf9211020b342433fd919d2593ec87`. The PR remains OPEN / DRAFT / UNMERGED.
+
+### Original failing artifact re-inspection
+
+The original push artifact 18009422863 and PR artifact 18008786174 were downloaded again. Both contain the same 5,130-byte `full-01-control-flow-calls.stage1-compile.stdout.txt`, SHA-256 `217507d946846091f6000bae5681852afcdecfbca8da609ae8551b1850b38cd5`; both stderr files are empty (SHA-256 is the empty-file digest `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`). The stdout has 92 `DBG_CG_BEFORE_INSTRUCTION` markers and 91 `DBG_CG_AFTER_INSTRUCTION` markers. It proves that the 92nd emitter invocation was entered without a matching completion marker; the debug format omitted instruction index/opcode, so the original text artifact cannot identify a unique opcode. Source inspection identified the Win64 high-arity descriptor-forwarding hazard: three separately passed `Slice<Int64>` register-context slices were forwarded through the instruction emitter and nested helpers. The fix consolidates those into a bounded 3,072-element `Int64[]` / one `Slice<Int64>` context partitioned into three 1,024-element ranges. Subsequent actual fixture output exposed the descriptor-value bug as well: a `Param` result for String/Slice/Array preserved only its data pointer. The backend now preserves both descriptor qwords on Param and descriptor stores, keeps structs on their separate by-reference path, stores array descriptor length as a full 64-bit value with an overflow bound, and derives SliceMake element width from its result type.
+
+### Four exact-head Windows Server 2022 workflow lanes
+
+All four runs checked out and verified exact HEAD `54bd6ed2bb197eee9f48d66dcf092826fbabea1c`, completed SUCCESS, and have zero failed steps:
+
+| Lane | Run | Job | Result |
+|---|---:|---:|---|
+| Push — Stage 7A–8C-1 | [52396688932](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/52396688932) | 162076438676 | SUCCESS |
+| Push — cumulative M1–M6 + ABI + Stage 7A–8C-1 | [52396688960](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/52396688960) | 162076138171 | SUCCESS |
+| Pull request — Stage 7A–8C-1 | [52396695037](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/52396695037) | 162076486733 | SUCCESS |
+| Pull request — cumulative M1–M6 + ABI + Stage 7A–8C-1 | [52396695070](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/52396695070) | 162075931711 | SUCCESS |
+
+Both cumulative raw logs report M1–M6 83/83; stack-probe/unwind 6/6; RBX/nonvolatile Win64 runtime ABI 24/24; typed Win64 ABI planner 61/61; Stage 7A 23/23; 7B 39/39; 7C 70/70; 7D 57/57; 7E 16/16; 8A 37/37; 8B 41/41; and 8C-1 21/21. Total **478/478 functional/regression checks**, plus source-encoding self-tests **6/6**. Both Stage-only logs report the combined Stage 7A–8C-1 result PASS. Every job has zero failed steps.
+
+### Four final-head Stage 8C-1 artifact ZIPs
+
+The final-head push and PR Stage and cumulative ZIPs were downloaded. All four are 453,958 bytes and contain 35 members. Their locally recomputed SHA-256 values match the GitHub artifact digests:
+
+| Lane | Artifact ID | ZIP bytes | SHA-256 |
+|---|---:|---:|---|
+| Push — Stage | 18093244013 | 453958 | `752b2fefd91db6627df3449a6643188d132755b397d8b73c78737ee6491bb6d5` |
+| Push — cumulative | 18090999817 | 453958 | `054300d8a61832423fc6548917cd95f7b505af1040e90c19c43714de553ed883` |
+| PR — Stage | 18094212283 | 453958 | `8333432520feb98a55050fddac7c2cb01210b1dad1d6e992c0c5e0a35e5f821c` |
+| PR — cumulative | 18093838772 | 453958 | `0949d372a2108e2584a759ab13cb5922d19f9f5904254e04107d7861f8a28c43` |
+
+The four ZIP-level hashes differ, but all 35 member names and all 35 uncompressed member payloads are byte-identical across all four archives. The manifest in each archive is `Sharnou.Stage8C1.SelfHostingCodeGenPE.Evidence.v1`, `Result=PASS`, 21 passed / 0 failed / 21 total. `Stage1Compiler.exe` is 2,016,768 bytes, SHA-256 `8bdbeccbc9637e9edfac99a041e08609c9cf68afbbe1625df67e9862c521bede`; the manifest hash matches in all four.
+
+Each of the three positive Stage1 compile logs is exactly 35 bytes on stdout (`Stage1: PE32+ executable written.\r\n`, SHA-256 `859b4d1251b936ea2d3bbf3a11b99b54b3f555a17d8eb8c06a97a21516bf1ec8`) and zero bytes on stderr. The three Stage1 executable outputs match Stage0 runtime output/exit status, including the six-argument nested Slice-forwarding case in `full-03-arrays-slices-strings` (first output value 12). Four compiler-negative fixtures reject fail-closed without producing output executables. Seven runtime guard executables terminate with classified exit code 21.
+
+### Independent PE parser results
+
+An independent standard-library parser inspected all 14 executable members in each archive: **56/56 PE inspections, zero errors**. The 14 images are `Stage1Compiler.exe`, three Stage0 reference executables, three Stage1 positive-fixture executables, and seven Stage1 runtime-guard executables. Every image satisfies AMD64 Machine `0x8664`, PE32+ Magic `0x20B`, exact ordered six sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, `DllCharacteristics=0x8140`, section/file alignment `0x1000/0x200`, correctly mapped/aligned import directory and 8-byte-aligned ILT/IAT, nine import descriptors and 31 named imports across KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll, DIR64 relocation, sorted non-overlapping `.pdata` ranges, and bounded recognized Version 1 `.xdata` unwind records. Every PE manifest hash matches its corresponding actual executable. The Stage1 compiler has 230 sorted `.pdata` entries and 230 distinct Version 1 unwind records. The complete 14-executable size/SHA-256 inventory is in the preceding Stage 8C-1 qualification section; the correction in this HEAD repairs the `full-02-struct-pointer.stage1.exe` digest to `a18614c21b48a218023c3b9dedf3ca107aa50fc21dfd0b17acf8bc1ae3919630`.
+
+### Disposition and post-documentation gate
+
+Technical qualification PASS is established for the audited Stage 8C-1 product on exact HEAD `54bd6ed2bb197eee9f48d66dcf092826fbabea1c`. This remains separate from owner acceptance, merge authorization, release approval, and default-branch promotion. Disposition remains **DEFER / NOT ACCEPTED pending owner review**; PR #286 remains OPEN / DRAFT / UNMERGED, and default branch plus PRs #270–#285 remain untouched.
+
+This documentation append creates a new candidate HEAD. It must receive all four exact-head Windows Server 2022 workflow runs and its own final Stage 8C artifact/PE audit before that successor HEAD is called fully requalified. The exact successor SHA, run IDs, artifact digests and post-append audit result will be recorded in the PR #286 and Issue #8 qualification comments. Proposed successor, strictly after owner review: Stage 8C-2 deterministic self-hosted compiler bootstrap (Stage1 → Stage2 → Stage3 reproducibility, identical behavior and complete positive/negative/runtime regression, plus independent PE/import/relocation/unwind audit). Proposal only; no successor branch or implementation is authorized here.
