@@ -135,6 +135,12 @@ fn Stage8CX64EmitLoadByReferenceArgument(code: Slice<Byte>, cursor: Ptr<Integer>
     }
     return Stage8CX64EmitLoadValueOrAddress(code,cursor,reg,registerContext,frameSize);
 }
+fn Stage8CX64IsDescriptorType(typeCode: Integer): Boolean {
+    // String, Slice<T> and Array<T> are 16-byte {data,length} descriptors.
+    // Struct values are kept on their separate by-reference aggregate path.
+    return typeCode==2 || (typeCode>=20000 && typeCode<40000) ||
+        (typeCode>=60000 && typeCode<80000);
+}
 fn Stage8CX64EmitLoadPair(code: Slice<Byte>, cursor: Ptr<Integer>, reg: Integer, registerContext: Slice<Int64>, frameSize: Integer): Boolean {
     let regSlots: Slice<Int64> =registerContext[0..1024];
     let regOps: Slice<Int64> =registerContext[1024..2048];
@@ -836,7 +842,18 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         }
         if(found<0){return false;}
         let localSlot: Integer=128+(locals[found+3] as Integer)*16;
-        if(!Stage8CX64EmitLoadRax(code,cursor,localSlot,frameSize) || !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+        if(Stage8CX64IsDescriptorType(typeCode)){
+            // EmitParams has already copied the caller's indirect descriptor
+            // into this local slot. Preserve both qwords in the Param result;
+            // storing only the data pointer made subsequent forwarding treat
+            // backing-array elements as descriptor fields.
+            if(!Stage8CX64EmitLoadRax(code,cursor,localSlot,frameSize) ||
+               !Stage8CX64EmitLoadRdx(code,cursor,localSlot+8,frameSize) ||
+               !Stage8CX64EmitStorePair(code,cursor,resultSlot,frameSize)){return false;}
+        }else{
+            if(!Stage8CX64EmitLoadRax(code,cursor,localSlot,frameSize) ||
+               !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+        }
         return true;
     }
     if(op==4){
@@ -857,26 +874,38 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         if(!Stage8CX64EmitLoadAddress(code,cursor,a,registerContext,frameSize) ||
            !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
            !Stage8CX64PutByte(code,cursor,194)){return false;}
-        if((regTypes[b] as Integer)==2 || ((regTypes[b] as Integer)>=20000 && (regTypes[b] as Integer)<40000) || ((regTypes[b] as Integer)>=40000 && (regTypes[b] as Integer)<50000) || ((regTypes[b] as Integer)>=60000 && (regTypes[b] as Integer)<80000)){
-            // Aggregate/slice parameters arrive by reference under Win64.
-            // The Param result is the descriptor address; copy its two qwords.
-            if((ins[x+13] as Integer)==1){
-                if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,registerContext,frameSize) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,195) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,3) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,83) || !Stage8CX64PutByte(code,cursor,8) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,2) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) || !Stage8CX64PutByte(code,cursor,8)){return false;}
-            }else{
-                if(!Stage8CX64EmitLoadPair(code,cursor,b,registerContext,frameSize) ||
-                   !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
-                   !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,73) ||
-                   !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
-                   !Stage8CX64PutByte(code,cursor,8)){return false;}
-            }
+        let valueType: Integer=regTypes[b] as Integer;
+        if(Stage8CX64IsDescriptorType(valueType)){
+            // Param values are already materialized as {data,length} in their
+            // two-qword spill. Copy that value; never reinterpret data as a
+            // pointer to another descriptor.
+            if(!Stage8CX64EmitLoadPair(code,cursor,b,registerContext,frameSize) ||
+               !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+               !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,73) ||
+               !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
+               !Stage8CX64PutByte(code,cursor,8)){return false;}
         }else{
-            if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,registerContext,frameSize) ||
-               !Stage8CX64EmitStoreScalarAtR10(code,cursor,regTypes[b] as Integer)){return false;}
+            if(valueType>=40000 && valueType<50000){
+                // Struct parameters retain their existing by-reference
+                // aggregate materialization path; they are not descriptors.
+                if((ins[x+13] as Integer)==1){
+                    if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,registerContext,frameSize) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,195) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,3) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,83) || !Stage8CX64PutByte(code,cursor,8) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,2) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) || !Stage8CX64PutByte(code,cursor,8)){return false;}
+                }else{
+                    if(!Stage8CX64EmitLoadPair(code,cursor,b,registerContext,frameSize) ||
+                       !Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) ||
+                       !Stage8CX64PutByte(code,cursor,2) || !Stage8CX64PutByte(code,cursor,73) ||
+                       !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,82) ||
+                       !Stage8CX64PutByte(code,cursor,8)){return false;}
+                }
+            }else{
+                if(!Stage8CX64EmitLoadValueOrAddress(code,cursor,b,registerContext,frameSize) ||
+                   !Stage8CX64EmitStoreScalarAtR10(code,cursor,valueType)){return false;}
+            }
         }
         return true;
     }
