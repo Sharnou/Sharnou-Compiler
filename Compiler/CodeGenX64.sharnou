@@ -1257,6 +1257,8 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
+                print(insStart+ii);
+                print(workspace[(insStart+ii)*14+2] as Integer);
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
                 ii=ii+1;
             }
