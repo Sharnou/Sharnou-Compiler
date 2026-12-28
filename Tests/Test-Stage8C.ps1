@@ -90,6 +90,9 @@ try {
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
         $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
         $semaSourceText -notmatch 'fn Stage8BSemaPointeeType\(pointerType: Integer\): Integer' -or
+        $semaSourceText -notmatch 'if \(Stage8BSemaIsPointerType\(bt\)\)\s*\{\s*bt=Stage8BSemaPointeeType\(bt\);' -or
+        $semaSourceText -match 'bt=Stage8BSemaPointeeType\(bt\);\s*if \(bt < 40000' -or
+        $parserSourceText -notmatch 'if \(kind == 123\) \{\s*value = Stage8ParserAddComposite\(tokens, nodes, nodeCount, 26, 112, value, -1, start, 0\);' -or
         $semaSourceText -notmatch 'fn Stage8BSemaPointerTo\(typeCode: Integer\): Integer' -or
         $irBuilderSource -notmatch 'Stage8BFullPointeeType\(addressType\)' -or
         $irBuilderSource -match 'Stage8BFullEmitUnary\(workspace,fnIndex,4,pt-10000,node,pointer\)' -or
