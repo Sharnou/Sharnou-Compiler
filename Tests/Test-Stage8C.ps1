@@ -312,9 +312,9 @@ print("slice-ok");
         $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$exePath)
         $guardCompileMessage = ([string]$compileRun.StdOut).TrimEnd([char[]]@([char]13,[char]10))
         if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf) -or
-            throw ("Stage1 failed to emit a clean guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
             $compileRun.StdErr.Length -ne 0 -or $guardCompileMessage -cne 'Stage1: PE32+ executable written.' -or
             $compileRun.StdOut -match 'DBG_|TRACE_|(?m)^\s*(?:900|910)\d{3}\s*$') {
+            throw ("Stage1 failed to emit a clean guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
         }
         & $peVerifierPath -Path $exePath
         $guardRun = Invoke-Stage8CProcess -Executable $exePath
