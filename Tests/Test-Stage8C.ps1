@@ -265,6 +265,8 @@ print("slice-ok");
 
     $guardCases = @(
         [pscustomobject]@{Name='runtime-null-check';Source='let pointer: Ptr<Integer> = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-null-assignment-check';Source='let value: Integer = 1; let pointer: Ptr<Integer> = &value; pointer = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-null-call-argument-check';Source='fn dereference(value: Ptr<Integer>): Integer { return *value; } print(dereference(null));'},
         [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'},
         [pscustomobject]@{Name='runtime-negative-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[-1]);'},
         [pscustomobject]@{Name='runtime-array-size-overflow';Source='let values: Int64[] = new Int64[4294967297 as Int64]; print(len(values));'}
