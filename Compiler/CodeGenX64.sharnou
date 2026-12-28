@@ -1257,20 +1257,25 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
-                print(insStart+ii);
-                print(workspace[(insStart+ii)*14+2] as Integer);
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
                 ii=ii+1;
             }
-            if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,registerContext,fixups,fixupCount,fnIndex==0,fnIndex)){*errorCode=200+blockIndex;return false;}
+            print(900001);print(fnIndex);print(blockIndex);print(blocks[bb+3] as Integer);
+            if(!Stage8CX64EmitTerminator(workspace,code,codeLength,blockIndex,frameSize,registerContext,fixups,fixupCount,fnIndex==0,fnIndex)){
+                print(900002);print(fnIndex);print(blockIndex);print(blocks[bb+3] as Integer);
+                *errorCode=200+blockIndex;return false;
+            }
+            print(900003);
             bi=bi+1;
         }
         functionOffsets[fnIndex*2+1]=(*codeLength) as Int64;
         runtimeFunctions[fnIndex*4+1]=(*codeLength) as Int64;
         runtimeFunctions[fnIndex*4+3]=21 as Int64;
-        *runtimeCount=*runtimeCount+1;fnIndex=fnIndex+1;
+        *runtimeCount=*runtimeCount+1;print(900004);print(fnIndex);fnIndex=fnIndex+1;
     }
+    print(900005);
     if(!Stage8CX64EmitStackProbe(code,codeLength,labels,fixups,fixupCount)){*errorCode=300;return false;}
+    print(900006);
     // Runtime trap is a non-returning leaf target. Its import uses a fresh
     // 32-byte shadow store and never returns to a caller with invalid state.
     labels[257]=(*codeLength) as Int64;
