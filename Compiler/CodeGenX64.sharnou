@@ -1071,7 +1071,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
            !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
         return true;
     }
-    if(op==25){return Stage8CX64EmitAggregateInit(workspace,code,cursor,operands,start,count,metaA,resultSlot,frameSize,registerContext,regOps);}
+    if(op==25){return Stage8CX64EmitAggregateInit(workspace,code,cursor,operands,start,count,metaA,resultSlot,frameSize,registerContext);}
     if(op==31){return Stage8CX64EmitCommandLine(code,cursor,fixups,fixupCount,resultSlot,frameSize);}
     if(op==32){return Stage8CX64EmitReadFile(code,cursor,fixups,fixupCount,labels,registerContext,a,resultSlot,frameSize);}
     if(op==33){return Stage8CX64EmitProcessExit(code,cursor,fixups,fixupCount,a,registerContext,frameSize);}
@@ -1247,7 +1247,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         let registerContextStorage: Int64[]=new Int64[3072];
         let registerContext: Slice<Int64> =registerContextStorage[0..len(registerContextStorage)];
         if(frameSize<4096 || (frameSize-(frameSize/16)*16)!=0){*errorCode=10+fnIndex;return false;}
-        if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,registerContext,regTypes)){*errorCode=10+fnIndex;return false;}
+        if(!Stage8CX64BuildRegisterMap(workspace,fnIndex,registerContext)){*errorCode=10+fnIndex;return false;}
         if(!Stage8CX64EmitFramePrologue(code,codeLength,frameSize,fixups,fixupCount,112,frameSize)){*errorCode=10+fnIndex;return false;}
         if(!Stage8CX64EmitParams(code,codeLength,workspace,fnIndex,frameSize)){*errorCode=10+fnIndex;return false;}
         let first: Integer=functions[fb+9] as Integer;let count: Integer=functions[fb+10] as Integer;
