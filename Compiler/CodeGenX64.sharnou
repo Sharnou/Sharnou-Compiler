@@ -1260,7 +1260,17 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
             let bb: Integer=blockIndex*12;let insStart: Integer=blocks[bb+8] as Integer;let insCount: Integer=blocks[bb+9] as Integer;
             let ii: Integer=0;
             while(ii<insCount){
-                if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){*errorCode=100+blockIndex;return false;}
+                let traceInstruction: Integer=insStart+ii;
+                let traceBase: Integer=traceInstruction*14;
+                print(910000);print(fnIndex);print(blockIndex);print(ii);
+                print(traceInstruction);print(instructions[traceBase+2] as Integer);
+                print(instructions[traceBase+3] as Integer);print(instructions[traceBase+6] as Integer);
+                print(instructions[traceBase+8] as Integer);print(instructions[traceBase+9] as Integer);
+                if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,traceInstruction,frameSize,root)){
+                    print(910001);print(traceInstruction);print(instructions[traceBase+2] as Integer);
+                    *errorCode=100+blockIndex;return false;
+                }
+                print(910002);print(traceInstruction);
                 ii=ii+1;
             }
             print(900001);print(fnIndex);print(blockIndex);print(blocks[bb+3] as Integer);
