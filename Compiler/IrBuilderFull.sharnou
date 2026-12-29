@@ -626,7 +626,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         let state: Slice<Int64> =workspace[0..64];
         let strings: Slice<Int64> =workspace[1085760..1087808];
         let poolIndex: Integer=state[13] as Integer;
-        if(poolIndex<0 || poolIndex>=128){*en=node;*ec=171;return -1;}
+        if(poolIndex<0 || poolIndex>=512){*en=node;*ec=171;return -1;}
         strings[poolIndex*4]=node as Int64;
         state[13]=(poolIndex+1) as Int64;
         let result: Integer=Stage8BFullEmitConst(workspace,fnIndex,2,node,0 as Int64);
@@ -1912,7 +1912,7 @@ fn Stage8BFullWriteStructTables(source: Slice<Byte>, nodes: Slice<Int64>, worksp
 fn Stage8BFullWriteStringPoolArrays(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>): Boolean {
     let poolRows: Slice<Int64> =workspace[1085760..1087808];
     let poolCount: Integer=workspace[0+(13)] as Integer;
-    if(poolCount<0 || poolCount>128){return false;}
+    if(poolCount<0 || poolCount>512){return false;}
     if(!Stage8BFullWriteText(48)){return false;}
     let i: Integer=0;
     while(i<poolCount){
