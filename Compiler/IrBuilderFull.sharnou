@@ -781,7 +781,24 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         if(Stage8BFullIsStructType(returnType) || Stage8BFullIsSliceType(returnType)){op=21;}
         let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,op,returnType,node,target,argumentCount,true);
         let ix: Integer=(workspace[0+(2)] as Integer)-1;
-        if(result<0 || !Stage8BFullSetInstructionOperands(workspace,ix,argumentStart,argumentCount)){*en=node;*ec=177;return -1;}
+        if(result<0){
+            let state: Slice<Int64> =workspace[0..64];
+            let activeFunctions: Slice<Int64> =workspace[64..5184];
+            let activeBlocks: Slice<Int64> =workspace[5184..103488];
+            let failureCode: Integer=305;
+            if(fnIndex<0 || fnIndex>=(state[0] as Integer)){failureCode=300;}
+            else{
+                let activeBlock: Integer=activeFunctions[fnIndex*20+15] as Integer;
+                if(activeBlock<0 || activeBlock>=(state[1] as Integer)){failureCode=301;}
+                else if((activeBlocks[activeBlock*12+3] as Integer)!=0){failureCode=302;}
+                else if((state[2] as Integer)<0 || (state[2] as Integer)>=32768){failureCode=303;}
+                else if((activeFunctions[fnIndex*20+11] as Integer)<0 || (activeFunctions[fnIndex*20+11] as Integer)>=1024){failureCode=304;}
+            }
+            *en=Stage8BFullGet(nodes,node,5);*ec=failureCode;return -1;
+        }
+        if(!Stage8BFullSetInstructionOperands(workspace,ix,argumentStart,argumentCount)){
+            *en=Stage8BFullGet(nodes,node,5);*ec=306;return -1;
+        }
         return result;
     }
     if(kind==26){
