@@ -2802,3 +2802,44 @@ An independent standard-library parser inspected all 14 executable members in ea
 Technical qualification PASS is established for the audited Stage 8C-1 product on exact HEAD `54bd6ed2bb197eee9f48d66dcf092826fbabea1c`. This remains separate from owner acceptance, merge authorization, release approval, and default-branch promotion. Disposition remains **DEFER / NOT ACCEPTED pending owner review**; PR #286 remains OPEN / DRAFT / UNMERGED, and default branch plus PRs #270–#285 remain untouched.
 
 This documentation append creates a new candidate HEAD. It must receive all four exact-head Windows Server 2022 workflow runs and its own final Stage 8C artifact/PE audit before that successor HEAD is called fully requalified. The exact successor SHA, run IDs, artifact digests and post-append audit result will be recorded in the PR #286 and Issue #8 qualification comments. Proposed successor, strictly after owner review: Stage 8C-2 deterministic self-hosted compiler bootstrap (Stage1 → Stage2 → Stage3 reproducibility, identical behavior and complete positive/negative/runtime regression, plus independent PE/import/relocation/unwind audit). Proposal only; no successor branch or implementation is authorized here.
+
+
+## Stage 8C-2 — full self-hosting bootstrap fixed-point candidate — 2026-12-29
+
+**Owner authorization:** granted in the 2026-12-29 session for Stage 8C-2, defined as Stage0 → Stage1 → Stage2 → Stage3 with bit-for-bit equality between Stage2Compiler.exe and Stage3Compiler.exe.
+
+**Repository identity and scope**
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Requested base: `stage8c1-selfhost-codegen-pe-20261225` at exact SHA `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+- At preflight, branch `stage8c2-selfhost-bootstrap-20261229` and Draft PR #287 already existed in the repository. They were preserved and continued rather than deleted/recreated. PR #287 targets the requested Stage 8C-1 branch and reports the exact base SHA above.
+- Candidate code/test HEAD after the current repair: `01652df04d414197e117526d23408df0f837d0c2`. PR #287 is OPEN / DRAFT / UNMERGED.
+- The required Stage 8C-1 preflight runs for exact base HEAD `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17` all completed SUCCESS: push Stage 7A run 52412984724; push M1–M6 baseline run 52412984575; pull_request Stage 7A run 52412985456; pull_request M1–M6 baseline run 52412985353. The 4/4 confirmation was posted on PR #286 and Issue #8 (Issue #8 comment 8172049215); no commit was added to the Stage 8C-1 branch.
+- No changes were made to the default branch or PRs #270–#286.
+
+**Source closure and static capacity review**
+- `Tests/Test-Stage8C2.ps1` resolves the import closure from `Compiler/SharnouStage1.sharnou` by deterministic dependency-first DFS, strips the resolved import directives and checks the exact ten-module closure: Ast, Token, Lexer, Parser, Sema, IrBuilderFull, IrVerifierFull, CodeGenX64, PeLinker and SharnouStage1.
+- Static measurement of those ten source modules at the base yielded 402,094 source characters (approximately 0.383 MiB) and 229 declared `fn` definitions. The candidate IR function ceiling is 256; this is a static source count, not evidence that the module has compiled successfully.
+- The Stage1 driver accepts up to 4 MiB source, sizes token and AST buffers from the input/token counts, allocates a 1,087,808-element Int64 IR workspace, 16 MiB code storage, 4 MiB data storage, 8,197 labels, 512 function-offset Int64 entries, 1,024 runtime-function Int64 entries and 131,072 fixup Int64 entries. The IR workspace partitions were statically checked against the allocated workspace bounds. Actual utilization and successful full-tree compilation remain subject to Windows execution evidence.
+- The PE writers in Stage0 and the native `PeLinker.sharnou` explicitly write COFF `TimeDateStamp = 0`. This source-level fact is not, by itself, a fixed-point result.
+
+**Initial failure and targeted repair**
+- The first observed Stage 8C-2 candidate HEAD was `88cb7210930c2fbc3f5bc4be526c728eb0a664af`. Its Windows logs exposed native exit `0xC00000FD` (stack overflow) while the full-source Stage1 compile was between parser completion and semantic-analysis completion. The temporary trace path used to localize this boundary also violated the existing Stage 8C-1 source-hygiene rule against TRACE diagnostics in compiler source.
+- The candidate repair at `01652df04d414197e117526d23408df0f837d0c2` raises stack reserve/commit in both Stage0-generated and self-hosted PE headers to 64 MiB / 64 KiB. Heap reserve/commit remain 1 MiB / 4 KiB. `Tests/Test-Stage8C2.ps1` checks and records the stack reserve/commit fields for generated executables. Temporary `--trace`/TRACE compiler-driver code and its failed-run diagnostic block were removed so the Stage 8C-1 hygiene invariant can pass.
+- The fix is a hypothesis supported by the stack-overflow boundary and PE header change; it is not yet verified by a successful complete Stage1 self-compilation.
+
+**Exact-head Windows Server 2022 CI — pending at this record**
+All four requested workflows have been triggered for code/test HEAD `01652df04d414197e117526d23408df0f837d0c2`. The last observed states were:
+| Lane | Run | State |
+|---|---:|---|
+| Push — Stage 7A–8C-1 | 52435753267 | pending |
+| Push — cumulative M1–M6 + ABI + Stage 7A–8C-1 | 52435753286 | in progress |
+| Pull request — Stage 7A–8C-1 | 52435756014 | in progress |
+| Pull request — cumulative M1–M6 + ABI + Stage 7A–8C-1 | 52435756013 | pending |
+
+At the last poll, no failure step was reported, but no run had completed. The active push cumulative job was 162206302221 at the large-frame stack-probe/unwind test; the active PR Stage job was 162206308016 at the combined Stage 7A–8C-1 suite. These are not Stage 8C-2 PASS results. The Stage 8C-2 test, Stage2/Stage3 fixed-point hash, positive/negative parity and output executables have not yet been confirmed from completed run logs.
+
+**Evidence and disposition**
+- `Tests/Test-Stage8C2.ps1` is wired into `Test.ps1` and both Windows workflows. The branch is included in both push and pull_request filters; both workflow lanes invoke Stage 8C-2 and upload `Build/Stage8C2Evidence/`.
+- The Stage 8C-2 test is intended to build Stage1 via Stage0; compile the deterministic full-source bundle with Stage1 to Stage2; compile the same bundle with Stage2 to Stage3; require SHA-256(Stage2) == SHA-256(Stage3); PE-verify the native outputs and zero timestamps; and test positive/runtime-negative parity plus fail-closed compiler negatives.
+- No final-head Stage 8C-2 workflow has yet completed SUCCESS in the evidence available at this record. The Stage1Compiler.exe / Stage2Compiler.exe / Stage3Compiler.exe artifact set has not been downloaded or independently audited. Do not claim fixed-point, bit-identical output, runtime parity, artifact qualification or a technical PASS.
+- **Disposition: DEFER / NOT ACCEPTED.** PR #287 remains OPEN / DRAFT / UNMERGED for owner review. The exact-head CI and executable-artifact audit must be completed before any technical qualification decision. Owner acceptance, merge, default-branch promotion and release remain separate decisions.
