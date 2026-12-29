@@ -398,7 +398,7 @@ fn Stage8BFullRetypeNullConstant(workspace: Slice<Int64>, fnIndex: Integer, valu
     let instructionIndex: Integer=(state[2] as Integer)-1;
     if(!Stage8BFullIsPointerType(targetType) || valueReg<0 || valueReg>=1024 ||
        registerIndex<0 || registerIndex>=len(regTypes) || (regTypes[registerIndex] as Integer)!=0 ||
-       instructionIndex<0 || instructionIndex>=4096){return false;}
+       instructionIndex<0 || instructionIndex>=32768){return false;}
     let x: Integer=instructionIndex*14;
     if((instructions[x] as Integer)!=fnIndex || (instructions[x+2] as Integer)!=1 ||
        (instructions[x+3] as Integer)!=valueReg || (instructions[x+4] as Integer)!=0 ||
