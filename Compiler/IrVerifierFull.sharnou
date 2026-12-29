@@ -35,12 +35,12 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
     let state: Slice<Int64> =workspace[0..64];
     let functions: Slice<Int64> =workspace[64..5184];
     let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..562240];
-    let operands: Slice<Int64> =workspace[562240..693312];
-    let regTypes: Slice<Int64> =workspace[775232..1823808];
-    let structs: Slice<Int64> =workspace[1823808..1824320];
-    let fields: Slice<Int64> =workspace[1824320..1830464];
-    let phiRows: Slice<Int64> =workspace[1855808..1872192];
+    let instructions: Slice<Int64> =workspace[103488..1938496];
+    let operands: Slice<Int64> =workspace[1938496..2069568];
+    let regTypes: Slice<Int64> =workspace[2151488..3200064];
+    let structs: Slice<Int64> =workspace[3200064..3200576];
+    let fields: Slice<Int64> =workspace[3200576..3206720];
+    let phiRows: Slice<Int64> =workspace[3232064..3248448];
     let functionCount: Integer=state[0] as Integer;
     let blockCount: Integer=state[1] as Integer;
     let instructionCount: Integer=state[2] as Integer;
@@ -49,7 +49,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
     let fieldCount: Integer=state[6] as Integer;
     let phiCount: Integer=state[9] as Integer;
     if(functionCount<1 || functionCount>256 || blockCount<2 || blockCount>8192 ||
-       instructionCount<0 || instructionCount>32768 || operandCount<0 || operandCount>131072 ||
+       instructionCount<0 || instructionCount>131072 || operandCount<0 || operandCount>131072 ||
        structCount<0 || structCount>128 || fieldCount<0 || fieldCount>1024 || phiCount<0 || phiCount>8192){
         return Stage8BFullVerifyFail(en,ec,-1,300);
     }
@@ -387,7 +387,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     let param: Integer=0;
                     while(param<opCount){
                         let expected: Integer=-1; let li: Integer=0;
-                        let locals: Slice<Int64> =workspace[693312..775232];
+                        let locals: Slice<Int64> =workspace[2069568..2151488];
                         while(li<(state[4] as Integer)){
                             let lb: Integer=li*10;
                             if((locals[lb] as Integer)==target && (locals[lb+4] as Integer)==1 &&
