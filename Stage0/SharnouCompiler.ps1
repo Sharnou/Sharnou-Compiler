@@ -4583,7 +4583,7 @@ function Emit-IRArrayAlloc {
  $operand=$Instruction.Operands[0];$base=[int]$script:TempDepth;$length=Get-TempSlotPosition -Depth $base;$size=Get-TempSlotPosition -Depth ($base+1)
  $script:TempDepth=$base+2
  Emit-IRLoadCheckedIndex32 -Value $operand
- Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x01000000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  Emit-StoreEaxFrame -SlotPosition $length
  $element=[string]$Instruction.Metadata.ElementType;$elSize=Get-IRTypeSize -Type $element
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
