@@ -613,7 +613,7 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
 }
 fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if(node<0){*en=node;*ec=170;return -1;}
-    let kind: Integer=Stage8BFullGet(nodes,node,0);
+    let kind: Integer=Stage8BFullGet(nodes,node,0); *en=Stage8BFullGet(nodes,node,5); *ec=500+kind;
     let regTypes: Slice<Int64> =workspace[775232..1299520];
     if(kind==21){
         let value: Int64=Stage8BFullParseUnsigned(source,nodes,node,en,ec);
@@ -1012,6 +1012,7 @@ fn Stage8BFullFindLoop(workspace: Slice<Int64>, fnIndex: Integer): Integer {
 }
 fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, fnIndex: Integer, node: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if(node<0){return true;}
+    let diagnosticKind: Integer=Stage8BFullGet(nodes,node,0); *en=Stage8BFullGet(nodes,node,5); *ec=400+diagnosticKind;
     let functions: Slice<Int64> =workspace[64..5184];
     let locals: Slice<Int64> =workspace[693312..775232];
     let regTypes: Slice<Int64> =workspace[775232..1299520];
