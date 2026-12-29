@@ -603,7 +603,7 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,132,8196) ||
        !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,0) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,133,8196) ||
-       !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) || !Stage8CX64PutI32(code,cursor,1048576) ||
+       !Stage8CX64PutByte(code,cursor,129) || !Stage8CX64PutByte(code,cursor,124) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,64) || !Stage8CX64PutI32(code,cursor,4194304) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,8196) ||
        !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,376) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
