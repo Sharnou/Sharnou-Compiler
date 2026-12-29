@@ -76,10 +76,18 @@ try {
     $stage0SourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1') -Raw
     if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitInstruction\(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart\+ii,frameSize,root\)' -or
-        $codegenSource -notmatch 'let registerContextStorage: Int64\[\]=new Int64\[3072\]' -or
-        $codegenSource -notmatch 'let regSlots: Slice<Int64> =registerContext\[0\.\.1024\]' -or
-        $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[1024\.\.2048\]' -or
-        $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[2048\.\.3072\]' -or
+        $codegenSource -notmatch 'let registerContextStorage: Int64\[\]=new Int64\[6144\]' -or
+        $codegenSource -notmatch 'let regSlots: Slice<Int64> =registerContext\[0\.\.2048\]' -or
+        $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[2048\.\.4096\]' -or
+        $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[4096\.\.6144\]' -or
+        $codegenSource -notmatch 'if\(reg>=2048\)\{return false;\}' -or
+        $codegenSource -notmatch 'len\(workspace\)<1349952' -or
+        $irBuilderSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1299520\]' -or
+        $irBuilderSource -notmatch 'let structs: Slice<Int64> =workspace\[1299520\.\.1300032\]' -or
+        $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[1300032\.\.1306176\]' -or
+        $irVerifierSource -notmatch 'registerCount<0 \|\| registerCount>2048' -or
+        $irVerifierSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1299520\]' -or
+        $stage1SourceText -notmatch 'new Int64\[1349952\]' -or
         $codegenSource -notmatch 'if\(op==18\)\{\s*// A NullCheck operand can be either a loaded pointer value or a\s*// virtual register that directly denotes a stack-local address\s*// \(for example, the base of a local struct field\)\. LoadValue rejects\s*// the latter; LoadValueOrAddress emits LEA for it before TEST\.\s*if\(!Stage8CX64EmitLoadValueOrAddress\(code,cursor,a,registerContext,frameSize\)' -or
         $codegenSource -notmatch 'if\(op==23\)\{[\s\S]*?let elementType: Integer=Stage8BFullElementType\(typeCode\);[\s\S]*?Stage8BSemaTypeWidth\(source,nodes,program,elementType,0,&widthErrorNode,&widthErrorCode\)' -or
         $codegenSource -match 'fn [^\r\n]*(regSlots|regOps|regTypes): Slice<Int64>' -or
