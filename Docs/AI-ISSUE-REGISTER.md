@@ -1153,3 +1153,10 @@ This follow-up supersedes the earlier Stage8C2 pending-only snapshot. It records
 - **No Stage8C2 acceptance claim:** four Windows Server 2022 workflows must all conclude SUCCESS on the final documentation-bearing exact HEAD. Then the full Stage0→Stage1→Stage2→Stage3 sequence, bit-for-bit Stage2/Stage3 SHA equality, zero COFF timestamps, positive/runtime-negative/invalid-source parity, and final artifacts must be audited. Download and independently inspect Stage1/Stage2/Stage3 from all four final-head artifacts, reconcile archive/member hashes and manifests.
 - **Disposition: DEFER / NOT ACCEPTED.** The native IR-lowering blocker is open. PR #287 must remain OPEN / DRAFT / UNMERGED; no merge, default-branch change, promotion or release. PRs #270–#286 remain untouched.
 - This docs update creates another branch HEAD. The four exact-head workflows and artifact audit must be performed against the final documentation-bearing successor, not assumed from prior code/test runs.
+
+
+### Stage 8C-2 evidence-manifest integrity correction — 2026-12-29
+
+A final audit of the failed-run evidence format found that two empty Stage2/Stage3 SHA strings compared equal and could set `FixedPointSHA256Equal=true` in an early-failure manifest. The test now requires both hashes to be populated before that predicate can be true. The executable manifest also now records each Stage1/Stage2/Stage3 binary immediately after its PE verification, so a later failure retains partial executable evidence instead of incorrectly reporting an empty executable list. This is committed in the code/test lineage at `5b6a54c007ebd15f4d6641ae274dab0ca9073ee3`.
+
+This does not resolve the observed Stage1→Stage2 IR-lowering rejection and produces no fixed-point evidence. The final documentation-bearing HEAD created after this correction must itself receive four exact-head Windows Server 2022 workflow results. Keep Stage 8C-2 **DEFER / NOT ACCEPTED** until the native lowering root cause is fixed, Stage2/Stage3 are emitted with non-empty hashes, their SHA-256 digests match, the full fixture parity suite passes, and final artifacts are independently audited.
