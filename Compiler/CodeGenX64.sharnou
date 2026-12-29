@@ -708,7 +708,7 @@ fn Stage8CX64EmitArrayAlloc(source: Slice<Byte>, nodes: Slice<Int64>, code: Slic
        !Stage8CX64PutByte(code,cursor,192) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,140,8193) ||
        !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,61) ||
-       !Stage8CX64PutI32(code,cursor,1048576) ||
+       !Stage8CX64PutI32(code,cursor,16777216) ||
        !Stage8CX64EmitJcc(code,cursor,fixups,fixupCount,135,8193) ||
        // The descriptor length is a 64-bit qword. Store the full zero-extended
        // RAX value; a 32-bit EAX store leaves stale upper bytes which later
