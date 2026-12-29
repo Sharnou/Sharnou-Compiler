@@ -282,6 +282,13 @@ try {
     Record-Stage8C2 -Name 'Stage0 emitted Stage1Compiler.exe and PE verifier accepted AMD64 PE32+' -Pass $true -Detail ('SHA256=' + $peStage1.SHA256)
 
     $buildStage2 = Invoke-Stage8C2NativeCompile -Name 'Stage1-to-Stage2' -Compiler $stage1Exe -Source $bundlePath -Output $stage2Exe
+    if (-not $buildStage2.TimedOut -and $buildStage2.ExitCode -eq -1073741571) {
+        $traceOutput = Join-Path $evidenceRoot 'Stage1-to-Stage2.trace-diagnostic.exe'
+        $traceRun = Invoke-Stage8C2Process -Executable $stage1Exe -Arguments @($bundlePath,$traceOutput,'--trace')
+        Save-Stage8C2ProcessLog -Prefix (Join-Path $evidenceRoot 'Stage1-to-Stage2.trace-diagnostic') -Result $traceRun
+        Write-Host ('Stage1 stack-overflow trace: ' + $traceRun.StdOut)
+        Write-Host ('Stage1 stack-overflow trace exit: ' + $traceRun.ExitCode)
+    }
     Assert-Stage8C2CompileSuccess -Name 'Stage1Compiler.exe -> Stage2Compiler.exe' -Result $buildStage2 -OutputPath $stage2Exe -RequireStage1Message $true
     $peStage2 = Invoke-Stage8C2PEVerifier -Name 'Stage2Compiler' -Path $stage2Exe -RequireZeroTimeDateStamp $true
     $script:Stage2SHA256 = $peStage2.SHA256
