@@ -248,7 +248,7 @@ function Write-Stage8C2EvidenceManifest {
             SourceBundle=$script:BundleEvidence
             Stage2SHA256=$script:Stage2SHA256
             Stage3SHA256=$script:Stage3SHA256
-            FixedPointSHA256Equal=($script:Stage2SHA256 -ceq $script:Stage3SHA256)
+            FixedPointSHA256Equal=($script:Stage2SHA256.Length -gt 0 -and $script:Stage3SHA256.Length -gt 0 -and $script:Stage2SHA256 -ceq $script:Stage3SHA256)
             Executables=@($script:Executables)
         }
         PositiveFixtures=@($script:Positive)
