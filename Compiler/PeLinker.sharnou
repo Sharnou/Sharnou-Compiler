@@ -127,8 +127,8 @@ fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int6
     return true;
 }
 fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: Integer, data: Slice<Byte>, dataLength: Integer, runtimeFunctions: Slice<Int64>, functionCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
-    if(len(pathBytes)==0 || codeLength<=0 || codeLength>1048576 || dataLength<8 || dataLength>1048576 ||
-       functionCount<1 || functionCount>32 || functionCount*4>len(runtimeFunctions) ||
+    if(len(pathBytes)==0 || codeLength<=0 || codeLength>16777216 || dataLength<8 || dataLength>4194304 ||
+       functionCount<1 || functionCount>256 || functionCount*4>len(runtimeFunctions) ||
        fixupCount<0 || fixupCount*4>len(fixups)){*errorCode=1;return false;}
     let textRva: Integer=4096;let textVirtual: Integer=Stage8CPeAlign(codeLength,4096);
     let dataRva: Integer=textRva+textVirtual;let dataVirtual: Integer=Stage8CPeAlign(dataLength,4096);
@@ -171,7 +171,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
        !Stage8CPeU16(reloc,8,40960) || !Stage8CPeU16(reloc,10,0)){*errorCode=6;return false;}
     // DOS + PE signature and COFF header.
     if(!Stage8CPeU16(image,0,23117) || !Stage8CPeU32(image,60,128) ||
-       !Stage8CPeU32(image,128,17744) || !Stage8CPeU16(image,132,34404) ||
+       !Stage8CPeU32(image,128,17744) || !Stage8CPeU32(image,136,0) || !Stage8CPeU16(image,132,34404) ||
        !Stage8CPeU16(image,134,6) || !Stage8CPeU16(image,148,240) ||
        !Stage8CPeU16(image,150,34)){*errorCode=7;return false;}
     let o: Integer=152;

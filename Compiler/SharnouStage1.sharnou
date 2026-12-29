@@ -65,8 +65,8 @@ let outputPath: String=sh_string_from_bytes(argumentC[0..outputLength]);
 // ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
 let sourceText: String=read_file(inputPath);
 let sourceLength: Integer=len(sourceText);
-if(sourceLength<=0 || sourceLength>1048576){
-    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 1 MiB.");
+if(sourceLength<=0 || sourceLength>4194304){
+    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 4 MiB.");
     let exitResult2: Integer=sh_process_exit(12);
 }
 
@@ -116,7 +116,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let exitResult6: Integer=sh_process_exit(17);
 }
 
-let workspaceStorage: Int64[]=new Int64[134592];
+let workspaceStorage: Int64[]=new Int64[1087808];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
@@ -126,12 +126,12 @@ if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
     let exitResult8: Integer=sh_process_exit(19);
 }
-let codeStorage: Byte[]=new Byte[1048576];
-let dataStorage: Byte[]=new Byte[1048576];
-let labelsStorage: Int64[]=new Int64[261];
-let functionOffsetsStorage: Int64[]=new Int64[64];
-let runtimeFunctionsStorage: Int64[]=new Int64[128];
-let fixupsStorage: Int64[]=new Int64[32768];
+let codeStorage: Byte[]=new Byte[16777216];
+let dataStorage: Byte[]=new Byte[4194304];
+let labelsStorage: Int64[]=new Int64[8197];
+let functionOffsetsStorage: Int64[]=new Int64[512];
+let runtimeFunctionsStorage: Int64[]=new Int64[1024];
+let fixupsStorage: Int64[]=new Int64[131072];
 let code: Slice<Byte> =codeStorage[0..len(codeStorage)];
 let data: Slice<Byte> =dataStorage[0..len(dataStorage)];
 let labels: Slice<Int64> =labelsStorage[0..len(labelsStorage)];
