@@ -184,7 +184,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
        !Stage8CPeU32(image,o+56,sizeOfImage) || !Stage8CPeU32(image,o+60,1024) ||
        !Stage8CPeU32(image,o+64,0) || !Stage8CPeU16(image,o+68,3) ||
        !Stage8CPeU16(image,o+70,33088) ||
-       !Stage8CPeU64(image,o+72,1048576) || !Stage8CPeU64(image,o+80,4096) ||
+       !Stage8CPeU64(image,o+72,67108864) || !Stage8CPeU64(image,o+80,65536) ||
        !Stage8CPeU64(image,o+88,1048576) || !Stage8CPeU64(image,o+96,4096) ||
        !Stage8CPeU32(image,o+108,16) ||
        !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,320)){*errorCode=8;return false;}
