@@ -396,7 +396,7 @@ fn Stage8BFullRetypeNullConstant(workspace: Slice<Int64>, fnIndex: Integer, valu
     let regTypes: Slice<Int64> =workspace[775232..1299520];
     let registerIndex: Integer=fnIndex*2048+valueReg;
     let instructionIndex: Integer=(state[2] as Integer)-1;
-    if(!Stage8BFullIsPointerType(targetType) || valueReg<0 || valueReg>=1024 ||
+    if(!Stage8BFullIsPointerType(targetType) || valueReg<0 || valueReg>=2048 ||
        registerIndex<0 || registerIndex>=len(regTypes) || (regTypes[registerIndex] as Integer)!=0 ||
        instructionIndex<0 || instructionIndex>=32768){return false;}
     let x: Integer=instructionIndex*14;
@@ -795,7 +795,7 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
                     else{
                         if((state[2] as Integer)<0 || (state[2] as Integer)>=32768){failureCode=303;}
                         else{
-                            if((activeFunctions[fnIndex*20+11] as Integer)<0 || (activeFunctions[fnIndex*20+11] as Integer)>=1024){failureCode=304;}
+                            if((activeFunctions[fnIndex*20+11] as Integer)<0 || (activeFunctions[fnIndex*20+11] as Integer)>=2048){failureCode=304;}
                         }
                     }
                 }
