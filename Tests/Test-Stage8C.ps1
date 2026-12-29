@@ -85,6 +85,8 @@ try {
         $irBuilderSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1299520\]' -or
         $irBuilderSource -notmatch 'let structs: Slice<Int64> =workspace\[1299520\.\.1300032\]' -or
         $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[1300032\.\.1306176\]' -or
+        $irBuilderSource -notmatch 'let workspaceStorage: Int64\[\]=new Int64\[1349952\]' -or
+        $irBuilderSource -notmatch 'len\(workspace\)<1349952' -or
         $irVerifierSource -notmatch 'registerCount<0 \|\| registerCount>2048' -or
         $irVerifierSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1299520\]' -or
         $stage1SourceText -notmatch 'new Int64\[1349952\]' -or

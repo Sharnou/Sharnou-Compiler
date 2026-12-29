@@ -2605,7 +2605,7 @@ fn Stage8BFullNormalizeInstructions(workspace: Slice<Int64>, en: Ptr<Integer>, e
 }
 fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1){*en=root;*ec=250;return false;}
-    let workspaceStorage: Int64[]=new Int64[1087808];
+    let workspaceStorage: Int64[]=new Int64[1349952];
     let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
@@ -2628,7 +2628,7 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
 // Stage8BFullLowerProgram, this entry point deliberately does not serialize
 // JSON to stdout or allocate a second hidden workspace.
 fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<1087808){*en=root;*ec=270;return false;}
+    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<1349952){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
