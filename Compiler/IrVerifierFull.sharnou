@@ -32,6 +32,7 @@ fn Stage8BFullVerifyFail(en: Ptr<Integer>, ec: Ptr<Integer>, node: Integer, code
     *en=node; *ec=code; return false;
 }
 fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if(len(workspace)<3250496){return Stage8BFullVerifyFail(en,ec,-1,299);}
     let state: Slice<Int64> =workspace[0..64];
     let functions: Slice<Int64> =workspace[64..5184];
     let blocks: Slice<Int64> =workspace[5184..103488];
