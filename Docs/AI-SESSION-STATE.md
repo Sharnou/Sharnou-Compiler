@@ -2870,3 +2870,13 @@ This entry supersedes the earlier pending-only snapshot above. It records observ
 - The Stage1 → Stage2 IR-lowering rejection is the current blocking technical defect. Use the encoded exit value to recover `errorCode` and `errorNode`, locate the exact lowering failure in `IrBuilderFull.sharnou`, fix the root cause (not merely the diagnostic), then rerun exact-head CI.
 - Required but not yet observed: Stage1 → Stage2 success; Stage2 → Stage3 success on byte-identical bundle; SHA-256(Stage2Compiler.exe) == SHA-256(Stage3Compiler.exe); zero COFF timestamps; positive, runtime-negative, lexical, syntax, semantic and ownership/borrow fixture parity; final manifest evidence; and independent PE/audit of Stage1, Stage2 and Stage3 from the final exact-head artifacts across the four workflow lanes.
 - **Disposition: DEFER / NOT ACCEPTED.** PR #287 remains OPEN / DRAFT / UNMERGED. No fixed-point, full CI PASS, final artifact audit, technical acceptance, merge or default-branch promotion is claimed. Default branch and PRs #270–#286 remain untouched.
+
+
+## Stage 8C-2 evidence-manifest hardening — 2026-12-29
+
+A final review of the failed pre-fix manifest found two evidence-quality issues, fixed before treating any later artifact as authoritative:
+
+1. The original Boolean expression treated two empty Stage2/Stage3 hash strings as equal. In a partial failure manifest, this could misleadingly set `FixedPointSHA256Equal=true` even though neither output executable existed. The predicate now requires both SHA-256 strings to be non-empty before equality is true.
+2. The `Executables` array was populated only after Stage3 and the fixed-point comparison. If Stage1 or Stage2 existed but a later step failed, the manifest omitted already-produced binaries. The test now appends each executable's verified size, SHA-256, machine, optional-header magic, COFF timestamp and stack reserve/commit immediately after its PE verification. Partial manifests therefore retain the binaries that were actually produced, without implying that missing stages exist.
+
+These evidence-only corrections are on code/test head `5b6a54c007ebd15f4d6641ae274dab0ca9073ee3`. The prior IR-lowering failure remains the open compiler blocker; no change to the IR lowering logic or fixed-point result is claimed. This entry's documentation commit will create another successor SHA and therefore requires the four exact-head workflows to be checked at that final head.
