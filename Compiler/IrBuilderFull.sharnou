@@ -1271,7 +1271,10 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
-        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){
+            if(*ec==(300+fnIndex)){*en=workspace[0+(2)] as Integer;*ec=600+(functions[fnBase+11] as Integer);}
+            return false;
+        }
     }
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
