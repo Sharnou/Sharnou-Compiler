@@ -37,10 +37,10 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
     let blocks: Slice<Int64> =workspace[5184..103488];
     let instructions: Slice<Int64> =workspace[103488..562240];
     let operands: Slice<Int64> =workspace[562240..693312];
-    let regTypes: Slice<Int64> =workspace[775232..1299520];
-    let structs: Slice<Int64> =workspace[1299520..1300032];
-    let fields: Slice<Int64> =workspace[1300032..1306176];
-    let phiRows: Slice<Int64> =workspace[1331520..1347904];
+    let regTypes: Slice<Int64> =workspace[775232..1823808];
+    let structs: Slice<Int64> =workspace[1823808..1824320];
+    let fields: Slice<Int64> =workspace[1824320..1830464];
+    let phiRows: Slice<Int64> =workspace[1855808..1872192];
     let functionCount: Integer=state[0] as Integer;
     let blockCount: Integer=state[1] as Integer;
     let instructionCount: Integer=state[2] as Integer;
@@ -62,7 +62,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
         let returnType: Integer=functions[fb+3] as Integer;
         let epilogue: Integer=functions[fb+13] as Integer;
         if(firstBlock<0 || blocksForFunction<2 || blocksForFunction>256 || firstBlock+blocksForFunction>blockCount ||
-           registerCount<0 || registerCount>2048 || epilogue<firstBlock || epilogue>=firstBlock+blocksForFunction){
+           registerCount<0 || registerCount>4096 || epilogue<firstBlock || epilogue>=firstBlock+blocksForFunction){
             return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,301);
         }
         let seenBlocks: Int64[]=new Int64[256];
@@ -73,11 +73,11 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
         let dom: Slice<Int64> =domStorage[0..len(domStorage)];
         let reachStorage: Int64[]=new Int64[65536];
         let reach: Slice<Int64> =reachStorage[0..len(reachStorage)];
-        let defSeenStorage: Int64[]=new Int64[2048];
+        let defSeenStorage: Int64[]=new Int64[4096];
         let defSeen: Slice<Int64> =defSeenStorage[0..len(defSeenStorage)];
-        let defBlockStorage: Int64[]=new Int64[2048];
+        let defBlockStorage: Int64[]=new Int64[4096];
         let defBlock: Slice<Int64> =defBlockStorage[0..len(defBlockStorage)];
-        let defInstructionStorage: Int64[]=new Int64[2048];
+        let defInstructionStorage: Int64[]=new Int64[4096];
         let defInstruction: Slice<Int64> =defInstructionStorage[0..len(defInstructionStorage)];
         let b: Integer=0;
         while(b<blocksForFunction){
@@ -104,7 +104,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                    targetB<firstBlock || targetB>=firstBlock+blocksForFunction || condition<0 || condition>=registerCount || retValue!=-1){
                     return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,305);
                 }
-                if((regTypes[functionIndex*2048+condition] as Integer)!=1){
+                if((regTypes[functionIndex*4096+condition] as Integer)!=1){
                     return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,306);
                 }
                 edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
@@ -118,7 +118,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     if(retValue!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,308);}
                 }else{
                     if(retValue<0 || retValue>=registerCount ||
-                       (regTypes[functionIndex*2048+retValue] as Integer)!=returnType){
+                       (regTypes[functionIndex*4096+retValue] as Integer)!=returnType){
                         return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,309);
                     }
                 }
@@ -232,7 +232,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(opStart<0 || opCount<0 || opStart+opCount>operandCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,314);}
                 if(result>=0){
                     if(result>=registerCount || defSeen[result]!=0 as Int64 ||
-                       (regTypes[functionIndex*2048+result] as Integer)!=typeCode){
+                       (regTypes[functionIndex*4096+result] as Integer)!=typeCode){
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,315);
                     }
                     defSeen[result]=1 as Int64;
@@ -302,8 +302,8 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     operandIndex=operandIndex+1;
                 }
                 let ta: Integer=-1; let tc: Integer=-1;
-                if(a>=0){ta=regTypes[functionIndex*2048+a] as Integer;}
-                if(c>=0){tc=regTypes[functionIndex*2048+c] as Integer;}
+                if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
+                if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
                 if(opcode==1){
                     // A typed null pointer is represented by a zero-valued
                     // Const of pointer type. Permit exactly that form; do not
@@ -394,7 +394,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                                (locals[lb+9] as Integer)==param){expected=locals[lb+2] as Integer;break;}
                             li=li+1;
                         }
-                        let actual: Integer=regTypes[functionIndex*2048+(operands[opStart+param] as Integer)] as Integer;
+                        let actual: Integer=regTypes[functionIndex*4096+(operands[opStart+param] as Integer)] as Integer;
                         if(expected<0 || (actual!=expected && actual!=Stage8BFullVerifyPointerTo(expected))){
                             return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,336);
                         }
@@ -433,7 +433,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     while(fieldIndex<fieldCount){
                         let fb: Integer=fieldIndex*6;
                         if((fields[fb] as Integer)==structNode){
-                            let actual: Integer=regTypes[functionIndex*2048+(operands[opStart+ordinal] as Integer)] as Integer;
+                            let actual: Integer=regTypes[functionIndex*4096+(operands[opStart+ordinal] as Integer)] as Integer;
                             if(actual!=(fields[fb+2] as Integer)){
                                 return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,358);
                             }
@@ -463,7 +463,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     while(p<blocksForFunction){if(edges[p*blocksForFunction+b]!=0 as Int64){predCount=predCount+1;}p=p+1;}
                     if(phiSeen!=predCount || opCount!=predCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,344);}
                     let oi: Integer=0;
-                    while(oi<opCount){if(regTypes[functionIndex*2048+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,345);}oi=oi+1;}
+                    while(oi<opCount){if(regTypes[functionIndex*4096+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,345);}oi=oi+1;}
                 }
                 if(opcode==28){
                     if(opCount!=2 || ta!=2 || typeCode!=5){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,346);}

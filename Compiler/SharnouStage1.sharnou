@@ -116,7 +116,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let exitResult6: Integer=sh_process_exit(17);
 }
 
-let workspaceStorage: Int64[]=new Int64[1349952];
+let workspaceStorage: Int64[]=new Int64[1874240];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     // Encode the lowering failure only in this failure path; normal compile output is unchanged.
