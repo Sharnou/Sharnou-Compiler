@@ -87,7 +87,7 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitStoreRax\(code,cursor,96,frameSize\)' -or
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
-        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,4194304\)' -or
+        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,129\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,124\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,36\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,64\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,4194304\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
         $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
