@@ -287,30 +287,27 @@ try {
     $buildStage1 = Invoke-Stage8C2Stage0Compile -Name 'Stage1Compiler' -Source $bundlePath -Output $stage1Exe
     Assert-Stage8C2CompileSuccess -Name 'Stage0 -> Stage1Compiler.exe' -Result $buildStage1 -OutputPath $stage1Exe
     $peStage1 = Invoke-Stage8C2PEVerifier -Name 'Stage1Compiler' -Path $stage1Exe
+    $script:Executables += [pscustomobject]@{Name='Stage1Compiler.exe';Bytes=$peStage1.Bytes;SHA256=$peStage1.SHA256;Machine=$peStage1.Machine;Magic=$peStage1.OptionalHeaderMagic;TimeDateStamp=$peStage1.TimeDateStamp;StackReserveBytes=$peStage1.StackReserveBytes;StackCommitBytes=$peStage1.StackCommitBytes}
     Record-Stage8C2 -Name 'Stage0 emitted Stage1Compiler.exe and PE verifier accepted AMD64 PE32+' -Pass $true -Detail ('SHA256=' + $peStage1.SHA256)
 
     $buildStage2 = Invoke-Stage8C2NativeCompile -Name 'Stage1-to-Stage2' -Compiler $stage1Exe -Source $bundlePath -Output $stage2Exe
     Assert-Stage8C2CompileSuccess -Name 'Stage1Compiler.exe -> Stage2Compiler.exe' -Result $buildStage2 -OutputPath $stage2Exe -RequireStage1Message $true
     $peStage2 = Invoke-Stage8C2PEVerifier -Name 'Stage2Compiler' -Path $stage2Exe -RequireZeroTimeDateStamp $true
     $script:Stage2SHA256 = $peStage2.SHA256
+    $script:Executables += [pscustomobject]@{Name='Stage2Compiler.exe';Bytes=$peStage2.Bytes;SHA256=$peStage2.SHA256;Machine=$peStage2.Machine;Magic=$peStage2.OptionalHeaderMagic;TimeDateStamp=$peStage2.TimeDateStamp;StackReserveBytes=$peStage2.StackReserveBytes;StackCommitBytes=$peStage2.StackCommitBytes}
     Record-Stage8C2 -Name 'Stage1Compiler.exe self-compiled the complete source with no PowerShell compile step' -Pass $true -Detail ('SHA256=' + $script:Stage2SHA256)
 
     $buildStage3 = Invoke-Stage8C2NativeCompile -Name 'Stage2-to-Stage3' -Compiler $stage2Exe -Source $bundlePath -Output $stage3Exe
     Assert-Stage8C2CompileSuccess -Name 'Stage2Compiler.exe -> Stage3Compiler.exe' -Result $buildStage3 -OutputPath $stage3Exe -RequireStage1Message $true
     $peStage3 = Invoke-Stage8C2PEVerifier -Name 'Stage3Compiler' -Path $stage3Exe -RequireZeroTimeDateStamp $true
     $script:Stage3SHA256 = $peStage3.SHA256
+    $script:Executables += [pscustomobject]@{Name='Stage3Compiler.exe';Bytes=$peStage3.Bytes;SHA256=$peStage3.SHA256;Machine=$peStage3.Machine;Magic=$peStage3.OptionalHeaderMagic;TimeDateStamp=$peStage3.TimeDateStamp;StackReserveBytes=$peStage3.StackReserveBytes;StackCommitBytes=$peStage3.StackCommitBytes}
     Record-Stage8C2 -Name 'Stage2Compiler.exe self-compiled the identical source with no PowerShell compile step' -Pass $true -Detail ('SHA256=' + $script:Stage3SHA256)
 
     if ($script:Stage2SHA256 -cne $script:Stage3SHA256) {
         throw ('Fixed-point mismatch: Stage2 SHA256=' + $script:Stage2SHA256 + '; Stage3 SHA256=' + $script:Stage3SHA256)
     }
     Record-Stage8C2 -Name 'Stage2Compiler.exe and Stage3Compiler.exe are bit-for-bit equal' -Pass $true -Detail ('SHA256=' + $script:Stage2SHA256)
-
-    $script:Executables = @(
-        [pscustomobject]@{Name='Stage1Compiler.exe';Bytes=$peStage1.Bytes;SHA256=$peStage1.SHA256;Machine=$peStage1.Machine;Magic=$peStage1.OptionalHeaderMagic;TimeDateStamp=$peStage1.TimeDateStamp;StackReserveBytes=$peStage1.StackReserveBytes;StackCommitBytes=$peStage1.StackCommitBytes}
-        [pscustomobject]@{Name='Stage2Compiler.exe';Bytes=$peStage2.Bytes;SHA256=$peStage2.SHA256;Machine=$peStage2.Machine;Magic=$peStage2.OptionalHeaderMagic;TimeDateStamp=$peStage2.TimeDateStamp;StackReserveBytes=$peStage2.StackReserveBytes;StackCommitBytes=$peStage2.StackCommitBytes}
-        [pscustomobject]@{Name='Stage3Compiler.exe';Bytes=$peStage3.Bytes;SHA256=$peStage3.SHA256;Machine=$peStage3.Machine;Magic=$peStage3.OptionalHeaderMagic;TimeDateStamp=$peStage3.TimeDateStamp;StackReserveBytes=$peStage3.StackReserveBytes;StackCommitBytes=$peStage3.StackCommitBytes}
-    )
 
     $positiveControlFlow = @'
 fn twice(value: Integer): Integer { return value * 2; }
