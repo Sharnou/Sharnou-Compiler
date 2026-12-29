@@ -1150,7 +1150,6 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
     if(kind==15){
         let returnType: Integer=functions[fnIndex*20+3] as Integer;
         let valueNode: Integer=Stage8BFullGet(nodes,node,2);
-        let currentBlock: Integer=functions[fnIndex*20+15] as Integer;
         let valueReg: Integer=-1;
         if(valueNode>=0){
             if(returnType==0){*en=valueNode;*ec=218;return false;}
@@ -1161,6 +1160,10 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
         }else{
             if(returnType!=0){*en=node;*ec=222;return false;}
         }
+        // Logical expressions may build short/rhs/merge blocks and move the
+        // active insertion point. Capture the continuation block only after
+        // the return expression has been fully lowered.
+        let currentBlock: Integer=functions[fnIndex*20+15] as Integer;
         if(!Stage8BFullAddReturn(workspace,fnIndex,currentBlock,valueReg)){
             *en=Stage8BFullGet(nodes,node,5);*ec=219;return false;
         }
