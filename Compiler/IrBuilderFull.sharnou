@@ -620,7 +620,30 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         if(value<0 as Int64){return -1;}
         let literalType: Integer=3; // ordinary Integer literals remain signed 32-bit
         if(value>2147483647 as Int64){literalType=10;} // Stage0 classifies larger positive literals as signed Int64
-        return Stage8BFullEmitConst(workspace,fnIndex,literalType,node,value);
+        let emitted: Integer=Stage8BFullEmitConst(workspace,fnIndex,literalType,node,value);
+        if(emitted<0){
+            let state: Slice<Int64> =workspace[0..64];
+            let functions: Slice<Int64> =workspace[64..5184];
+            let blocks: Slice<Int64> =workspace[5184..103488];
+            let reason: Integer=529;
+            if(fnIndex<0 || fnIndex>=(state[0] as Integer)){reason=522;}
+            else{
+                let blockIndex: Integer=functions[fnIndex*20+15] as Integer;
+                if(blockIndex<0 || blockIndex>=(state[1] as Integer)){reason=523;}
+                else{
+                    if((blocks[blockIndex*12+3] as Integer)!=0){reason=524;}
+                    else{
+                        if((state[2] as Integer)<0 || (state[2] as Integer)>=32768){reason=525;}
+                        else{
+                            if((functions[fnIndex*20+11] as Integer)<0 || (functions[fnIndex*20+11] as Integer)>=2048){reason=526;}
+                        }
+                    }
+                }
+            }
+            *en=Stage8BFullGet(nodes,node,5); *ec=reason;
+            return -1;
+        }
+        return emitted;
     }
     if(kind==22){
         let state: Slice<Int64> =workspace[0..64];
