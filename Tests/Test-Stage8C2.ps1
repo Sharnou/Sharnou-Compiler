@@ -304,8 +304,7 @@ try {
         [pscustomobject]@{Name='Stage3Compiler.exe';Bytes=$peStage3.Bytes;SHA256=$peStage3.SHA256;Machine=$peStage3.Machine;Magic=$peStage3.OptionalHeaderMagic;TimeDateStamp=$peStage3.TimeDateStamp}
     )
 
-    $positive = @(
-        [pscustomobject]@{Name='bootstrap-01-control-flow-calls';Source=@'
+    $positiveControlFlow = @'
 fn twice(value: Integer): Integer { return value * 2; }
 let total: Integer = 0;
 let index: Integer = 0;
@@ -318,8 +317,8 @@ while (index < 6) {
 }
 print(total);
 print(twice(21));
-'@},
-        [pscustomobject]@{Name='bootstrap-02-struct-pointer';Source=@'
+'@
+    $positiveStructPointer = @'
 struct Counter { value: Int64; extra: Int64; }
 fn makeCounter(value: Int64): Counter {
     let result: Counter = Counter { value: value, extra: value + (1 as Int64) };
@@ -330,8 +329,8 @@ let pointer: Ptr<Counter> = &counter;
 pointer->value = pointer->value + (1 as Int64);
 print(counter.value);
 print(counter.extra);
-'@},
-        [pscustomobject]@{Name='bootstrap-03-arrays-slices-strings';Source=@'
+'@
+    $positiveSlices = @'
 fn sliceLength(value: Slice<Int64>): Integer { return len(value); }
 fn makeWindow(): Slice<Int64> {
     let values: Int64[] = new Int64[4];
@@ -345,7 +344,11 @@ let window: Slice<Int64> = makeWindow();
 print(sliceLength(window));
 print(window[0]);
 print("bootstrap-fixed-point");
-'@}
+'@
+    $positive = @(
+        [pscustomobject]@{Name='bootstrap-01-control-flow-calls';Source=$positiveControlFlow}
+        [pscustomobject]@{Name='bootstrap-02-struct-pointer';Source=$positiveStructPointer}
+        [pscustomobject]@{Name='bootstrap-03-arrays-slices-strings';Source=$positiveSlices}
     )
 
     foreach ($case in $positive) {
