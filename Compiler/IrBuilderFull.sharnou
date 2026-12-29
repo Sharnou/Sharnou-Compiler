@@ -478,7 +478,7 @@ fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     if(kind==20){
         let localIndex: Integer=Stage8BFullFindLocal(source,nodes,workspace,fnIndex,node);
         if(localIndex<0){*en=node;*ec=141;return -1;}
-        return workspace[693312+(localIndex*10+5)] as Integer;
+        return workspace[2069568+(localIndex*10+5)] as Integer;
     }
     if(kind==26 && Stage8BFullGet(nodes,node,1)==112){
         let pointer: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,Stage8BFullGet(nodes,node,2),en,ec);
@@ -502,7 +502,7 @@ fn Stage8BFullLowerAddress(source: Slice<Byte>, nodes: Slice<Int64>, program: In
         if(Stage8BFullGet(nodes,childNode,0)==20){
             let localIndex: Integer=Stage8BFullFindLocal(source,nodes,workspace,fnIndex,childNode);
             if(localIndex<0){*en=childNode;*ec=143;return -1;}
-            let localType: Integer=workspace[693312+(localIndex*10+2)] as Integer;
+            let localType: Integer=workspace[2069568+(localIndex*10+2)] as Integer;
             if(Stage8BFullIsPointerType(localType)){
                 base=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,childNode,en,ec);
                 baseIsPointerValue=true;
