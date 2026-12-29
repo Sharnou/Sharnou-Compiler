@@ -350,10 +350,19 @@ print(sliceLength(window));
 print(window[0]);
 print("bootstrap-fixed-point");
 '@
+    $positiveLogicalReturns = @'
+fn isAsciiDigit(value: Integer): Boolean { return value >= 48 && value <= 57; }
+fn isWhitespace(value: Integer): Boolean { return value == 32 || value == 9; }
+print(isAsciiDigit(50));
+print(isAsciiDigit(65));
+print(isWhitespace(32));
+print(isWhitespace(11));
+'@
     $positive = @(
         [pscustomobject]@{Name='bootstrap-01-control-flow-calls';Source=$positiveControlFlow}
         [pscustomobject]@{Name='bootstrap-02-struct-pointer';Source=$positiveStructPointer}
         [pscustomobject]@{Name='bootstrap-03-arrays-slices-strings';Source=$positiveSlices}
+        [pscustomobject]@{Name='bootstrap-04-logical-return-values';Source=$positiveLogicalReturns}
     )
 
     foreach ($case in $positive) {
