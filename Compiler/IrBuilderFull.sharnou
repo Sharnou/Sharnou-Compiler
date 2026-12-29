@@ -790,9 +790,15 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             else{
                 let activeBlock: Integer=activeFunctions[fnIndex*20+15] as Integer;
                 if(activeBlock<0 || activeBlock>=(state[1] as Integer)){failureCode=301;}
-                else if((activeBlocks[activeBlock*12+3] as Integer)!=0){failureCode=302;}
-                else if((state[2] as Integer)<0 || (state[2] as Integer)>=32768){failureCode=303;}
-                else if((activeFunctions[fnIndex*20+11] as Integer)<0 || (activeFunctions[fnIndex*20+11] as Integer)>=1024){failureCode=304;}
+                else{
+                    if((activeBlocks[activeBlock*12+3] as Integer)!=0){failureCode=302;}
+                    else{
+                        if((state[2] as Integer)<0 || (state[2] as Integer)>=32768){failureCode=303;}
+                        else{
+                            if((activeFunctions[fnIndex*20+11] as Integer)<0 || (activeFunctions[fnIndex*20+11] as Integer)>=1024){failureCode=304;}
+                        }
+                    }
+                }
             }
             *en=Stage8BFullGet(nodes,node,5);*ec=failureCode;return -1;
         }
