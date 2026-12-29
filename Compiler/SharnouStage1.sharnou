@@ -34,6 +34,34 @@ fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice
     return count+1;
 }
 
+// Render a signed 32-bit value for fail-closed compiler diagnostics.
+fn Stage8CFormatInteger(value: Integer): String {
+    let digitStorage: Byte[]=new Byte[12];
+    let digits: Slice<Byte> =digitStorage[0..len(digitStorage)];
+    let outputStorage: Byte[]=new Byte[16];
+    let output: Slice<Byte> =outputStorage[0..len(outputStorage)];
+    let number: Integer=value;
+    let negative: Boolean=false;
+    if(number<0){negative=true;number=-(number+1);number=number+1;}
+    let count: Integer=0;
+    if(number==0){digits[0]=48 as Byte;count=1;}
+    while(number>0){
+        let quotient: Integer=number/10;
+        let remainder: Integer=number-quotient*10;
+        digits[count]=(48+remainder) as Byte;
+        count=count+1;
+        number=quotient;
+    }
+    let written: Integer=0;
+    if(negative){output[written]=45 as Byte;written=written+1;}
+    while(count>0){
+        count=count-1;
+        output[written]=digits[count];
+        written=written+1;
+    }
+    return sh_string_from_bytes(output[0..written]);
+}
+
 let command: String=command_line();
 let commandLength: Integer=len(command);
 let commandStorage: Byte[]=new Byte[commandLength];
@@ -119,7 +147,10 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let workspaceStorage: Int64[]=new Int64[1087808];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
-    let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
+    let ignored: Integer=sh_log("Stage1: IR lowering rejected the input. Error code:");
+    let ignoredCode: Integer=sh_log(Stage8CFormatInteger(errorCode));
+    let ignoredNode: Integer=sh_log("IR lowering AST node:");
+    let ignoredNodeValue: Integer=sh_log(Stage8CFormatInteger(errorNode));
     let exitResult7: Integer=sh_process_exit(18);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
