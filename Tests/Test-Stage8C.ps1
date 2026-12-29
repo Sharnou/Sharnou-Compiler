@@ -87,6 +87,9 @@ try {
         $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[1300032\.\.1306176\]' -or
         $irBuilderSource -notmatch 'let workspaceStorage: Int64\[\]=new Int64\[1349952\]' -or
         $irBuilderSource -notmatch 'len\(workspace\)<1349952' -or
+        $irBuilderSource -notmatch '\*ec=272;\s*if\(!Stage8BFullBuildStructLayouts' -or
+        $irBuilderSource -notmatch '\*ec=273;\s*if\(!Stage8BFullCreateFunctions' -or
+        $irBuilderSource -notmatch '\*ec=274;\s*if\(!Stage8BFullPrepareAllFunctions' -or
         $irBuilderSource -notmatch 'valueReg<0 \|\| valueReg>=2048' -or
         $irBuilderSource -notmatch '\(activeFunctions\[fnIndex\*20\+11\] as Integer\)>=2048' -or
         $irVerifierSource -notmatch 'registerCount<0 \|\| registerCount>2048' -or

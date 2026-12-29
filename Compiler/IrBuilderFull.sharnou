@@ -2634,8 +2634,11 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<1349952){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
+    *en=Stage8BFullGet(nodes,root,5); *ec=272;
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
+    *en=Stage8BFullGet(nodes,root,5); *ec=273;
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    *en=Stage8BFullGet(nodes,root,5); *ec=274;
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
     // The LowerFunction call expands its slice values across the Win64
     // register/stack boundary. Re-home every incoming parameter in this
