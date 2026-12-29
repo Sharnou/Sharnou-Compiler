@@ -120,7 +120,10 @@ let workspaceStorage: Int64[]=new Int64[1087808];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
-    let exitResult7: Integer=sh_process_exit(18);
+    // Preserve the frontend/lowering stage identity in the high-range process exit
+    // code so CI can distinguish IR capacity/unsupported-node/verification causes.
+    // This is failure-only diagnostic behavior; successful compiler output is unchanged.
+    let diagnosticExit: Integer=sh_process_exit(1000+errorCode);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
