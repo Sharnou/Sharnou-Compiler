@@ -22,42 +22,261 @@ fn Stage8BSemaSame(source: Slice<Byte>, nodes: Slice<Int64>, a: Integer, b: Inte
 // Compare an identifier span against a compact built-in name code.  The
 // source remains the exact lexer-owned UTF-8 byte buffer; no String value is
 // passed through the generated Win64 function ABI.
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode1(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 7 && (source[start+0] as Integer) == 66 &&
+        (source[start+1] as Integer) == 111 &&
+        (source[start+2] as Integer) == 111 &&
+        (source[start+3] as Integer) == 108 &&
+        (source[start+4] as Integer) == 101 &&
+        (source[start+5] as Integer) == 97 &&
+        (source[start+6] as Integer) == 110;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode2(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 6 && (source[start+0] as Integer) == 83 &&
+        (source[start+1] as Integer) == 116 &&
+        (source[start+2] as Integer) == 114 &&
+        (source[start+3] as Integer) == 105 &&
+        (source[start+4] as Integer) == 110 &&
+        (source[start+5] as Integer) == 103;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode3(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 7 && (source[start+0] as Integer) == 73 &&
+        (source[start+1] as Integer) == 110 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 101 &&
+        (source[start+4] as Integer) == 103 &&
+        (source[start+5] as Integer) == 101 &&
+        (source[start+6] as Integer) == 114;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode4(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 4 && (source[start+0] as Integer) == 73 &&
+        (source[start+1] as Integer) == 110 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 56;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode5(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 5 && (source[start+0] as Integer) == 85 &&
+        (source[start+1] as Integer) == 73 &&
+        (source[start+2] as Integer) == 110 &&
+        (source[start+3] as Integer) == 116 &&
+        (source[start+4] as Integer) == 56;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode6(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 4 && (source[start+0] as Integer) == 66 &&
+        (source[start+1] as Integer) == 121 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 101;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode7(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 5 && (source[start+0] as Integer) == 73 &&
+        (source[start+1] as Integer) == 110 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 49 &&
+        (source[start+4] as Integer) == 54;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode8(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 6 && (source[start+0] as Integer) == 85 &&
+        (source[start+1] as Integer) == 73 &&
+        (source[start+2] as Integer) == 110 &&
+        (source[start+3] as Integer) == 116 &&
+        (source[start+4] as Integer) == 49 &&
+        (source[start+5] as Integer) == 54;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode9(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 5 && (source[start+0] as Integer) == 73 &&
+        (source[start+1] as Integer) == 110 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 51 &&
+        (source[start+4] as Integer) == 50;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode10(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 6 && (source[start+0] as Integer) == 85 &&
+        (source[start+1] as Integer) == 73 &&
+        (source[start+2] as Integer) == 110 &&
+        (source[start+3] as Integer) == 116 &&
+        (source[start+4] as Integer) == 51 &&
+        (source[start+5] as Integer) == 50;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode11(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 5 && (source[start+0] as Integer) == 73 &&
+        (source[start+1] as Integer) == 110 &&
+        (source[start+2] as Integer) == 116 &&
+        (source[start+3] as Integer) == 54 &&
+        (source[start+4] as Integer) == 52;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode12(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 6 && (source[start+0] as Integer) == 85 &&
+        (source[start+1] as Integer) == 73 &&
+        (source[start+2] as Integer) == 110 &&
+        (source[start+3] as Integer) == 116 &&
+        (source[start+4] as Integer) == 54 &&
+        (source[start+5] as Integer) == 52;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode13(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 3 && (source[start+0] as Integer) == 108 &&
+        (source[start+1] as Integer) == 101 &&
+        (source[start+2] as Integer) == 110;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode14(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 20 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 115 &&
+        (source[start+4] as Integer) == 116 &&
+        (source[start+5] as Integer) == 114 &&
+        (source[start+6] as Integer) == 105 &&
+        (source[start+7] as Integer) == 110 &&
+        (source[start+8] as Integer) == 103 &&
+        (source[start+9] as Integer) == 95 &&
+        (source[start+10] as Integer) == 102 &&
+        (source[start+11] as Integer) == 114 &&
+        (source[start+12] as Integer) == 111 &&
+        (source[start+13] as Integer) == 109 &&
+        (source[start+14] as Integer) == 95 &&
+        (source[start+15] as Integer) == 98 &&
+        (source[start+16] as Integer) == 121 &&
+        (source[start+17] as Integer) == 116 &&
+        (source[start+18] as Integer) == 101 &&
+        (source[start+19] as Integer) == 115;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode15(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 6 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 108 &&
+        (source[start+4] as Integer) == 111 &&
+        (source[start+5] as Integer) == 103;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode16(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 12 && (source[start+0] as Integer) == 99 &&
+        (source[start+1] as Integer) == 111 &&
+        (source[start+2] as Integer) == 109 &&
+        (source[start+3] as Integer) == 109 &&
+        (source[start+4] as Integer) == 97 &&
+        (source[start+5] as Integer) == 110 &&
+        (source[start+6] as Integer) == 100 &&
+        (source[start+7] as Integer) == 95 &&
+        (source[start+8] as Integer) == 108 &&
+        (source[start+9] as Integer) == 105 &&
+        (source[start+10] as Integer) == 110 &&
+        (source[start+11] as Integer) == 101;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode17(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 9 && (source[start+0] as Integer) == 114 &&
+        (source[start+1] as Integer) == 101 &&
+        (source[start+2] as Integer) == 97 &&
+        (source[start+3] as Integer) == 100 &&
+        (source[start+4] as Integer) == 95 &&
+        (source[start+5] as Integer) == 102 &&
+        (source[start+6] as Integer) == 105 &&
+        (source[start+7] as Integer) == 108 &&
+        (source[start+8] as Integer) == 101;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode18(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 15 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 112 &&
+        (source[start+4] as Integer) == 114 &&
+        (source[start+5] as Integer) == 111 &&
+        (source[start+6] as Integer) == 99 &&
+        (source[start+7] as Integer) == 101 &&
+        (source[start+8] as Integer) == 115 &&
+        (source[start+9] as Integer) == 115 &&
+        (source[start+10] as Integer) == 95 &&
+        (source[start+11] as Integer) == 101 &&
+        (source[start+12] as Integer) == 120 &&
+        (source[start+13] as Integer) == 105 &&
+        (source[start+14] as Integer) == 116;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode19(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 8 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 119 &&
+        (source[start+4] as Integer) == 114 &&
+        (source[start+5] as Integer) == 105 &&
+        (source[start+6] as Integer) == 116 &&
+        (source[start+7] as Integer) == 101;
+}
+// Keep each byte-exact built-in-name predicate isolated so the self-hosted
+// IR function stays comfortably below the 1,024 virtual-register limit.
+fn Stage8BSemaTextCode20(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 10 && (source[start+0] as Integer) == 119 &&
+        (source[start+1] as Integer) == 114 &&
+        (source[start+2] as Integer) == 105 &&
+        (source[start+3] as Integer) == 116 &&
+        (source[start+4] as Integer) == 101 &&
+        (source[start+5] as Integer) == 95 &&
+        (source[start+6] as Integer) == 102 &&
+        (source[start+7] as Integer) == 105 &&
+        (source[start+8] as Integer) == 108 &&
+        (source[start+9] as Integer) == 101;
+}
 fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
     let nodeKind: Integer = Stage8BSemaGet(nodes,n,0);
     if (n < 0 || (nodeKind != 6 && nodeKind != 20)) { return false; }
     let start: Integer = Stage8BSemaGet(nodes,n,5);
     let length: Integer = Stage8BSemaGet(nodes,n,6) - start;
     if (start < 0 || length <= 0 || start + length > len(source)) { return false; }
-    if (valueCode == 1) { return length == 7 && (source[start] as Integer) == 66 && (source[start+1] as Integer) == 111 && (source[start+2] as Integer) == 111 && (source[start+3] as Integer) == 108 && (source[start+4] as Integer) == 101 && (source[start+5] as Integer) == 97 && (source[start+6] as Integer) == 110; }
-    if (valueCode == 2) { return length == 6 && (source[start] as Integer) == 83 && (source[start+1] as Integer) == 116 && (source[start+2] as Integer) == 114 && (source[start+3] as Integer) == 105 && (source[start+4] as Integer) == 110 && (source[start+5] as Integer) == 103; }
-    if (valueCode == 3) { return length == 7 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 101 && (source[start+4] as Integer) == 103 && (source[start+5] as Integer) == 101 && (source[start+6] as Integer) == 114; }
-    if (valueCode == 4) { return length == 4 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 56; }
-    if (valueCode == 5) { return length == 5 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 56; }
-    if (valueCode == 6) { return length == 4 && (source[start] as Integer) == 66 && (source[start+1] as Integer) == 121 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 101; }
-    if (valueCode == 7) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 49 && (source[start+4] as Integer) == 54; }
-    if (valueCode == 8) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 49 && (source[start+5] as Integer) == 54; }
-    if (valueCode == 9) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 51 && (source[start+4] as Integer) == 50; }
-    if (valueCode == 10) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 51 && (source[start+5] as Integer) == 50; }
-    if (valueCode == 11) { return length == 5 && (source[start] as Integer) == 73 && (source[start+1] as Integer) == 110 && (source[start+2] as Integer) == 116 && (source[start+3] as Integer) == 54 && (source[start+4] as Integer) == 52; }
-    if (valueCode == 12) { return length == 6 && (source[start] as Integer) == 85 && (source[start+1] as Integer) == 73 && (source[start+2] as Integer) == 110 && (source[start+3] as Integer) == 116 && (source[start+4] as Integer) == 54 && (source[start+5] as Integer) == 52; }
-    if (valueCode == 13) { return length == 3 && (source[start] as Integer) == 108 && (source[start+1] as Integer) == 101 && (source[start+2] as Integer) == 110; }
-    if (valueCode == 14) {
-        return length == 20 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 &&
-            (source[start+3] as Integer)==115 && (source[start+4] as Integer)==116 && (source[start+5] as Integer)==114 && (source[start+6] as Integer)==105 &&
-            (source[start+7] as Integer)==110 && (source[start+8] as Integer)==103 && (source[start+9] as Integer)==95 &&
-            (source[start+10] as Integer)==102 && (source[start+11] as Integer)==114 && (source[start+12] as Integer)==111 && (source[start+13] as Integer)==109 &&
-            (source[start+14] as Integer)==95 && (source[start+15] as Integer)==98 && (source[start+16] as Integer)==121 &&
-            (source[start+17] as Integer)==116 && (source[start+18] as Integer)==101 && (source[start+19] as Integer)==115;
-    }
-    if (valueCode == 15) {
-        return length == 6 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 &&
-            (source[start+3] as Integer)==108 && (source[start+4] as Integer)==111 && (source[start+5] as Integer)==103;
-    }
-    if(valueCode==16){return length==12 && (source[start] as Integer)==99 && (source[start+1] as Integer)==111 && (source[start+2] as Integer)==109 && (source[start+3] as Integer)==109 && (source[start+4] as Integer)==97 && (source[start+5] as Integer)==110 && (source[start+6] as Integer)==100 && (source[start+7] as Integer)==95 && (source[start+8] as Integer)==108 && (source[start+9] as Integer)==105 && (source[start+10] as Integer)==110 && (source[start+11] as Integer)==101;}
-    if(valueCode==17){return length==9 && (source[start] as Integer)==114 && (source[start+1] as Integer)==101 && (source[start+2] as Integer)==97 && (source[start+3] as Integer)==100 && (source[start+4] as Integer)==95 && (source[start+5] as Integer)==102 && (source[start+6] as Integer)==105 && (source[start+7] as Integer)==108 && (source[start+8] as Integer)==101;}
-    if(valueCode==18){return length==15 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 && (source[start+3] as Integer)==112 && (source[start+4] as Integer)==114 && (source[start+5] as Integer)==111 && (source[start+6] as Integer)==99 && (source[start+7] as Integer)==101 && (source[start+8] as Integer)==115 && (source[start+9] as Integer)==115 && (source[start+10] as Integer)==95 && (source[start+11] as Integer)==101 && (source[start+12] as Integer)==120 && (source[start+13] as Integer)==105 && (source[start+14] as Integer)==116;}
-    if(valueCode==19){return length==8 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==95 && (source[start+3] as Integer)==119 && (source[start+4] as Integer)==114 && (source[start+5] as Integer)==105 && (source[start+6] as Integer)==116 && (source[start+7] as Integer)==101;}
-    if(valueCode==20){return length==10 && (source[start] as Integer)==119 && (source[start+1] as Integer)==114 && (source[start+2] as Integer)==105 && (source[start+3] as Integer)==116 && (source[start+4] as Integer)==101 && (source[start+5] as Integer)==95 && (source[start+6] as Integer)==102 && (source[start+7] as Integer)==105 && (source[start+8] as Integer)==108 && (source[start+9] as Integer)==101;}
+    if(valueCode==1){return Stage8BSemaTextCode1(source,start,length);}
+    if(valueCode==2){return Stage8BSemaTextCode2(source,start,length);}
+    if(valueCode==3){return Stage8BSemaTextCode3(source,start,length);}
+    if(valueCode==4){return Stage8BSemaTextCode4(source,start,length);}
+    if(valueCode==5){return Stage8BSemaTextCode5(source,start,length);}
+    if(valueCode==6){return Stage8BSemaTextCode6(source,start,length);}
+    if(valueCode==7){return Stage8BSemaTextCode7(source,start,length);}
+    if(valueCode==8){return Stage8BSemaTextCode8(source,start,length);}
+    if(valueCode==9){return Stage8BSemaTextCode9(source,start,length);}
+    if(valueCode==10){return Stage8BSemaTextCode10(source,start,length);}
+    if(valueCode==11){return Stage8BSemaTextCode11(source,start,length);}
+    if(valueCode==12){return Stage8BSemaTextCode12(source,start,length);}
+    if(valueCode==13){return Stage8BSemaTextCode13(source,start,length);}
+    if(valueCode==14){return Stage8BSemaTextCode14(source,start,length);}
+    if(valueCode==15){return Stage8BSemaTextCode15(source,start,length);}
+    if(valueCode==16){return Stage8BSemaTextCode16(source,start,length);}
+    if(valueCode==17){return Stage8BSemaTextCode17(source,start,length);}
+    if(valueCode==18){return Stage8BSemaTextCode18(source,start,length);}
+    if(valueCode==19){return Stage8BSemaTextCode19(source,start,length);}
+    if(valueCode==20){return Stage8BSemaTextCode20(source,start,length);}
     return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {

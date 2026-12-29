@@ -2608,14 +2608,8 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<1087808){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
-    // Failure sentinels make silent false returns attributable in the
-    // Stage 8C-2 process-exit diagnostic. Helpers that report their own
-    // invariant overwrite these values with their normal error code/node.
-    *en=root; *ec=901;
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
-    *en=root; *ec=902;
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
-    *en=root; *ec=903;
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
     // The LowerFunction call expands its slice values across the Win64
     // register/stack boundary. Re-home every incoming parameter in this
@@ -2630,8 +2624,6 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     let functionIndex: Integer=0;
     let functionCount: Integer=workspace[0] as Integer;
     while(functionIndex<functionCount){
-        *loweringErrorNode=functionIndex;
-        *loweringErrorCode=1000+functionIndex;
         if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
         functionIndex=functionIndex+1;
     }

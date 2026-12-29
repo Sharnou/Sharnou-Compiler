@@ -120,10 +120,7 @@ let workspaceStorage: Int64[]=new Int64[1087808];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
-    // Failure-only diagnostic: encode the IR error code and AST node index
-    // into the Windows process exit so the raw CI log identifies the failing
-    // lowering invariant. Successful compiler output and normal exits are unchanged.
-    let diagnosticExit: Integer=sh_process_exit(100000000+errorCode*1000000+errorNode+1);
+    let exitResult7: Integer=sh_process_exit(18);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
