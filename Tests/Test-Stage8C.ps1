@@ -87,7 +87,7 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitStoreRax\(code,cursor,96,frameSize\)' -or
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
-        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
+        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,16777216\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
         $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
@@ -103,6 +103,7 @@ try {
         $semaSourceText -notmatch 't >= 100000 && t < 1000000' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(typeCode\)\)\{[\s\S]*?Stage8CX64EmitLoadRdx\(code,cursor,localSlot\+8,frameSize\)[\s\S]*?Stage8CX64EmitStorePair\(code,cursor,resultSlot,frameSize\)' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(valueType\)\)\{[\s\S]*?Stage8CX64EmitLoadPair\(code,cursor,b,registerContext,frameSize\)' -or
+        $stage0SourceText -notmatch 'Emit-I32 -Value 0x01000000;Emit-JumpConditional -ConditionCode 0x87 -Label ''__runtime_fail''' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
