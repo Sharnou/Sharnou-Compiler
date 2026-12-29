@@ -1165,7 +1165,7 @@ fn Stage8BFullLowerStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: 
             *en=Stage8BFullGet(nodes,node,5);*ec=219;return false;
         }
         if(!Stage8BFullSetTerm(workspace,currentBlock,1,-1,-1,-1,-1)){
-            *en=Stage8BFullGet(nodes,body,5);*ec=220;return false;
+            *en=Stage8BFullGet(nodes,node,5);*ec=220;return false;
         }
         if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=249;return false;}
         return true;
