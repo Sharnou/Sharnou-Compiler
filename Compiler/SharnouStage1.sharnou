@@ -120,10 +120,9 @@ let workspaceStorage: Int64[]=new Int64[1087808];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
-    // Encode the failing IR diagnostic pair into the high-range process exit:
-    // 100,000,000 + errorCode * 1,000,000 + (errorNode + 1). This preserves
-    // even capacity/append failures that do not populate errorCode, while
-    // keeping successful compiler output and normal CLI classifications unchanged.
+    // Failure-only diagnostic: encode the IR error code and source byte offset
+    // of the failing function body so the Windows bootstrap run can identify
+    // the exact source construct. Successful output remains unchanged.
     let diagnosticExit: Integer=sh_process_exit(100000000+errorCode*1000000+errorNode+1);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
