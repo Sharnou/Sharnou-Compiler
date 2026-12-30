@@ -1384,12 +1384,12 @@ fn Stage9AEmitPeUnwindInfo(runtimeFunctions: Slice<Int64>, functionCount: Intege
            !Stage9APePutU32(pdata,po+4,textRva+finish) ||
            !Stage9APePutU32(pdata,po+8,xdataRva+xo)){*errorCode=80+i;return false;}
         // Version=1, Flags=0, Prolog=21, CountOfCodes=4, Frame=RBP.
-        if(!Stage9APePutU16(xdata,xo,0x1501) ||
-           !Stage9APePutU16(xdata,xo+2,0x0504) ||
-           !Stage9APePutU16(xdata,xo+4,0x0115) ||
+        if(!Stage9APePutU16(xdata,xo,5377) ||
+           !Stage9APePutU16(xdata,xo+2,1284) ||
+           !Stage9APePutU16(xdata,xo+4,277) ||
            !Stage9APePutU16(xdata,xo+6,frameSize/8) ||
-           !Stage9APePutU16(xdata,xo+8,0x0304) ||
-           !Stage9APePutU16(xdata,xo+10,0x5001)){*errorCode=120+i;return false;}
+           !Stage9APePutU16(xdata,xo+8,772) ||
+           !Stage9APePutU16(xdata,xo+10,20481)){*errorCode=120+i;return false;}
         previousEnd=finish;i=i+1;
     }
     return true;

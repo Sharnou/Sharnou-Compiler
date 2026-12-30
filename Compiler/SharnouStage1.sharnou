@@ -95,7 +95,7 @@ if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLeng
     sourceArgument=argumentC[0..outputLength];
     sourceArgumentLength=outputLength;
     if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
-    if(Stage1ArgumentEquals(argumentB,inputLength,"--emit-mode=jit")){jitMode=true;}
+    if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
 }
 if(sourceArgumentLength<=0 || (!jitMode && outputArgumentLength<=0)){
     let ignored: Integer=sh_log("Stage1: AOT mode requires an output path; JIT mode requires only a source path.");
