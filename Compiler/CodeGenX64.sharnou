@@ -1328,10 +1328,10 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
         fnIndex=fnIndex+1;
     }
     if(!Stage8CX64EmitStackProbe(code,codeLength,labels,fixups,fixupCount)){*errorCode=300;return false;}
-    // Runtime trap is a non-returning leaf target. Its import uses a fresh
-    // 32-byte shadow store and never returns to a caller with invalid state.
+    // Match Stage0's canonical runtime-guard failure status. The trap is a
+    // non-returning leaf target and uses a fresh 32-byte Win64 shadow store.
     labels[8193]=(*codeLength) as Int64;
-    if(!Stage8CX64PutByte(code,codeLength,185) || !Stage8CX64PutI32(code,codeLength,21) ||
+    if(!Stage8CX64PutByte(code,codeLength,185) || !Stage8CX64PutI32(code,codeLength,1) ||
        !Stage8CX64PutByte(code,codeLength,72) || !Stage8CX64PutByte(code,codeLength,131) ||
        !Stage8CX64PutByte(code,codeLength,236) || !Stage8CX64PutByte(code,codeLength,32) ||
        !Stage8CX64EmitIatCall(code,codeLength,fixups,fixupCount,128) ||
