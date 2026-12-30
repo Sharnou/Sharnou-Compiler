@@ -144,6 +144,18 @@ let fixupCount: Integer=0;
 let backendError: Integer=0;
 if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLength,labels,functionOffsets,runtimeFunctions,&runtimeCount,fixups,&fixupCount,&backendError)){
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
+    let codeLabel: Integer=sh_log("Stage1: x64 codegen error code:");
+    let codeWritten: Boolean=Stage8BFullWriteInteger(backendError);
+    let failingBlock: Integer=-1;
+    if(backendError>=100 && backendError<200){failingBlock=backendError-100;}
+    if(backendError>=200 && backendError<300){failingBlock=backendError-200;}
+    if(failingBlock>=0 && failingBlock<(workspace[1] as Integer)){
+        let blockRecords: Slice<Int64> =workspace[5184..103488];
+        let errorNode: Integer=blockRecords[failingBlock*12+2] as Integer;
+        let sourceOffset: Integer=Stage8BFullGet(nodes,errorNode,5);
+        let offsetLabel: Integer=sh_log("Stage1: x64 codegen source byte offset:");
+        let offsetWritten: Boolean=Stage8BFullWriteInteger(sourceOffset);
+    }
     let exitResult9: Integer=sh_process_exit(20);
 }
 let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
