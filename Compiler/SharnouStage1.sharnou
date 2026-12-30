@@ -119,7 +119,11 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let workspaceStorage: Int64[]=new Int64[3250496];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
-    let ignored: Integer=sh_log("Stage1: IR lowering failed.");
+    let loweringFailureLog: Integer=sh_log("Stage1: IR lowering failed.");
+    let loweringCodeLabel: Integer=sh_log("Stage1: IR lowering error code:");
+    let loweringCodeWritten: Boolean=Stage8BFullWriteInteger(errorCode);
+    let loweringOffsetLabel: Integer=sh_log("Stage1: IR lowering source byte offset:");
+    let loweringOffsetWritten: Boolean=Stage8BFullWriteInteger(errorNode);
     let exitResult7: Integer=sh_process_exit(18);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
