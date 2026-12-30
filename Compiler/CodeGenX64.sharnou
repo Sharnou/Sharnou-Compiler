@@ -1347,3 +1347,50 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
     if(*codeLength<=0){*errorCode=302;return false;}
     return true;
 }
+
+
+fn Stage9APePutU16(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(offset<0 || offset+2>len(buffer) || value<0 || value>65535){return false;}
+    buffer[offset]=(value-(value/256)*256) as Byte;
+    buffer[offset+1]=(value/256) as Byte;
+    return true;
+}
+fn Stage9APePutU32(buffer: Slice<Byte>, offset: Integer, value: Integer): Boolean {
+    if(offset<0 || offset+4>len(buffer) || value<0){return false;}
+    let v: Integer=value;let i: Integer=0;
+    while(i<4){buffer[offset+i]=(v-(v/256)*256) as Byte;v=v/256;i=i+1;}
+    return true;
+}
+/* Shared Win64 RUNTIME_FUNCTION / Version-1 UNWIND_INFO serializer. */
+fn Stage9AEmitPeUnwindInfo(runtimeFunctions: Slice<Int64>, functionCount: Integer, codeLength: Integer, textRva: Integer, xdataRva: Integer, pdata: Slice<Byte>, xdata: Slice<Byte>, errorCode: Ptr<Integer>): Boolean {
+    if(functionCount<1 || functionCount>256 || functionCount*4>len(runtimeFunctions) ||
+       functionCount*12>len(pdata) || functionCount*12>len(xdata) || codeLength<=0 ||
+       textRva<=0 || xdataRva<=0){*errorCode=40;return false;}
+    let i: Integer=0;let previousEnd: Integer=0;
+    while(i<functionCount){
+        let b: Integer=i*4;
+        let start: Integer=runtimeFunctions[b] as Integer;
+        let finish: Integer=runtimeFunctions[b+1] as Integer;
+        let frameSize: Integer=runtimeFunctions[b+2] as Integer;
+        let prologue: Integer=runtimeFunctions[b+3] as Integer;
+        if(start<0 || finish<=start || finish>codeLength || start<previousEnd ||
+           frameSize<4096 || (frameSize-(frameSize/16)*16)!=0 ||
+           frameSize>524280 || prologue<1 || prologue>finish-start || prologue!=21){
+            *errorCode=41+i;return false;
+        }
+        let po: Integer=i*12;
+        let xo: Integer=i*12;
+        if(!Stage9APePutU32(pdata,po,textRva+start) ||
+           !Stage9APePutU32(pdata,po+4,textRva+finish) ||
+           !Stage9APePutU32(pdata,po+8,xdataRva+xo)){*errorCode=80+i;return false;}
+        // Version=1, Flags=0, Prolog=21, CountOfCodes=4, Frame=RBP.
+        if(!Stage9APePutU16(xdata,xo,0x1501) ||
+           !Stage9APePutU16(xdata,xo+2,0x0504) ||
+           !Stage9APePutU16(xdata,xo+4,0x0115) ||
+           !Stage9APePutU16(xdata,xo+6,frameSize/8) ||
+           !Stage9APePutU16(xdata,xo+8,0x0304) ||
+           !Stage9APePutU16(xdata,xo+10,0x5001)){*errorCode=120+i;return false;}
+        previousEnd=finish;i=i+1;
+    }
+    return true;
+}

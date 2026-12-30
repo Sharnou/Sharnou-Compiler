@@ -766,3 +766,10 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
     }
     return true;
 }
+
+
+// Milestone 9A public typed-IR verifier entry point.
+fn Stage9AVerifyTypedIR(workspace: Slice<Int64>, errorNode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
+    if(len(workspace)<3250496){*errorNode=-1;*errorCode=299;return false;}
+    return Stage8BFullVerifyModule(workspace,errorNode,errorCode);
+}

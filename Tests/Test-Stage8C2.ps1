@@ -272,7 +272,7 @@ try {
     $bundleB = Join-Path $evidenceRoot 'SharnouCompiler.bundle.b.sharnou'
     $bundleEvidenceA = Build-Stage8C2SourceBundle -OutputPath $bundleA
     $bundleEvidenceB = Build-Stage8C2SourceBundle -OutputPath $bundleB
-    if ($bundleEvidenceA.ModuleCount -ne 10 -or $bundleEvidenceA.BundleSHA256 -cne $bundleEvidenceB.BundleSHA256) {
+    if ($bundleEvidenceA.ModuleCount -ne 11 -or $bundleEvidenceA.BundleSHA256 -cne $bundleEvidenceB.BundleSHA256) {
         throw 'Repeated compiler bundle generation was incomplete or non-deterministic.'
     }
     Move-Item -LiteralPath $bundleA -Destination (Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou') -Force
@@ -280,7 +280,7 @@ try {
     $bundlePath = Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou'
     $bundleEvidenceA.BundlePath = $bundlePath
     $script:BundleEvidence = $bundleEvidenceA
-    Record-Stage8C2 -Name 'Resolve all ten compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
+    Record-Stage8C2 -Name 'Resolve all eleven compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
 
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'

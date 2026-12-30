@@ -20,6 +20,7 @@ on:
       - stage8b2-full-ir-lowering-20261224
       - stage8c1-selfhost-codegen-pe-20261225
       - stage8c2-selfhost-bootstrap-20261229
+      - milestone-9a-jit-aot-pe-modules-20261231
       - Sharnou-Compiler
   pull_request:
     branches:
@@ -107,6 +108,10 @@ jobs:
         if: always()
         shell: powershell
         run: .\Tests\Test-Stage8C2.ps1
+      - name: Run Milestone 9A named PE/IR architecture and AOT/JIT qualification
+        if: always()
+        shell: powershell
+        run: .\Tests\Test-Milestone9A.ps1
       - name: Upload Stage 8B self-hosted middle-end evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,6 +135,14 @@ jobs:
         with:
           name: stage8c2-selfhost-bootstrap-${{ github.event.pull_request.head.sha || github.sha }}
           path: Build/Stage8C2Evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Milestone 9A JIT/AOT and PE/IR evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone9a-jit-aot-pe-modules-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Milestone9AEvidence/
           if-no-files-found: ignore
           retention-days: 14
 
