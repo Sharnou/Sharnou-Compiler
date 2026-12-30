@@ -1160,3 +1160,32 @@ This follow-up supersedes the earlier Stage8C2 pending-only snapshot. It records
 A final audit of the failed-run evidence format found that two empty Stage2/Stage3 SHA strings compared equal and could set `FixedPointSHA256Equal=true` in an early-failure manifest. The test now requires both hashes to be populated before that predicate can be true. The executable manifest also now records each Stage1/Stage2/Stage3 binary immediately after its PE verification, so a later failure retains partial executable evidence instead of incorrectly reporting an empty executable list. This is committed in the code/test lineage at `5b6a54c007ebd15f4d6641ae274dab0ca9073ee3`.
 
 This does not resolve the observed Stage1→Stage2 IR-lowering rejection and produces no fixed-point evidence. The final documentation-bearing HEAD created after this correction must itself receive four exact-head Windows Server 2022 workflow results. Keep Stage 8C-2 **DEFER / NOT ACCEPTED** until the native lowering root cause is fixed, Stage2/Stage3 are emitted with non-empty hashes, their SHA-256 digests match, the full fixture parity suite passes, and final artifacts are independently audited.
+
+
+### Stage 8C-2 — native String Const emitter bound defect and repair — 2026-12-30
+
+**Disposition: DEFER / NOT ACCEPTED; source correction committed, end-to-end qualification still open.**
+
+The Windows Server 2022 push cumulative run `52775625115`, job `163351315367`, on code/test HEAD `f80dbcad9b5632cdf1ff87474fbaf82793465871` failed at Stage1 → Stage2. It did not time out; Stage1 exited 20. Raw process output identified block 3790, source byte offset 23363, block instruction index 0, opcode 1 (Const), result register 29, result type 2 (String), operand count 0, metaA 128, metaB 1.
+
+Root cause: `Compiler/IrBuilderFull.sharnou` intentionally accepts 512 string-pool entries (`poolIndex < 512`), while the String Const emitter in `Compiler/CodeGenX64.sharnou` rejected metadata indices at 128. The instruction was valid according to the producer's existing pool contract. The repair raises only the emitter-side bound to 512; no verifier/PE acceptance logic or capacity contract is weakened.
+
+Repairs:
+- `b807a77400a98bc01adfd264f2ea77afe35f0c08`: synchronize the String Const backend bound with the 512-entry IR pool; restore normal codegen error classification rather than temporary instruction-index encoding.
+- `7ed81fc233d20c5fb97022d7955497b0e646b445`: remove temporary codegen diagnostic prints from `Compiler/SharnouStage1.sharnou`; retain stable user-facing codegen failure output/exit 20 and the established IR-lowering exit 18.
+- Static scan of the five native compiler modules (builder, verifier, codegen, linker and Stage1 driver) found no temporary codegen diagnostic text, `DBG_`, or `TRACE_` instrumentation. This is static source evidence only.
+
+Exact source-fix HEAD `7ed81fc233d20c5fb97022d7955497b0e646b445` Windows Server 2022 workflow IDs and last observed states at the time of this entry:
+
+| Event | Workflow | Run | Job | State |
+|---|---|---:|---:|---|
+| Push | Stage 7A | 52783656666 | 163378873560 | IN PROGRESS; combined Stage 7A–8C-1 step FAILURE; independent Stage 8B evidence step running |
+| Push | M1–M6 baseline | 52783656771 | 163378822360 | IN PROGRESS; Stage 8C-1 step running |
+| PR | M1–M6 baseline | 52783669315 | 163378912362 | IN PROGRESS; Stage 8C-1 step running |
+| PR | Stage 7A | 52783669279 | 163381800767 | IN PROGRESS; combined Stage 7A–8C-1 step FAILURE; independent Stage 7D evidence step running |
+
+The combined-step raw logs were not yet downloadable because those jobs remained active. Their failures require completed job logs and independent diagnosis. The 4-run set is not SUCCESS; the Stage 8C-2 fixed-point step and its result have not yet been verified on this source head.
+
+The failing predecessor artifact on run `52775625115` was `18251473583` (504,512 bytes; SHA-256 `f5610e2eba662be950bd5cea7d122e17b690aacb4683d4053d5871fce9d9ab15`). It contained Stage1Compiler.exe but no Stage2Compiler.exe or Stage3Compiler.exe; its manifest correctly left both hashes empty and `FixedPointSHA256Equal=false`.
+
+Remaining acceptance gates: resolve the two combined workflow failures from raw logs; complete all four exact-head Windows runs; establish Stage0 → Stage1 → Stage2 → Stage3; prove non-empty and equal Stage2/Stage3 SHA-256 values; verify positive, invalid-source and runtime-guard parity; independently parse Stage1/Stage2/Stage3 PE32+ headers, sections, imports, relocations, .pdata and .xdata; compare push/PR artifact ZIP payloads; and rerun all four workflows on the documentation-bearing final HEAD. PR #287 remains OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#286 remain unchanged.
