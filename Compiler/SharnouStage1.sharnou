@@ -164,6 +164,54 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
         let sourceOffset: Integer=Stage8BFullGet(nodes,errorNode,5);
         let offsetLabel: Integer=sh_log("Stage1: x64 codegen source byte offset:");
         let offsetWritten: Boolean=Stage8BFullWriteInteger(sourceOffset);
+        let offsetNewline: Integer=sh_log("");
+        let blockBase: Integer=failingBlock*12;
+        let functionIndex: Integer=blockRecords[blockBase] as Integer;
+        let labelId: Integer=blockRecords[blockBase+2] as Integer;
+        let instructionStart: Integer=blockRecords[blockBase+8] as Integer;
+        let instructionCount: Integer=blockRecords[blockBase+9] as Integer;
+        let functionLabel: Integer=sh_log("Stage1: x64 codegen failing function index:");
+        let functionWritten: Boolean=Stage8BFullWriteInteger(functionIndex);
+        let functionNewline: Integer=sh_log("");
+        let labelLabel: Integer=sh_log("Stage1: x64 codegen block label id:");
+        let labelWritten: Boolean=Stage8BFullWriteInteger(labelId);
+        let labelNewline: Integer=sh_log("");
+        let kindLabel: Integer=sh_log("Stage1: x64 codegen block AST kind:");
+        let kindWritten: Boolean=Stage8BFullWriteInteger(Stage8BFullGet(nodes,labelId,0));
+        let kindNewline: Integer=sh_log("");
+        let startLabel: Integer=sh_log("Stage1: x64 codegen block instruction start/count:");
+        let startWritten: Boolean=Stage8BFullWriteInteger(instructionStart);
+        let startNewline: Integer=sh_log("");
+        let countLabel: Integer=sh_log("Stage1: x64 codegen block instruction count:");
+        let countWritten: Boolean=Stage8BFullWriteInteger(instructionCount);
+        let countNewline: Integer=sh_log("");
+        let instructionRecords: Slice<Int64> =workspace[103488..1938496];
+        let debugInstruction: Integer=0;
+        while(debugInstruction<instructionCount){
+            let instructionBase: Integer=(instructionStart+debugInstruction)*14;
+            let opLabel: Integer=sh_log("Stage1: x64 codegen instruction op:");
+            let opWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+2] as Integer);
+            let opNewline: Integer=sh_log("");
+            let resultLabel: Integer=sh_log("Stage1: x64 codegen instruction result register:");
+            let resultWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+3] as Integer);
+            let resultNewline: Integer=sh_log("");
+            let typeLabel: Integer=sh_log("Stage1: x64 codegen instruction type:");
+            let typeWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+4] as Integer);
+            let typeNewline: Integer=sh_log("");
+            let operandStartLabel: Integer=sh_log("Stage1: x64 codegen instruction operand start:");
+            let operandStartWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+5] as Integer);
+            let operandStartNewline: Integer=sh_log("");
+            let operandCountLabel: Integer=sh_log("Stage1: x64 codegen instruction operand count:");
+            let operandCountWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+6] as Integer);
+            let operandCountNewline: Integer=sh_log("");
+            let metaALabel: Integer=sh_log("Stage1: x64 codegen instruction metaA:");
+            let metaAWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+8] as Integer);
+            let metaANewline: Integer=sh_log("");
+            let metaBLabel: Integer=sh_log("Stage1: x64 codegen instruction metaB:");
+            let metaBWritten: Boolean=Stage8BFullWriteInteger(instructionRecords[instructionBase+9] as Integer);
+            let metaBNewline: Integer=sh_log("");
+            debugInstruction=debugInstruction+1;
+        }
     }
     let exitResult9: Integer=sh_process_exit(20);
 }
