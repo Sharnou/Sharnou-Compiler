@@ -221,12 +221,45 @@ fn Stage9APeReadU32(buffer: Slice<Byte>, offset: Integer): Integer {
     return (buffer[offset] as Integer)+((buffer[offset+1] as Integer)*256)+
            ((buffer[offset+2] as Integer)*65536)+((buffer[offset+3] as Integer)*16777216);
 }
-fn Stage9APeReadAsciiEquals(buffer: Slice<Byte>, offset: Integer, value: String): Boolean {
-    if(offset<0 || offset+len(value)+1>len(buffer)){return false;}
-    let i: Integer=0;
-    while(i<len(value)){if((buffer[offset+i] as Integer)!=(value[i] as Integer)){return false;}i=i+1;}
-    return (buffer[offset+len(value)] as Integer)==0;
+fn Stage9APeReadAsciiEquals(buffer: Slice<Byte>, offset: Integer, dllKind: Integer): Boolean {
+    let length: Integer=0;
+    if(dllKind==0){length=12;}
+    else if(dllKind==1){length=11;}
+    else if(dllKind==2){length=10;}
+    else if(dllKind==3){length=9;}
+    else{return false;}
+    if(offset<0 || offset+length>len(buffer)){return false;}
+    if(dllKind==0){
+        return (buffer[offset] as Integer)==75 && (buffer[offset+1] as Integer)==69 &&
+               (buffer[offset+2] as Integer)==82 && (buffer[offset+3] as Integer)==78 &&
+               (buffer[offset+4] as Integer)==69 && (buffer[offset+5] as Integer)==76 &&
+               (buffer[offset+6] as Integer)==51 && (buffer[offset+7] as Integer)==50 &&
+               (buffer[offset+8] as Integer)==46 && (buffer[offset+9] as Integer)==100 &&
+               (buffer[offset+10] as Integer)==108 && (buffer[offset+11] as Integer)==108 &&
+               (buffer[offset+12] as Integer)==0;
+    }
+    if(dllKind==1){
+        return (buffer[offset] as Integer)==85 && (buffer[offset+1] as Integer)==83 &&
+               (buffer[offset+2] as Integer)==69 && (buffer[offset+3] as Integer)==82 &&
+               (buffer[offset+4] as Integer)==51 && (buffer[offset+5] as Integer)==50 &&
+               (buffer[offset+6] as Integer)==46 && (buffer[offset+7] as Integer)==100 &&
+               (buffer[offset+8] as Integer)==108 && (buffer[offset+9] as Integer)==108 &&
+               (buffer[offset+10] as Integer)==0;
+    }
+    if(dllKind==2){
+        return (buffer[offset] as Integer)==68 && (buffer[offset+1] as Integer)==51 &&
+               (buffer[offset+2] as Integer)==68 && (buffer[offset+3] as Integer)==49 &&
+               (buffer[offset+4] as Integer)==49 && (buffer[offset+5] as Integer)==46 &&
+               (buffer[offset+6] as Integer)==100 && (buffer[offset+7] as Integer)==108 &&
+               (buffer[offset+8] as Integer)==108 && (buffer[offset+9] as Integer)==0;
+    }
+    return (buffer[offset] as Integer)==68 && (buffer[offset+1] as Integer)==88 &&
+           (buffer[offset+2] as Integer)==71 && (buffer[offset+3] as Integer)==73 &&
+           (buffer[offset+4] as Integer)==46 && (buffer[offset+5] as Integer)==100 &&
+           (buffer[offset+6] as Integer)==108 && (buffer[offset+7] as Integer)==108 &&
+           (buffer[offset+8] as Integer)==0;
 }
+
 fn Stage9APeNameIsSafe(buffer: Slice<Byte>, offset: Integer): Boolean {
     if(offset<0 || offset>=len(buffer)){return false;}
     let i: Integer=0;let terminated: Boolean=false;
@@ -265,10 +298,10 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
            (oft-(oft/8)*8)!=0 || (firstThunk-(firstThunk/8)*8)!=0 ||
            nameRva<0 || nameRva>=len(idata)){*errorCode=10+i;return false;}
         let dllOk: Boolean=false;
-        if(expectedDlls[i]==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,"KERNEL32.dll");}
-        if(expectedDlls[i]==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,"USER32.dll");}
-        if(expectedDlls[i]==2){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,"D3D11.dll");}
-        if(expectedDlls[i]==3){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,"DXGI.dll");}
+        if(expectedDlls[i]==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,0);}
+        if(expectedDlls[i]==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,1);}
+        if(expectedDlls[i]==2){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,2);}
+        if(expectedDlls[i]==3){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,3);}
         if(!dllOk){*errorCode=30+i;return false;}
         let t: Integer=0;
         while(t<expectedCounts[i]){
