@@ -1263,7 +1263,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         while(item>=0){
             let k: Integer=Stage8BFullGet(nodes,item,0);
             if(k!=2 && k!=4 && k!=5){
-                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){
+                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){
                     if(*ec==(300+fnIndex)){
                         *en=workspace[2] as Integer;
                         *ec=806;
@@ -1274,12 +1274,12 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
                         if((workspace[4] as Integer)>=8192){*en=workspace[4] as Integer;*ec=805;}
                     }
                     return false;
-                }
+                },en,ec)){return false;}
             }
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
-                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){
+                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){
                     if(*ec==(300+fnIndex)){
                         *en=workspace[2] as Integer;
                         *ec=806;
@@ -1290,7 +1290,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
                         if((workspace[4] as Integer)>=8192){*en=workspace[4] as Integer;*ec=805;}
                     }
                     return false;
-                }
+                },en,ec)){return false;}
     }
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
@@ -2683,7 +2683,23 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         if(functionNode>=0){diagnosticNode=functionNode;}
         *loweringErrorNode=Stage8BFullGet(nodes,diagnosticNode,5);
         *loweringErrorCode=300+functionIndex;
-        if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){return false;}
+        if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){
+            if(*loweringErrorCode==(300+functionIndex)){
+                *loweringErrorNode=loweringWorkspace[2] as Integer;
+                *loweringErrorCode=806;
+                if((loweringWorkspace[2] as Integer)>=131072){*loweringErrorCode=801;}
+                if((loweringWorkspace[3] as Integer)>=131072){*loweringErrorCode=802;}
+                if((functions[functionIndex*20+11] as Integer)>=4096){*loweringErrorCode=803;}
+                if((loweringWorkspace[1] as Integer)>=8192){*loweringErrorCode=804;}
+                if((loweringWorkspace[4] as Integer)>=8192){*loweringErrorCode=805;}
+                if((loweringWorkspace[5] as Integer)>=128){*loweringErrorCode=807;}
+                if((loweringWorkspace[6] as Integer)>=1024){*loweringErrorCode=808;}
+                if((loweringWorkspace[7] as Integer)>=8192){*loweringErrorCode=809;}
+                if((loweringWorkspace[8] as Integer)>=256){*loweringErrorCode=810;}
+                if((loweringWorkspace[9] as Integer)>=8192){*loweringErrorCode=811;}
+            }
+            return false;
+        }
         functionIndex=functionIndex+1;
     }
     // en/ec arrive as stack-passed arguments in this six-parameter
