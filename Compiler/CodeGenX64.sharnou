@@ -814,7 +814,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(count>0){a=operands[start] as Integer;} if(count>1){b=operands[start+1] as Integer;} if(count>2){z=operands[start+2] as Integer;}
     if(op==1){
         if(typeCode==2){
-            if(metaA<0 || metaA>=128 || *dataLength+1>=len(data)){return false;}
+            // IRBuilderFull stores up to 512 string literals in the shared workspace.
+            // Keep the native emitter's index bound identical to that producer contract.
+            if(metaA<0 || metaA>=512 || *dataLength+1>=len(data)){return false;}
             let strings: Slice<Int64> =workspace[3248448..3250496];
             let stringNode: Integer=strings[metaA*4] as Integer;
             let stringSize: Integer=Stage8BFullStringLength(source,nodes,stringNode);
@@ -1310,7 +1312,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){
                     // Preserve the failing global block index so Stage1 can map the
                     // code-generation failure back to the block's source node.
-                    *errorCode=1000000+blockIndex*131072+ii;return false;
+                    *errorCode=100+blockIndex;return false;
                 }
                 ii=ii+1;
             }
