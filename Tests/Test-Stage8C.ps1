@@ -81,20 +81,25 @@ try {
         $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[4096\.\.8192\]' -or
         $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[8192\.\.12288\]' -or
         $codegenSource -notmatch 'if\(reg>=4096\)\{return false;\}' -or
-        $codegenSource -notmatch 'len\(workspace\)<1874240' -or
-        $irBuilderSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1823808\]' -or
-        $irBuilderSource -notmatch 'let structs: Slice<Int64> =workspace\[1823808\.\.1824320\]' -or
-        $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[1824320\.\.1830464\]' -or
-        $irBuilderSource -notmatch 'let workspaceStorage: Int64\[\]=new Int64\[1874240\]' -or
-        $irBuilderSource -notmatch 'len\(workspace\)<1874240' -or
+        $codegenSource -notmatch 'len\(workspace\)<3250496' -or
+        $irBuilderSource -notmatch 'let regTypes: Slice<Int64> =workspace\[2151488\.\.3200064\]' -or
+        $irBuilderSource -notmatch 'let structs: Slice<Int64> =workspace\[3200064\.\.3200576\]' -or
+        $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[3200576\.\.3206720\]' -or
+        $irBuilderSource -notmatch 'let workspaceStorage: Int64\[\]=new Int64\[3250496\]' -or
+        $irBuilderSource -notmatch 'let instructions: Slice<Int64> =workspace\[103488\.\.1938496\]' -or
+        $irBuilderSource -notmatch 'if \(ins<0 \|\| ins>=131072\)' -or
+        $irBuilderSource -notmatch 'oldCount<0 \|\| oldCount>131072' -or
+        $irBuilderSource -notmatch 'new Int64\[131072\]' -or
+        $irVerifierSource -notmatch 'instructionCount<0 \|\| instructionCount>131072' -or
+        $irBuilderSource -notmatch 'len\(workspace\)<3250496' -or
         $irBuilderSource -notmatch '\*ec=272;\s*if\(!Stage8BFullBuildStructLayouts' -or
         $irBuilderSource -notmatch '\*ec=273;\s*if\(!Stage8BFullCreateFunctions' -or
         $irBuilderSource -notmatch '\*ec=274;\s*if\(!Stage8BFullPrepareAllFunctions' -or
         $irBuilderSource -notmatch 'valueReg<0 \|\| valueReg>=4096' -or
         $irBuilderSource -notmatch '\(activeFunctions\[fnIndex\*20\+11\] as Integer\)>=4096' -or
         $irVerifierSource -notmatch 'registerCount<0 \|\| registerCount>4096' -or
-        $irVerifierSource -notmatch 'let regTypes: Slice<Int64> =workspace\[775232\.\.1823808\]' -or
-        $stage1SourceText -notmatch 'new Int64\[1874240\]' -or
+        $irVerifierSource -notmatch 'let regTypes: Slice<Int64> =workspace\[2151488\.\.3200064\]' -or
+        $stage1SourceText -notmatch 'new Int64\[3250496\]' -or
         $codegenSource -notmatch 'if\(op==18\)\{\s*// A NullCheck operand can be either a loaded pointer value or a\s*// virtual register that directly denotes a stack-local address\s*// \(for example, the base of a local struct field\)\. LoadValue rejects\s*// the latter; LoadValueOrAddress emits LEA for it before TEST\.\s*if\(!Stage8CX64EmitLoadValueOrAddress\(code,cursor,a,registerContext,frameSize\)' -or
         $codegenSource -notmatch 'if\(op==23\)\{[\s\S]*?let elementType: Integer=Stage8BFullElementType\(typeCode\);[\s\S]*?Stage8BSemaTypeWidth\(source,nodes,program,elementType,0,&widthErrorNode,&widthErrorCode\)' -or
         $codegenSource -match 'fn [^\r\n]*(regSlots|regOps|regTypes): Slice<Int64>' -or
