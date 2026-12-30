@@ -1035,7 +1035,9 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
         let functionIndex: Integer=ins[x] as Integer;
         let targetFunction: Integer=metaA;
         let functionCount: Integer=workspace[0] as Integer;
-        if(targetFunction<0 || targetFunction>=functionCount || count>12){return false;}
+        // The IR builder stages at most 1024 call operands. Win64 passes the first four
+        // arguments in registers and every remaining argument in caller stack slots.
+        if(targetFunction<0 || targetFunction>=functionCount || count<0 || count>1024){return false;}
         let hiddenArgument: Integer=0;if(op==21){hiddenArgument=1;}
         let callFrame: Integer=32;
         if(count+hiddenArgument>4){callFrame=32+((count+hiddenArgument-4)*8);}

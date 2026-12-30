@@ -109,6 +109,7 @@ try {
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,129\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,124\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,36\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,64\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,4194304\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
+        $codegenSource -notmatch 'if\(targetFunction<0 \|\| targetFunction>=functionCount \|\| count<0 \|\| count>1024\)\{return false;\}' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
         $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
         $semaSourceText -notmatch 'fn Stage8BSemaPointeeType\(pointerType: Integer\): Integer' -or
@@ -162,6 +163,7 @@ try {
             Source=@'
 fn twice(value: Integer): Integer { return value * 2; }
 fn sumFive(a: Integer, b: Integer, c: Integer, d: Integer, e: Integer): Integer { return a + b + c + d + e; }
+fn sumFifteen(a: Integer, b: Integer, c: Integer, d: Integer, e: Integer, f: Integer, g: Integer, h: Integer, i: Integer, j: Integer, k: Integer, l: Integer, m: Integer, n: Integer, o: Integer): Integer { return a + b + c + d + e + f + g + h + i + j + k + l + m + n + o; }
 fn narrowRoundTrip(value: Int8): Int8 { return value + (1 as Int8); }
 let narrowArgument: Int8 = 127 as Int8;
 let narrowResult: Int8 = narrowRoundTrip(narrowArgument);
@@ -195,6 +197,7 @@ let narrowUnsigned: UInt8 = (255 as UInt8) + (1 as UInt8);
 let narrowNegative: Int8 = -(1 as Int8);
 print(total);
 print(sumFive(1, 2, 3, 4, 5));
+print(sumFifteen(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
 print(extended);
 print(narrowSigned);
 print(narrowUnsigned);
@@ -292,6 +295,90 @@ print("slice-ok");
         $stage1Run = Invoke-Stage8CProcess -Executable $stage1ExePath
         if ($stage1Run.TimedOut -or $stage1Run.ExitCode -ne $referenceRun.ExitCode -or $stage1Run.StdOut -cne $referenceRun.StdOut -or $stage1Run.StdErr.Length -ne 0) {
             throw ("Stage1/native runtime mismatch for " + $case.Name + ". Stage0Exit=" + $referenceRun.ExitCode + " Stage0=[" + $referenceRun.StdOut + "] Stage1Exit=" + $stage1Run.ExitCode + " Stage1=[" + $stage1Run.StdOut + "]")
+        }
+        if ($case.Name -eq 'full-01-control-flow-calls' -and $referenceRun.StdOut -notmatch '(?m)^120\r?
+            Fixture=$case.Name
+            Stage0ExeSHA256=(Get-FileHash -LiteralPath $referenceExe -Algorithm SHA256).Hash
+            Stage1ExeSHA256=(Get-FileHash -LiteralPath $stage1ExePath -Algorithm SHA256).Hash
+            ExpectedStdOut=$referenceRun.StdOut
+            ExitCode=$stage1Run.ExitCode
+        })
+    }
+
+    $negativeCases = @(
+        [pscustomobject]@{Name='lexical-invalid-byte';Source='let value: Integer = 1; @';Expected='lexical'},
+        [pscustomobject]@{Name='syntax-missing-expression';Source='let value: Integer = ;';Expected='syntax'},
+        [pscustomobject]@{Name='semantic-type-mismatch';Source='let value: Integer = "not-an-integer";';Expected='semantic'},
+        [pscustomobject]@{Name='borrow-after-move';Source='let owner: Int64[] = new Int64[2]; let moved: Int64[] = owner; print(len(owner));';Expected='borrow'}
+    )
+    foreach ($case in $negativeCases) {
+        $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $mustNotExist = Join-Path $evidenceRoot ($case.Name + '.must-not-exist.exe')
+        [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
+        if (Test-Path -LiteralPath $mustNotExist) { Remove-Item -LiteralPath $mustNotExist -Force }
+        $run = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$mustNotExist)
+        if ($run.TimedOut -or $run.ExitCode -eq 0 -or (Test-Path -LiteralPath $mustNotExist) -or $run.StdErr.Length -ne 0 -or $run.StdOut -match 'DBG_|TRACE_|(?m)^\s*(?:900|910)\d{3}\s*$') {
+            throw ("Stage1 compiler returned success or created an output while rejecting " + $case.Name + "; Exit=" + $run.ExitCode + "; outputExists=" + (Test-Path -LiteralPath $mustNotExist) + "; stdout=[" + $run.StdOut + "]; stderr=[" + $run.StdErr + "]")
+        }
+        Record-Stage8C -Name ("Fail-closed Stage1 " + $case.Expected + " rejection: " + $case.Name) -Pass $true
+        $script:Negative.Add([pscustomobject]@{Name=$case.Name;Category=$case.Expected;ExitCode=$run.ExitCode;OutputCreated=$false})
+    }
+
+    $guardCases = @(
+        [pscustomobject]@{Name='runtime-null-check';Source='let pointer: Ptr<Integer> = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-null-assignment-check';Source='let value: Integer = 1; let pointer: Ptr<Integer> = &value; pointer = null; print(*pointer);'},
+        [pscustomobject]@{Name='runtime-nested-pointer-dereference-check';Source='let outer: Ptr<Ptr<Integer>> = null; print(**outer);'},
+        [pscustomobject]@{Name='runtime-null-call-argument-check';Source='fn dereference(value: Ptr<Integer>): Integer { return *value; } print(dereference(null));'},
+        [pscustomobject]@{Name='runtime-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[3]);'},
+        [pscustomobject]@{Name='runtime-negative-bounds-check';Source='let values: Int64[] = new Int64[2]; print(values[-1]);'},
+        [pscustomobject]@{Name='runtime-array-size-overflow';Source='let values: Int64[] = new Int64[4294967297 as Int64]; print(len(values));'}
+    )
+    foreach ($case in $guardCases) {
+        $sourcePath = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $exePath = Join-Path $evidenceRoot ($case.Name + '.exe')
+        [IO.File]::WriteAllText($sourcePath,[string]$case.Source,$encoding)
+        $compileRun = Invoke-Stage8CProcess -Executable $stage1Exe -Arguments @($sourcePath,$exePath)
+        $guardCompileMessage = ([string]$compileRun.StdOut).TrimEnd([char[]]@([char]13,[char]10))
+        if ($compileRun.TimedOut -or $compileRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exePath -PathType Leaf) -or
+            $compileRun.StdErr.Length -ne 0 -or $guardCompileMessage -cne 'Stage1: PE32+ executable written.' -or
+            $compileRun.StdOut -match 'DBG_|TRACE_|(?m)^\s*(?:900|910)\d{3}\s*$') {
+            throw ("Stage1 failed to emit a clean guarded runtime fixture for " + $case.Name + "; stdout=[" + $compileRun.StdOut + "]; stderr=[" + $compileRun.StdErr + "]")
+        }
+        & $peVerifierPath -Path $exePath
+        $guardRun = Invoke-Stage8CProcess -Executable $exePath
+        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 21 -or $guardRun.StdOut.Length -ne 0 -or $guardRun.StdErr.Length -ne 0) {
+            throw ("Runtime guard did not terminate safely with classified exit code 21 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
+        }
+        Record-Stage8C -Name ("Native runtime guard terminates safely: " + $case.Name) -Pass $true
+        $script:RuntimeGuards.Add([pscustomobject]@{Name=$case.Name;ExitCode=$guardRun.ExitCode;PEVerified=$true;ExeSHA256=(Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash})
+    }
+} catch {
+    Record-Stage8C -Name 'Stage 8C-1 end-to-end qualification' -Pass $false -Detail $_.Exception.Message
+    throw
+}
+
+$manifest = [pscustomobject]@{
+    Schema='Sharnou.Stage8C1.SelfHostingCodeGenPE.Evidence.v1'
+    Result=$(if ($script:Failed -eq 0) { 'PASS' } else { 'FAIL' })
+    Passed=$script:Passed
+    Failed=$script:Failed
+    Total=($script:Passed+$script:Failed)
+    Target=[pscustomobject]@{OS='Windows Server 2022';Architecture='AMD64';ObjectFormat='PE32+'}
+    Stage1Compiler=[pscustomobject]@{Source='Compiler/SharnouStage1.sharnou';Executable='Stage1Compiler.exe';SHA256=$stage1Hash}
+    Positive=@($script:Positive)
+    Negative=@($script:Negative)
+    RuntimeGuards=@($script:RuntimeGuards)
+}
+$manifestPath = Join-Path $evidenceRoot 'stage8c1-selfhost-codegen-pe-evidence.json'
+[IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 24),$encoding)
+Write-Host ("Stage 8C-1 self-hosting x64 codegen/PE tests: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+if ($script:Failed -ne 0) { throw 'Stage 8C-1 self-hosting codegen/PE qualification failed.' }
+Write-Host 'Stage 8C-1 self-hosted x64 backend and PE32+ linker: PASS' -ForegroundColor Green
+) {
+            throw 'The 15-argument Win64 direct-call fixture did not return the expected value 120.'
+        }
+        if ($case.Name -eq 'full-01-control-flow-calls') {
+            Record-Stage8C -Name 'Win64 direct calls marshal 15 arguments across register and caller-stack positions' -Pass $true
         }
         Record-Stage8C -Name ("Self-hosted codegen/PE runtime matches Stage0: " + $case.Name) -Pass $true
         $script:Positive.Add([pscustomobject]@{
