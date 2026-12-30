@@ -38,6 +38,7 @@ on:
       - stage8b2-full-ir-lowering-20261224
       - stage8c1-selfhost-codegen-pe-20261225
       - stage8c2-selfhost-bootstrap-20261229
+      - milestone-9a-jit-aot-pe-modules-20261231
 
 permissions:
   contents: read
