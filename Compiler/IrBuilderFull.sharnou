@@ -2687,6 +2687,15 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
     if(!Stage8BFullNormalizeInstructions(loweringWorkspace,loweringErrorNode,loweringErrorCode)){return false;}
     let verifyCode: Integer=0;
     *loweringErrorNode=root; *loweringErrorCode=905;
-    if(!Stage8BFullVerifyModule(loweringWorkspace,loweringErrorNode,&verifyCode)){*loweringErrorCode=271+verifyCode;return false;}
+    if(!Stage8BFullVerifyModule(loweringWorkspace,loweringErrorNode,&verifyCode)){
+        // The verifier reports an AST node index. Convert it to the source
+        // byte offset while the parsed node table is still available, so the
+        // temporary bootstrap diagnostic can be mapped directly to the
+        // deterministic source bundle.
+        let failedNode: Integer=*loweringErrorNode;
+        *loweringErrorNode=Stage8BFullGet(nodes,failedNode,5);
+        *loweringErrorCode=271+verifyCode;
+        return false;
+    }
     return true;
 }
