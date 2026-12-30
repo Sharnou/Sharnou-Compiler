@@ -119,7 +119,8 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let workspaceStorage: Int64[]=new Int64[3250496];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
-    let exitResult7: Integer=sh_process_exit(18);
+    let encodedFailure: Integer=100000000+errorCode*200000+(errorNode+1);
+    let exitResult7: Integer=sh_process_exit(encodedFailure);
 }
 if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
