@@ -1,0 +1,473 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$compilerDir = Join-Path $repoRoot 'Compiler'
+$stage0Path = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$peVerifierPath = Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+$evidenceRoot = Join-Path $repoRoot 'Build\Stage8C2Evidence'
+$utf8Strict = [Text.UTF8Encoding]::new($false,$true)
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+$script:Passed = 0
+$script:Failed = 0
+$script:Records = [Collections.Generic.List[object]]::new()
+$script:PositiveEvidence = [Collections.Generic.List[object]]::new()
+$script:NegativeEvidence = [Collections.Generic.List[object]]::new()
+$script:Executables = @()
+$script:Stage2SHA256 = ''
+$script:Stage3SHA256 = ''
+$script:BundleEvidence = $null
+$script:Stage0Host = (Get-Process -Id $PID).Path
+if ([string]::IsNullOrWhiteSpace($script:Stage0Host) -or -not (Test-Path -LiteralPath $script:Stage0Host -PathType Leaf)) {
+    throw 'Unable to resolve active PowerShell host executable for Stage0.'
+}
+
+function Record-Stage8C2 {
+    param([string] $Name,[bool] $Pass,[string] $Detail = '')
+    if ($Pass) {
+        $script:Passed++
+        $script:Records.Add([pscustomobject]@{Name=$Name;Result='PASS';Detail=$Detail}) | Out-Null
+        Write-Host ('PASS: ' + $Name) -ForegroundColor Green
+    } else {
+        $script:Failed++
+        $script:Records.Add([pscustomobject]@{Name=$Name;Result='FAIL';Detail=$Detail}) | Out-Null
+        Write-Host ('FAIL: ' + $Name + ' - ' + $Detail) -ForegroundColor Red
+    }
+}
+
+function Quote-WindowsArgument {
+    param([AllowEmptyString()][string] $Value)
+    if ($null -eq $Value) { $Value = '' }
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
+    $builder = [Text.StringBuilder]::new()
+    [void]$builder.Append('"')
+    $slashes = 0
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq '\') { $slashes++; continue }
+        if ($character -eq '"') {
+            for ($i=0; $i -lt ($slashes * 2 + 1); $i++) { [void]$builder.Append('\') }
+            [void]$builder.Append('"')
+            $slashes = 0
+            continue
+        }
+        for ($i=0; $i -lt $slashes; $i++) { [void]$builder.Append('\') }
+        $slashes = 0
+        [void]$builder.Append($character)
+    }
+    for ($i=0; $i -lt ($slashes * 2); $i++) { [void]$builder.Append('\') }
+    [void]$builder.Append('"')
+    return $builder.ToString()
+}
+
+function Invoke-Stage8C2Process {
+    param([Parameter(Mandatory)][string] $Executable,[string[]] $Arguments = @(),[int] $TimeoutMilliseconds = 1200000)
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $Executable
+    $psi.Arguments = (($Arguments | ForEach-Object { Quote-WindowsArgument -Value ([string]$_) }) -join ' ')
+    $psi.WorkingDirectory = $repoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    if (-not $process.Start()) { throw ('Unable to start process: ' + $Executable) }
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+    $timedOut = -not $process.WaitForExit($TimeoutMilliseconds)
+    if ($timedOut) {
+        try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
+        if (-not $process.WaitForExit(5000)) {
+            throw 'Timed-out Stage8C2 process did not terminate within 5 seconds after Kill().'
+        }
+    }
+    return [pscustomobject]@{
+        Executable=$Executable
+        ExitCode=$(if ($timedOut) { -2 } else { [int]$process.ExitCode })
+        TimedOut=[bool]$timedOut
+        StdOut=$stdoutTask.GetAwaiter().GetResult()
+        StdErr=$stderrTask.GetAwaiter().GetResult()
+    }
+}
+
+function Save-Stage8C2ProcessLog {
+    param([string] $Prefix,[object] $Result)
+    [IO.File]::WriteAllText(($Prefix + '.stdout.txt'),[string]$Result.StdOut,$utf8NoBom)
+    [IO.File]::WriteAllText(($Prefix + '.stderr.txt'),[string]$Result.StdErr,$utf8NoBom)
+}
+
+function Build-Stage8C2SourceBundle {
+    param([Parameter(Mandatory)][string] $OutputPath)
+    $visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $active = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $ordered = [Collections.Generic.List[object]]::new()
+
+    function Visit-CompilerModule {
+        param([Parameter(Mandatory)][string] $RelativePath)
+        $leaf = [IO.Path]::GetFileName($RelativePath)
+        if ($RelativePath -cne $leaf -or -not $leaf.EndsWith('.sharnou',[StringComparison]::OrdinalIgnoreCase)) {
+            throw ('Compiler import must be a simple .sharnou filename: ' + $RelativePath)
+        }
+        if ($visited.Contains($leaf)) { return }
+        if ($active.Contains($leaf)) { throw ('Compiler import cycle detected: ' + $leaf) }
+        $fullPath = [IO.Path]::GetFullPath((Join-Path $compilerDir $leaf))
+        $prefix = $compilerDir.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        if (-not $fullPath.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) {
+            throw ('Compiler import escaped Compiler/: ' + $RelativePath)
+        }
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+            throw ('Unresolved compiler module import: ' + $leaf)
+        }
+        $raw = [IO.File]::ReadAllBytes($fullPath)
+        $moduleText = $utf8Strict.GetString($raw)
+        $active.Add($leaf) | Out-Null
+        $matches = [regex]::Matches($moduleText,'(?m)^[ \t]*import[ \t]+"([^"]+)"[ \t]*;[ \t]*\r?$')
+        foreach ($match in $matches) { Visit-CompilerModule -RelativePath ([string]$match.Groups[1].Value) }
+        $active.Remove($leaf) | Out-Null
+        $visited.Add($leaf) | Out-Null
+        $ordered.Add([pscustomobject]@{
+            Path=('Compiler/' + $leaf)
+            Text=$moduleText
+            Bytes=$raw.Length
+            SHA256=(Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash
+        }) | Out-Null
+    }
+
+    # DFS postorder guarantees dependency-first order from the executable root.
+    Visit-CompilerModule -RelativePath 'SharnouStage1.sharnou'
+    $expected = @('Ast.sharnou','CodeGenX64.sharnou','IrBuilderFull.sharnou','IrVerifierFull.sharnou','JitRuntime.sharnou','Lexer.sharnou','Parser.sharnou','PeLinker.sharnou','Sema.sharnou','SharnouStage1.sharnou','Token.sharnou')
+    $actual = @($ordered | ForEach-Object { [IO.Path]::GetFileName($_.Path) } | Sort-Object -CaseSensitive)
+    $expectedSorted = @($expected | Sort-Object -CaseSensitive)
+    if (Compare-Object -ReferenceObject $expectedSorted -DifferenceObject $actual) {
+        throw ('Compiler import closure is incomplete or unexpected: ' + ($actual -join ', '))
+    }
+
+    $bundle = [Text.StringBuilder]::new()
+    foreach ($module in $ordered) {
+        [void]$bundle.Append('// BEGIN DETERMINISTIC MODULE: ')
+        [void]$bundle.AppendLine($module.Path)
+        $body = [regex]::Replace($module.Text,'(?m)^[ \t]*import[ \t]+"[^"]+"[ \t]*;[ \t]*(?:\r?\n|$)',[Environment]::NewLine)
+        if ($body -match '(?m)^[ \t]*import[ \t]+"') { throw ('Import remained after bundling: ' + $module.Path) }
+        [void]$bundle.Append($body)
+        if (-not $body.EndsWith([string][char]10) -and -not $body.EndsWith([string][char]13)) { [void]$bundle.AppendLine() }
+        [void]$bundle.Append('// END DETERMINISTIC MODULE: ')
+        [void]$bundle.AppendLine($module.Path)
+    }
+    [IO.File]::WriteAllText($OutputPath,$bundle.ToString(),$utf8NoBom)
+    $bundleFile = Get-Item -LiteralPath $OutputPath
+    if ($bundleFile.Length -gt 4194304) { throw 'Compiler bundle exceeds Stage1 4 MiB input limit.' }
+    return [pscustomobject]@{
+        Method='Deterministic dependency-first DFS import closure; imports stripped after resolution'
+        Files=@($ordered | ForEach-Object { [pscustomobject]@{Path=$_.Path;Bytes=$_.Bytes;SHA256=$_.SHA256} })
+        ModuleCount=$ordered.Count
+        BundleBytes=$bundleFile.Length
+        BundleSHA256=(Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash
+        BundlePath=$OutputPath
+    }
+}
+
+function Assert-Stage8C2CompileSuccess {
+    param([string] $Name,[object] $Result,[string] $OutputPath,[bool] $RequireStage1Message = $false)
+    if ($Result.TimedOut -or $Result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
+        throw ($Name + ' did not emit an executable. TimedOut=' + $Result.TimedOut + '; Exit=' + $Result.ExitCode + '; stdout=[' + $Result.StdOut + ']; stderr=[' + $Result.StdErr + ']')
+    }
+    if ($RequireStage1Message) {
+        $message = ([string]$Result.StdOut).TrimEnd([char[]]@([char]13,[char]10))
+        if ($Result.StdErr.Length -ne 0 -or $message -cne 'Stage1: PE32+ executable written.') {
+            throw ($Name + ' emitted non-canonical success output. stdout=[' + $Result.StdOut + ']; stderr=[' + $Result.StdErr + ']')
+        }
+    }
+}
+
+function Invoke-Stage8C2Stage0Compile {
+    param([string] $Name,[string] $Source,[string] $Output)
+    if (Test-Path -LiteralPath $Output) { Remove-Item -LiteralPath $Output -Force }
+    $result = Invoke-Stage8C2Process -Executable $script:Stage0Host -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$Source,'-Output',$Output)
+    Save-Stage8C2ProcessLog -Prefix (Join-Path $evidenceRoot ($Name + '.stage0-compile')) -Result $result
+    return $result
+}
+
+function Invoke-Stage8C2NativeCompile {
+    param([string] $Name,[string] $Compiler,[string] $Source,[string] $Output)
+    if (Test-Path -LiteralPath $Output) { Remove-Item -LiteralPath $Output -Force }
+    $result = Invoke-Stage8C2Process -Executable $Compiler -Arguments @($Source,$Output)
+    Save-Stage8C2ProcessLog -Prefix (Join-Path $evidenceRoot ($Name + '.compile')) -Result $result
+    return $result
+}
+
+function Invoke-Stage8C2PEVerifier {
+    param([string] $Name,[string] $Path,[bool] $RequireZeroTimeDateStamp = $false)
+    $verifyOutput = @(& $peVerifierPath -Path $Path 2>&1)
+    [IO.File]::WriteAllText((Join-Path $evidenceRoot ($Name + '.peverify.txt')),($verifyOutput | Out-String),$utf8NoBom)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 512 -or $bytes[0] -ne 77 -or $bytes[1] -ne 90) { throw ($Name + ' is not an MZ executable.') }
+    $peOffset = [BitConverter]::ToInt32($bytes,60)
+    if ($peOffset -lt 64 -or ($peOffset + 24) -gt $bytes.Length) { throw ($Name + ' has an invalid PE header offset.') }
+    if ($bytes[$peOffset] -ne 80 -or $bytes[$peOffset+1] -ne 69 -or $bytes[$peOffset+2] -ne 0 -or $bytes[$peOffset+3] -ne 0) { throw ($Name + ' has an invalid PE signature.') }
+    $machine = [BitConverter]::ToUInt16($bytes,$peOffset+4)
+    $magic = [BitConverter]::ToUInt16($bytes,$peOffset+24)
+    if ($machine -ne 0x8664 -or $magic -ne 0x20B) { throw ($Name + ' is not AMD64 PE32+.') }
+    $timestamp = [BitConverter]::ToUInt32($bytes,$peOffset+8)
+    if ($RequireZeroTimeDateStamp -and $timestamp -ne 0) { throw ($Name + ' has non-zero COFF TimeDateStamp=' + $timestamp) }
+    $optionalHeader = $peOffset + 24
+    $stackReserve = [BitConverter]::ToUInt64($bytes,$optionalHeader + 72)
+    $stackCommit = [BitConverter]::ToUInt64($bytes,$optionalHeader + 80)
+    if ($stackReserve -lt 67108864 -or $stackCommit -lt 65536) {
+        throw ($Name + ' stack reserve/commit is below the reviewed 64 MiB / 64 KiB compiler bootstrap budget: reserve=' + $stackReserve + '; commit=' + $stackCommit)
+    }
+    return [pscustomobject]@{
+        Path=$Path;Bytes=$bytes.Length
+        SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+        Machine=('0x' + $machine.ToString('X4'))
+        OptionalHeaderMagic=('0x' + $magic.ToString('X4'))
+        TimeDateStamp=$timestamp
+        StackReserveBytes=$stackReserve
+        StackCommitBytes=$stackCommit
+    }
+}
+
+function Assert-Stage8C2ProcessParity {
+    param([string] $Name,[object] $Reference,[object] $Candidate)
+    if ($Reference.TimedOut -or $Candidate.TimedOut -or $Reference.ExitCode -ne $Candidate.ExitCode -or $Reference.StdOut -cne $Candidate.StdOut -or $Reference.StdErr -cne $Candidate.StdErr) {
+        throw ($Name + ' parity failure. Reference=' + $Reference.ExitCode + '/[' + $Reference.StdOut + ']/[' + $Reference.StdErr + ']; Candidate=' + $Candidate.ExitCode + '/[' + $Candidate.StdOut + ']/[' + $Candidate.StdErr + ']')
+    }
+}
+
+function Write-Stage8C2EvidenceManifest {
+    $manifest = [pscustomobject]@{
+        Schema='Sharnou.Stage8C2.SelfHostingBootstrap.Evidence.v1'
+        Result=$(if ($script:Failed -eq 0 -and $script:Passed -gt 0) { 'PASS' } else { 'FAIL' })
+        Passed=$script:Passed
+        Failed=$script:Failed
+        Total=($script:Passed + $script:Failed)
+        Target=[pscustomobject]@{OS='Windows Server 2022';Architecture='AMD64';ObjectFormat='PE32+'}
+        Bootstrap=[pscustomobject]@{
+            Stage0='Stage0/SharnouCompiler.ps1'
+            Stage1='Stage1Compiler.exe'
+            Stage2='Stage2Compiler.exe'
+            Stage3='Stage3Compiler.exe'
+            SourceBundle=$script:BundleEvidence
+            Stage2SHA256=$script:Stage2SHA256
+            Stage3SHA256=$script:Stage3SHA256
+            FixedPointSHA256Equal=($script:Stage2SHA256.Length -gt 0 -and $script:Stage3SHA256.Length -gt 0 -and $script:Stage2SHA256 -ceq $script:Stage3SHA256)
+            Executables=@($script:Executables)
+        }
+        PositiveFixtures=@($script:PositiveEvidence)
+        NegativeFixtures=@($script:NegativeEvidence)
+        Checks=@($script:Records)
+    }
+    [IO.File]::WriteAllText((Join-Path $evidenceRoot 'stage8c2-selfhost-bootstrap-evidence.json'),($manifest | ConvertTo-Json -Depth 32),$utf8NoBom)
+}
+
+if (Test-Path -LiteralPath $evidenceRoot) { Remove-Item -LiteralPath $evidenceRoot -Recurse -Force }
+$null = New-Item -ItemType Directory -Path $evidenceRoot -Force
+
+try {
+    foreach ($required in @($stage0Path,$peVerifierPath,(Join-Path $compilerDir 'SharnouStage1.sharnou'))) {
+        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw ('Missing required input: ' + $required) }
+    }
+
+    $bundleA = Join-Path $evidenceRoot 'SharnouCompiler.bundle.a.sharnou'
+    $bundleB = Join-Path $evidenceRoot 'SharnouCompiler.bundle.b.sharnou'
+    $bundleEvidenceA = Build-Stage8C2SourceBundle -OutputPath $bundleA
+    $bundleEvidenceB = Build-Stage8C2SourceBundle -OutputPath $bundleB
+    if ($bundleEvidenceA.ModuleCount -ne 11 -or $bundleEvidenceA.BundleSHA256 -cne $bundleEvidenceB.BundleSHA256) {
+        throw 'Repeated compiler bundle generation was incomplete or non-deterministic.'
+    }
+    Move-Item -LiteralPath $bundleA -Destination (Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou') -Force
+    Remove-Item -LiteralPath $bundleB -Force
+    $bundlePath = Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou'
+    $bundleEvidenceA.BundlePath = $bundlePath
+    $script:BundleEvidence = $bundleEvidenceA
+    Record-Stage8C2 -Name 'Resolve all eleven compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
+
+    $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
+    $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
+    $stage3Exe = Join-Path $evidenceRoot 'Stage3Compiler.exe'
+
+    $buildStage1 = Invoke-Stage8C2Stage0Compile -Name 'Stage1Compiler' -Source $bundlePath -Output $stage1Exe
+    Assert-Stage8C2CompileSuccess -Name 'Stage0 -> Stage1Compiler.exe' -Result $buildStage1 -OutputPath $stage1Exe
+    $peStage1 = Invoke-Stage8C2PEVerifier -Name 'Stage1Compiler' -Path $stage1Exe
+    $script:Executables += [pscustomobject]@{Name='Stage1Compiler.exe';Bytes=$peStage1.Bytes;SHA256=$peStage1.SHA256;Machine=$peStage1.Machine;Magic=$peStage1.OptionalHeaderMagic;TimeDateStamp=$peStage1.TimeDateStamp;StackReserveBytes=$peStage1.StackReserveBytes;StackCommitBytes=$peStage1.StackCommitBytes}
+    Record-Stage8C2 -Name 'Stage0 emitted Stage1Compiler.exe and PE verifier accepted AMD64 PE32+' -Pass $true -Detail ('SHA256=' + $peStage1.SHA256)
+
+    $buildStage2 = Invoke-Stage8C2NativeCompile -Name 'Stage1-to-Stage2' -Compiler $stage1Exe -Source $bundlePath -Output $stage2Exe
+    Assert-Stage8C2CompileSuccess -Name 'Stage1Compiler.exe -> Stage2Compiler.exe' -Result $buildStage2 -OutputPath $stage2Exe -RequireStage1Message $true
+    $peStage2 = Invoke-Stage8C2PEVerifier -Name 'Stage2Compiler' -Path $stage2Exe -RequireZeroTimeDateStamp $true
+    $script:Stage2SHA256 = $peStage2.SHA256
+    $script:Executables += [pscustomobject]@{Name='Stage2Compiler.exe';Bytes=$peStage2.Bytes;SHA256=$peStage2.SHA256;Machine=$peStage2.Machine;Magic=$peStage2.OptionalHeaderMagic;TimeDateStamp=$peStage2.TimeDateStamp;StackReserveBytes=$peStage2.StackReserveBytes;StackCommitBytes=$peStage2.StackCommitBytes}
+    Record-Stage8C2 -Name 'Stage1Compiler.exe self-compiled the complete source with no PowerShell compile step' -Pass $true -Detail ('SHA256=' + $script:Stage2SHA256)
+
+    $buildStage3 = Invoke-Stage8C2NativeCompile -Name 'Stage2-to-Stage3' -Compiler $stage2Exe -Source $bundlePath -Output $stage3Exe
+    Assert-Stage8C2CompileSuccess -Name 'Stage2Compiler.exe -> Stage3Compiler.exe' -Result $buildStage3 -OutputPath $stage3Exe -RequireStage1Message $true
+    $peStage3 = Invoke-Stage8C2PEVerifier -Name 'Stage3Compiler' -Path $stage3Exe -RequireZeroTimeDateStamp $true
+    $script:Stage3SHA256 = $peStage3.SHA256
+    $script:Executables += [pscustomobject]@{Name='Stage3Compiler.exe';Bytes=$peStage3.Bytes;SHA256=$peStage3.SHA256;Machine=$peStage3.Machine;Magic=$peStage3.OptionalHeaderMagic;TimeDateStamp=$peStage3.TimeDateStamp;StackReserveBytes=$peStage3.StackReserveBytes;StackCommitBytes=$peStage3.StackCommitBytes}
+    Record-Stage8C2 -Name 'Stage2Compiler.exe self-compiled the identical source with no PowerShell compile step' -Pass $true -Detail ('SHA256=' + $script:Stage3SHA256)
+
+    if ($script:Stage2SHA256 -cne $script:Stage3SHA256) {
+        throw ('Fixed-point mismatch: Stage2 SHA256=' + $script:Stage2SHA256 + '; Stage3 SHA256=' + $script:Stage3SHA256)
+    }
+    Record-Stage8C2 -Name 'Stage2Compiler.exe and Stage3Compiler.exe are bit-for-bit equal' -Pass $true -Detail ('SHA256=' + $script:Stage2SHA256)
+
+    $positiveControlFlow = @'
+fn twice(value: Integer): Integer { return value * 2; }
+let total: Integer = 0;
+let index: Integer = 0;
+while (index < 6) {
+    index = index + 1;
+    if (index == 2) { continue; }
+    if (index == 5) { break; }
+    if ((index < 4 && true) || false) { total = total + twice(index); }
+    else { total = total - 1; }
+}
+print(total);
+print(twice(21));
+'@
+    $positiveStructPointer = @'
+struct Counter { value: Int64; extra: Int64; }
+fn makeCounter(value: Int64): Counter {
+    let result: Counter = Counter { value: value, extra: value + (1 as Int64) };
+    return result;
+}
+let counter: Counter = makeCounter(3 as Int64);
+let pointer: Ptr<Counter> = &counter;
+pointer->value = pointer->value + (1 as Int64);
+print(counter.value);
+print(counter.extra);
+'@
+    $positiveSlices = @'
+fn sliceLength(value: Slice<Int64>): Integer { return len(value); }
+fn makeWindow(): Slice<Int64> {
+    let values: Int64[] = new Int64[4];
+    values[0] = 11 as Int64;
+    values[1] = 22 as Int64;
+    values[2] = 33 as Int64;
+    values[3] = 44 as Int64;
+    return values[1..3];
+}
+let window: Slice<Int64> = makeWindow();
+print(sliceLength(window));
+print(window[0]);
+print("bootstrap-fixed-point");
+'@
+    $positiveLogicalReturns = @'
+fn isAsciiDigit(value: Integer): Boolean { return value >= 48 && value <= 57; }
+fn isWhitespace(value: Integer): Boolean { return value == 32 || value == 9; }
+print(isAsciiDigit(50));
+print(isAsciiDigit(65));
+print(isWhitespace(32));
+print(isWhitespace(11));
+'@
+    $positive = @(
+        [pscustomobject]@{Name='bootstrap-01-control-flow-calls';Source=$positiveControlFlow}
+        [pscustomobject]@{Name='bootstrap-02-struct-pointer';Source=$positiveStructPointer}
+        [pscustomobject]@{Name='bootstrap-03-arrays-slices-strings';Source=$positiveSlices}
+        [pscustomobject]@{Name='bootstrap-04-logical-return-values';Source=$positiveLogicalReturns}
+    )
+
+    foreach ($case in $positive) {
+        $source = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $out0 = Join-Path $evidenceRoot ($case.Name + '.stage0.exe')
+        $out1 = Join-Path $evidenceRoot ($case.Name + '.stage1.exe')
+        $out3 = Join-Path $evidenceRoot ($case.Name + '.stage3.exe')
+        [IO.File]::WriteAllText($source,[string]$case.Source,$utf8NoBom)
+
+        $compile0 = Invoke-Stage8C2Stage0Compile -Name $case.Name -Source $source -Output $out0
+        Assert-Stage8C2CompileSuccess -Name ($case.Name + ' Stage0') -Result $compile0 -OutputPath $out0
+        $null = Invoke-Stage8C2PEVerifier -Name ($case.Name + '.stage0') -Path $out0
+
+        $compile1 = Invoke-Stage8C2NativeCompile -Name ($case.Name + '.stage1') -Compiler $stage1Exe -Source $source -Output $out1
+        Assert-Stage8C2CompileSuccess -Name ($case.Name + ' Stage1') -Result $compile1 -OutputPath $out1 -RequireStage1Message $true
+        $null = Invoke-Stage8C2PEVerifier -Name ($case.Name + '.stage1') -Path $out1
+
+        $compile3 = Invoke-Stage8C2NativeCompile -Name ($case.Name + '.stage3') -Compiler $stage3Exe -Source $source -Output $out3
+        Assert-Stage8C2CompileSuccess -Name ($case.Name + ' Stage3') -Result $compile3 -OutputPath $out3 -RequireStage1Message $true
+        Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage1/Stage3 compile') -Reference $compile1 -Candidate $compile3
+        $null = Invoke-Stage8C2PEVerifier -Name ($case.Name + '.stage3') -Path $out3
+
+        $run0 = Invoke-Stage8C2Process -Executable $out0
+        $run1 = Invoke-Stage8C2Process -Executable $out1
+        $run3 = Invoke-Stage8C2Process -Executable $out3
+        Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage0/Stage1 runtime') -Reference $run0 -Candidate $run1
+        Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage0/Stage3 runtime') -Reference $run0 -Candidate $run3
+        if ($run0.ExitCode -ne 0 -or $run0.StdErr.Length -ne 0) { throw ($case.Name + ' Stage0 reference runtime did not exit cleanly.') }
+
+        $script:PositiveEvidence.Add([pscustomobject]@{
+            Name=$case.Name
+            Stage0SHA256=(Get-FileHash -LiteralPath $out0 -Algorithm SHA256).Hash
+            Stage1SHA256=(Get-FileHash -LiteralPath $out1 -Algorithm SHA256).Hash
+            Stage3SHA256=(Get-FileHash -LiteralPath $out3 -Algorithm SHA256).Hash
+            StdOut=$run0.StdOut
+            ExitCode=$run0.ExitCode
+            RuntimeParityStage0Stage1Stage3=$true
+        }) | Out-Null
+        Record-Stage8C2 -Name ('Stage0/Stage1/Stage3 positive runtime parity: ' + $case.Name) -Pass $true
+    }
+
+    # Runtime-negative fixture checks identical generated guard behavior.
+    $runtimeSource = Join-Path $evidenceRoot 'bootstrap-negative-runtime-null-check.sharnou'
+    $runtime0 = Join-Path $evidenceRoot 'bootstrap-negative-runtime-null-check.stage0.exe'
+    $runtime1 = Join-Path $evidenceRoot 'bootstrap-negative-runtime-null-check.stage1.exe'
+    $runtime3 = Join-Path $evidenceRoot 'bootstrap-negative-runtime-null-check.stage3.exe'
+    [IO.File]::WriteAllText($runtimeSource,'let pointer: Ptr<Integer> = null; print(*pointer);',$utf8NoBom)
+    $runtimeBuild0 = Invoke-Stage8C2Stage0Compile -Name 'runtime-negative' -Source $runtimeSource -Output $runtime0
+    Assert-Stage8C2CompileSuccess -Name 'Stage0 runtime-negative compile' -Result $runtimeBuild0 -OutputPath $runtime0
+    $runtimeBuild1 = Invoke-Stage8C2NativeCompile -Name 'runtime-negative.stage1' -Compiler $stage1Exe -Source $runtimeSource -Output $runtime1
+    Assert-Stage8C2CompileSuccess -Name 'Stage1 runtime-negative compile' -Result $runtimeBuild1 -OutputPath $runtime1 -RequireStage1Message $true
+    $runtimeBuild3 = Invoke-Stage8C2NativeCompile -Name 'runtime-negative.stage3' -Compiler $stage3Exe -Source $runtimeSource -Output $runtime3
+    Assert-Stage8C2CompileSuccess -Name 'Stage3 runtime-negative compile' -Result $runtimeBuild3 -OutputPath $runtime3 -RequireStage1Message $true
+    Assert-Stage8C2ProcessParity -Name 'Stage1/Stage3 runtime-negative compilation' -Reference $runtimeBuild1 -Candidate $runtimeBuild3
+    $null = Invoke-Stage8C2PEVerifier -Name 'runtime-negative.stage0' -Path $runtime0
+    $null = Invoke-Stage8C2PEVerifier -Name 'runtime-negative.stage1' -Path $runtime1
+    $null = Invoke-Stage8C2PEVerifier -Name 'runtime-negative.stage3' -Path $runtime3
+    $runRuntime0 = Invoke-Stage8C2Process -Executable $runtime0
+    $runRuntime1 = Invoke-Stage8C2Process -Executable $runtime1
+    $runRuntime3 = Invoke-Stage8C2Process -Executable $runtime3
+    Assert-Stage8C2ProcessParity -Name 'Stage0/Stage1 runtime-negative execution' -Reference $runRuntime0 -Candidate $runRuntime1
+    Assert-Stage8C2ProcessParity -Name 'Stage0/Stage3 runtime-negative execution' -Reference $runRuntime0 -Candidate $runRuntime3
+    if ($runRuntime0.ExitCode -ne 1) { throw ('Expected Stage0 runtime guard exit 1, got ' + $runRuntime0.ExitCode) }
+    Record-Stage8C2 -Name 'Stage0/Stage1/Stage3 runtime-negative stdout and exit parity' -Pass $true
+
+    $negative = @(
+        [pscustomobject]@{Name='bootstrap-negative-lexical';Source='let value: Integer = 1; @';ExpectedExit=15;Category='lexical'},
+        [pscustomobject]@{Name='bootstrap-negative-syntax';Source='let value: Integer = ;';ExpectedExit=16;Category='syntax'},
+        [pscustomobject]@{Name='bootstrap-negative-semantic';Source='let value: Integer = "not-an-integer";';ExpectedExit=17;Category='semantic'},
+        [pscustomobject]@{Name='bootstrap-negative-borrow-after-move';Source='let owner: Int64[] = new Int64[2]; let moved: Int64[] = owner; print(len(owner));';ExpectedExit=17;Category='ownership'}
+    )
+    foreach ($case in $negative) {
+        $source = Join-Path $evidenceRoot ($case.Name + '.sharnou')
+        $out0 = Join-Path $evidenceRoot ($case.Name + '.stage0.must-not-exist.exe')
+        $out1 = Join-Path $evidenceRoot ($case.Name + '.stage1.must-not-exist.exe')
+        $out3 = Join-Path $evidenceRoot ($case.Name + '.stage3.must-not-exist.exe')
+        [IO.File]::WriteAllText($source,[string]$case.Source,$utf8NoBom)
+        $compile0 = Invoke-Stage8C2Stage0Compile -Name $case.Name -Source $source -Output $out0
+        if ($compile0.TimedOut -or (Test-Path -LiteralPath $out0 -PathType Leaf)) {
+            throw ('Stage0 unexpectedly accepted invalid fixture ' + $case.Name)
+        }
+        $compile1 = Invoke-Stage8C2NativeCompile -Name ($case.Name + '.stage1') -Compiler $stage1Exe -Source $source -Output $out1
+        $compile3 = Invoke-Stage8C2NativeCompile -Name ($case.Name + '.stage3') -Compiler $stage3Exe -Source $source -Output $out3
+        if ($compile1.TimedOut -or $compile3.TimedOut -or $compile1.ExitCode -ne $case.ExpectedExit -or $compile3.ExitCode -ne $case.ExpectedExit -or (Test-Path -LiteralPath $out1) -or (Test-Path -LiteralPath $out3)) {
+            throw ('Stage1/Stage3 did not reject ' + $case.Name + '; expected=' + $case.ExpectedExit + '; Stage1=' + $compile1.ExitCode + '; Stage3=' + $compile3.ExitCode)
+        }
+        Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage1/Stage3 compiler rejection') -Reference $compile1 -Candidate $compile3
+        if ($compile1.StdErr.Length -ne 0 -or $compile3.StdErr.Length -ne 0) { throw ($case.Name + ' emitted unexpected stderr.') }
+        $script:NegativeEvidence.Add([pscustomobject]@{
+            Name=$case.Name;Category=$case.Category;Stage0Rejected=$true;Stage0ExitCode=$compile0.ExitCode
+            Stage1ExitCode=$compile1.ExitCode;Stage3ExitCode=$compile3.ExitCode
+            Stage1StdOut=$compile1.StdOut;Stage3StdOut=$compile3.StdOut;ExactStage1Stage3Parity=$true
+        }) | Out-Null
+        Record-Stage8C2 -Name ('Stage0 rejection plus exact Stage1/Stage3 compiler rejection parity: ' + $case.Name) -Pass $true
+    }
+
+    Record-Stage8C2 -Name 'Stage2/Stage3 have zero COFF TimeDateStamp values' -Pass ($peStage2.TimeDateStamp -eq 0 -and $peStage3.TimeDateStamp -eq 0)
+    Write-Stage8C2EvidenceManifest
+    Write-Host ('Stage 8C-2: ' + $script:Passed + ' passed, ' + $script:Failed + ' failed.') -ForegroundColor Green
+    if ($script:Failed -ne 0) { throw 'Stage 8C-2 qualification recorded a failed assertion.' }
+    Write-Host 'Stage 8C-2 full self-hosting bootstrap fixed point: PASS' -ForegroundColor Green
+} catch {
+    Record-Stage8C2 -Name 'Stage 8C-2 end-to-end bootstrap qualification' -Pass $false -Detail $_.Exception.Message
+    try { Write-Stage8C2EvidenceManifest } catch { Write-Host ('Could not write evidence manifest: ' + $_.Exception.Message) -ForegroundColor Red }
+    throw
+}

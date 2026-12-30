@@ -1,0 +1,12 @@
+fn find_value(value) {
+    let current = value;
+    while (current < 3) {
+        if (current == 2) {
+            return 42;
+        }
+        current = current + 1;
+    }
+    return 99;
+}
+print(find_value(0));
+print(find_value(3));

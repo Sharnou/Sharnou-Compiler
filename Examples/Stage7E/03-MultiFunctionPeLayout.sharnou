@@ -1,0 +1,13 @@
+fn leaf(left: Int32, right: Int32): Int32 {
+    return left + right;
+}
+
+fn middle(value: Int32): Int32 {
+    return leaf(value, 3 as Int32);
+}
+
+fn root(): Int32 {
+    return middle(7 as Int32) + leaf(2 as Int32, 4 as Int32);
+}
+
+print(root());

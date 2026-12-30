@@ -1,0 +1,20 @@
+struct Dimensions {
+    width: Int32;
+    height: Int32;
+    depth: Int32;
+}
+
+fn adjusted(source: Dimensions, amount: Int32): Dimensions {
+    let result: Dimensions = Dimensions { width: source.width, height: source.height, depth: source.depth };
+    result.width = result.width + amount;
+    result.height = result.height + amount;
+    result.depth = result.depth + amount;
+    return result;
+}
+
+let original: Dimensions = Dimensions { width: 2 as Int32, height: 3 as Int32, depth: 4 as Int32 };
+let output: Dimensions = adjusted(original, 5 as Int32);
+print(output.width);
+print(output.height);
+print(output.depth);
+print(original.width);

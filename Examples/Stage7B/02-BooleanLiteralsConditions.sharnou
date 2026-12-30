@@ -1,0 +1,15 @@
+if (true) {
+    print(10);
+} else {
+    print(0);
+}
+if (false) {
+    print(30);
+} else {
+    print(20);
+}
+let inactive = false;
+while (inactive) {
+    print(40);
+}
+print(50);

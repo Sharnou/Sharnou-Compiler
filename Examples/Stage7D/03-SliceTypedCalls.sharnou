@@ -1,0 +1,12 @@
+fn sum_first_two(view: Slice<Int64>): Int64 {
+    return view[0] + view[1];
+}
+
+let values: Int64[] = new Int64[3];
+values[0] = 10 as Int64;
+values[1] = 20 as Int64;
+values[2] = 30 as Int64;
+let view: Slice<Int64> = values[0..2];
+print(sum_first_two(view));
+print(len(view));
+print(view[1]);

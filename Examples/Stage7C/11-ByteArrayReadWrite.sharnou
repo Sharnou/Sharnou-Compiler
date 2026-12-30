@@ -1,0 +1,7 @@
+let bytes: Byte[] = new Byte[4];
+bytes[0] = 65 as Byte;
+bytes[1] = 90 as Byte;
+print(len(bytes));
+print(bytes[0]);
+print(bytes[1]);
+print(bytes[2]);

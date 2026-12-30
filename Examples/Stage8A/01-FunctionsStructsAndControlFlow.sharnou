@@ -1,0 +1,31 @@
+struct Point {
+    x: Int32;
+    y: Int32;
+}
+
+fn pointX(point: Ptr<Point>): Int32 {
+    return point->x;
+}
+
+fn calculate(flag: Boolean, value: Int32, view: Slice<Int64>, owned: Int64[]): Int32 {
+    let total: Int32 = 1 as Int32 + 2 as Int32 * 3 as Int32;
+    if (!flag || total >= 7 as Int32 && total != 8 as Int32) {
+        total = total + 1 as Int32;
+    } else {
+        total = total - 1 as Int32;
+    }
+    while (total < 12 as Int32) {
+        if (total == 9 as Int32) {
+            break;
+        }
+        total = total + 1 as Int32;
+        continue;
+    }
+    if (total <= 12 as Int32 && total >= 0 as Int32) {
+        total = total / 1 as Int32;
+    }
+    return total;
+}
+
+let gate: Boolean = true || false && !false;
+print(gate);

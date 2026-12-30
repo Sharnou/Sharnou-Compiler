@@ -1,0 +1,9 @@
+fn choose(value) {
+    if (value > 0) {
+        return 11;
+    } else {
+        return 22;
+    }
+}
+print(choose(5));
+print(choose(0));

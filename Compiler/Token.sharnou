@@ -1,0 +1,20 @@
+// Stage 8A canonical token record. Runtime storage is a flat Int64[] with this exact field order.
+struct Stage8TokenRecord {
+    Kind: Int64;
+    Start: Int64;
+    Length: Int64;
+    Line: Int64;
+    Column: Int64;
+}
+
+fn Stage8TokenStride(): Integer {
+    return 5;
+}
+
+fn Stage8TokenErrorKind(): Integer {
+    return -1;
+}
+
+fn Stage8TokenEndKind(): Integer {
+    return 0;
+}

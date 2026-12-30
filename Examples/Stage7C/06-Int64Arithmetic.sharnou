@@ -1,0 +1,6 @@
+let first: Int64 = 3000000000;
+let second: Int64 = 4000000000;
+let total: Int64 = first + second;
+let product: Int64 = first * 2 as Int64;
+print(total);
+print(product);

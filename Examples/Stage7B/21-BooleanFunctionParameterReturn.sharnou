@@ -1,0 +1,16 @@
+fn identity(value: Boolean): Boolean {
+    return value;
+}
+
+fn invert(value: Boolean): Boolean {
+    if (value) {
+        return false;
+    } else {
+        return true;
+    }
+}
+
+let first = identity(true);
+let second = invert(false);
+print(first);
+print(second);

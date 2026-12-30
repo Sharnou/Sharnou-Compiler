@@ -1,0 +1,10 @@
+fn nested(value) {
+    if (value == 1) {
+        {
+            return 77;
+        }
+    }
+    return 88;
+}
+print(nested(1));
+print(nested(2));

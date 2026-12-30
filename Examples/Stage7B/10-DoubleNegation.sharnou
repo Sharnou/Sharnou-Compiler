@@ -1,0 +1,3 @@
+let enabled = false;
+print(!!enabled);
+print(!!true);

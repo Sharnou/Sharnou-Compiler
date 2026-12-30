@@ -1,0 +1,12 @@
+let a: Int8 = -128;
+let b: Int8 = 127;
+let c: Int16 = -32768;
+let d: Int16 = 32767;
+let e: Int32 = -2147483648;
+let f: Int32 = 2147483647;
+print(a);
+print(b);
+print(c);
+print(d);
+print(e);
+print(f);

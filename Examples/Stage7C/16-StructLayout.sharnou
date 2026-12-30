@@ -1,0 +1,26 @@
+struct Mixed {
+    small: Int8;
+    wide: Int64;
+    medium: Int16;
+    enabled: Boolean;
+}
+
+let value: Mixed = Mixed { small: -7 as Int8, wide: 9000000001 as Int64, medium: 1234 as Int16, enabled: true };
+print(sizeof(Mixed));
+print(offsetof(Mixed, small));
+print(offsetof(Mixed, wide));
+print(offsetof(Mixed, medium));
+print(offsetof(Mixed, enabled));
+print(value.small);
+print(value.wide);
+print(value.medium);
+print(value.enabled);
+let defaults: Mixed = Mixed {};
+print(defaults.small);
+print(defaults.wide);
+print(defaults.medium);
+print(defaults.enabled);
+let copied: Mixed = value;
+copied.wide = 77 as Int64;
+print(value.wide);
+print(copied.wide);

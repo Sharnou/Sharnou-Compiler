@@ -1,0 +1,12 @@
+fn conjunction(left: Boolean, right: Boolean): Boolean {
+    return left && right;
+}
+
+fn negate(value: Boolean): Boolean {
+    return !value;
+}
+
+let first = conjunction(true, false);
+let second = negate(first);
+print(first);
+print(second);

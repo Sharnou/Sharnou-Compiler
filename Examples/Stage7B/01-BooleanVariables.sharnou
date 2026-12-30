@@ -1,0 +1,5 @@
+let enabled = true;
+let ready = false;
+ready = true;
+print(enabled);
+print(ready);

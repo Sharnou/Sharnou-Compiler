@@ -1,0 +1,6 @@
+let values: Int64[] = new Int64[2];
+values[0] = 5000000000 as Int64;
+values[1] = -7000000000 as Int64;
+print(len(values));
+print(values[0]);
+print(values[1]);

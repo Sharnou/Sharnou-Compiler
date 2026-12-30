@@ -1,0 +1,8 @@
+let index = 0;
+while (index < 5) {
+    index = index + 1;
+    if (index == 3) {
+        continue;
+    }
+    print(index);
+}

@@ -1,0 +1,9 @@
+fn countWindow(view: Slice<Int64>): Integer {
+    return len(view);
+}
+
+let values: Int64[] = new Int64[4];
+let window: Slice<Int64> = values[0..4];
+let item: Int64 = window[1];
+print(countWindow(window));
+print(item);

@@ -1,0 +1,10 @@
+fn consume(items: Int64[]): Int64 {
+    items[0] = items[0] + (1 as Int64);
+    return items[0] + items[1];
+}
+
+let source: Int64[] = new Int64[2];
+source[0] = 5 as Int64;
+source[1] = 7 as Int64;
+let owned: Int64[] = source;
+print(consume(owned));

@@ -1,0 +1,12 @@
+struct Position {
+    x: Int32;
+    y: Int32;
+}
+
+let position: Position = Position { x: 12 as Int32, y: 21 as Int32 };
+let pointer: Ptr<Position> = &position;
+pointer->x = 35 as Int32;
+(*pointer).y = 47 as Int32;
+print(pointer->x);
+print((*pointer).y);
+print(position.x);

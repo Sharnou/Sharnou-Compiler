@@ -1,0 +1,3 @@
+let source: Int32 = 300;
+let narrow = source as Int8;
+print(narrow);

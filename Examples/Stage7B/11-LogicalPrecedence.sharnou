@@ -1,0 +1,5 @@
+let a = true;
+let b = false;
+print(!a || b && true);
+print(!b || a && false);
+print(!(1 < 2) || (2 < 3 && 3 < 4));

@@ -1,0 +1,5 @@
+fn sum64(a: Integer, b: Integer, c: Integer, d: Integer, value: Int64): Int64 {
+    return value + 1 as Int64;
+}
+let result: Int64 = sum64(1, 2, 3, 4, 9000000000 as Int64);
+print(result);

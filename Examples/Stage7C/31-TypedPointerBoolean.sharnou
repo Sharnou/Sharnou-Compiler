@@ -1,0 +1,10 @@
+let flag: Boolean = true;
+let flagPointer: Ptr<Boolean> = &flag;
+print(*flagPointer);
+*flagPointer = false;
+print(*flagPointer);
+
+let number: Integer = 7;
+let numberPointer: Ptr<Integer> = &number;
+*numberPointer = 9;
+print(*numberPointer);
