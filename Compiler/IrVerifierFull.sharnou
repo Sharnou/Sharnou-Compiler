@@ -33,7 +33,6 @@ fn Stage8BFullVerifyFail(en: Ptr<Integer>, ec: Ptr<Integer>, node: Integer, code
 }
 fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
-    let functionCount: Integer=state[0] as Integer;
     let functions: Slice<Int64> =workspace[64..5184];
     let blocks: Slice<Int64> =workspace[5184..103488];
     let instructions: Slice<Int64> =workspace[103488..1938496];
@@ -186,6 +185,7 @@ fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch
 
 fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
+    let functionCount: Integer=state[0] as Integer;
     let functions: Slice<Int64> =workspace[64..5184];
     let blocks: Slice<Int64> =workspace[5184..103488];
     let instructions: Slice<Int64> =workspace[103488..1938496];
