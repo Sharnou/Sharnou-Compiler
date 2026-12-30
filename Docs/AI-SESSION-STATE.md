@@ -2880,3 +2880,44 @@ A final review of the failed pre-fix manifest found two evidence-quality issues,
 2. The `Executables` array was populated only after Stage3 and the fixed-point comparison. If Stage1 or Stage2 existed but a later step failed, the manifest omitted already-produced binaries. The test now appends each executable's verified size, SHA-256, machine, optional-header magic, COFF timestamp and stack reserve/commit immediately after its PE verification. Partial manifests therefore retain the binaries that were actually produced, without implying that missing stages exist.
 
 These evidence-only corrections are on code/test head `5b6a54c007ebd15f4d6641ae274dab0ca9073ee3`. The prior IR-lowering failure remains the open compiler blocker; no change to the IR lowering logic or fixed-point result is claimed. This entry's documentation commit will create another successor SHA and therefore requires the four exact-head workflows to be checked at that final head.
+
+
+## Stage 8C-2 native x64 string-pool bound repair — 2026-12-30
+
+**Branch:** `stage8c2-selfhost-bootstrap-20261229`; PR #287 OPEN / DRAFT / UNMERGED. **Starting code/test HEAD:** `f80dbcad9b5632cdf1ff87474fbaf82793465871`. **Source-fix HEAD before this documentation update:** `7ed81fc233d20c5fb97022d7955497b0e646b445`.
+
+### Reproduced native emitter defect
+
+The Windows Server 2022 push cumulative workflow `52775625115`, job `163351315367`, failed Stage1 → Stage2 with native exit 20 (not a timeout). Its raw log reported:
+
+- IR basic block 3790; source byte offset 23363; first instruction in that block.
+- Opcode 1 (Const), result register 29, result type 2 (String), zero operands, metaA 128, metaB 1.
+- Stage1's failure was in `Stage8CX64EmitInstruction`'s String Const path, which rejected `metaA >= 128`.
+
+The producer contract is explicit in `Compiler/IrBuilderFull.sharnou`: the string pool accepts indices 0–511 (`poolIndex < 512`) and stores entries in `workspace[3248448..3250496]`. The backend's 128-entry guard was stale. The observed index 128 was therefore valid under the existing IR-builder contract; changing verifier rules or enlarging buffers was not appropriate.
+
+### Minimal source repair and diagnostic cleanup
+
+- Commit `b807a77400a98bc01adfd264f2ea77afe35f0c08`: in `Compiler/CodeGenX64.sharnou`, changed the String Const metadata bound from 128 to 512 to match the producer. Restored the emitter's ordinary `100 + blockIndex` failure classification instead of temporary block/instruction-index encoding.
+- Commit `7ed81fc233d20c5fb97022d7955497b0e646b445`: removed the temporary Stage1 codegen diagnostic print block from `Compiler/SharnouStage1.sharnou`, retaining the stable failure message and standard codegen failure exit 20. The separate IR-lowering path retains its documented exit 18 classification.
+- Static source scan of `CodeGenX64.sharnou`, `SharnouStage1.sharnou`, `PeLinker.sharnou`, `IrBuilderFull.sharnou`, and `IrVerifierFull.sharnou` found no remaining temporary codegen diagnostic labels, `DBG_` or `TRACE_` instrumentation. This is source inspection, not executable-output evidence.
+- No IR verifier, IR schema, PE linker validation, import contract, relocation contract, or PE acceptance rule was weakened.
+
+### Exact-source-head CI state at documentation preparation
+
+The four exact-head workflows were triggered for `7ed81fc233d20c5fb97022d7955497b0e646b445`:
+
+| Event | Workflow | Run | Job | Last observed state |
+|---|---|---:|---:|---|
+| Push | Stage 7A | 52783656666 | 163378873560 | IN PROGRESS; combined Stage 7A–8C-1 step failed; independent Stage 8B evidence step running |
+| Push | M1–M6 baseline | 52783656771 | 163378822360 | IN PROGRESS; Stage 8C-1 qualification running |
+| Pull request | M1–M6 baseline | 52783669315 | 163378912362 | IN PROGRESS; Stage 8C-1 qualification running |
+| Pull request | Stage 7A | 52783669279 | 163381800767 | IN PROGRESS; combined Stage 7A–8C-1 step failed; independent Stage 7D evidence step running |
+
+The failed combined-step logs were not yet available because those jobs had not finished. These two failures must be diagnosed from their completed raw logs; they cannot be silently treated as Stage 8C-2 passes. The remaining cumulative runs were still executing. The final Stage 8C-2 test result on this source head was therefore **not yet established**.
+
+The previously downloaded failing `f80dbc` PR artifact was ID `18251473583` (504,512 ZIP bytes; SHA-256 `f5610e2eba662be950bd5cea7d122e17b690aacb4683d4053d5871fce9d9ab15`). It contained Stage1Compiler.exe only; no Stage2/Stage3 fixed point existed at that head. Its manifest correctly recorded empty Stage2/Stage3 hashes and `FixedPointSHA256Equal=false`.
+
+### Disposition and required next gate
+
+**DEFER / NOT ACCEPTED.** No Stage2 or Stage3 executable has yet been qualified, no Stage2/Stage3 SHA equality has been observed, and no final-head three-executable PE/member-parity audit has been completed. Do not declare the Stage 8C-2 root cause fully qualified from the static emitter correction alone. Read the completed exact-head failure logs, repair any independent Stage 7A workflow failures, and run all four Windows lanes successfully. Then audit all three executables and update the documentation-bearing successor head; that successor must itself receive four exact-head Windows results. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
