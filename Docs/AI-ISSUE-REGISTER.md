@@ -1189,3 +1189,30 @@ The combined-step raw logs were not yet downloadable because those jobs remained
 The failing predecessor artifact on run `52775625115` was `18251473583` (504,512 bytes; SHA-256 `f5610e2eba662be950bd5cea7d122e17b690aacb4683d4053d5871fce9d9ab15`). It contained Stage1Compiler.exe but no Stage2Compiler.exe or Stage3Compiler.exe; its manifest correctly left both hashes empty and `FixedPointSHA256Equal=false`.
 
 Remaining acceptance gates: resolve the two combined workflow failures from raw logs; complete all four exact-head Windows runs; establish Stage0 → Stage1 → Stage2 → Stage3; prove non-empty and equal Stage2/Stage3 SHA-256 values; verify positive, invalid-source and runtime-guard parity; independently parse Stage1/Stage2/Stage3 PE32+ headers, sections, imports, relocations, .pdata and .xdata; compare push/PR artifact ZIP payloads; and rerun all four workflows on the documentation-bearing final HEAD. PR #287 remains OPEN / DRAFT / UNMERGED. Default branch and PRs #270–#286 remain unchanged.
+
+
+### Stage 8C-2 fixed-point result, independent PE audit and fixture-evidence variable collision — 2026-12-30
+
+**Disposition: DEFER / NOT ACCEPTED.** The compiler completed its native bootstrap fixed point on a final-doc-head push run, but the harness failed during positive-fixture evidence collection and has just been repaired. The repaired harness requires a new final-documentation-head Windows qualification.
+
+Run `52788173276` / job `163397215443` tested doc HEAD `f523d38084082feb2fbb58184e81cc48079a8d5e`. Its Stage 8C-2 manifest records 5 passed / 1 failed. Stage0 produced Stage1Compiler.exe; Stage1 generated Stage2Compiler.exe from the complete identical bundle; Stage2 generated Stage3Compiler.exe from that bundle; Stage2 and Stage3 hashes were both `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C` (1,453,568 bytes each). The downloaded Stage8C2 artifact is ID `18258302374`, 1,237,263 bytes, SHA-256 `fae1ed23d01f090839d67c8c427936dbe06866a2f2fb42e3502bb0eb0b80a21f`.
+
+The exact remaining failure is a PowerShell test harness collision, not a native compiler failure: `Tests/Test-Stage8C2.ps1:395` called `$script:Positive.Add(...)` and Windows PowerShell raised `Collection was of a fixed size`. PowerShell variable names are case-insensitive; top-level fixture arrays `$positive` / `$negative` therefore overwrote the script-scope evidence collectors `$script:Positive` / `$script:Negative`. The same collision would affect negative evidence when execution reached that path. Commit `7c5e906806e421fef4ed5566a9546dd07e27d7a0` fixes the name collision by renaming evidence collectors to `$script:PositiveEvidence` and `$script:NegativeEvidence` consistently across declaration, manifest output and append sites. No compiler/verifier/linker source or PE rule was altered by this harness repair.
+
+Independent binary inspection of the three executable members in artifact `18258302374`:
+
+| Property | Stage1Compiler.exe | Stage2Compiler.exe | Stage3Compiler.exe |
+|---|---:|---:|---:|
+| Bytes | 2,112,000 | 1,453,568 | 1,453,568 |
+| SHA-256 | `9C5658A001D6C560744F8FCE714804E5905781B346C6AD92417188B4B0CC16F4` | `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C` | same as Stage2 |
+| Format | AMD64 0x8664 / PE32+ 0x20B | same | same |
+| TimeDateStamp / DllCharacteristics | 0 / 0x8140 | 0 / 0x8140 | 0 / 0x8140 |
+| Ordered sections | .text/.rdata/.idata/.reloc/.pdata/.xdata | same | same |
+| Alignments | Section 0x1000; file 0x200 | same | same |
+| Imports | 9 descriptors / 31 names; no unaligned name RVAs or IAT slots | same | same |
+| Relocations | one DIR64 entry | one DIR64 entry | one DIR64 entry |
+| Unwind | 256 sorted, non-overlapping .pdata records; 256 Version 1, aligned .xdata records | same | same |
+
+Stage2 and Stage3 were compared as raw file byte arrays and were identical (not only equal hashes). The first positive fixture progressed past the compile, PE-verify, Stage0/Stage1/Stage3 runtime parity and Stage0 clean-exit assertions before the evidence collector threw at line 395. Remaining 3 positive fixtures, runtime-negative checks, negative lexical/syntax/semantic/ownership cases and full manifest completion were not reached; their results are NOT ESTABLISHED.
+
+**Next exact-head requirement:** the collector fix at `7c5e906` must be included in the final documentation-bearing HEAD; all four push/PR Windows Server 2022 workflows must finish SUCCESS on that exact HEAD. Then confirm all positive/negative/runtime-guard parity, final Stage2/Stage3 hash equality, download both final push/PR Stage8C2 ZIPs, record IDs/sizes/SHA-256, byte-compare uncompressed payloads, and independently parse the three final-head PE files. Post the full exact-head result to PR #287 and Issue #8 only after those gates complete. Keep PR #287 OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain unchanged.
