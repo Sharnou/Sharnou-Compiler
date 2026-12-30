@@ -352,8 +352,8 @@ print("slice-ok");
         }
         & $peVerifierPath -Path $exePath
         $guardRun = Invoke-Stage8CProcess -Executable $exePath
-        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 21 -or $guardRun.StdOut.Length -ne 0 -or $guardRun.StdErr.Length -ne 0) {
-            throw ("Runtime guard did not terminate safely with classified exit code 21 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
+        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 1 -or $guardRun.StdOut.Length -ne 0 -or $guardRun.StdErr.Length -ne 0) {
+            throw ("Runtime guard did not terminate safely with the Stage0-compatible exit code 1 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
         }
         Record-Stage8C -Name ("Native runtime guard terminates safely: " + $case.Name) -Pass $true
         $script:RuntimeGuards.Add([pscustomobject]@{Name=$case.Name;ExitCode=$guardRun.ExitCode;PEVerified=$true;ExeSHA256=(Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash})

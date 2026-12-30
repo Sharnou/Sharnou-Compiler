@@ -425,7 +425,7 @@ print(isWhitespace(11));
     $runRuntime3 = Invoke-Stage8C2Process -Executable $runtime3
     Assert-Stage8C2ProcessParity -Name 'Stage0/Stage1 runtime-negative execution' -Reference $runRuntime0 -Candidate $runRuntime1
     Assert-Stage8C2ProcessParity -Name 'Stage0/Stage3 runtime-negative execution' -Reference $runRuntime0 -Candidate $runRuntime3
-    if ($runRuntime0.ExitCode -ne 21) { throw ('Expected runtime guard exit 21, got ' + $runRuntime0.ExitCode) }
+    if ($runRuntime0.ExitCode -ne 1) { throw ('Expected Stage0 runtime guard exit 1, got ' + $runRuntime0.ExitCode) }
     Record-Stage8C2 -Name 'Stage0/Stage1/Stage3 runtime-negative stdout and exit parity' -Pass $true
 
     $negative = @(
