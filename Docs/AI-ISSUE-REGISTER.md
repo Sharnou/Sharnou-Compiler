@@ -1216,3 +1216,53 @@ Independent binary inspection of the three executable members in artifact `18258
 Stage2 and Stage3 were compared as raw file byte arrays and were identical (not only equal hashes). The first positive fixture progressed past the compile, PE-verify, Stage0/Stage1/Stage3 runtime parity and Stage0 clean-exit assertions before the evidence collector threw at line 395. Remaining 3 positive fixtures, runtime-negative checks, negative lexical/syntax/semantic/ownership cases and full manifest completion were not reached; their results are NOT ESTABLISHED.
 
 **Next exact-head requirement:** the collector fix at `7c5e906` must be included in the final documentation-bearing HEAD; all four push/PR Windows Server 2022 workflows must finish SUCCESS on that exact HEAD. Then confirm all positive/negative/runtime-guard parity, final Stage2/Stage3 hash equality, download both final push/PR Stage8C2 ZIPs, record IDs/sizes/SHA-256, byte-compare uncompressed payloads, and independently parse the three final-head PE files. Post the full exact-head result to PR #287 and Issue #8 only after those gates complete. Keep PR #287 OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain unchanged.
+
+## Stage 8C-2 final exact-head technical qualification — 2026-12-30
+
+**Result: TECHNICAL QUALIFICATION PASS; DEFER / NOT ACCEPTED pending owner review.** This supersedes prior Stage 8C-2 pending and failed-harness entries for code/test HEAD `556389d4d692b9eb46cbedccb6367ffe9a7611e8`. PR #287 remains OPEN / DRAFT / UNMERGED.
+
+### Exact-head Windows Server 2022 evidence
+
+All four workflows checked out exact SHA `556389d4d692b9eb46cbedccb6367ffe9a7611e8`; every job completed SUCCESS with zero failed steps:
+
+| Event | Lane | Run | Job | Result |
+|---|---|---:|---:|---|
+| Push | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821446375 | 163507942356 | SUCCESS |
+| Push | Stage 7A–8C-2 | 52821446398 | 163507942677 | SUCCESS |
+| PR | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821456362 | 163507975453 | SUCCESS |
+| PR | Stage 7A–8C-2 | 52821456008 | 163507973574 | SUCCESS |
+
+Raw job logs confirm Stage 8C-2 fixed point, four positive runtime parity cases, runtime-negative parity and manifest completion. All four manifests report `PASS`, 15 passed / 0 failed / 15 total.
+
+### Fixed-point and test evidence
+
+- Deterministic source closure: 10 modules, 427,153 bytes, SHA-256 `1D21252105365F4DBDDA14A978598C7512A54D21E80534D9820CEDF51310AD56`.
+- Stage1Compiler.exe: 2,112,000 bytes; SHA-256 `A98313C6375E176E941F45943436FF6A0761A9ADAE74D5F117DAF36089176361`.
+- Stage2Compiler.exe and Stage3Compiler.exe: 1,453,568 bytes each; identical SHA-256 `1653226EF7D8FF48C4C859B56EE2760EB786FE6C1BA9AC230FDAC87E540018C7`; independently compared byte-for-byte.
+- Positive fixtures: control-flow/calls, struct/pointer, arrays/slices/strings and logical return values all match Stage0/Stage1/Stage3 output and exit status.
+- Runtime-negative guard output and exit parity pass across Stage0/Stage1/Stage3.
+- Lexical, syntax, semantic and ownership/borrow invalid inputs fail closed; Stage1/Stage3 rejection output and classified exits match exactly.
+- Stage1→Stage2 and Stage2→Stage3 compile stdout is the 35-byte canonical success line; stderr is empty for both invocations.
+
+### Four artifact ZIPs and independent payload reconciliation
+
+All four Stage8C2 artifacts contain 107 members and are 1,275,086 bytes each:
+
+| Run | Artifact ID | ZIP SHA-256 |
+|---:|---:|---|
+| 52821446375 | 18272252288 | `334102bce1eab35b3110f61db323fb628e2c51487680d9f5d67b99d8557253a5` |
+| 52821446398 | 18272152181 | `db2f2debd77157c6d00c4f36656eae376bc1ccb350fc8f3c34be6a41059f7fb4` |
+| 52821456362 | 18272008118 | `2a1edea5651b778d4e2e52e369b47e984f430cb3b0097252a7db13a5da27b5ff` |
+| 52821456008 | 18273830438 | `816bec34ddea8a4ce065f56ed9244ce67fde6ca097fd319b11f63c6372f7bec6` |
+
+ZIP hashes vary, but the member-name sets and all 107 uncompressed payloads are byte-identical across all four archives.
+
+### Independent executable PE audit
+
+All three final-head executables passed independent parsing: AMD64 `0x8664`, PE32+ `0x20B`, exact ordered sections `.text/.rdata/.idata/.reloc/.pdata/.xdata`, zero TimeDateStamp, DllCharacteristics `0x8140`, section/file alignment `0x1000/0x200`, nine import descriptors / 31 named imports across KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll, 8-byte-aligned ILT/IAT, DIR64 relocation, 256 sorted non-overlapping `.pdata` records and 256 aligned Version 1 `.xdata` records. All three images use 64 MiB stack reserve / 64 KiB commit. Stage2 and Stage3 are bit-for-bit identical.
+
+### Scope and remaining governance gate
+
+The native String Const emitter bound was synchronized with the 512-entry IR string pool; temporary Stage1 diagnostics/traces were removed. The separate runtime-guard test contract was corrected to expect the observed Stage0-compatible exit status 1. No IR verifier, PE verifier, linker validation or PE acceptance criterion was weakened.
+
+**Disposition remains DEFER / NOT ACCEPTED pending owner review.** This documentation update creates a successor HEAD, which must receive four new exact-head Windows Server 2022 SUCCESS runs and its own artifact audit. Keep PR #287 OPEN / DRAFT / UNMERGED. Do not modify the default branch or PRs #270–#286.

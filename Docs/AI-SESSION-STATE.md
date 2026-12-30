@@ -2981,3 +2981,86 @@ The first positive bootstrap fixture (`bootstrap-01-control-flow-calls`) reached
 **DEFER / NOT ACCEPTED.** The compiler's Stage0→Stage1→Stage2→Stage3 fixed point is now evidenced, with Stage2/Stage3 bit identity and independent PE inspections. The overall workflow is not a success: run `52788173276` concluded FAILURE only because the harness collector threw; the Stage 8C-2 manifest records 5/6 checks. The collector repair is committed at `7c5e906806e421fef4ed5566a9546dd07e27d7a0`, but has not yet been qualified by exact-head Windows execution. The source-head runs from `7ed81fc` and the prior docs-head runs are historical only.
 
 Next: update this state and the issue register, then require four exact-head Windows Server 2022 push/PR workflows to finish on the final documentation-bearing HEAD. The repaired harness must complete all positive fixtures, runtime-negative parity, negative lexical/syntax/semantic/ownership cases and zero-timestamp assertions. Download and audit both final push and PR Stage8C2 artifact ZIPs, reconcile every uncompressed member, and independently re-inspect the final-head Stage1/Stage2/Stage3 binaries. Only then may a final exact-head qualification summary be posted. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
+
+## Stage 8C-2 exact-head bootstrap qualification — Windows Server 2022 — 2026-12-30
+
+**Technical disposition: QUALIFICATION PASS; DEFER / NOT ACCEPTED pending owner review.** This entry supersedes the prior Stage 8C-2 pending and failed-harness snapshots. The exact tested code/test HEAD is `556389d4d692b9eb46cbedccb6367ffe9a7611e8`; the documentation commit that appends this entry creates a successor HEAD and must itself receive four new exact-head Windows Server 2022 workflow successes and a successor artifact audit.
+
+### Exact tested source and four required workflow results
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Branch: `stage8c2-selfhost-bootstrap-20261229`; PR #287; base `stage8c1-selfhost-codegen-pe-20261225`.
+- Exact source SHA checked out by every run: `556389d4d692b9eb46cbedccb6367ffe9a7611e8`.
+- Final code/test repair immediately preceding this qualification: commit `556389d4d692b9eb46cbedccb6367ffe9a7611e8`, which corrected the Stage 8C runtime-guard test expectations to match the observed Stage0-compatible exit status 1. The native guard remains fail-closed; compiler/verifier/PE acceptance criteria were not weakened.
+
+| Event | Workflow lane | Run ID | Job ID | Conclusion | Failed steps |
+|---|---|---:|---:|---|---:|
+| Push | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821446375 | 163507942356 | SUCCESS | 0 |
+| Push | Stage 7A–8C-2 | 52821446398 | 163507942677 | SUCCESS | 0 |
+| Pull request | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821456362 | 163507975453 | SUCCESS | 0 |
+| Pull request | Stage 7A–8C-2 | 52821456008 | 163507973574 | SUCCESS | 0 |
+
+All four runs are completed, were checked out at the exact same source SHA `556389d4d692b9eb46cbedccb6367ffe9a7611e8`, and have successful jobs with zero failed steps. The raw job logs independently show the Stage 8C-2 fixed-point message, all four positive parity fixtures, runtime-negative parity, and the completed 15/15 manifest. The final PR Stage 7A–8C-2 run completed SUCCESS at 2026-12-30T20:00:53Z.
+
+### Stage 8C-2 manifest and end-to-end fixed point
+
+The final artifact manifest is `Sharnou.Stage8C2.SelfHostingBootstrap.Evidence.v1`:
+
+- `Result=PASS`, `Passed=15`, `Failed=0`, `Total=15`.
+- Deterministic dependency-first bundle: 10 compiler modules, 427,153 bytes, SHA-256 `1D21252105365F4DBDDA14A978598C7512A54D21E80534D9820CEDF51310AD56`.
+- Stage0 emitted Stage1Compiler.exe; Stage1 compiled the same complete bundle into Stage2Compiler.exe; Stage2 compiled the identical bundle into Stage3Compiler.exe. No PowerShell compile step is used for Stage1→Stage2 or Stage2→Stage3.
+- Stage1Compiler.exe: 2,112,000 bytes; SHA-256 `A98313C6375E176E941F45943436FF6A0761A9ADAE74D5F117DAF36089176361`.
+- Stage2Compiler.exe and Stage3Compiler.exe: 1,453,568 bytes each; both SHA-256 `1653226EF7D8FF48C4C859B56EE2760EB786FE6C1BA9AC230FDAC87E540018C7`. Raw executable byte arrays were independently compared and are bit-for-bit identical; `FixedPointSHA256Equal=true`.
+- Stage1→Stage2 and Stage2→Stage3 stdout each contain exactly the 35-byte canonical line `Stage1: PE32+ executable written.\r\n`; both stderr files are zero bytes. The stdout SHA-256 is `859b4d1251b936ea2d3bbf3a11b99b54b3f555a17d8eb8c06a97a21516bf1ec8`; the empty stderr SHA-256 is `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+
+The 15 passing assertions cover deterministic source bundling; Stage0→Stage1, Stage1→Stage2 and Stage2→Stage3 compilation; byte-identical Stage2/Stage3; four positive Stage0/Stage1/Stage3 runtime-parity fixtures; runtime-negative stdout/exit parity; four fail-closed lexical, syntax, semantic and ownership/borrow rejection cases; and zero COFF timestamps on Stage2/Stage3.
+
+Positive fixture outputs match across Stage0, Stage1 and Stage3:
+- `bootstrap-01-control-flow-calls`: `7\r\n42\r\n`.
+- `bootstrap-02-struct-pointer`: `4\r\n4\r\n`.
+- `bootstrap-03-arrays-slices-strings`: `2\r\n22\r\nbootstrap-fixed-point\r\n`.
+- `bootstrap-04-logical-return-values`: `1\r\n0\r\n1\r\n0\r\n`.
+The runtime-null guard has matching Stage0/Stage1/Stage3 stdout and exit status. Stage0 rejects each invalid compiler input; Stage1 and Stage3 have exact matching fail-closed rejection output and classified exits (lexical 15, syntax 16, semantic 17, ownership 17).
+
+### Final-head Stage8C2 artifact inventory and payload comparison
+
+All four Stage8C2 artifact ZIPs were downloaded from the four successful exact-head runs. Each archive is 1,275,086 bytes and contains 107 members.
+
+| Workflow run | Artifact ID | ZIP bytes | Locally recomputed ZIP SHA-256 |
+|---:|---:|---:|---|
+| 52821446375 — push cumulative | 18272252288 | 1,275,086 | `334102bce1eab35b3110f61db323fb628e2c51487680d9f5d67b99d8557253a5` |
+| 52821446398 — push Stage | 18272152181 | 1,275,086 | `db2f2debd77157c6d00c4f36656eae376bc1ccb350fc8f3c34be6a41059f7fb4` |
+| 52821456362 — PR cumulative | 18272008118 | 1,275,086 | `2a1edea5651b778d4e2e52e369b47e984f430cb3b0097252a7db13a5da27b5ff` |
+| 52821456008 — PR Stage | 18273830438 | 1,275,086 | `816bec34ddea8a4ce065f56ed9244ce67fde6ca097fd319b11f63c6372f7bec6` |
+
+The ZIP-level hashes differ, but all four archives have identical member-name sets and every one of the 107 uncompressed member payloads is byte-identical across all four archives. Executable, manifest, test output and compiler stdout/stderr payloads therefore agree across both workflow types and both events.
+
+### Independent PE32+ audit of all three final-head executables
+
+The three executable byte streams from the final-head Stage8C2 artifact were independently parsed outside the Windows harness. The same members were verified identical in all four archives.
+
+| PE property | Stage1Compiler.exe | Stage2Compiler.exe | Stage3Compiler.exe |
+|---|---|---|---|
+| Size | 2,112,000 | 1,453,568 | 1,453,568 |
+| SHA-256 | `A98313C6375E176E941F45943436FF6A0761A9ADAE74D5F117DAF36089176361` | `1653226EF7D8FF48C4C859B56EE2760EB786FE6C1BA9AC230FDAC87E540018C7` | same as Stage2 |
+| Machine / Magic | AMD64 `0x8664` / PE32+ `0x20B` | PASS | PASS |
+| COFF TimeDateStamp | 0 | 0 | 0 |
+| DllCharacteristics | `0x8140` | `0x8140` | `0x8140` |
+| Ordered sections | `.text/.rdata/.idata/.reloc/.pdata/.xdata` | same | same |
+| Section / file alignment | `0x1000 / 0x200` | same | same |
+| Imports | 9 descriptors / 31 named imports / 4 DLLs | same | same |
+| Import thunk alignment | ILT and IAT 8-byte aligned | same | same |
+| Relocations | DIR64 (`IMAGE_REL_BASED_DIR64=10`) | same | same |
+| `.pdata` | 256 sorted, non-overlapping runtime-function records | same | same |
+| `.xdata` | 256 aligned Version 1 unwind records | same | same |
+| Stack reserve / commit | 64 MiB / 64 KiB | 64 MiB / 64 KiB | 64 MiB / 64 KiB |
+
+The four unique import DLLs are KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll. The independent parser validated the PE signatures and architecture, exact section order, header fields, mapped/aligned import tables and named imports, relocation block contents, sorted/non-overlapping runtime-function ranges, mapped unwind records, Version 1 headers and unwind-code slot bounds. All three images passed. Stage2/Stage3 are byte-identical, not merely semantically equivalent.
+
+### Disposition, ownership and documentation-bearing successor
+
+**TECHNICAL QUALIFICATION PASS; DEFER / NOT ACCEPTED pending owner review.** The exact code/test HEAD `556389d4d692b9eb46cbedccb6367ffe9a7611e8` now satisfies the four Windows workflow gates, 15/15 Stage8C2 checks, reproducible bootstrap fixed point, fixture parity, and independent final artifact/PE audit.
+
+This documentation append creates a new exact HEAD. It is not qualified by the preceding four runs. Trigger and verify the same four Windows Server 2022 workflows on the documentation-bearing successor SHA, then record those successor run IDs and artifact hashes before claiming the docs-bearing HEAD is requalified.
+
+PR #287 must remain OPEN / DRAFT / UNMERGED for owner review. No merge, default-branch promotion, release, or owner acceptance is implied. The default branch and PRs #270–#286 remain untouched.
