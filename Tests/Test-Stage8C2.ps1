@@ -136,7 +136,7 @@ function Build-Stage8C2SourceBundle {
 
     # DFS postorder guarantees dependency-first order from the executable root.
     Visit-CompilerModule -RelativePath 'SharnouStage1.sharnou'
-    $expected = @('Ast.sharnou','CodeGenX64.sharnou','IrBuilderFull.sharnou','IrVerifierFull.sharnou','Lexer.sharnou','Parser.sharnou','PeLinker.sharnou','Sema.sharnou','SharnouStage1.sharnou','Token.sharnou')
+    $expected = @('Ast.sharnou','CodeGenX64.sharnou','IrBuilderFull.sharnou','IrVerifierFull.sharnou','JitRuntime.sharnou','Lexer.sharnou','Parser.sharnou','PeLinker.sharnou','Sema.sharnou','SharnouStage1.sharnou','Token.sharnou')
     $actual = @($ordered | ForEach-Object { [IO.Path]::GetFileName($_.Path) } | Sort-Object -CaseSensitive)
     $expectedSorted = @($expected | Sort-Object -CaseSensitive)
     if (Compare-Object -ReferenceObject $expectedSorted -DifferenceObject $actual) {

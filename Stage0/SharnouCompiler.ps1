@@ -18,8 +18,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if ($EmitMode -notin @('AOT','JIT')) { throw 'EmitMode must be AOT or JIT.' }
-if ($EmitMode -ceq 'JIT') { $jitRuntimePath=Join-Path $PSScriptRoot 'NativeJitRuntime.ps1'; if (-not (Test-Path -LiteralPath $jitRuntimePath -PathType Leaf)) { throw 'JIT runtime module is missing.' }; . $jitRuntimePath }
+if ($EmitMode -ceq 'JIT') { . (Join-Path $PSScriptRoot 'NativeJitRuntime.ps1') }
 
 # Registries exist before -VerifyIRJsonPath is dispatched.
 $script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
@@ -1936,10 +1935,15 @@ function Verify-SharnouIR { param([object]$Module)
  }
  return $true
 }
+
 function Verify-TypedIR {
     param([Parameter(Mandatory)][object] $Module)
-    if ($null -eq $Module -or $Module.IRKind -cne 'ModuleIR') { throw 'Verify-TypedIR: ModuleIR input is missing or malformed.' }
-    if (-not [bool](Verify-SharnouIR -Module $Module)) { throw 'Verify-TypedIR: typed IR verification failed closed.' }
+    if ($null -eq $Module -or [string]$Module.IRKind -cne 'ModuleIR' -or [string]$Module.Schema -cne 'SharnouIR.v2') {
+        throw 'Verify-TypedIR: input must be a SharnouIR.v2 ModuleIR document.'
+    }
+    if (-not [bool](Verify-SharnouIR -Module $Module)) {
+        throw 'Verify-TypedIR: typed IR validation rejected the module.'
+    }
     return $true
 }
 
@@ -4098,13 +4102,6 @@ function Emit-Prologue {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-StoreRaxFrame -SlotPosition 0x78
 }
-function Emit-PeUnwindInfo {
-    param([Parameter(Mandatory)][object] $Context)
-    $record=New-UnwindInfoBytes -Context $Context
-    if($record.Length -lt 8 -or ($record.Length%4) -ne 0 -or ($record[0]-band 7) -ne 1 -or ($record[0]-shr 3) -ne 0){throw 'Emit-PeUnwindInfo: invalid Version 1 UNWIND_INFO record.'}
-    if([int]$record[1] -gt [int]$Context.PrologueSize -or [int]$record[2] -lt 1){throw 'Emit-PeUnwindInfo: prologue or unwind-code count is invalid.'}
-    return $record
-}
 function New-UnwindInfoBytes {
     param([object] $Context)
     $frameSize = [int]$Context.FrameSize
@@ -4129,6 +4126,16 @@ function New-UnwindInfoBytes {
     if (($countOfCodes % 2) -ne 0) { $bytes.Add([byte]0); $bytes.Add([byte]0) }
     return ,$bytes.ToArray()
 }
+
+function Emit-PeUnwindInfo {
+    param([Parameter(Mandatory)][object] $Context)
+    $record = New-UnwindInfoBytes -Context $Context
+    if ($record.Length -lt 8 -or ($record.Length % 4) -ne 0) { throw 'Emit-PeUnwindInfo: UNWIND_INFO must be at least eight bytes and DWORD aligned.' }
+    if (($record[0] -band 0x07) -ne 1 -or ($record[0] -shr 3) -ne 0) { throw 'Emit-PeUnwindInfo: only Version 1 UNWIND_INFO with zero flags is supported.' }
+    if ([int]$record[1] -gt [int]$Context.PrologueSize -or [int]$record[2] -lt 1) { throw 'Emit-PeUnwindInfo: prologue length or unwind-code count is invalid.' }
+    return ,$record
+}
+
 function Emit-Epilogue { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) } # lea rsp,[rbp+0]; pop rbp; ret (legal x64 epilogue)
 function Test-ImageBasic {
     param([byte[]] $Image)
@@ -5386,13 +5393,13 @@ if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
  $script:SourceDisplay=$irFullPath
  Write-Host ("SharnouIR.v2 verified for AST-free native codegen: {0}" -f $irFullPath)
 }else{
-if([string]::IsNullOrWhiteSpace($Source) -or ($EmitMode -ceq 'AOT' -and [string]::IsNullOrWhiteSpace($Output))){throw 'Source is required; Output is additionally required in AOT mode.'}
+if([string]::IsNullOrWhiteSpace($Source) -or ($EmitMode -ceq 'AOT' -and [string]::IsNullOrWhiteSpace($Output))){throw 'Source is required and -Output is required for AOT mode.'}
 
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The Sharnou compiler emits x64 PE32+ executables and requires 64-bit Windows.' }
 $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = if ($EmitMode -ceq 'AOT') { [System.IO.Path]::GetFullPath($Output) } else { '' }
-if ($EmitMode -ceq 'AOT' -and [string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
+if ($EmitMode -ceq 'AOT' -and [string]::Equals($sourceFullPath, $outputFullPath, [StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
 if ($EmitMode -ceq 'AOT' -and (Test-Path -LiteralPath $outputFullPath)) { Remove-Item -LiteralPath $outputFullPath -Force }
 
 $script:ScopeBorrowStack = [System.Collections.Generic.List[object]]::new()
@@ -5691,36 +5698,43 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 
 function Resolve-ModuleImports {
     param([Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataLength=0x800)
-    if($ImportSets.Count -lt 1 -or $ImportSets.Count -gt 16 -or $IdataLength -lt 0x800 -or $IdataLength -gt 0x10000){throw 'Resolve-ModuleImports: import bounds are invalid.'}
-    $allowed=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    foreach($dll in @('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')){$null=$allowed.Add($dll)}
-    $allowedNames = @{
-        'KERNEL32.dll' = @('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA')
-        'USER32.dll' = @('wsprintfA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','IsWindow')
-        'D3D11.dll' = @('D3D11CreateDeviceAndSwapChain')
-        'DXGI.dll' = @('CreateDXGIFactory')
+    if($ImportSets.Count -ne 9 -or $IdataLength -lt 0x800 -or $IdataLength -gt 0x10000){throw 'Resolve-ModuleImports: import descriptor count or .idata capacity is invalid.'}
+    $allowedDlls=@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')
+    $allowedNames=@{
+        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA')
+        'USER32.dll'=@('wsprintfA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','IsWindow')
+        'D3D11.dll'=@('D3D11CreateDeviceAndSwapChain')
+        'DXGI.dll'=@('CreateDXGIFactory')
     }
-    $descriptors=[System.Collections.Generic.HashSet[int]]::new()
-    $ilt=[System.Collections.Generic.HashSet[int]]::new();$iat=[System.Collections.Generic.HashSet[int]]::new()
-    $symbolSet=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $descriptors=[Collections.Generic.HashSet[int]]::new()
+    $lookupSlots=[Collections.Generic.HashSet[int]]::new()
+    $iatSlots=[Collections.Generic.HashSet[int]]::new()
+    $symbols=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach($set in $ImportSets){
-        $dll=[string]$set.Dll;$descriptor=[int]$set.Descriptor;$lookup=[int]$set.Lookup;$iatStart=[int]$set.Iat
-        if(-not $allowed.Contains($dll) -or $dll -notmatch '^[A-Za-z0-9_.-]+\.dll$'){throw "Resolve-ModuleImports: DLL '$dll' is not approved."}
-        if($descriptor -lt 0 -or ($descriptor%20) -ne 0 -or $descriptor+20 -gt 0xC0 -or -not $descriptors.Add($descriptor)){throw "Resolve-ModuleImports: invalid or duplicate descriptor for $dll."}
-        if($lookup -lt 0 -or $iatStart -lt 0 -or ($lookup%8) -ne 0 -or ($iatStart%8) -ne 0){throw "Resolve-ModuleImports: unaligned thunk region for $dll."}
-        $names=@($set.Names);if($names.Count -lt 1 -or $names.Count -gt 64){throw "Resolve-ModuleImports: invalid import count for $dll."}
+        $dll=[string]$set.Dll
+        $descriptor=[int]$set.Descriptor
+        $lookup=[int]$set.Lookup
+        $iatStart=[int]$set.Iat
+        if($dll -cnotin $allowedDlls -or $dll -notmatch '^[A-Za-z0-9_.-]+\.dll$'){throw ('Resolve-ModuleImports: DLL is not allowed: '+$dll)}
+        if($descriptor -lt 0 -or ($descriptor%20) -ne 0 -or $descriptor+20 -gt 0xC0 -or -not $descriptors.Add($descriptor)){throw ('Resolve-ModuleImports: malformed/duplicate descriptor for '+$dll)}
+        if($lookup -lt 0 -or $iatStart -lt 0 -or ($lookup%8) -ne 0 -or ($iatStart%8) -ne 0){throw ('Resolve-ModuleImports: ILT/IAT alignment failure for '+$dll)}
+        $names=@($set.Names)
+        if($names.Count -lt 1 -or $names.Count -gt 64){throw ('Resolve-ModuleImports: named import count is invalid for '+$dll)}
         for($i=0;$i -lt $names.Count;$i++){
             $name=[string]$names[$i]
-            if($name.Length -lt 1 -or $name.Length -gt 240 -or $name -notmatch '^[A-Za-z_?$@][A-Za-z0-9_?$@.]*            if(-not $symbolSet.Add($dll.ToUpperInvariant()+'!'+$name)){throw "Resolve-ModuleImports: duplicate symbol $dll!$name."}
-            if($lookup+($i*8)+8 -gt $IdataLength -or $iatStart+($i*8)+8 -gt $IdataLength){throw "Resolve-ModuleImports: thunk extent exceeds .idata for $dll!$name."}
-            if(-not $ilt.Add($lookup+($i*8)) -or -not $iat.Add($iatStart+($i*8))){throw "Resolve-ModuleImports: overlapping thunk slot for $dll!$name."}
+            if($name.Length -lt 1 -or $name.Length -gt 240 -or $name -notmatch '^[A-Za-z_?$@][A-Za-z0-9_?$@.]*$'){throw ('Resolve-ModuleImports: malformed named import '+$dll+'!'+$name)}
+            if($name -cnotin @($allowedNames[$dll])){throw ('Resolve-ModuleImports: unresolved symbol '+$dll+'!'+$name)}
+            if(-not $symbols.Add($dll.ToUpperInvariant()+'!'+$name)){throw ('Resolve-ModuleImports: duplicate symbol '+$dll+'!'+$name)}
+            if($lookup+($i*8)+8 -gt $IdataLength -or $iatStart+($i*8)+8 -gt $IdataLength){throw ('Resolve-ModuleImports: thunk exceeds .idata for '+$dll+'!'+$name)}
+            if(-not $lookupSlots.Add($lookup+($i*8)) -or -not $iatSlots.Add($iatStart+($i*8))){throw ('Resolve-ModuleImports: overlapping ILT/IAT slot for '+$dll+'!'+$name)}
         }
     }
+    for($i=0;$i -lt 9;$i++){if(-not $descriptors.Contains($i*20)){throw 'Resolve-ModuleImports: descriptor table must be contiguous and sorted.'}}
     return @($ImportSets | Sort-Object Descriptor)
 }
 function Emit-PeImportTable {
     param([Parameter(Mandatory)][byte[]] $Idata,[Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataRva,[int] $DescriptorBase=0x700)
-    if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer.'}
+    if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer or descriptor base.'}
     $sets=Resolve-ModuleImports -ImportSets $ImportSets -IdataLength $Idata.Length
     [Array]::Clear($Idata,0,$Idata.Length)
     $dllOffsets=@{'KERNEL32.dll'=0x250;'USER32.dll'=0x25D;'D3D11.dll'=0x268;'DXGI.dll'=0x272}
@@ -5729,8 +5743,8 @@ function Emit-PeImportTable {
     foreach($set in $sets){
         foreach($name in @($set.Names)){
             if(-not $nameRvas.ContainsKey([string]$name)){
-                $bytes=[System.Text.Encoding]::ASCII.GetBytes([string]$name)
-                if($nameCursor+2+$bytes.Length+1 -gt $DescriptorBase){throw "Emit-PeImportTable: Hint/Name table overlaps descriptors at $name."}
+                $bytes=[Text.Encoding]::ASCII.GetBytes([string]$name)
+                if($nameCursor+2+$bytes.Length+1 -gt $DescriptorBase){throw ('Emit-PeImportTable: Hint/Name table overlaps descriptors at '+$name)}
                 Set-U16 -Buffer $Idata -Offset $nameCursor -Value 0
                 Set-AsciiZ -Buffer $Idata -Offset ($nameCursor+2) -Value ([string]$name)
                 $nameRvas[[string]$name]=[UInt32]($IdataRva+$nameCursor)
@@ -5754,10 +5768,11 @@ function Emit-PeImportTable {
         }
     }
     $directorySize=($sets.Count+1)*20
-    if($DescriptorBase+$directorySize -gt $Idata.Length){throw 'Emit-PeImportTable: descriptor terminator exceeds .idata.'}
-    return [pscustomobject]@{DescriptorRva=[UInt32]($IdataRva+$DescriptorBase);DirectorySize=$directorySize;NameRvas=$nameRvas;NameTableBytes=$nameCursor-0x280;ImportSets=$sets}
+    if($DescriptorBase+$directorySize -gt $Idata.Length){throw 'Emit-PeImportTable: descriptor null-terminator exceeds .idata.'}
+    return [pscustomobject]@{DescriptorRva=[UInt32]($IdataRva+$DescriptorBase);DirectorySize=$directorySize;ImportSets=$sets;NameRvas=$nameRvas}
 }
 $idata=[byte[]]::new(0x800)
+$descriptorBase=0x700
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
     [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
@@ -5769,7 +5784,6 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA') }
 )
-$descriptorBase=0x700
 $importEvidence=Emit-PeImportTable -Idata $idata -ImportSets $importSets -IdataRva ([int]$idataRva) -DescriptorBase $descriptorBase
 $importDirectorySize=[int]$importEvidence.DirectorySize
 $script:StdLibIatOffsets = @{
@@ -5844,167 +5858,9 @@ if ($EmitMode -ceq 'JIT') {
         if (-not [string]::IsNullOrEmpty($jitEvidenceDirectory)) { [System.IO.Directory]::CreateDirectory($jitEvidenceDirectory) | Out-Null }
         [System.IO.File]::WriteAllBytes($jitEvidenceFullPath,$image)
     }
-    $jitResult = Invoke-SharnouJitImage -Image $image
-    Write-Verbose ("Stage0 JIT completed: exit={0}; imports={1}; functions={2}; SHA256={3}" -f $jitResult.ExitCode,$jitResult.ResolvedImports,$jitResult.RuntimeFunctions,$jitResult.FixedPointImageSHA256)
-    if ($jitResult.ExitCode -ne 0) { exit [int]$jitResult.ExitCode }
-    return
-}
-
-$outputDirectory = [System.IO.Path]::GetDirectoryName($outputFullPath)
-[System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
-$verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
-try {
-    [System.IO.File]::WriteAllBytes($outputFullPath, $image)
-    if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    & $verifierPath -Path $outputFullPath
-} catch {
-    if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
-    throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
-}
-$sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
-Write-Host "Created native x64 PE32+ executable: $outputFullPath"
-Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll'
-Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
-){throw "Resolve-ModuleImports: malformed import name '$name'."}
-            if($name -cnotin @($allowedNames[$dll])){throw "Resolve-ModuleImports: unresolved or unapproved symbol $dll!$name."}
-            if(-not $symbolSet.Add($dll.ToUpperInvariant()+'!'+$name)){throw "Resolve-ModuleImports: duplicate symbol $dll!$name."}
-            if($lookup+($i*8)+8 -gt $IdataLength -or $iatStart+($i*8)+8 -gt $IdataLength){throw "Resolve-ModuleImports: thunk extent exceeds .idata for $dll!$name."}
-            if(-not $ilt.Add($lookup+($i*8)) -or -not $iat.Add($iatStart+($i*8))){throw "Resolve-ModuleImports: overlapping thunk slot for $dll!$name."}
-        }
-    }
-    return @($ImportSets | Sort-Object Descriptor)
-}
-function Emit-PeImportTable {
-    param([Parameter(Mandatory)][byte[]] $Idata,[Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataRva,[int] $DescriptorBase=0x700)
-    if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer.'}
-    $sets=Resolve-ModuleImports -ImportSets $ImportSets -IdataLength $Idata.Length
-    [Array]::Clear($Idata,0,$Idata.Length)
-    $dllOffsets=@{'KERNEL32.dll'=0x250;'USER32.dll'=0x25D;'D3D11.dll'=0x268;'DXGI.dll'=0x272}
-    foreach($dll in $dllOffsets.Keys){Set-AsciiZ -Buffer $Idata -Offset ([int]$dllOffsets[$dll]) -Value $dll}
-    $nameRvas=@{};$nameCursor=0x280
-    foreach($set in $sets){
-        foreach($name in @($set.Names)){
-            if(-not $nameRvas.ContainsKey([string]$name)){
-                $bytes=[System.Text.Encoding]::ASCII.GetBytes([string]$name)
-                if($nameCursor+2+$bytes.Length+1 -gt $DescriptorBase){throw "Emit-PeImportTable: Hint/Name table overlaps descriptors at $name."}
-                Set-U16 -Buffer $Idata -Offset $nameCursor -Value 0
-                Set-AsciiZ -Buffer $Idata -Offset ($nameCursor+2) -Value ([string]$name)
-                $nameRvas[[string]$name]=[UInt32]($IdataRva+$nameCursor)
-                $nameCursor+=2+$bytes.Length+1
-                if(($nameCursor%2)-ne 0){$nameCursor++}
-            }
-        }
-    }
-    foreach($set in $sets){
-        $descriptorOffset=$DescriptorBase+[int]$set.Descriptor
-        $dllOffset=[int]$dllOffsets[[string]$set.Dll]
-        Set-U32 -Buffer $Idata -Offset $descriptorOffset -Value ([UInt32]($IdataRva+[int]$set.Lookup))
-        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+4) -Value 0
-        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+8) -Value 0
-        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+12) -Value ([UInt32]($IdataRva+$dllOffset))
-        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+16) -Value ([UInt32]($IdataRva+[int]$set.Iat))
-        for($i=0;$i -lt @($set.Names).Count;$i++){
-            $rva=[UInt64]$nameRvas[[string]$set.Names[$i]]
-            Set-U64 -Buffer $Idata -Offset ([int]$set.Lookup+($i*8)) -Value $rva
-            Set-U64 -Buffer $Idata -Offset ([int]$set.Iat+($i*8)) -Value $rva
-        }
-    }
-    $directorySize=($sets.Count+1)*20
-    if($DescriptorBase+$directorySize -gt $Idata.Length){throw 'Emit-PeImportTable: descriptor terminator exceeds .idata.'}
-    return [pscustomobject]@{DescriptorRva=[UInt32]($IdataRva+$DescriptorBase);DirectorySize=$directorySize;NameRvas=$nameRvas;NameTableBytes=$nameCursor-0x280;ImportSets=$sets}
-}
-$idata=[byte[]]::new(0x800)
-$importSets = @(
-    [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
-    [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
-    [pscustomobject]@{ Descriptor = 0x28; Lookup = 0x530; Iat = 0xA0; Dll = 'KERNEL32.dll'; Names = @('CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex') },
-    [pscustomobject]@{ Descriptor = 0x3C; Lookup = 0x580; Iat = 0xF0; Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow') },
-    [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x5C0; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
-    [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
-    [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
-    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA') }
-)
-$descriptorBase=0x700
-$importEvidence=Emit-PeImportTable -Idata $idata -ImportSets $importSets -IdataRva ([int]$idataRva) -DescriptorBase $descriptorBase
-$importDirectorySize=[int]$importEvidence.DirectorySize
-$script:StdLibIatOffsets = @{
-    'GetStdHandle' = [UInt32]0x70; 'WriteFile' = [UInt32]0x78; 'ExitProcess' = [UInt32]0x80; 'wsprintfA' = [UInt32]0x90
-    'CreateFileA' = [UInt32]0xA0; 'GetFileSizeEx' = [UInt32]0xA8; 'ReadFile' = [UInt32]0xB0; 'CloseHandle' = [UInt32]0xB8
-    'GetModuleHandleA' = [UInt32]0xC0; 'CreateThread' = [UInt32]0xC8; 'WaitForSingleObject' = [UInt32]0xD0; 'CreateMutexA' = [UInt32]0xD8
-    'ReleaseMutex' = [UInt32]0xE0; 'CreateWindowExA' = [UInt32]0xF0; 'ShowWindow' = [UInt32]0xF8; 'UpdateWindow' = [UInt32]0x100
-    'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
-    'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
-    'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
-    'GetProcessHeap' = [UInt32]0x178; 'HeapAlloc' = [UInt32]0x180; 'HeapFree' = [UInt32]0x188
-    'GetCommandLineA' = [UInt32]0x190; 'RtlMoveMemory' = [UInt32]0x198; 'lstrlenA' = [UInt32]0x1A0
-}
-
-# One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
-$reloc = [byte[]]::new(0x200)
-Set-U32 -Buffer $reloc -Offset 0 -Value $dataRva; Set-U32 -Buffer $reloc -Offset 4 -Value 12; Set-U16 -Buffer $reloc -Offset 8 -Value 0xA000; Set-U16 -Buffer $reloc -Offset 10 -Value 0
-if ($idata.Length -gt $idataVirtualSpan) { throw 'Generated .idata section exceeds its reserved virtual span.' }
-$headersSize = 0x400
-$pdataRawSize = Align-Up -Value $pdataBytes.Length -Alignment 0x200
-$xdataRawSize = Align-Up -Value $xdataBytes.Length -Alignment 0x200
-$textRawPointer = $headersSize
-$dataRawPointer = $textRawPointer + $textRawSize
-$idataRawPointer = $dataRawPointer + $dataRawSize
-$relocRawPointer = $idataRawPointer + $idata.Length
-$pdataRawPointer = $relocRawPointer + $reloc.Length
-$xdataRawPointer = $pdataRawPointer + $pdataRawSize
-$totalSize = $xdataRawPointer + $xdataRawSize
-$image = [byte[]]::new($totalSize)
-Set-Bytes -Buffer $image -Offset $textRawPointer -Bytes $codeBytes
-Set-Bytes -Buffer $image -Offset $dataRawPointer -Bytes $dataBytes
-Set-Bytes -Buffer $image -Offset $idataRawPointer -Bytes $idata
-Set-Bytes -Buffer $image -Offset $relocRawPointer -Bytes $reloc
-Set-Bytes -Buffer $image -Offset $pdataRawPointer -Bytes $pdataBytes
-Set-Bytes -Buffer $image -Offset $xdataRawPointer -Bytes $xdataBytes
-
-# DOS and PE headers.
-$image[0] = 0x4D; $image[1] = 0x5A; Set-U32 -Buffer $image -Offset 0x3C -Value 0x80; Set-Ascii -Buffer $image -Offset 0x80 -Value "PE`0`0"
-Set-U16 -Buffer $image -Offset 0x84 -Value 0x8664; Set-U16 -Buffer $image -Offset 0x86 -Value 6; Set-U32 -Buffer $image -Offset 0x88 -Value 0; Set-U32 -Buffer $image -Offset 0x8C -Value 0; Set-U32 -Buffer $image -Offset 0x90 -Value 0; Set-U16 -Buffer $image -Offset 0x94 -Value 240; Set-U16 -Buffer $image -Offset 0x96 -Value 0x0022
-$opt = 0x98
-Set-U16 -Buffer $image -Offset ($opt + 0) -Value 0x020B; $image[$opt + 2] = 1; $image[$opt + 3] = 0
-Set-U32 -Buffer $image -Offset ($opt + 4) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($opt + 8) -Value ($dataRawSize + $idata.Length + $reloc.Length + $pdataRawSize + $xdataRawSize); Set-U32 -Buffer $image -Offset ($opt + 12) -Value 0
-Set-U32 -Buffer $image -Offset ($opt + 16) -Value $textRva; Set-U32 -Buffer $image -Offset ($opt + 20) -Value $textRva; Set-U64 -Buffer $image -Offset ($opt + 24) -Value ([UInt64]([Int64]0x140000000))
-Set-U32 -Buffer $image -Offset ($opt + 32) -Value 0x1000; Set-U32 -Buffer $image -Offset ($opt + 36) -Value 0x200
-Set-U16 -Buffer $image -Offset ($opt + 40) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 42) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 44) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 46) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 48) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 50) -Value 0
-Set-U32 -Buffer $image -Offset ($opt + 52) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 56) -Value $sizeOfImage; Set-U32 -Buffer $image -Offset ($opt + 60) -Value $headersSize; Set-U32 -Buffer $image -Offset ($opt + 64) -Value 0
-Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x8140
-Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x04000000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x10000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
-Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
-Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
-Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x140
-$sectionText = 0x188
-Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
-$sectionData = 0x1B0
-Set-Ascii -Buffer $image -Offset $sectionData -Value '.rdata'; Set-U32 -Buffer $image -Offset ($sectionData + 8) -Value $dataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionData + 12) -Value $dataRva; Set-U32 -Buffer $image -Offset ($sectionData + 16) -Value $dataRawSize; Set-U32 -Buffer $image -Offset ($sectionData + 20) -Value $dataRawPointer; Set-U32 -Buffer $image -Offset ($sectionData + 36) -Value 0x40000040
-$sectionImport = 0x1D8
-Set-Ascii -Buffer $image -Offset $sectionImport -Value '.idata'; Set-U32 -Buffer $image -Offset ($sectionImport + 8) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 12) -Value $idataRva; Set-U32 -Buffer $image -Offset ($sectionImport + 16) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 20) -Value $idataRawPointer; Set-U32 -Buffer $image -Offset ($sectionImport + 36) -Value ([UInt32]([Int64]3221225536))
-$sectionReloc = 0x200
-Set-Ascii -Buffer $image -Offset $sectionReloc -Value '.reloc'; Set-U32 -Buffer $image -Offset ($sectionReloc + 8) -Value 12; Set-U32 -Buffer $image -Offset ($sectionReloc + 12) -Value $relocRva; Set-U32 -Buffer $image -Offset ($sectionReloc + 16) -Value $reloc.Length; Set-U32 -Buffer $image -Offset ($sectionReloc + 20) -Value $relocRawPointer; Set-U32 -Buffer $image -Offset ($sectionReloc + 36) -Value 0x42000040
-$sectionPdata = 0x228
-Set-Ascii -Buffer $image -Offset $sectionPdata -Value '.pdata'; Set-U32 -Buffer $image -Offset ($sectionPdata + 8) -Value $pdataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionPdata + 12) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($sectionPdata + 16) -Value $pdataRawSize; Set-U32 -Buffer $image -Offset ($sectionPdata + 20) -Value $pdataRawPointer; Set-U32 -Buffer $image -Offset ($sectionPdata + 36) -Value 0x40000040
-$sectionXdata = 0x250
-Set-Ascii -Buffer $image -Offset $sectionXdata -Value '.xdata'; Set-U32 -Buffer $image -Offset ($sectionXdata + 8) -Value $xdataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionXdata + 12) -Value $xdataRva; Set-U32 -Buffer $image -Offset ($sectionXdata + 16) -Value $xdataRawSize; Set-U32 -Buffer $image -Offset ($sectionXdata + 20) -Value $xdataRawPointer; Set-U32 -Buffer $image -Offset ($sectionXdata + 36) -Value 0x40000040
-Test-ImageBasic -Image $image
-
-if ($EmitMode -ceq 'JIT') {
-    if (-not [string]::IsNullOrWhiteSpace($JitEvidencePath)) {
-        $jitEvidenceFullPath=[System.IO.Path]::GetFullPath($JitEvidencePath)
-        $jitEvidenceDirectory=[System.IO.Path]::GetDirectoryName($jitEvidenceFullPath)
-        if (-not [string]::IsNullOrEmpty($jitEvidenceDirectory)) { [System.IO.Directory]::CreateDirectory($jitEvidenceDirectory) | Out-Null }
-        [System.IO.File]::WriteAllBytes($jitEvidenceFullPath,$image)
-    }
-    $jitResult = Invoke-SharnouJitImage -Image $image
-    Write-Verbose ("Stage0 JIT completed: exit={0}; imports={1}; functions={2}; SHA256={3}" -f $jitResult.ExitCode,$jitResult.ResolvedImports,$jitResult.RuntimeFunctions,$jitResult.FixedPointImageSHA256)
-    if ($jitResult.ExitCode -ne 0) { exit [int]$jitResult.ExitCode }
+    $jitResult=Invoke-SharnouJitImage -Image $image
+    Write-Verbose ("Stage0 JIT completed: exit={0}; imports={1}; runtimeFunctions={2}; SHA256={3}" -f $jitResult.ExitCode,$jitResult.ResolvedImports,$jitResult.RuntimeFunctions,$jitResult.FixedPointImageSHA256)
+    if($jitResult.ExitCode -ne 0){exit [int]$jitResult.ExitCode}
     return
 }
 
