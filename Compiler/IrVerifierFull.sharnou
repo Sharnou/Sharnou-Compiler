@@ -40,11 +40,16 @@ fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
     let fields: Slice<Int64> =workspace[3200576..3206720];
     let phiRows: Slice<Int64> =workspace[3232064..3248448];
-    let edges: Slice<Int64> =verificationScratch[1024..1049600];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let defSeen: Slice<Int64> =verificationScratch[3146752..3150848];
-    let defBlock: Slice<Int64> =verificationScratch[3150848..3154944];
-    let defInstruction: Slice<Int64> =verificationScratch[3154944..3159040];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
     let fb: Integer=functionIndex*20;
     let firstBlock: Integer=functions[fb+9] as Integer;
     let blocksForFunction: Integer=functions[fb+10] as Integer;
@@ -193,11 +198,16 @@ fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratc
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
     let fields: Slice<Int64> =workspace[3200576..3206720];
     let phiRows: Slice<Int64> =workspace[3232064..3248448];
-    let edges: Slice<Int64> =verificationScratch[1024..1049600];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let defSeen: Slice<Int64> =verificationScratch[3146752..3150848];
-    let defBlock: Slice<Int64> =verificationScratch[3150848..3154944];
-    let defInstruction: Slice<Int64> =verificationScratch[3154944..3159040];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
     let fb: Integer=functionIndex*20;
     let firstBlock: Integer=functions[fb+9] as Integer;
     let blocksForFunction: Integer=functions[fb+10] as Integer;
@@ -278,11 +288,16 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
     let fields: Slice<Int64> =workspace[3200576..3206720];
     let phiRows: Slice<Int64> =workspace[3232064..3248448];
-    let edges: Slice<Int64> =verificationScratch[1024..1049600];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let defSeen: Slice<Int64> =verificationScratch[3146752..3150848];
-    let defBlock: Slice<Int64> =verificationScratch[3150848..3154944];
-    let defInstruction: Slice<Int64> =verificationScratch[3154944..3159040];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
     let fb: Integer=functionIndex*20;
     let firstBlock: Integer=functions[fb+9] as Integer;
     let blocksForFunction: Integer=functions[fb+10] as Integer;
@@ -397,11 +412,16 @@ fn Stage8BFullVerifyInstructionGuards(workspace: Slice<Int64>, verificationScrat
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
     let fields: Slice<Int64> =workspace[3200576..3206720];
     let phiRows: Slice<Int64> =workspace[3232064..3248448];
-    let edges: Slice<Int64> =verificationScratch[1024..1049600];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let defSeen: Slice<Int64> =verificationScratch[3146752..3150848];
-    let defBlock: Slice<Int64> =verificationScratch[3150848..3154944];
-    let defInstruction: Slice<Int64> =verificationScratch[3154944..3159040];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
     let fb: Integer=functionIndex*20;
     let firstBlock: Integer=functions[fb+9] as Integer;
     let blocksForFunction: Integer=functions[fb+10] as Integer;
@@ -477,10 +497,14 @@ fn Stage8BFullVerifyInstructionGuards(workspace: Slice<Int64>, verificationScrat
 fn Stage8BFullVerifyFunctionCFG(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, firstBlock: Integer, blocksForFunction: Integer, registerCount: Integer, returnType: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let blocks: Slice<Int64> =workspace[5184..103488];
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let blockSeen: Slice<Int64> =verificationScratch[0..1024];
-    let edges: Slice<Int64> =verificationScratch[1024..1049600];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let reach: Slice<Int64> =verificationScratch[2098176..3146752];
+    let blockSeen: Slice<Int64> =verificationScratch[0..blocksForFunction];
+    let matrixSize: Integer=blocksForFunction*blocksForFunction;
+    let edgeBase: Integer=blocksForFunction;
+    let domBase: Integer=edgeBase+matrixSize;
+    let reachBase: Integer=domBase+matrixSize;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..reachBase];
+    let reach: Slice<Int64> =verificationScratch[reachBase..reachBase+matrixSize];
         let b: Integer=0;
         while(b<blocksForFunction){
             let globalBlock: Integer=firstBlock+b;
@@ -620,10 +644,13 @@ fn Stage8BFullVerifyFunctionInstructions(workspace: Slice<Int64>, verificationSc
     let blocks: Slice<Int64> =workspace[5184..103488];
     let instructions: Slice<Int64> =workspace[103488..1938496];
     let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let dom: Slice<Int64> =verificationScratch[1049600..2098176];
-    let defSeen: Slice<Int64> =verificationScratch[3146752..3150848];
-    let defBlock: Slice<Int64> =verificationScratch[3150848..3154944];
-    let defInstruction: Slice<Int64> =verificationScratch[3154944..3159040];
+    let matrixSize: Integer=blocksForFunction*blocksForFunction;
+    let domBase: Integer=blocksForFunction+matrixSize;
+    let vectorBase: Integer=blocksForFunction+matrixSize*3;
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
     let b: Integer=0;
     // Definition pass: every virtual register has exactly one defining instruction.
     b=0;
@@ -727,9 +754,11 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
         if(epilogue<firstBlock){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,605);}
         if(epilogue>=firstBlock+blocksForFunction){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,606);}
         // A single bounded scratch arena is shared by the CFG and instruction
-        // verifier phases. The original 256-block CFG and 4,096-register bounds
-        // remain unchanged; only function-body complexity is decomposed.
-        let verificationStorage: Int64[]=new Int64[3159040];
+        // verifier phases. Size the three CFG matrices to this function's
+        // bounded block count rather than reserving the full 1024-block ceiling.
+        let matrixSize: Integer=blocksForFunction*blocksForFunction;
+        let scratchLength: Integer=blocksForFunction+matrixSize*3+12288;
+        let verificationStorage: Int64[]=new Int64[scratchLength];
         let verificationScratch: Slice<Int64> =verificationStorage[0..len(verificationStorage)];
         if(!Stage8BFullVerifyFunctionCFG(workspace,verificationScratch,functionIndex,firstBlock,blocksForFunction,registerCount,returnType,en,ec)){return false;}
         if(!Stage8BFullVerifyFunctionInstructions(workspace,verificationScratch,functionIndex,firstBlock,blocksForFunction,registerCount,instructionCount,operandCount,en,ec)){return false;}
