@@ -223,11 +223,11 @@ fn Stage9APeReadU32(buffer: Slice<Byte>, offset: Integer): Integer {
 }
 fn Stage9APeReadAsciiEquals(buffer: Slice<Byte>, offset: Integer, dllKind: Integer): Boolean {
     let length: Integer=0;
+    if(dllKind<0 || dllKind>3){return false;}
     if(dllKind==0){length=12;}
-    else if(dllKind==1){length=11;}
-    else if(dllKind==2){length=10;}
-    else if(dllKind==3){length=9;}
-    else{return false;}
+    if(dllKind==1){length=11;}
+    if(dllKind==2){length=10;}
+    if(dllKind==3){length=9;}
     if(offset<0 || offset+length>len(buffer)){return false;}
     if(dllKind==0){
         return (buffer[offset] as Integer)==75 && (buffer[offset+1] as Integer)==69 &&
