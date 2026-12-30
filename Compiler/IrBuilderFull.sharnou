@@ -2692,4 +2692,4 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         return false;
     }
     return true;
-}}
+}
