@@ -78,7 +78,9 @@ function Invoke-Stage8C2Process {
     $timedOut = -not $process.WaitForExit($TimeoutMilliseconds)
     if ($timedOut) {
         try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
-        $process.WaitForExit()
+        if (-not $process.WaitForExit(5000)) {
+            throw 'Timed-out Stage8C2 process did not terminate within 5 seconds after Kill().'
+        }
     }
     return [pscustomobject]@{
         Executable=$Executable

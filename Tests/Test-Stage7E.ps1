@@ -176,7 +176,12 @@ function Invoke-IRJsonCompileChild {
     try {
         if (-not $process.Start()) { throw 'Unable to launch IR-only compiler process.' }
         $outTask=$process.StandardOutput.ReadToEndAsync();$errTask=$process.StandardError.ReadToEndAsync()
-        $process.WaitForExit()
+        $timeoutMs = 300000
+        if (-not $process.WaitForExit($timeoutMs)) {
+            try { $process.Kill() } catch {}
+            if (-not $process.WaitForExit(5000)) { throw 'IR-only compiler child did not terminate after timeout.' }
+            throw ("IR-only compiler child exceeded the " + $timeoutMs + " ms deadline.")
+        }
         return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$outTask.GetAwaiter().GetResult();StdErr=$errTask.GetAwaiter().GetResult()}
     } finally { $process.Dispose() }
 }

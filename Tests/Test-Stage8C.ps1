@@ -44,7 +44,9 @@ function Invoke-Stage8CProcess {
     $timedOut = -not $process.WaitForExit(60000)
     if ($timedOut) {
         try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
-        $process.WaitForExit()
+        if (-not $process.WaitForExit(5000)) {
+            throw 'Timed-out native codegen process did not terminate within 5 seconds after Kill().'
+        }
     }
     return [pscustomobject]@{
         ExitCode=$(if ($timedOut) { -2 } else { [int]$process.ExitCode })

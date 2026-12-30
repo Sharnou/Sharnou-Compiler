@@ -199,7 +199,12 @@ function Invoke-IRJsonCompileChild {
   if(-not $process.Start()){throw 'Unable to start source-free IR compiler child process.'}
   $stdoutTask=$process.StandardOutput.ReadToEndAsync()
   $stderrTask=$process.StandardError.ReadToEndAsync()
-  $process.WaitForExit()
+  $timeoutMs = 300000
+   if (-not $process.WaitForExit($timeoutMs)) {
+    try { $process.Kill() } catch {}
+    if (-not $process.WaitForExit(5000)) { throw 'Source-free IR compiler child did not terminate after timeout.' }
+    throw ("Source-free IR compiler child exceeded the " + $timeoutMs + " ms deadline.")
+   }
   $stdout=$stdoutTask.GetAwaiter().GetResult()
   $stderr=$stderrTask.GetAwaiter().GetResult()
   return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$stdout;StdErr=$stderr}

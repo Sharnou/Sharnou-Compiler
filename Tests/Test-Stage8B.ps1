@@ -36,65 +36,76 @@ function Test-Stage8BStrictJsonText {
     }
     return (-not $inString -and -not $escaped)
 }
-function Invoke-Stage8BProcess {
-    param([string] $Executable)
-    Push-Location $repoRoot
+function Invoke-Stage8BChildProcess {
+    param([string] $FileName,[string] $Arguments,[string] $Operation,[int] $TimeoutMilliseconds = 300000)
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $FileName
+    $psi.Arguments = $Arguments
+    $psi.WorkingDirectory = $repoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $psi
     try {
-        $raw = @(& $Executable 2>&1)
-        $code = [int]$LASTEXITCODE
-        $lines = @($raw | ForEach-Object { [string]$_ })
-        return [pscustomobject]@{ ExitCode=$code; Lines=$lines; Text=($lines -join [Environment]::NewLine) }
-    } finally { Pop-Location }
+        if (-not $process.Start()) { throw ("Unable to start " + $Operation + " child process.") }
+        $outTask = $process.StandardOutput.ReadToEndAsync()
+        $errTask = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutMilliseconds)) {
+            try { $process.Kill() } catch {}
+            if (-not $process.WaitForExit(5000)) {
+                throw ($Operation + " exceeded " + $TimeoutMilliseconds + " ms and did not terminate after Kill().")
+            }
+            throw ($Operation + " exceeded its " + $TimeoutMilliseconds + " ms deadline.")
+        }
+        return [pscustomobject]@{
+            ExitCode=[int]$process.ExitCode
+            StdOut=$outTask.GetAwaiter().GetResult()
+            StdErr=$errTask.GetAwaiter().GetResult()
+        }
+    } finally {
+        $process.Dispose()
+    }
+}
+function Invoke-Stage8BProcess {
+    param([string] $Executable,[int] $TimeoutMilliseconds = 300000)
+    $child = Invoke-Stage8BChildProcess -FileName $Executable -Arguments '' -Operation ("Stage8B executable " + $Executable) -TimeoutMilliseconds $TimeoutMilliseconds
+    $text = [string]$child.StdOut
+    if ($child.StdErr.Length -gt 0) {
+        if ($text.Length -gt 0 -and -not $text.EndsWith([Environment]::NewLine,[StringComparison]::Ordinal)) {
+            $text += [Environment]::NewLine
+        }
+        $text += [string]$child.StdErr
+    }
+    $text = $text.TrimEnd([char[]]@([char]13,[char]10))
+    $lines = @()
+    if ($text.Length -gt 0) { $lines = @($text -split '\r?\n') }
+    return [pscustomobject]@{ExitCode=$child.ExitCode;Lines=$lines;Text=$text;StdOut=$child.StdOut;StdErr=$child.StdErr}
 }
 function Invoke-Stage8BVerifyIR {
-    param([string] $IRPath,[string] $SentinelPath)
+    param([string] $IRPath,[string] $SentinelPath,[int] $TimeoutMilliseconds = 300000)
     $stdout = Join-Path $evidenceRoot 'verify-ir.stdout.txt'
     $stderr = Join-Path $evidenceRoot 'verify-ir.stderr.txt'
     $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-VerifyIRJsonPath',$IRPath,'-Output',$SentinelPath)
-    $psi = [Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
-    $psi.Arguments = (($argv | ForEach-Object { '"' + ([string]$_).Replace('"','\\"') + '"' }) -join ' ')
-    $psi.WorkingDirectory = $repoRoot
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $psi
-    if (-not $process.Start()) { throw 'Unable to start Stage0 IR verifier child process.' }
-    $outTask = $process.StandardOutput.ReadToEndAsync()
-    $errTask = $process.StandardError.ReadToEndAsync()
-    $process.WaitForExit()
-    $outText = $outTask.GetAwaiter().GetResult()
-    $errText = $errTask.GetAwaiter().GetResult()
-    [IO.File]::WriteAllText($stdout,$outText,$encoding)
-    [IO.File]::WriteAllText($stderr,$errText,$encoding)
-    return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$outText;StdErr=$errText}
+    $arguments = (($argv | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' ')
+    $powershellPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $child = Invoke-Stage8BChildProcess -FileName $powershellPath -Arguments $arguments -Operation 'Stage0 IR verifier' -TimeoutMilliseconds $TimeoutMilliseconds
+    [IO.File]::WriteAllText($stdout,[string]$child.StdOut,$encoding)
+    [IO.File]::WriteAllText($stderr,[string]$child.StdErr,$encoding)
+    return $child
 }
 function Invoke-Stage8BCompileIR {
-    param([string] $IRPath,[string] $ExePath)
+    param([string] $IRPath,[string] $ExePath,[int] $TimeoutMilliseconds = 300000)
     $stdout = Join-Path $evidenceRoot 'compile-ir.stdout.txt'
     $stderr = Join-Path $evidenceRoot 'compile-ir.stderr.txt'
     $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
-    $psi = [Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
-    $psi.Arguments = (($argv | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' ')
-    $psi.WorkingDirectory = $repoRoot
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $psi
-    if (-not $process.Start()) { throw 'Unable to start Stage0 IR compiler child process.' }
-    $outTask = $process.StandardOutput.ReadToEndAsync()
-    $errTask = $process.StandardError.ReadToEndAsync()
-    $process.WaitForExit()
-    $outText = $outTask.GetAwaiter().GetResult()
-    $errText = $errTask.GetAwaiter().GetResult()
-    [IO.File]::WriteAllText($stdout,$outText,$encoding)
-    [IO.File]::WriteAllText($stderr,$errText,$encoding)
-    return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$outText;StdErr=$errText}
+    $arguments = (($argv | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' ')
+    $powershellPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $child = Invoke-Stage8BChildProcess -FileName $powershellPath -Arguments $arguments -Operation 'Stage0 IR compiler' -TimeoutMilliseconds $TimeoutMilliseconds
+    [IO.File]::WriteAllText($stdout,[string]$child.StdOut,$encoding)
+    [IO.File]::WriteAllText($stderr,[string]$child.StdErr,$encoding)
+    return $child
 }
 if (Test-Path -LiteralPath $evidenceRoot) { Remove-Item -LiteralPath $evidenceRoot -Recurse -Force }
 $null = New-Item -ItemType Directory -Path $evidenceRoot -Force
