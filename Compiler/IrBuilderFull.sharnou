@@ -1263,12 +1263,12 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         while(item>=0){
             let k: Integer=Stage8BFullGet(nodes,item,0);
             if(k!=2 && k!=4 && k!=5){
-                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){if(*ec==(300+fnIndex)){*en=workspace[2] as Integer;*ec=600+(functions[fnBase+11] as Integer);}return false;}
+                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){if(*ec==(300+fnIndex)){*en=workspace[2] as Integer;*ec=806;if((workspace[2] as Integer)>=131072){*en=workspace[2] as Integer;*ec=801;}else if((workspace[3] as Integer)>=131072){*en=workspace[3] as Integer;*ec=802;}else if((functions[fnBase+11] as Integer)>=4096){*en=functions[fnBase+11] as Integer;*ec=803;}else if((workspace[1] as Integer)>=8192){*en=workspace[1] as Integer;*ec=804;}else if((workspace[4] as Integer)>=8192){*en=workspace[4] as Integer;*ec=805;}}return false;}
             }
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
-        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){if(*ec==(300+fnIndex)){*en=workspace[2] as Integer;*ec=600+(functions[fnBase+11] as Integer);}return false;}
+        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){if(*ec==(300+fnIndex)){*en=workspace[2] as Integer;*ec=806;if((workspace[2] as Integer)>=131072){*en=workspace[2] as Integer;*ec=801;}else if((workspace[3] as Integer)>=131072){*en=workspace[3] as Integer;*ec=802;}else if((functions[fnBase+11] as Integer)>=4096){*en=functions[fnBase+11] as Integer;*ec=803;}else if((workspace[1] as Integer)>=8192){*en=workspace[1] as Integer;*ec=804;}else if((workspace[4] as Integer)>=8192){*en=workspace[4] as Integer;*ec=805;}}return false;}
     }
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
