@@ -62,9 +62,27 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
         let registerCount: Integer=functions[fb+11] as Integer;
         let returnType: Integer=functions[fb+3] as Integer;
         let epilogue: Integer=functions[fb+13] as Integer;
-        if(firstBlock<0 || blocksForFunction<2 || blocksForFunction>256 || firstBlock+blocksForFunction>blockCount ||
-           registerCount<0 || registerCount>4096 || epilogue<firstBlock || epilogue>=firstBlock+blocksForFunction){
-            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,301);
+        // Keep each function-record invariant independently diagnosable.
+        // These bounds describe distinct producer obligations; combining them
+        // into one error obscures whether block layout, register allocation,
+        // or epilogue placement corrupted the function record.
+        if(firstBlock<0){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,601);
+        }
+        if(blocksForFunction<2 || blocksForFunction>256){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,602);
+        }
+        if(firstBlock+blocksForFunction>blockCount){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,603);
+        }
+        if(registerCount<0 || registerCount>4096){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,604);
+        }
+        if(epilogue<firstBlock){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,605);
+        }
+        if(epilogue>=firstBlock+blocksForFunction){
+            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,606);
         }
         let seenBlocks: Int64[]=new Int64[256];
         let blockSeen: Slice<Int64> =seenBlocks[0..len(seenBlocks)];
