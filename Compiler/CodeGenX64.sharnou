@@ -1310,7 +1310,7 @@ fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, wo
                 if(!Stage8CX64EmitInstruction(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart+ii,frameSize,root)){
                     // Preserve the failing global block index so Stage1 can map the
                     // code-generation failure back to the block's source node.
-                    *errorCode=100+blockIndex;return false;
+                    *errorCode=1000000+blockIndex*131072+ii;return false;
                 }
                 ii=ii+1;
             }
