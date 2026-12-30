@@ -624,8 +624,9 @@ fn Stage8BFullVerifyFunctionInstructions(workspace: Slice<Int64>, verificationSc
     let defSeen: Slice<Int64> =verificationScratch[196864..200960];
     let defBlock: Slice<Int64> =verificationScratch[200960..205056];
     let defInstruction: Slice<Int64> =verificationScratch[205056..209152];
-        // Definition pass: every virtual register has exactly one defining instruction.
-        b=0;
+    let b: Integer=0;
+    // Definition pass: every virtual register has exactly one defining instruction.
+    b=0;
         while(b<blocksForFunction){
             let bb: Integer=(firstBlock+b)*12;
             let start: Integer=blocks[bb+8] as Integer;
