@@ -1,2 +1,0 @@
-let pointer: Ptr<Int32> = null;
-print(*pointer);

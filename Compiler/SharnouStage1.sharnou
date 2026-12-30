@@ -12,14 +12,27 @@ import "JitRuntime.sharnou";
 // 19 IR verifier, 20 x64 codegen, 21 PE32+ linker/runtime safety.
 // Extract one Windows command-line argument. The output includes a trailing
 // NUL byte so it may be passed safely to the native Win32 file APIs.
-fn Stage1ArgumentEquals(argument: Slice<Byte>, argumentLength: Integer, expected: String): Boolean {
-    if(argumentLength!=len(expected)+1 || len(argument)<argumentLength){return false;}
-    let i: Integer=0;
-    while(i<len(expected)){
-        if((argument[i] as Integer)!=(expected[i] as Integer)){return false;}
-        i=i+1;
-    }
-    return (argument[len(expected)] as Integer)==0;
+fn Stage1IsAotMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=16 || len(argument)<16){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==97 && (argument[13] as Integer)==111 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==0;
+}
+fn Stage1IsJitMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=16 || len(argument)<16){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==106 && (argument[13] as Integer)==105 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==0;
 }
 
 fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice<Byte>): Integer {
@@ -77,7 +90,7 @@ let outputArgument: Slice<Byte> =argumentC[0..0];
 let sourceArgumentLength: Integer=inputLength;
 let outputArgumentLength: Integer=0;
 if(outputLength>0){outputArgument=argumentC[0..outputLength];outputArgumentLength=outputLength;}
-if(Stage1ArgumentEquals(argumentB,inputLength,"--emit-mode=aot") || Stage1ArgumentEquals(argumentB,inputLength,"--emit-mode=jit")){
+if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
     if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
     sourceArgument=argumentC[0..outputLength];
     sourceArgumentLength=outputLength;

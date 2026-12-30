@@ -1,3 +1,0 @@
-let pointer: Ptr<Int32> = null;
-*pointer = 17 as Int32;
-print(1);

@@ -1,4 +1,0 @@
-let enabled = true;
-let disabled = false;
-print(!enabled);
-print(!disabled);

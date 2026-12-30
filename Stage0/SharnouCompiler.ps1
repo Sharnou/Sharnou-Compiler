@@ -5552,6 +5552,7 @@ if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
 
 try {
  $script:SharnouIR=ConvertTo-SharnouIR
+ $null=Verify-SharnouIR -Module $script:SharnouIR
  $null=Verify-TypedIR -Module $script:SharnouIR
 } catch {
  Write-Host ("SharnouIR construction/verifier stack: " + [string]$_.ScriptStackTrace)
