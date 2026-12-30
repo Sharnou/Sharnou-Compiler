@@ -2921,3 +2921,63 @@ The previously downloaded failing `f80dbc` PR artifact was ID `18251473583` (504
 ### Disposition and required next gate
 
 **DEFER / NOT ACCEPTED.** No Stage2 or Stage3 executable has yet been qualified, no Stage2/Stage3 SHA equality has been observed, and no final-head three-executable PE/member-parity audit has been completed. Do not declare the Stage 8C-2 root cause fully qualified from the static emitter correction alone. Read the completed exact-head failure logs, repair any independent Stage 7A workflow failures, and run all four Windows lanes successfully. Then audit all three executables and update the documentation-bearing successor head; that successor must itself receive four exact-head Windows results. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
+
+
+## Stage 8C-2 exact fixed-point evidence; PowerShell fixture-evidence collector repair — 2026-12-30
+
+**Branch:** `stage8c2-selfhost-bootstrap-20261229`; PR #287 remains OPEN / DRAFT / UNMERGED. **Preceding documentation-bearing HEAD:** `f523d38084082feb2fbb58184e81cc48079a8d5e`. **Harness repair commit:** `7c5e906806e421fef4ed5566a9546dd07e27d7a0`.
+
+### Stage 8C-2 bootstrap fixed point actually reached
+
+Final-doc-head push cumulative run `52788173276`, job `163397215443`, ran Stage 8C-2. Its Stage 0 → Stage 1 → Stage 2 → Stage 3 sequence reached a real fixed point:
+
+- Stage0 emitted Stage1Compiler.exe and the Windows PE verifier accepted it.
+- Stage1Compiler.exe compiled the identical ten-module source bundle into Stage2Compiler.exe, with no PowerShell compile step.
+- Stage2Compiler.exe compiled the identical source bundle into Stage3Compiler.exe, with no PowerShell compile step.
+- Stage2Compiler.exe and Stage3Compiler.exe were confirmed byte-identical: both 1,453,568 bytes, SHA-256 `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C`.
+- Compiler child-process stdout was exactly the canonical `Stage1: PE32+ executable written.` line and stderr was empty for the successful Stage1→2 and Stage2→3 compiler invocations.
+
+The evidence artifact from this run is ID `18258302374`, ZIP size 1,237,263 bytes, SHA-256 `fae1ed23d01f090839d67c8c427936dbe06866a2f2fb42e3502bb0eb0b80a21f`. Manifest `Sharnou.Stage8C2.SelfHostingBootstrap.Evidence.v1` reports the three executable hashes and fixed-point equality above, but overall Result=FAIL (5 passed / 1 failed) because the test harness raised after fixed-point creation.
+
+### Exact test-harness defect isolated and repaired
+
+The raw Windows log localized the failure to `Tests/Test-Stage8C2.ps1:395`:
+
+```text
+Exception calling "Add" with "1" argument(s): "Collection was of a fixed size."
+At Tests/Test-Stage8C2.ps1:395
+$script:Positive.Add(...)
+```
+
+Root cause: PowerShell variable names are case-insensitive. The script declared script-scope evidence collectors `$script:Positive` and `$script:Negative`, then later assigned fixture arrays to `$positive` and `$negative` in the same script scope. Those assignments replaced the intended generic-list collector variables with fixed-size arrays. The compiler and generated PE files were not the cause of this failure; the manifest's FAIL status is accurate because parity/negative fixture accounting stopped at this harness exception.
+
+Repair commit `7c5e906806e421fef4ed5566a9546dd07e27d7a0` changes the evidence collector names to `$script:PositiveEvidence` and `$script:NegativeEvidence` at declaration, manifest serialization and append sites. The positive/negative fixture arrays retain their local names. This is a test-harness scope repair; no compiler, verifier, linker or PE acceptance rule was changed.
+
+### Independent PE inspection of the three binaries in the failed-harness artifact
+
+The downloaded ZIP was independently parsed outside the Windows test harness. Stage2 and Stage3 were additionally compared byte-for-byte (not only by matching hashes).
+
+| PE property | Stage1Compiler.exe | Stage2Compiler.exe | Stage3Compiler.exe |
+|---|---:|---:|---:|
+| Size | 2,112,000 | 1,453,568 | 1,453,568 |
+| SHA-256 | `9C5658A001D6C560744F8FCE714804E5905781B346C6AD92417188B4B0CC16F4` | `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C` | same as Stage2 |
+| Machine / OptionalHeader.Magic | AMD64 `0x8664` / PE32+ `0x20B` | same | same |
+| COFF TimeDateStamp | 0 | 0 | 0 |
+| DllCharacteristics | `0x8140` | `0x8140` | `0x8140` |
+| Ordered sections | `.text .rdata .idata .reloc .pdata .xdata` | same | same |
+| Section / file alignment | `0x1000 / 0x200` | same | same |
+| Import descriptors / named imports | 9 / 31 | 9 / 31 | 9 / 31 |
+| Misaligned named import RVAs / IAT thunks | 0 / 0 | 0 / 0 | 0 / 0 |
+| Relocations | one DIR64 entry | one DIR64 entry | one DIR64 entry |
+| .pdata | 256 records, sorted and non-overlapping | same | same |
+| .xdata | 256 Version 1 records; all 4-byte aligned | same | same |
+
+The parser confirmed the requested AMD64/PE32+ identity, exact six-section order, zero timestamp, DllCharacteristics, import alignment, DIR64 relocation, sorted/non-overlapping runtime-function table and Version 1 unwind records for all three binaries. This independent PE result validates those binaries from this run only; it does not complete the remaining Stage 8C-2 positive, runtime-negative and invalid-input parity gates.
+
+The first positive bootstrap fixture (`bootstrap-01-control-flow-calls`) reached the evidence append at line 395, after its Stage0/Stage1/Stage3 compile, PE verification, runtime parity comparisons and clean Stage0 exit check had executed. The script then stopped at the collector collision. The manifest has no negative-fixture results because the negative and runtime-negative phases were not reached.
+
+### Disposition and final-head requalification requirement
+
+**DEFER / NOT ACCEPTED.** The compiler's Stage0→Stage1→Stage2→Stage3 fixed point is now evidenced, with Stage2/Stage3 bit identity and independent PE inspections. The overall workflow is not a success: run `52788173276` concluded FAILURE only because the harness collector threw; the Stage 8C-2 manifest records 5/6 checks. The collector repair is committed at `7c5e906806e421fef4ed5566a9546dd07e27d7a0`, but has not yet been qualified by exact-head Windows execution. The source-head runs from `7ed81fc` and the prior docs-head runs are historical only.
+
+Next: update this state and the issue register, then require four exact-head Windows Server 2022 push/PR workflows to finish on the final documentation-bearing HEAD. The repaired harness must complete all positive fixtures, runtime-negative parity, negative lexical/syntax/semantic/ownership cases and zero-timestamp assertions. Download and audit both final push and PR Stage8C2 artifact ZIPs, reconcile every uncompressed member, and independently re-inspect the final-head Stage1/Stage2/Stage3 binaries. Only then may a final exact-head qualification summary be posted. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
