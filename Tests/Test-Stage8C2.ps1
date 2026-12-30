@@ -12,8 +12,8 @@ $utf8NoBom = [Text.UTF8Encoding]::new($false)
 $script:Passed = 0
 $script:Failed = 0
 $script:Records = [Collections.Generic.List[object]]::new()
-$script:Positive = [Collections.Generic.List[object]]::new()
-$script:Negative = [Collections.Generic.List[object]]::new()
+$script:PositiveEvidence = [Collections.Generic.List[object]]::new()
+$script:NegativeEvidence = [Collections.Generic.List[object]]::new()
 $script:Executables = @()
 $script:Stage2SHA256 = ''
 $script:Stage3SHA256 = ''
@@ -251,8 +251,8 @@ function Write-Stage8C2EvidenceManifest {
             FixedPointSHA256Equal=($script:Stage2SHA256.Length -gt 0 -and $script:Stage3SHA256.Length -gt 0 -and $script:Stage2SHA256 -ceq $script:Stage3SHA256)
             Executables=@($script:Executables)
         }
-        PositiveFixtures=@($script:Positive)
-        NegativeFixtures=@($script:Negative)
+        PositiveFixtures=@($script:PositiveEvidence)
+        NegativeFixtures=@($script:NegativeEvidence)
         Checks=@($script:Records)
     }
     [IO.File]::WriteAllText((Join-Path $evidenceRoot 'stage8c2-selfhost-bootstrap-evidence.json'),($manifest | ConvertTo-Json -Depth 32),$utf8NoBom)
@@ -392,7 +392,7 @@ print(isWhitespace(11));
         Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage0/Stage3 runtime') -Reference $run0 -Candidate $run3
         if ($run0.ExitCode -ne 0 -or $run0.StdErr.Length -ne 0) { throw ($case.Name + ' Stage0 reference runtime did not exit cleanly.') }
 
-        $script:Positive.Add([pscustomobject]@{
+        $script:PositiveEvidence.Add([pscustomobject]@{
             Name=$case.Name
             Stage0SHA256=(Get-FileHash -LiteralPath $out0 -Algorithm SHA256).Hash
             Stage1SHA256=(Get-FileHash -LiteralPath $out1 -Algorithm SHA256).Hash
@@ -451,7 +451,7 @@ print(isWhitespace(11));
         }
         Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage1/Stage3 compiler rejection') -Reference $compile1 -Candidate $compile3
         if ($compile1.StdErr.Length -ne 0 -or $compile3.StdErr.Length -ne 0) { throw ($case.Name + ' emitted unexpected stderr.') }
-        $script:Negative.Add([pscustomobject]@{
+        $script:NegativeEvidence.Add([pscustomobject]@{
             Name=$case.Name;Category=$case.Category;Stage0Rejected=$true;Stage0ExitCode=$compile0.ExitCode
             Stage1ExitCode=$compile1.ExitCode;Stage3ExitCode=$compile3.ExitCode
             Stage1StdOut=$compile1.StdOut;Stage3StdOut=$compile3.StdOut;ExactStage1Stage3Parity=$true
