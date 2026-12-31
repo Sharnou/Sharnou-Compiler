@@ -410,7 +410,14 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                     if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
                     if(apiCode==8 && (opCount!=1 || ta!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,381);}
                 }
-                if(opcode<1 || opcode>43){
+                // JitInvoke is a compiler-owned indirect call, not a PE import.
+                // Its target must remain a full-width Ptr<UInt8> and its return is Integer.
+                if(opcode==44){
+                    if((instructions[ins+8] as Integer)!=9 || opCount!=1 || ta!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,382);
+                    }
+                }
+                if(opcode<1 || opcode>44){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
