@@ -201,7 +201,7 @@ if(!Stage9AVerifyTypedIR(workspace,&errorNode,&errorCode)){
 let codeStorage: Byte[]=new Byte[16777216];
 let dataStorage: Byte[]=new Byte[4194304];
 let labelsStorage: Int64[]=new Int64[8197];
-let functionOffsetsStorage: Int64[]=new Int64[512];
+let functionOffsetsStorage: Int64[]=new Int64[640];
 let runtimeFunctionsStorage: Int64[]=new Int64[1280];
 let fixupsStorage: Int64[]=new Int64[131072];
 let code: Slice<Byte> =codeStorage[0..len(codeStorage)];

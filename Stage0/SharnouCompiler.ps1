@@ -5832,6 +5832,12 @@ Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3)) # return DWORD 0
 # The stack-probe helper and worker callback are true leaf routines and need
 # no RUNTIME_FUNCTION entries. Every frame-owning function gets x64 unwind data.
 $orderedFunctions = @($script:Functions.Values | Sort-Object Index)
+# The self-hosted selector and PE linker support at most 320 RUNTIME_FUNCTION rows,
+# including the synthetic entry row. Stage0 uses growable collections (not a fixed
+# 512-offset array), so its only required bound is the shared PE/codegen limit.
+if ($orderedFunctions.Count -gt 319) {
+    throw ('Stage0 codegen supports at most 319 declared functions plus the synthetic entry function; received ' + $orderedFunctions.Count + '.')
+}
 $runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()
 $entryEndOffset = if ($orderedFunctions.Count -gt 0) { [int]$script:CodeLabels[$orderedFunctions[0].Label] } else { $stackProbeOffset }
 $runtimeFunctionSpecs.Add([pscustomobject]@{ StartOffset = [int]$script:CodeLabels['__entry']; EndOffset = $entryEndOffset; Context = $script:MainContext; UnwindBytes = $null; UnwindOffset = 0 })

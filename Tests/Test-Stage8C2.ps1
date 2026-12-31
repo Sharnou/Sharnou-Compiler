@@ -282,6 +282,17 @@ try {
     $script:BundleEvidence = $bundleEvidenceA
     Record-Stage8C2 -Name 'Resolve all eleven compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
 
+    $stage1SourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'SharnouStage1.sharnou'),$utf8Strict)
+    $codegenSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'CodeGenX64.sharnou'),$utf8Strict)
+    $stage0SourceText = [IO.File]::ReadAllText($stage0Path,$utf8Strict)
+    $offsetCapacityQualified = $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[640];') -and
+        $codegenSourceText.Contains('len(functionOffsets)<640') -and
+        $codegenSourceText.Contains('functionCount*2>len(functionOffsets)') -and
+        $stage0SourceText.Contains('$runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()') -and
+        $stage0SourceText.Contains('$orderedFunctions.Count -gt 319')
+    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 320 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail '640 Int64 offsets = 2 offsets/function; Stage0 uses growable runtime-function records and enforces the shared 320-row PE bound.'
+    if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }
+
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
     $stage3Exe = Join-Path $evidenceRoot 'Stage3Compiler.exe'

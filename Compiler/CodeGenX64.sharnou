@@ -1271,13 +1271,13 @@ fn Stage8CX64EmitTerminator(workspace: Slice<Int64>, code: Slice<Byte>, cursor: 
 }
 fn Stage8CCodeGenX64(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, code: Slice<Byte>, codeLength: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, labels: Slice<Int64>, functionOffsets: Slice<Int64>, runtimeFunctions: Slice<Int64>, runtimeCount: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
     if(root<0 || len(workspace)<3251776 || len(code)<4096 || len(data)<512 ||
-       len(labels)<8197 || len(functionOffsets)<512 || len(runtimeFunctions)<1024 || len(fixups)<131072){*errorCode=1;return false;}
+       len(labels)<8197 || len(functionOffsets)<640 || len(runtimeFunctions)<1024 || len(fixups)<131072){*errorCode=1;return false;}
     let functions: Slice<Int64> =workspace[64..6464];
     let blocks: Slice<Int64> =workspace[6464..104768];
     let instructions: Slice<Int64> =workspace[104768..1939776];
     let functionCount: Integer=workspace[0] as Integer;
     let blockCount: Integer=workspace[1] as Integer;
-    if(functionCount<1 || functionCount>320 || blockCount<2 || blockCount>8192){*errorCode=2;return false;}
+    if(functionCount<1 || functionCount>320 || functionCount*2>len(functionOffsets) || blockCount<2 || blockCount>8192){*errorCode=2;return false;}
     *codeLength=0;
     *dataLength=8;
     *runtimeCount=0;
