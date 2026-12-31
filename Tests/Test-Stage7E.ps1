@@ -168,11 +168,17 @@ function ConvertTo-WindowsQuotedArgument {
 function Invoke-IRJsonCompileChild {
     param([string] $Compiler, [string] $IRPath, [string] $ExePath)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $currentHost = [Diagnostics.Process]::GetCurrentProcess()
-    try { $hostExecutable = [IO.Path]::GetFullPath([string]$currentHost.MainModule.FileName) }
-    finally { $currentHost.Dispose() }
+    # Resolve the host executable from the active PowerShell edition. The
+    # PE MainModule.FileName path can identify the compatibility launcher
+    # ("powershell.exe") even when pwsh.exe is the executing runtime; that
+    # sibling does not exist on every Windows Server 2022 image.
+    $hostExecutable = if ([int]$PSVersionTable.PSVersion.Major -ge 6) {
+        Join-Path $PSHOME 'pwsh.exe'
+    } else {
+        Join-Path $PSHOME 'powershell.exe'
+    }
     if ([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)) {
-        throw 'Unable to resolve the exact executable path of the active PowerShell host for the IR-only child compiler.'
+        throw ('Unable to resolve the active PowerShell executable for the IR-only child compiler. Expected: ' + $hostExecutable)
     }
     $psi.FileName = $hostExecutable
     $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
