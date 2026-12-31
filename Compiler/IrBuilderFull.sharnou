@@ -607,7 +607,7 @@ fn Stage8BFullLowerBranchCondition(source: Slice<Byte>, nodes: Slice<Int64>, pro
         condition=Stage8BFullEmitUnary(workspace,fnIndex,11,1,node,condition);
         if(condition<0){*en=node;*ec=163;return false;}
     }
-    let block: Integer=workspace[6464+(fnIndex*20+15)] as Integer;
+    let block: Integer=workspace[64+(fnIndex*20+15)] as Integer;
     if(!Stage8BFullSetTerm(workspace,block,2,trueTarget,falseTarget,condition,-1)){*en=node;*ec=164;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,-1)){*en=node;*ec=239;return false;}
     return true;
