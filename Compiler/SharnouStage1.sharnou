@@ -437,7 +437,9 @@ fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
     let startupStorage: Byte[]=new Byte[104];
     let startup: Slice<Byte> =startupStorage[0..len(startupStorage)];
     startup[0]=104 as Byte;
-    startup[60]=1 as Byte;startup[61]=0 as Byte;startup[62]=0 as Byte;startup[63]=0 as Byte;
+    // STARTF_USESTDHANDLES is 0x00000100; inherit the compiler's redirected
+    // stdout/stderr so cache-child output is byte-identical to direct execution.
+    startup[60]=0 as Byte;startup[61]=1 as Byte;startup[62]=0 as Byte;startup[63]=0 as Byte;
     let processStorage: Byte[]=new Byte[24];
     let processInfo: Slice<Byte> =processStorage[0..len(processStorage)];
     let stdinHandle: Ptr<UInt8> =GetStdHandle((-10) as UInt32);
