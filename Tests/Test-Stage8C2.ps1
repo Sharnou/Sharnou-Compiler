@@ -328,7 +328,7 @@ try {
         $stage0SourceText.Contains("Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess')") -and
         $stage0SourceText.Contains('nameCursor+2+$bytes.Length+1 -gt 0x540') -and
         $stage0SourceText.Contains('$nameRvas=@{};$nameCursor=0x240') -and
-        $stage0SourceText.Contains("$dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}") -and
+        $stage0SourceText.Contains("`$dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x228;'DXGI.dll'=0x232}") -and
         $stage0SourceText.Contains("'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8") -and
         $stage0SourceText.Contains('($opt + 212) -Value 0x198') -and
         $peLinkerSourceText.Contains('return cursor<1344;') -and
