@@ -1511,6 +1511,7 @@ function Get-IRBuiltinSpec {
  'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
  'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
+ 'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -5013,6 +5014,22 @@ function Emit-IRBuiltinCall {
         Emit-IRSaveResult -Instruction $Instruction
         return
     }
+    if($Node.Builtin -ceq 'JitSlice'){
+        if($Instruction.Operands.Count -ne 2 -or
+           [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>' -or
+           [string]$Instruction.Operands[1].Type -cne 'UInt64'){
+            throw 'sh_jit_slice requires a full-width Ptr<UInt8> and UInt64 capacity.'
+        }
+        $pointerTemp=Get-TempSlotPosition -Depth $script:TempDepth
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-StoreRaxFrame -SlotPosition $pointerTemp
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[1])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # mov rdx, rax (descriptor length)
+        Emit-LoadRaxFrame -SlotPosition $pointerTemp
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     if($Node.Builtin -ceq 'CurrentProcessHandle'){
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF))
         $script:TempDepth=$baseDepth
@@ -5652,7 +5669,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'RtlMoveMemory'; Builtin = 'Win64RtlMoveMemory'; ParameterTypes = @('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' },
-    [pscustomobject]@{ Name = 'sh_jit_store_pointer'; Builtin = 'JitStorePointer'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_jit_store_pointer'; Builtin = 'JitStorePointer'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_jit_slice'; Builtin = 'JitSlice'; ParameterTypes = @('Ptr<UInt8>','UInt64'); ReturnType = 'Slice<UInt8>' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
