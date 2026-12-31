@@ -372,7 +372,7 @@ try {
         $jitModuleText -match 'GetProcAddress' -and
         $jitModuleText -match 'sh_jit_store_pointer' -and
         $jitModuleText -match 'sh_jit_slice' -and
-        $jitModuleText -match 'RtlAddFunctionTable\\(functionTable,runtimeCount as UInt32,base as UInt64\\)' -and
+        $jitModuleText -match 'RtlAddFunctionTable\\(functionTable,runtimeCount as UInt32,base\\)' -and
         $jitModuleText -match 'sh_jit_invoke' -and
         $jitModuleText -notmatch '\*errorCode=901'
     ) 'A native execution primitive, import binder, unwind lifetime or fail-closed guard is missing.'

@@ -5685,7 +5685,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'FlushInstructionCache'; Builtin = 'Win64FlushInstructionCache'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>','UInt64'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'LoadLibraryA'; Builtin = 'Win64LoadLibraryA'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
     [pscustomobject]@{ Name = 'GetProcAddress'; Builtin = 'Win64GetProcAddress'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
-    [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','UInt64'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'RtlMoveMemory'; Builtin = 'Win64RtlMoveMemory'; ParameterTypes = @('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },

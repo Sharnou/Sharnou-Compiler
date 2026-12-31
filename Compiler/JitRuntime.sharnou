@@ -205,7 +205,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         *errorCode=22;let ignoredCleanup8: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     functionTable=&mappedBytes[pdataRva];
-    let addResult: Integer=RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base as UInt64);
+    let addResult: Integer=RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base);
     if(addResult==0){
         *errorCode=21;let ignoredCleanup9: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
