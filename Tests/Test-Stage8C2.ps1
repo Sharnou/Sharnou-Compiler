@@ -174,8 +174,9 @@ function Assert-Stage8C2CompileSuccess {
     }
     if ($RequireStage1Message) {
         $message = ([string]$Result.StdOut).TrimEnd([char[]]@([char]13,[char]10))
-        if ($Result.StdErr.Length -ne 0 -or $message -cne 'Stage1: PE32+ executable written.') {
-            throw ($Name + ' emitted non-canonical success output. stdout=[' + $Result.StdOut + ']; stderr=[' + $Result.StdErr + ']')
+        $messageLines = @($message -split '\r?\n')
+        if ($Result.StdErr.Length -ne 0 -or $messageLines.Count -lt 1 -or $messageLines[-1] -cne 'Stage1: PE32+ executable written.') {
+            throw ($Name + ' emitted non-canonical success output or omitted the final success marker. stdout=[' + $Result.StdOut + ']; stderr=[' + $Result.StdErr + ']')
         }
     }
 }
@@ -191,7 +192,13 @@ function Invoke-Stage8C2Stage0Compile {
 function Invoke-Stage8C2NativeCompile {
     param([string] $Name,[string] $Compiler,[string] $Source,[string] $Output)
     if (Test-Path -LiteralPath $Output) { Remove-Item -LiteralPath $Output -Force }
-    $result = Invoke-Stage8C2Process -Executable $Compiler -Arguments @($Source,$Output)
+    $nativeArguments = [Collections.Generic.List[string]]::new()
+    $nativeArguments.Add($Source)
+    $nativeArguments.Add($Output)
+    if ($Name -ceq 'Stage1-to-Stage2' -or $Name -ceq 'Stage2-to-Stage3') {
+        $nativeArguments.Add('--diagnostics')
+    }
+    $result = Invoke-Stage8C2Process -Executable $Compiler -Arguments $nativeArguments.ToArray()
     Save-Stage8C2ProcessLog -Prefix (Join-Path $evidenceRoot ($Name + '.compile')) -Result $result
     return $result
 }
