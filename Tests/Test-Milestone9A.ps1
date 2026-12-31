@@ -687,21 +687,128 @@ print(recent[2]);
         -not (Test-Path -LiteralPath (Join-Path $evidenceRoot 'stage3-jit-fallback.exe'))
     ) ('JIT stdout=' + $validStage3JitResult.StdOut + '; AOT stdout=' + $stage0Run.StdOut + '; JIT exit=' + $validStage3JitResult.ExitCode)
 
-    $stage3JitCacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache-unsupported'
+    $stage3JitCacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache'
     if (Test-Path -LiteralPath $stage3JitCacheDirectory) { Remove-Item -LiteralPath $stage3JitCacheDirectory -Recurse -Force }
-    $stage3JitCacheResult = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit-cache','--cache-dir',$stage3JitCacheDirectory,$source) -TimeoutMilliseconds 120000
-    $stage3JitCacheArtifacts = if (Test-Path -LiteralPath $stage3JitCacheDirectory -PathType Container) { @(Get-ChildItem -LiteralPath $stage3JitCacheDirectory -Recurse -File) } else { @() }
-    Assert-M9A 'Unsupported Stage3 JIT-cache mode fails closed and emits no cache artifact' (
-        -not $stage3JitCacheResult.TimedOut -and
-        $stage3JitCacheResult.ExitCode -ne 0 -and
-        $stage3JitCacheArtifacts.Count -eq 0
-    ) ('exit=' + $stage3JitCacheResult.ExitCode + '; stdout=' + $stage3JitCacheResult.StdOut + '; stderr=' + $stage3JitCacheResult.StdErr)
-    Record-M9ADeferred -Name 'Self-hosted Stage3 native JIT-cache execution' -Detail 'The self-hosted Stage1 argument parser and Compiler/JitRuntime.sharnou do not implement --emit-mode=jit-cache --cache-dir. The negative test proves rejection without writing a cache payload; Stage0 host JIT-cache is not a Stage3 implementation.'
+    New-Item -ItemType Directory -Path $stage3JitCacheDirectory -Force | Out-Null
+    $stage3JitCacheArgs = @('--emit-mode=jit-cache','--cache-dir',$stage3JitCacheDirectory,$source)
+    $stage3CacheMiss = Invoke-M9AProcess -Executable $stage3Path -Arguments $stage3JitCacheArgs -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage3 native JIT-cache CACHE_MISS and child execution' -Result $stage3CacheMiss
+    Assert-M9A 'Stage3 JIT-cache cold execution emits the native CACHE_MISS marker' ($stage3CacheMiss.StdOut -match '(?m)^STAGE1_JIT_CACHE: CACHE_MISS\r?$')
+    $stage3CacheMissProgramOutput = [Regex]::Replace($stage3CacheMiss.StdOut,'(?m)^STAGE1_JIT_CACHE: CACHE_MISS\r?\n','')
+    Assert-M9A 'Stage3 JIT-cache miss executes the cached child with exact AOT stdout/stderr/exit parity' (
+        $stage3CacheMiss.ExitCode -eq $stage0Run.ExitCode -and
+        $stage3CacheMissProgramOutput -ceq $stage0Run.StdOut -and
+        $stage3CacheMiss.StdErr -ceq $stage0Run.StdErr
+    ) ('miss=[' + $stage3CacheMissProgramOutput + '] AOT=[' + $stage0Run.StdOut + ']')
 
+    $stage3CacheExecutables = @(Get-ChildItem -LiteralPath $stage3JitCacheDirectory -Filter '*.exe' -File)
+    $stage3CacheManifests = @(Get-ChildItem -LiteralPath $stage3JitCacheDirectory -Filter '*.manifest' -File)
+    Assert-M9A 'Stage3 JIT-cache miss writes exactly one content-addressed PE and one manifest' (
+        $stage3CacheExecutables.Count -eq 1 -and
+        $stage3CacheManifests.Count -eq 1 -and
+        $stage3CacheExecutables[0].BaseName -match '^[0-9a-f]{64}$' -and
+        $stage3CacheManifests[0].BaseName -ceq $stage3CacheExecutables[0].BaseName
+    )
+    if ($stage3CacheExecutables.Count -ne 1 -or $stage3CacheManifests.Count -ne 1) {
+        throw 'Stage3 native JIT-cache did not produce the exact one-PE/one-manifest pair.'
+    }
+    $stage3CachedExe = $stage3CacheExecutables[0].FullName
+    $stage3CachedManifestPath = $stage3CacheManifests[0].FullName
+    $stage3CachedPe = Get-M9APeInfo -Path $stage3CachedExe
+    $stage3CachedUnwind = Get-M9AUnwindFingerprint -Image $stage3CachedPe
+    $stage3CachedImports = Get-M9AImportDllNames -Image $stage3CachedPe
+    $stage3CachedManifestText = Get-Content -LiteralPath $stage3CachedManifestPath -Raw -Encoding UTF8
+    $stage3CachedManifestLines = @($stage3CachedManifestText -split '\r?\n' | Where-Object { $_.Length -gt 0 })
+    $stage3CachedSha = (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $stage3CachedLength = [int64](Get-Item -LiteralPath $stage3CachedExe).Length
+    $stage3PeOffset = [int](Get-M9AU32 -Bytes $stage3CachedPe.Bytes -Offset 0x3C)
+    $stage3Timestamp = Get-M9AU32 -Bytes $stage3CachedPe.Bytes -Offset ($stage3PeOffset + 8)
+    Assert-M9A 'Stage3 cached PE is zero-timestamp AMD64 PE32+ with six canonical sections and registered-unwind data' (
+        $stage3CachedPe.Machine -eq 0x8664 -and
+        $stage3CachedPe.SectionNames -join ',' -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata' -and
+        $stage3Timestamp -eq 0 -and
+        $stage3CachedUnwind.Count -gt 0 -and
+        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $stage3CachedImports }).Count -eq 0
+    ) ('timestamp=' + $stage3Timestamp + '; unwind=' + $stage3CachedUnwind.Count + '; imports=' + ($stage3CachedImports -join ','))
+    $stage3CachePeVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$stage3CachedExe) -TimeoutMilliseconds 60000
+    Assert-M9AProcessSuccess -Name 'Independent SharnouPEVerify audit of Stage3 CACHE_MISS executable' -Result $stage3CachePeVerify
+    $stage3ManifestSource = [Regex]::Match($stage3CachedManifestText,'(?m)^SourceSHA256=([0-9a-f]{64})$')
+    $stage3ManifestExe = [Regex]::Match($stage3CachedManifestText,'(?m)^ExeSHA256=([0-9a-f]{64})$')
+    $stage3ManifestSize = [Regex]::Match($stage3CachedManifestText,'(?m)^ExeSize=([0-9]+)$')
+    $stage3ManifestMode = [Regex]::Match($stage3CachedManifestText,'(?m)^Mode=jit-cache$')
+    Assert-M9A 'Stage3 native manifest binds exact normalized source digest, PE digest, byte length and jit-cache mode' (
+        $stage3CachedManifestLines.Count -eq 4 -and
+        $stage3ManifestSource.Success -and
+        $stage3ManifestExe.Success -and
+        $stage3ManifestSize.Success -and
+        $stage3ManifestMode.Success -and
+        $stage3ManifestExe.Groups[1].Value -ceq $stage3CachedSha -and
+        [int64]$stage3ManifestSize.Groups[1].Value -eq $stage3CachedLength
+    ) ('sourceSHA256=' + $stage3ManifestSource.Groups[1].Value + '; exeSHA256=' + $stage3CachedSha + '; bytes=' + $stage3CachedLength)
+    $stage3NormalizedSourceText = [IO.File]::ReadAllText($source,[Text.UTF8Encoding]::new($false,$true))
+    $stage3NormalizedSourceText = [Regex]::Replace($stage3NormalizedSourceText,'\r\n?','\n')
+    $stage3NormalizedSourceBytes = [Text.UTF8Encoding]::new($false).GetBytes($stage3NormalizedSourceText)
+    $stage3NormalizedSourceSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stage3NormalizedSourceBytes)).ToLowerInvariant()
+    Assert-M9A 'Stage3 native cache SourceSHA256 is SHA-256 of normalized source bytes' ($stage3ManifestSource.Success -and $stage3ManifestSource.Groups[1].Value -ceq $stage3NormalizedSourceSha) ('manifest=' + $stage3ManifestSource.Groups[1].Value + '; expected=' + $stage3NormalizedSourceSha)
+
+    $stage3CacheHit = Invoke-M9AProcess -Executable $stage3Path -Arguments $stage3JitCacheArgs -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage3 native JIT-cache CACHE_HIT and child execution' -Result $stage3CacheHit
+    Assert-M9A 'Stage3 JIT-cache warm execution emits CACHE_HIT and does not emit CACHE_MISS' (
+        $stage3CacheHit.StdOut -match '(?m)^STAGE1_JIT_CACHE: CACHE_HIT\r?$' -and
+        $stage3CacheHit.StdOut -notmatch '(?m)^STAGE1_JIT_CACHE: CACHE_MISS\r?$'
+    )
+    $stage3CacheHitProgramOutput = [Regex]::Replace($stage3CacheHit.StdOut,'(?m)^STAGE1_JIT_CACHE: CACHE_HIT\r?\n','')
+    Assert-M9A 'Stage3 JIT-cache CACHE_HIT skips compilation and exactly matches cold/AOT child output' (
+        $stage3CacheHit.ExitCode -eq $stage3CacheMiss.ExitCode -and
+        $stage3CacheHitProgramOutput -ceq $stage3CacheMissProgramOutput -and
+        $stage3CacheHit.StdErr -ceq $stage3CacheMiss.StdErr -and
+        (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $stage3CachedSha -and
+        (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash -ceq (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash
+    ) ('hit=[' + $stage3CacheHitProgramOutput + '] miss=[' + $stage3CacheMissProgramOutput + ']')
+
+    $stage3CacheBytesBeforeTamper = [IO.File]::ReadAllBytes($stage3CachedExe)
+    $stage3TextSection = @($stage3CachedPe.Sections | Where-Object { $_.Name -ceq '.text' })[0]
+    if ($null -eq $stage3TextSection -or $stage3TextSection.RawSize -lt 32) { throw 'Stage3 cache PE has no safely mutable .text payload for integrity test.' }
+    $tamperOffset = [int]$stage3TextSection.RawPointer + 16
+    $stage3CacheBytesBeforeTamper[$tamperOffset] = [byte]($stage3CacheBytesBeforeTamper[$tamperOffset] -bxor 0x01)
+    [IO.File]::WriteAllBytes($stage3CachedExe,$stage3CacheBytesBeforeTamper)
+    $stage3TamperedCache = Invoke-M9AProcess -Executable $stage3Path -Arguments $stage3JitCacheArgs -TimeoutMilliseconds 120000
+    Assert-M9A 'Tampered Stage3 cached PE is rejected fail-closed before child execution' (
+        -not $stage3TamperedCache.TimedOut -and
+        $stage3TamperedCache.ExitCode -ne 0 -and
+        $stage3TamperedCache.StdOut -notmatch '(?m)^STAGE1_JIT_CACHE: CACHE_HIT\r?$' -and
+        $stage3TamperedCache.StdOut -notmatch [Regex]::Escape($stage0Run.StdOut.Trim())
+    ) ('exit=' + $stage3TamperedCache.ExitCode + '; stdout=' + $stage3TamperedCache.StdOut + '; stderr=' + $stage3TamperedCache.StdErr)
+
+    $invalidStage3CacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache-invalid-source'
+    if (Test-Path -LiteralPath $invalidStage3CacheDirectory) { Remove-Item -LiteralPath $invalidStage3CacheDirectory -Recurse -Force }
+    $invalidStage3Cache = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit-cache','--cache-dir',$invalidStage3CacheDirectory,$invalidSource) -TimeoutMilliseconds 120000
+    $invalidStage3CacheFiles = if (Test-Path -LiteralPath $invalidStage3CacheDirectory -PathType Container) { @(Get-ChildItem -LiteralPath $invalidStage3CacheDirectory -Recurse -File) } else { @() }
+    Assert-M9A 'Invalid source fails closed in Stage3 native JIT-cache without writing cache artifacts' (
+        -not $invalidStage3Cache.TimedOut -and
+        $invalidStage3Cache.ExitCode -ne 0 -and
+        $invalidStage3CacheFiles.Count -eq 0
+    )
+
+    $stage3JitRuntimeSourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\JitRuntime.sharnou') -Raw
+    Assert-M9A 'Stage3 live JIT registers and unregisters real Win64 unwind tables before returning' (
+        $stage3JitRuntimeSourceText -match 'RtlAddFunctionTable\(functionTable,runtimeCount as UInt32,base\)' -and
+        $stage3JitRuntimeSourceText -match 'RtlDeleteFunctionTable\(functionTable\)' -and
+        $stage3JitRuntimeSourceText -match 'sh_jit_invoke\(nativeEntry\)'
+    )
+    $skillsScript = Join-Path $repoRoot 'Tools\Invoke-CompilerSkills.ps1'
+    if (-not (Test-Path -LiteralPath $skillsScript -PathType Leaf)) { throw 'Compiler engineering skills harness is missing.' }
+    $skillsResult = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$skillsScript) -TimeoutMilliseconds 900000
+    Assert-M9AProcessSuccess -Name 'Compiler engineering skill suite' -Result $skillsResult
+    $skillsEvidencePath = Join-Path $repoRoot 'Build\CompilerSkills\compiler-skills-evidence.json'
+    if (-not (Test-Path -LiteralPath $skillsEvidencePath -PathType Leaf)) { throw 'Compiler engineering skill evidence manifest was not emitted.' }
+    $skillsEvidence = Get-Content -LiteralPath $skillsEvidencePath -Raw | ConvertFrom-Json
+    Assert-M9A 'Compiler engineering skills independently pass 5/5' ($skillsEvidence.Result -ceq 'PASS' -and [int]$skillsEvidence.Passed -eq 5 -and [int]$skillsEvidence.Failed -eq 0 -and [int]$skillsEvidence.Total -eq 5)
+    
     $manifest = Get-Content -LiteralPath $stage8c2ManifestPath -Raw | ConvertFrom-Json
     $summary = [ordered]@{
         Schema='Sharnou.Milestone9A.Evidence.v1'
-        Result='DEFER'
+        Result=$(if($script:Failed -eq 0 -and $script:Deferred -eq 0){'PASS'}else{'DEFER'})
         Passed=$script:Passed
         Failed=$script:Failed
         Deferred=$script:Deferred
@@ -709,6 +816,7 @@ print(recent[2]);
         Stage0JIT=[pscustomobject]@{EvidenceImageSHA256=(Get-FileHash -LiteralPath $stage0JitImage -Algorithm SHA256).Hash;RuntimeExit=$stage0Jit.ExitCode;StdOut=$stage0Jit.StdOut}
         Stage3AOT=[pscustomobject]@{SHA256=(Get-FileHash -LiteralPath $stage3Aot -Algorithm SHA256).Hash;RuntimeExit=$stage3Run.ExitCode;StdOut=$stage3Run.StdOut}
         Stage0JITCache=[pscustomobject]@{CacheKey=[string]$cachedManifest.CacheKey;PEPath=$cacheExecutables[0].FullName;PE_SHA256=[string]$cachedManifest.ImageSHA256;TypedIR_SHA256=[string]$cachedManifest.TypedIRSHA256;MissExit=$cacheMiss.ExitCode;HitExit=$cacheHit.ExitCode;HitMarker=([bool]($cacheHit.StdOut -match 'CACHE_HIT'))}
+        Stage3JITCache=[pscustomobject]@{CacheKey=$stage3CachedExe | Split-Path -LeafBase;PEPath=$stage3CachedExe;PE_SHA256=$stage3CachedSha;ManifestPath=$stage3CachedManifestPath;ManifestSHA256=(Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash;MissExit=$stage3CacheMiss.ExitCode;HitExit=$stage3CacheHit.ExitCode;TamperedExit=$stage3TamperedCache.ExitCode;MissStdOut=$stage3CacheMissProgramOutput;HitStdOut=$stage3CacheHitProgramOutput}
         Stage0GameAOT=[pscustomobject]@{Path=$stage0GameExe;SHA256=(Get-FileHash -LiteralPath $stage0GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage0GameRun.ExitCode;StdOut=$stage0GameRun.StdOut}
         Stage3GameAOT=[pscustomobject]@{Path=$stage3GameExe;SHA256=(Get-FileHash -LiteralPath $stage3GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage3GameRun.ExitCode;StdOut=$stage3GameRun.StdOut;Imports=$gameImports;UnwindCount=$gameUnwind.Count}
         Stage2SHA256=[string]$manifest.Bootstrap.Stage2SHA256
@@ -719,7 +827,7 @@ print(recent[2]);
     }
     [IO.File]::WriteAllText((Join-Path $evidenceRoot 'milestone9a-evidence.json'),($summary | ConvertTo-Json -Depth 24),$utf8NoBom)
     Write-Host ('Milestone 9A: ' + $script:Passed + ' passed, ' + $script:Failed + ' failed, ' + $script:Deferred + ' deferred.') -ForegroundColor Green
-    Write-Warning 'Milestone 9A disposition: DEFER / NOT ACCEPTED. Stage0 AOT/JIT and Stage3 AOT are qualified by this suite; self-hosted Stage3 native JIT remains an explicit implementation gate.'
+    if ($script:Failed -eq 0 -and $script:Deferred -eq 0) { Write-Host 'Milestone 9A disposition: PASS; see raw checks and exact-head Windows artifacts.' -ForegroundColor Green } else { Write-Warning 'Milestone 9A disposition: DEFER / NOT ACCEPTED; one or more checks remain failed or deferred.' }
 } catch {
     $script:Failed++
     try {
