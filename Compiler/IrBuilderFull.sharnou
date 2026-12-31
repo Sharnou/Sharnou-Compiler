@@ -833,6 +833,19 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,1)){*en=node;*ec=219;return -1;}
             return result;
         }
+        if(Stage8BSemaText(source,nodes,calleeNode,41)){
+            let pointerNode: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || pointerNode<0 || Stage8BFullGet(nodes,pointerNode,4)>=0){*en=node;*ec=220;return -1;}
+            let pointerReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,pointerNode,en,ec);
+            if(pointerReg<0){return -1;}
+            let state: Slice<Int64> =workspace[0..64];
+            let operandStart: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,pointerReg)<0){*en=node;*ec=221;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,56,10005,node,0,0,true);
+            let instructionIndex: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,1)){*en=node;*ec=222;return -1;}
+            return result;
+        }
         let apiCode: Integer=Stage8BFullFindWin64Builtin(source,nodes,calleeNode);
         if(apiCode>0){
             let expectedCount: Integer=Stage8BFullWin64BuiltinArgumentCount(apiCode);
@@ -2248,6 +2261,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==34){return Stage8BFullWriteText(243);}
     if(opcode==35){return Stage8BFullWriteText(244);}
     if((opcode>=36 && opcode<=46) || (opcode>=50 && opcode<=55)){return Stage8BFullWriteText(86);}
+    if(opcode==56){return Stage8BFullWriteText(409);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2475,6 +2489,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==53){return Stage8BFullWriteText(275);}
     if(opcode==54){return Stage8BFullWriteText(276);}
     if(opcode==55){return Stage8BFullWriteText(277);}
+    if(opcode==56){return Stage8BFullWriteText(23);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
