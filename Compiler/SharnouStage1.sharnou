@@ -226,7 +226,6 @@ if(jitMode){
         let ignored: Integer=sh_log("Stage1: native JIT execution failed closed.");
         let exitResultJit: Integer=sh_process_exit(jitError);
     }
-    let jitSuccess: Integer=sh_log("Stage1: native JIT execution completed.");
     let jitExit: Integer=sh_process_exit(jitExitCode);
 }
 let outputPathBytes: Slice<Byte> =outputArgument[0..outputArgumentLength];
