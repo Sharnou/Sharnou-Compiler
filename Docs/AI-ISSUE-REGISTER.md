@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-29
+**Last reviewed:** 2026-12-31
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -1388,3 +1388,45 @@ The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed p
 Commit `dc135934598b346ca72b3d717a2e4485d123ab2b` extends `Tests/Test-Milestone9A.ps1` to invoke the self-hosted Stage3 compiler using `--emit-mode=jit-cache --cache-dir <isolated-dir> <source>`. Because this backend mode is not implemented, the required current behavior is a non-zero rejection with no cache output/artifacts. The test records this as DEFER rather than misrepresenting a cache hit/miss. This adds the missing explicit fail-closed cache-mode check; it does not implement Stage3 JIT-cache functionality.
 
 The previous four Actions runs for documentation SHA `eb15bad0de8708db195251dcb6fc80829c5b2673` do not qualify this new code head. This addendum is on a new source head, and the following documentation commit creates another final HEAD; only four runs at that final documentation-bearing SHA can qualify the branch.
+
+
+
+## Milestone 9A Stage3 native JIT implementation audit — 2026-12-31
+
+**Audit target:** `Sharnou/Sharnou-Compiler`, branch `stage8c2-selfhost-bootstrap-20261229`, exact source HEAD `734c61594fd9e08f08fa8cf5a85076296fc78651`; PR #287; original base `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+
+### Four exact-head Windows Server 2022 workflow observations
+
+All four requested runs point to the exact audit HEAD above:
+
+| Lane | Run | Job | Last observed state |
+|---|---:|---:|---|
+| Push M6 baseline | 52898759859 | 163770206560 | IN_PROGRESS; no failed steps observed; independent Stage 8A verification active |
+| PR M6 baseline | 52898765106 | 163770222118 | IN_PROGRESS; no failed steps observed; independent Stage 7D verification active |
+| Push Stage 7A | 52898759916 | 163770205021 | IN_PROGRESS; combined step 5 failed; independent Stage 8B verification active |
+| PR Stage 7A | 52898765124 | 163770221191 | IN_PROGRESS; combined step 5 failed; independent Stage 8B verification active |
+
+For the two Stage 7A runs, the failed step is `Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B / 8C-1`. The job-level workflows had not completed at the last poll. GitHub's job-log endpoint returned `BlobNotFound` while those jobs were still active, so the failure's root cause is not yet established. Do not report these runs as final failures or as successes, and do not perform a speculative source repair. No artifacts had been published at the time of inspection. The four exact-head runs do **not** establish 4-of-4 SUCCESS.
+
+### Native JIT and API wiring: repository state found
+
+Static inspection of the current source found the requested implementation is still absent:
+
+- `Compiler/JitRuntime.sharnou` checks basic buffer capacities, then sets error 901 and returns false. It has no native execution path.
+- `Compiler/SharnouStage1.sharnou` recognizes AOT and JIT modes only. A valid `--emit-mode=jit` request that reaches the JIT stub exits 22; `--emit-mode=jit-cache --cache-dir` is not parsed or implemented.
+- `Compiler/PeLinker.sharnou` hardcodes nine import descriptor groups and 31 named imports; its import resolver validates this fixed surface.
+- `Stage0/SharnouCompiler.ps1` likewise constrains its import resolver to nine descriptor sets and its runtime import map to the existing 31 names.
+- The eight requested APIs — `VirtualAlloc`, `VirtualProtect`, `VirtualFree`, `FlushInstructionCache`, `LoadLibraryA`, `GetProcAddress`, `RtlAddFunctionTable`, and `RtlDeleteFunctionTable` — are not wired through the requested Stage0 built-in/signature/IR/codegen/import path or the corresponding self-hosted Sema/IR/codegen/PE-linker path.
+- `Tests/Test-Milestone9A.ps1` still tests Stage3 JIT as a fail-closed placeholder (exit 22) and Stage3 JIT-cache as a negative unsupported-mode request. These tests cannot be relabeled positive without implementing and running the native path.
+
+The Stage0 PowerShell/.NET host-side `Stage0/NativeJitRuntime.ps1` is not a Stage3 implementation and does not satisfy the zero-PowerShell requirement.
+
+### Engineering disposition and change boundary
+
+A real Stage3 JIT still requires a shared in-memory image layout, checked RVA/section mapping, DIR64 relocation, per-image IAT binding through loaded modules and symbol resolution, writable-to-executable protection transitions, instruction-cache flushing, dynamic `.pdata` registration/cleanup, Win64 entry invocation and a controlled exit bridge. The linker currently exposes a file-writing PE path rather than a qualified in-memory JIT image contract. The native JIT-cache additionally needs deterministic identity generation, a content-integrity manifest, cache-hit verification, cache-miss PE emission and native execution. Those operations were not implemented or runtime-tested in this audit.
+
+No compiler source, code generator, linker, JIT runtime, CLI, or test source was modified. No speculative code was pushed. This status entry and the PR/Issue #8 comments record the incomplete state only.
+
+**Disposition: DEFER / NOT ACCEPTED.** Stage3 JIT/JIT-cache, the eight Win64 API integrations, 11-module Stage2/Stage3 fixed point on this candidate, 5/5 skill runtime evidence, final exact-head workflow qualification and independent artifact audit remain unqualified. PR #287 remains OPEN / DRAFT / UNMERGED. The default branch and PRs #270–#286 remain untouched.
+
+The documentation-only commit containing this audit creates a new HEAD; the four runs above apply only to `734c61594fd9e08f08fa8cf5a85076296fc78651`. The new documentation-bearing HEAD requires its own four exact-head Windows Server 2022 workflow results and artifact inspection.

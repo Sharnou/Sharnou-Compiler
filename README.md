@@ -123,3 +123,10 @@ The Stage 1 → Stage 2 11-module failure has a source-level bounded-buffer diag
 These changes are not yet Windows-qualified. The latest four exact-head Windows Server 2022 runs were pending without assigned jobs. The self-hosted Stage3 native JIT and JIT-CACHE are still not implemented; `Compiler/JitRuntime.sharnou` remains fail-closed. Milestone 9A is **DEFER / NOT ACCEPTED**; PR #287 remains OPEN / DRAFT / UNMERGED. See `Docs/AI-SESSION-STATE.md` and `Docs/AI-ISSUE-REGISTER.md` for exact commit/run evidence and outstanding gates.
 
 The Milestone 9A suite now explicitly checks that unsupported self-hosted Stage3 `--emit-mode=jit-cache --cache-dir` fails closed without writing a cache artifact. Positive Stage3 JIT/JIT-cache is still not implemented; overall status remains DEFER / NOT ACCEPTED.
+
+
+## Current Milestone 9A / Stage3 JIT status — 2026-12-31
+
+The current PR #287 candidate still does not implement self-hosted Stage3 native JIT or JIT-cache. `Compiler/JitRuntime.sharnou` remains error-901 fail-closed; `Stage1Compiler.exe`'s self-hosted CLI accepts AOT/JIT but not JIT-cache, and JIT exits 22 when it reaches the placeholder. The eight Win64 memory/protection/symbol/unwind APIs are not wired through the compiler's builtin, IR, codegen and import layers. The Milestone 9A tests still contain negative placeholder expectations. Stage0's PowerShell native JIT is not Stage3 native execution.
+
+The four exact-head Windows runs on `734c61594fd9e08f08fa8cf5a85076296fc78651` are documented in `Docs/AI-SESSION-STATE.md`; all were still IN_PROGRESS at last inspection, and the two Stage 7A lane combined-suite steps had failed while their independent Stage 8B tests continued. These runs are not 4-of-4 SUCCESS and do not qualify a later documentation-bearing HEAD. Milestone 9A remains **DEFER / NOT ACCEPTED**; PR #287 remains OPEN / DRAFT / UNMERGED.
