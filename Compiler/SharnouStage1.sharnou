@@ -298,7 +298,7 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
         let round: Integer=0;
         while(round<64){
             let big1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(ee,6),Stage1ShaRotR(ee,11),xorTable),Stage1ShaRotR(ee,25),xorTable);
-            let choose: Int64=Stage1ShaXor32(Stage1ShaAnd32(ee,ff,andTable),Stage1ShaAnd32(4294967295 as Int64-ee,gg,andTable),xorTable);
+            let choose: Int64=Stage1ShaXor32(Stage1ShaAnd32(ee,ff,andTable),Stage1ShaAnd32((4294967295 as Int64)-ee,gg,andTable),xorTable);
             let temp1: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(hhh,big1),choose),k[round]),w[round]);
             let big0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(aa,2),Stage1ShaRotR(aa,13),xorTable),Stage1ShaRotR(aa,22),xorTable);
             let majority: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaAnd32(aa,bb,andTable),Stage1ShaAnd32(aa,cc,andTable),xorTable),Stage1ShaAnd32(bb,cc,andTable),xorTable);
@@ -324,23 +324,23 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     }
     return true;
 }
-fn Stage1Sha256Hex(input: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): String {
+fn Stage1Sha256Hex(input: Slice<Byte>, output: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(output)<65){return false;}
     let digestStorage: Byte[]=new Byte[32];
     let digest: Slice<Byte> =digestStorage[0..len(digestStorage)];
-    if(!Stage1Sha256(input,digest,xorTable,andTable)){return "";}
-    let hexStorage: Byte[]=new Byte[64];
-    let hex: Slice<Byte> =hexStorage[0..len(hexStorage)];
+    if(!Stage1Sha256(input,digest,xorTable,andTable)){return false;}
     let digits: String="0123456789abcdef";
     let i: Integer=0;
     while(i<32){
         let value: Integer=digest[i] as Integer;
         let high: Integer=value/16;
         let low: Integer=value-high*16;
-        hex[i*2]=digits[high];hex[i*2+1]=digits[low];i=i+1;
+        output[i*2]=digits[high];output[i*2+1]=digits[low];i=i+1;
     }
-    return sh_string_from_bytes(hex);
+    output[64]=0 as Byte;
+    return true;
 }
-fn Stage1IntegerString(value: Integer): String {
+fn Stage1IntegerToBuffer(value: Integer, output: Slice<Byte>): Integer {
     let digitsStorage: Byte[]=new Byte[12];
     let digits: Slice<Byte> =digitsStorage[0..len(digitsStorage)];
     let remaining: Integer=value;
@@ -350,11 +350,30 @@ fn Stage1IntegerString(value: Integer): String {
         let digit: Integer=remaining-(remaining/10)*10;
         digits[count]=(48+digit) as Byte;remaining=remaining/10;count=count+1;
     }
-    let outputStorage: Byte[]=new Byte[count];
-    let output: Slice<Byte> =outputStorage[0..len(outputStorage)];
+    if(len(output)<count){return -1;}
     let i: Integer=0;
     while(i<count){output[i]=digits[count-1-i];i=i+1;}
-    return sh_string_from_bytes(output);
+    return count;
+}
+fn Stage1AppendText(output: Slice<Byte>, cursor: Ptr<Integer>, value: String): Boolean {
+    if(*cursor<0 || *cursor+len(value)>len(output)){return false;}
+    let i: Integer=0;
+    while(i<len(value)){output[*cursor+i]=value[i];i=i+1;}
+    *cursor=*cursor+len(value);
+    return true;
+}
+fn Stage1BuildManifest(sourceSha: String, exeSha: String, exeSize: Integer, output: Slice<Byte>, written: Ptr<Integer>): Boolean {
+    *written=0;
+    if(!Stage1AppendText(output,written,"SourceSHA256=") ||
+       !Stage1AppendText(output,written,sourceSha) ||
+       !Stage1AppendText(output,written,"\nExeSHA256=") ||
+       !Stage1AppendText(output,written,exeSha) ||
+       !Stage1AppendText(output,written,"\nExeSize=")){return false;}
+    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,output[*written..len(output)]);
+    if(numberWritten<0){return false;}
+    *written=*written+numberWritten;
+    if(!Stage1AppendText(output,written,"\nMode=jit-cache\n")){return false;}
+    return true;
 }
 fn Stage1CopyStringToBuffer(value: String, output: Slice<Byte>): Boolean {
     if(len(output)<len(value)+1){return false;}
@@ -607,7 +626,13 @@ if(jitCacheMode){
         let ignored: Integer=sh_log("Stage1: native SHA-256 table initialization failed.");
         let exitShaInit: Integer=sh_process_exit(23);
     }
-    cacheSourceSha=Stage1Sha256Hex(normalized[0..normalizedLength],xorTable,andTable);
+    let sourceShaStorage: Byte[]=new Byte[65];
+    let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];
+    if(!Stage1Sha256Hex(normalized[0..normalizedLength],sourceShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
+        let exitSourceShaFailure: Integer=sh_process_exit(23);
+    }
+    cacheSourceSha=sh_string_from_bytes(sourceShaBuffer[0..64]);
     if(len(cacheSourceSha)!=64){
         let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
         let exitSourceSha: Integer=sh_process_exit(23);
@@ -631,7 +656,13 @@ if(jitCacheMode){
     let targetTag: String="win64-amd64";
     let copyTarget: Integer=0;
     while(copyTarget<len(targetTag)){identity[identityCursor]=targetTag[copyTarget];identityCursor=identityCursor+1;copyTarget=copyTarget+1;}
-    cacheKeySha=Stage1Sha256Hex(identity[0..identityCursor],xorTable,andTable);
+    let cacheKeyStorage: Byte[]=new Byte[65];
+    let cacheKeyBuffer: Slice<Byte> =cacheKeyStorage[0..len(cacheKeyStorage)];
+    if(!Stage1Sha256Hex(identity[0..identityCursor],cacheKeyBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
+        let exitCacheKeyFailure: Integer=sh_process_exit(23);
+    }
+    cacheKeySha=sh_string_from_bytes(cacheKeyBuffer[0..64]);
     if(len(cacheKeySha)!=64){
         let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
         let exitCacheKey: Integer=sh_process_exit(23);
@@ -655,8 +686,21 @@ if(jitCacheMode){
             let ignored: Integer=sh_log("Stage1: cached PE signature, architecture, timestamp or section layout is invalid.");
             let exitCachedPe: Integer=sh_process_exit(23);
         }
-        let cachedSha: String=Stage1Sha256Hex(cached,xorTable,andTable);
-        cacheExpectedManifest="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+cachedSha+"\nExeSize="+Stage1IntegerString(cachedLength)+"\nMode=jit-cache\n";
+        let cachedShaStorage: Byte[]=new Byte[65];
+        let cachedShaBuffer: Slice<Byte> =cachedShaStorage[0..len(cachedShaStorage)];
+        if(!Stage1Sha256Hex(cached,cachedShaBuffer,xorTable,andTable)){
+            let ignored: Integer=sh_log("Stage1: cached executable SHA-256 failed.");
+            let exitCachedHash: Integer=sh_process_exit(23);
+        }
+        let cachedSha: String=sh_string_from_bytes(cachedShaBuffer[0..64]);
+        let manifestStorage: Byte[]=new Byte[256];
+        let manifestBuffer: Slice<Byte> =manifestStorage[0..len(manifestStorage)];
+        let manifestLength: Integer=0;
+        if(!Stage1BuildManifest(cacheSourceSha,cachedSha,cachedLength,manifestBuffer,&manifestLength)){
+            let ignored: Integer=sh_log("Stage1: failed to build expected cache manifest.");
+            let exitCachedManifest: Integer=sh_process_exit(23);
+        }
+        cacheExpectedManifest=sh_string_from_bytes(manifestBuffer[0..manifestLength]);
         let actualManifest: String=read_file(cacheManifestPath);
         if(!Stage1StringsEqual(actualManifest,cacheExpectedManifest)){
             let ignored: Integer=sh_log("Stage1: cached executable or manifest integrity mismatch; refusing to execute.");
@@ -821,16 +865,42 @@ if(jitCacheMode){
         let ignored: Integer=sh_log("Stage1: generated cache PE failed native integrity validation.");
         let exitGeneratedPe: Integer=sh_process_exit(23);
     }
-    let executableSha: String=Stage1Sha256Hex(image,xorTable,andTable);
-    cacheExpectedManifest="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+executableSha+"\nExeSize="+Stage1IntegerString(imageLength)+"\nMode=jit-cache\n";
+    let executableShaStorage: Byte[]=new Byte[65];
+    let executableShaBuffer: Slice<Byte> =executableShaStorage[0..len(executableShaStorage)];
+    if(!Stage1Sha256Hex(image,executableShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: generated executable SHA-256 failed.");
+        let exitExecutableSha: Integer=sh_process_exit(23);
+    }
+    let executableSha: String=sh_string_from_bytes(executableShaBuffer[0..64]);
+    let manifestStorage2: Byte[]=new Byte[256];
+    let manifestBuffer2: Slice<Byte> =manifestStorage2[0..len(manifestStorage2)];
+    let manifestLength2: Integer=0;
+    if(!Stage1BuildManifest(cacheSourceSha,executableSha,imageLength,manifestBuffer2,&manifestLength2)){
+        let ignored: Integer=sh_log("Stage1: unable to format JIT-cache manifest.");
+        let exitManifestFormat: Integer=sh_process_exit(23);
+    }
+    cacheExpectedManifest=sh_string_from_bytes(manifestBuffer2[0..manifestLength2]);
     let manifestWrite: Integer=write_file(cacheManifestPath,cacheExpectedManifest);
     if(manifestWrite==0){
         let ignored: Integer=sh_log("Stage1: unable to write native JIT-cache manifest.");
         let exitManifest: Integer=sh_process_exit(23);
     }
     let verifyManifest: String=read_file(cacheManifestPath);
-    let verifyImageSha: String=Stage1Sha256Hex(image,xorTable,andTable);
-    let expectedAfterWrite: String="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+verifyImageSha+"\nExeSize="+Stage1IntegerString(imageLength)+"\nMode=jit-cache\n";
+    let verifyImageShaStorage: Byte[]=new Byte[65];
+    let verifyImageShaBuffer: Slice<Byte> =verifyImageShaStorage[0..len(verifyImageShaStorage)];
+    if(!Stage1Sha256Hex(image,verifyImageShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: cache PE read-back SHA-256 failed.");
+        let exitVerifySha: Integer=sh_process_exit(23);
+    }
+    let verifyImageSha: String=sh_string_from_bytes(verifyImageShaBuffer[0..64]);
+    let manifestAfterStorage: Byte[]=new Byte[256];
+    let manifestAfterBuffer: Slice<Byte> =manifestAfterStorage[0..len(manifestAfterStorage)];
+    let manifestAfterLength: Integer=0;
+    if(!Stage1BuildManifest(cacheSourceSha,verifyImageSha,imageLength,manifestAfterBuffer,&manifestAfterLength)){
+        let ignored: Integer=sh_log("Stage1: cache PE read-back manifest formatting failed.");
+        let exitVerifyManifestFormat: Integer=sh_process_exit(23);
+    }
+    let expectedAfterWrite: String=sh_string_from_bytes(manifestAfterBuffer[0..manifestAfterLength]);
     if(!Stage1StringsEqual(verifyManifest,expectedAfterWrite)){
         let ignored: Integer=sh_log("Stage1: newly written cache manifest failed read-back integrity.");
         let exitManifestReadback: Integer=sh_process_exit(23);
