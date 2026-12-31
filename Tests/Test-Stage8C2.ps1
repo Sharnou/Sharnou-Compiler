@@ -292,6 +292,8 @@ try {
     $stage1SourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'SharnouStage1.sharnou'),$utf8Strict)
     $codegenSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'CodeGenX64.sharnou'),$utf8Strict)
     $stage0SourceText = [IO.File]::ReadAllText($stage0Path,$utf8Strict)
+    $semaSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'Sema.sharnou'),$utf8Strict)
+    $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
     $stage8c2HarnessText = [IO.File]::ReadAllText($PSCommandPath,$utf8Strict)
 
     $stage1DiagnosticTraceQualified =
@@ -332,6 +334,15 @@ try {
     Record-Stage8C2 -Name 'Expanded 39-symbol ILT layout is disjoint from the complete Hint/Name table in Stage0 and self-hosted linker' -Pass $importLayoutQualified -Detail 'Hint/Name records must end before 0x540; the nine 8-byte-aligned ILTs occupy 0x540–0x6BF and descriptors remain at 0x700.'
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
+    $compilerOwnedPointerIntrinsicsQualified =
+        $stage0SourceText.Contains("$allowCompilerPointerIntrinsic = $isBuiltin -and [string]$target.Builtin -cin @('JitInvoke','JitStorePointer','JitSlice')") -and
+        $stage0SourceText.Contains("if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType") -and
+        $stage0SourceText.Contains("'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
+        $stage0SourceText.Contains("'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
+        $stage0SourceText.Contains("'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }")
+    Record-Stage8C2 -Name 'Only three compiler-owned JIT intrinsics may cross the typed pointer/slice boundary; external imports remain strict' -Pass $compilerOwnedPointerIntrinsicsQualified -Detail 'JitInvoke, JitStorePointer and JitSlice are emitted inline by the compiler backend and do not marshal typed pointers/slices to external Win64 imports.'
+    if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the three fixed builtins.' }
+
     $win64JitApiAbiQualified =
         $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt64')") -and
         $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}') -and
@@ -346,8 +357,6 @@ try {
     Record-Stage8C2 -Name 'Stage0 .rdata capacity is consistent with the 4 MiB self-hosted data buffer and PE linker bound' -Pass $readOnlyDataCapacityQualified -Detail 'The former 8 KiB guard rejected the 11-module source bundle at 8,300 bytes; the bounded capacity now matches the self-hosted 4 MiB contract.'
     if (-not $readOnlyDataCapacityQualified) { throw 'Stage0 and self-hosted .rdata capacities are inconsistent.' }
 
-    $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
-    $semaSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'Sema.sharnou'),$utf8Strict)
     $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
     $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
     $jitPointerStoreQualified =
