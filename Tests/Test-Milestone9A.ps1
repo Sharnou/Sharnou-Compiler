@@ -284,6 +284,13 @@ try {
         $stage1Text -match 'new Int64\[1280\]'
     ) 'Function-table capacity and all dependent workspace/buffer bounds are not consistently expanded.'
 
+    Assert-M9A 'Self-hosted import resolver checks exact Win64 symbols, descriptor flags and canonical name-table offsets' (
+        $peLinkerText -match 'fn Stage9APeImportNameEquals\(' -and
+        $peLinkerText -match 'Stage9APeImportNameEquals\(idata,hintOffset\+2,i,t\)' -and
+        $peLinkerText -match 'timestamp!=0 \|\| forwarderChain!=0' -and
+        $peLinkerText -match 'nameRva!=expectedNameOffset'
+    ) 'The self-hosted import resolver does not enforce the exact per-DLL named-import allowlist and descriptor layout.'
+
     Assert-M9A 'Self-hosted PE linker resolves imports and calls the named import-table serializer' (
         $peLinkerText -match 'fn Stage9AResolveModuleImports\(' -and
         $peLinkerText -match 'fn Stage9AEmitPeImportTable\(' -and
@@ -398,6 +405,16 @@ print(answer);
     $importRejected = $false
     try { $null = Invoke-SharnouJitImage -Image $badImport } catch { $importRejected = ($_.Exception.Message -match 'import string') }
     Assert-M9A 'JIT loader fails closed on malformed/unresolved DLL import metadata' $importRejected
+
+    $badSymbol = [byte[]]$stage0Pe.Bytes.Clone()
+    $lookupRva = Get-M9AU32 -Bytes $stage0Pe.Bytes -Offset ($badImportDescriptor + 0)
+    $lookupOffset = Get-M9ARvaOffset -Image $stage0Pe -Rva ([int]$lookupRva) -Length 8
+    $hintNameRva = Get-M9AU32 -Bytes $stage0Pe.Bytes -Offset $lookupOffset
+    $hintNameOffset = Get-M9ARvaOffset -Image $stage0Pe -Rva ([int]$hintNameRva) -Length 3
+    $badSymbol[$hintNameOffset + 2] = [byte][char]'X'
+    $symbolRejected = $false
+    try { $null = Invoke-SharnouJitImage -Image $badSymbol } catch { $symbolRejected = ($_.Exception.Message -match 'could not resolve') }
+    Assert-M9A 'JIT loader fails closed on an unresolved named Win64 import' $symbolRejected
 
     $badUnwind = [byte[]]$stage0Pe.Bytes.Clone()
     $firstPdata = Get-M9ARvaOffset -Image $stage0Pe -Rva $stage0Pe.ExceptionRva -Length 12

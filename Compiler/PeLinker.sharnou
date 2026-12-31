@@ -224,7 +224,7 @@ fn Stage9APeReadU32(buffer: Slice<Byte>, offset: Integer): Integer {
 fn Stage9APeReadAsciiEquals(buffer: Slice<Byte>, offset: Integer, dllKind: Integer): Boolean {
     let length: Integer=0;
     if(dllKind<0 || dllKind>3){return false;}
-    if(dllKind==0){length=12;}
+    if(dllKind==0){length=13;}
     if(dllKind==1){length=11;}
     if(dllKind==2){length=10;}
     if(dllKind==3){length=9;}
@@ -260,6 +260,59 @@ fn Stage9APeReadAsciiEquals(buffer: Slice<Byte>, offset: Integer, dllKind: Integ
            (buffer[offset+8] as Integer)==0;
 }
 
+fn Stage9APeImportNameEquals(buffer: Slice<Byte>, offset: Integer, group: Integer, index: Integer): Boolean {
+    let expected: String="";
+    if(group==0){
+        if(index==0){expected="GetStdHandle";}
+        if(index==1){expected="WriteFile";}
+        if(index==2){expected="ExitProcess";}
+    }
+    if(group==1 && index==0){expected="wsprintfA";}
+    if(group==2){
+        if(index==0){expected="CreateFileA";}
+        if(index==1){expected="GetFileSizeEx";}
+        if(index==2){expected="ReadFile";}
+        if(index==3){expected="CloseHandle";}
+        if(index==4){expected="GetModuleHandleA";}
+        if(index==5){expected="CreateThread";}
+        if(index==6){expected="WaitForSingleObject";}
+        if(index==7){expected="CreateMutexA";}
+        if(index==8){expected="ReleaseMutex";}
+    }
+    if(group==3){
+        if(index==0){expected="CreateWindowExA";}
+        if(index==1){expected="ShowWindow";}
+        if(index==2){expected="UpdateWindow";}
+        if(index==3){expected="PeekMessageA";}
+        if(index==4){expected="TranslateMessage";}
+        if(index==5){expected="DispatchMessageA";}
+        if(index==6){expected="DestroyWindow";}
+    }
+    if(group==4 && index==0){expected="D3D11CreateDeviceAndSwapChain";}
+    if(group==5 && index==0){expected="CreateDXGIFactory";}
+    if(group==6){
+        if(index==0){expected="QueryPerformanceCounter";}
+        if(index==1){expected="QueryPerformanceFrequency";}
+    }
+    if(group==7 && index==0){expected="IsWindow";}
+    if(group==8){
+        if(index==0){expected="GetProcessHeap";}
+        if(index==1){expected="HeapAlloc";}
+        if(index==2){expected="HeapFree";}
+        if(index==3){expected="GetCommandLineA";}
+        if(index==4){expected="RtlMoveMemory";}
+        if(index==5){expected="lstrlenA";}
+    }
+    let count: Integer=len(expected);
+    if(count<=0 || offset<640 || offset+count+1>1792 || offset+count+1>len(buffer)){return false;}
+    let i: Integer=0;
+    while(i<count){
+        if((buffer[offset+i] as Integer)!=(expected[i] as Integer)){return false;}
+        i=i+1;
+    }
+    return (buffer[offset+count] as Integer)==0;
+}
+
 fn Stage9APeNameIsSafe(buffer: Slice<Byte>, offset: Integer): Boolean {
     if(offset<0 || offset>=len(buffer)){return false;}
     let i: Integer=0;let terminated: Boolean=false;
@@ -292,11 +345,18 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     while(i<9){
         let d: Integer=descriptorBase+i*20;
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
+        let timestamp: Integer=Stage9APeReadU32(idata,d+4);
+        let forwarderChain: Integer=Stage9APeReadU32(idata,d+8);
         let nameRva: Integer=Stage9APeReadU32(idata,d+12)-idataRva;
         let firstThunk: Integer=Stage9APeReadU32(idata,d+16)-idataRva;
+        let expectedNameOffset: Integer=512;
+        if((expectedDlls[i] as Integer)==1){expectedNameOffset=528;}
+        if((expectedDlls[i] as Integer)==2){expectedNameOffset=544;}
+        if((expectedDlls[i] as Integer)==3){expectedNameOffset=560;}
         if(oft!=(expectedLookups[i] as Integer) || firstThunk!=(expectedIats[i] as Integer) || oft<0 ||
+           timestamp!=0 || forwarderChain!=0 ||
            (oft-(oft/8)*8)!=0 || (firstThunk-(firstThunk/8)*8)!=0 ||
-           nameRva<0 || nameRva>=len(idata)){*errorCode=10+i;return false;}
+           nameRva!=expectedNameOffset || nameRva<0 || nameRva>=640){*errorCode=10+i;return false;}
         let dllOk: Boolean=false;
         if((expectedDlls[i] as Integer)==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,0);}
         if((expectedDlls[i] as Integer)==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,1);}
@@ -313,8 +373,11 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
             if(iltLow<=0 || iltHigh!=0 || iatLow!=iltLow || iatHigh!=0 ||
                iltLow<0 || iltLow>=idataRva+len(idata)-3){*errorCode=50+i;return false;}
             let hintOffset: Integer=iltLow-idataRva;
-            if(Stage9APeReadU32(idata,hintOffset)<0 || (idata[hintOffset] as Integer)!=0 ||
-               (idata[hintOffset+1] as Integer)!=0 || !Stage9APeNameIsSafe(idata,hintOffset+2)){*errorCode=70+i;return false;}
+            if(hintOffset<640 || hintOffset>=1792 ||
+               Stage9APeReadU32(idata,hintOffset)<0 || (idata[hintOffset] as Integer)!=0 ||
+               (idata[hintOffset+1] as Integer)!=0 ||
+               !Stage9APeNameIsSafe(idata,hintOffset+2) ||
+               !Stage9APeImportNameEquals(idata,hintOffset+2,i,t)){*errorCode=70+i;return false;}
             t=t+1;
         }
         if(Stage9APeReadU32(idata,oft+(expectedCounts[i] as Integer)*8)!=0 ||
