@@ -370,6 +370,7 @@ fn Stage8BFullFindWin64Builtin(source: Slice<Byte>, nodes: Slice<Int64>, nameNod
     if(Stage8BSemaText(source,nodes,nameNode,27)){return 7;}
     if(Stage8BSemaText(source,nodes,nameNode,28)){return 8;}
     if(Stage8BSemaText(source,nodes,nameNode,29)){return 9;}
+    if(Stage8BSemaText(source,nodes,nameNode,30)){return 10;}
     return 0;
 }
 fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer): Integer {
@@ -380,20 +381,22 @@ fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer
     if(apiCode==5){if(argumentIndex==0){return 10005;}}
     if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
     if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}
-    if(apiCode==8 || apiCode==9){if(argumentIndex==0){return 10005;}}
+    if(apiCode==8 || apiCode==10){if(argumentIndex==0){return 10005;}}
+    if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}
     return -1;
 }
 fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
-    if(apiCode==5 || apiCode==8 || apiCode==9){return 1;}
+    if(apiCode==5 || apiCode==8 || apiCode==10){return 1;}
+    if(apiCode==9){return 3;}
     return -1;
 }
 fn Stage8BFullWin64BuiltinReturnType(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==5 || apiCode==6){return 10005;}
     if(apiCode>=2 && apiCode<=4){return 3;}
-    if(apiCode==7 || apiCode==8 || apiCode==9){return 3;}
+    if(apiCode==7 || apiCode==8 || apiCode==9 || apiCode==10){return 3;}
     return -1;
 }
 
@@ -2140,7 +2143,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==33){return Stage8BFullWriteText(242);}
     if(opcode==34){return Stage8BFullWriteText(243);}
     if(opcode==35){return Stage8BFullWriteText(244);}
-    if(opcode>=36 && opcode<=44){return Stage8BFullWriteText(86);}
+    if(opcode>=36 && opcode<=45){return Stage8BFullWriteText(86);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2360,6 +2363,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     }
     if(opcode>=36 && opcode<=43){return Stage8BFullWriteText(264+(opcode-36));}
     if(opcode==44){return Stage8BFullWriteText(288);}
+    if(opcode==45){return Stage8BFullWriteText(312);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
