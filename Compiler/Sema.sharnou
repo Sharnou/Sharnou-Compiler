@@ -434,6 +434,36 @@ fn Stage8BSemaTextCode30(source: Slice<Byte>, start: Integer, length: Integer): 
         (source[start+11] as Integer) == 107 &&
         (source[start+12] as Integer) == 101;
 }
+
+ // Compiler-owned current-process pseudo-handle. Win32 defines
+ // GetCurrentProcess() as the non-owning pseudo-handle (HANDLE)-1.
+ fn Stage8BSemaTextCode31(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 25 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 99 &&
+        (source[start+4] as Integer) == 117 &&
+        (source[start+5] as Integer) == 114 &&
+        (source[start+6] as Integer) == 114 &&
+        (source[start+7] as Integer) == 101 &&
+        (source[start+8] as Integer) == 110 &&
+        (source[start+9] as Integer) == 116 &&
+        (source[start+10] as Integer) == 95 &&
+        (source[start+11] as Integer) == 112 &&
+        (source[start+12] as Integer) == 114 &&
+        (source[start+13] as Integer) == 111 &&
+        (source[start+14] as Integer) == 99 &&
+        (source[start+15] as Integer) == 101 &&
+        (source[start+16] as Integer) == 115 &&
+        (source[start+17] as Integer) == 115 &&
+        (source[start+18] as Integer) == 95 &&
+        (source[start+19] as Integer) == 104 &&
+        (source[start+20] as Integer) == 97 &&
+        (source[start+21] as Integer) == 110 &&
+        (source[start+22] as Integer) == 100 &&
+        (source[start+23] as Integer) == 108 &&
+        (source[start+24] as Integer) == 101;
+}
 fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
     let nodeKind: Integer = Stage8BSemaGet(nodes,n,0);
     if (n < 0 || (nodeKind != 6 && nodeKind != 20)) { return false; }
@@ -470,6 +500,7 @@ fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCo
     if(valueCode==28){return Stage8BSemaTextCode28(source,start,length);}
     if(valueCode==29){return Stage8BSemaTextCode29(source,start,length);}
     if(valueCode==30){return Stage8BSemaTextCode30(source,start,length);}
+    if(valueCode==31){return Stage8BSemaTextCode31(source,start,length);}
     return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
@@ -592,13 +623,14 @@ fn Stage8BSemaWin64ApiArgumentCount(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
-    if(apiCode==5 || apiCode==8 || apiCode==9 || apiCode==10){return 1;}
+    if(apiCode==5 || apiCode==8 || apiCode==9 || apiCode==10 || apiCode==11){return 1;}
     return -1;
 }
 fn Stage8BSemaWin64ApiReturnType(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==5 || apiCode==6){return 10005;}
     if(apiCode>=2 && apiCode<=4){return 3;}
     if(apiCode==7 || apiCode==8 || apiCode==9 || apiCode==10){return 3;}
+    if(apiCode==11){return 10005;}
     return -1;
 }
 
@@ -677,6 +709,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         if(Stage8BSemaText(source,nodes,callee,28)){apiCode=8;}
         if(Stage8BSemaText(source,nodes,callee,29)){apiCode=9;}
         if(Stage8BSemaText(source,nodes,callee,30)){apiCode=10;}
+        if(Stage8BSemaText(source,nodes,callee,31)){apiCode=11;}
         if(apiCode>0){
             let expectedCount: Integer=Stage8BSemaWin64ApiArgumentCount(apiCode);
             if(argc!=expectedCount || arg<0){*en=n;*ec=55;return -1;}
