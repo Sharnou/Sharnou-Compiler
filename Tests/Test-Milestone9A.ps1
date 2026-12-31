@@ -288,6 +288,7 @@ try {
     $codegenText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $stage1Text = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\SharnouStage1.sharnou') -Raw
     $jitModuleText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\JitRuntime.sharnou') -Raw
+    $semaText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw
     $testRunnerText = Get-Content -LiteralPath (Join-Path $repoRoot 'Test.ps1') -Raw
 
     Assert-M9A 'Stage0 exposes Verify-TypedIR and uses it on verification/compile paths' (
@@ -349,6 +350,21 @@ try {
         $jitModuleText -match 'fn Stage9AJitExecuteNative\('
     ) 'Stage1 CLI mode handling or explicit JIT gate is missing.'
 
+    Assert-M9A 'Verified Win64 indirect-call helper carries a full-width pointer through Sema, IR, verifier and x64 codegen' (
+        $stage0Text -match "'JitInvoke' \{ return \[pscustomobject\]@\{Name='sh_jit_invoke';ParameterTypes=@\('Ptr<UInt8>'\);ReturnType='Integer';RuntimeImports=@\(\)\} \}" -and
+        $stage0Text -match "Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @\('Ptr<UInt8>'\)" -and
+        $stage0Text -match "Emit-Bytes -Bytes \(\[byte\[\]\]@\(0x48,0x83,0xEC,0x20,0xFF,0xD0,0x48,0x83,0xC4,0x20\)\)" -and
+        $semaText -match 'Stage8BSemaTextCode29' -and
+        $irBuilderText -match 'Stage8BFullFindWin64Builtin' -and
+        $irBuilderText -match 'if\(Stage8BSemaText\(source,nodes,nameNode,29\)\)\{return 9;\}' -and
+        $irBuilderText -match 'if\(opcode==44\)\{return Stage8BFullWriteText\(288\);\}' -and
+        $irVerifierText -match 'opcode==44' -and
+        $irVerifierText -match 'opcode>44' -and
+        $codegenText -match 'fn Stage8CX64EmitJitInvoke\(' -and
+        $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\).*Stage8CX64PutByte\(code,cursor,208\)' -and
+        $codegenText -match 'if\(op==44\)\{return Stage8CX64EmitJitInvoke'
+    ) 'The helper must preserve Ptr<UInt8> width, validate the target register and emit shadow space + FF D0 + stack restoration.'
+
 
     Assert-M9A 'Stage0 exposes content-addressed JIT cache with normalized source closure, compiler build hash and target' (
         $stage0Text -match "ValidateSet\('AOT','JIT','JIT-CACHE'\)" -and
@@ -404,6 +420,21 @@ print(answer);
 
     $stage0Run = Invoke-M9AProcess -Executable $stage0Aot -TimeoutMilliseconds 60000
     Assert-M9AProcessSuccess -Name 'Stage0 AOT fixture execution' -Result $stage0Run
+
+    $jitInvokeFixture = Join-Path $repoRoot 'Tests\Fixtures\Milestone9A\jit-invoke-probe.sharnou'
+    $jitInvokeExe = Join-Path $evidenceRoot 'jit-invoke-probe.exe'
+    if (-not (Test-Path -LiteralPath $jitInvokeFixture -PathType Leaf)) { throw 'Win64 JitInvoke runtime fixture is missing.' }
+    $jitInvokeBuild = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$jitInvokeFixture,'-Output',$jitInvokeExe,'-EmitMode','AOT') -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage0 compile of native JitInvoke ABI probe' -Result $jitInvokeBuild
+    if (-not (Test-Path -LiteralPath $jitInvokeExe -PathType Leaf)) { throw 'Stage0 JitInvoke fixture did not emit a PE executable.' }
+    $jitInvokeVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$jitInvokeExe) -TimeoutMilliseconds 60000
+    Assert-M9AProcessSuccess -Name 'PE verification of JitInvoke indirect-call ABI probe' -Result $jitInvokeVerify
+    $jitInvokeRun = Invoke-M9AProcess -Executable $jitInvokeExe -TimeoutMilliseconds 60000
+    Assert-M9AProcessSuccess -Name 'Native JitInvoke calls Kernel32.GetCurrentProcessId through a resolved function pointer' -Result $jitInvokeRun
+    $jitInvokeOutput = $jitInvokeRun.StdOut.Trim()
+    $jitInvokePid = 0
+    $jitInvokeOutputValid = [int]::TryParse($jitInvokeOutput,[ref]$jitInvokePid) -and $jitInvokePid -gt 0
+    Assert-M9A 'JitInvoke returns the full-width Win64 function-pointer call result in RAX/EAX' $jitInvokeOutputValid ('stdout=' + $jitInvokeRun.StdOut + '; exit=' + $jitInvokeRun.ExitCode)
 
     $stage0Jit = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$source,'-EmitMode','JIT','-JitEvidencePath',$stage0JitImage) -TimeoutMilliseconds 300000
     Assert-M9AProcessSuccess -Name 'Stage0 in-memory native JIT execution' -Result $stage0Jit
