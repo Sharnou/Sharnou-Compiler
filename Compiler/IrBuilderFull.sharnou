@@ -1835,7 +1835,7 @@ fn Stage8BFullWriteTextPart16(index: Integer): Boolean {
     return false;
 }
 fn Stage8BFullWriteTextPart17(index: Integer): Boolean {
-    if(index==0){let ignored: Integer=sh_write("{\\\"Builtin\\\":\\\"JitPointerIsNull\\\",\\\"Callee\\\":\\\"sh_jit_pointer_is_null\\\",\\\"ParameterTypes\\\":[\\\"Ptr<UInt8>\\\"],\\\"ReturnType\\\":\\\"Integer\\\",\\\"Intrinsic\\\":true,\\\"CallingConvention\\\":\\\"Win64RuntimeBuiltin\\\",\\\"RuntimeImports\\\":[]}");return ignored>=-2147483647;}
+    if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitPointerIsNull\",\"Callee\":\"sh_jit_pointer_is_null\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteText(index: Integer): Boolean {
