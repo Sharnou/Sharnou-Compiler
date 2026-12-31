@@ -50,7 +50,7 @@ function Resolve-ModuleImports {
     if($ImportSets.Count -ne 9 -or $IdataLength -lt 0x800 -or $IdataLength -gt 0x10000){throw 'Resolve-ModuleImports: import descriptor count or .idata capacity is invalid.'}
     $allowedDlls=@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')
     $allowedNames=@{
-        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA')
+        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA','VirtualAlloc','VirtualProtect','VirtualFree','FlushInstructionCache','LoadLibraryA','GetProcAddress','RtlAddFunctionTable','RtlDeleteFunctionTable')
         'USER32.dll'=@('wsprintfA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','IsWindow')
         'D3D11.dll'=@('D3D11CreateDeviceAndSwapChain')
         'DXGI.dll'=@('CreateDXGIFactory')
@@ -92,7 +92,7 @@ function Get-SharnouDefaultImportSets {
         [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
         [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
         [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA') }
+        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable') }
     )
 }
 
@@ -677,7 +677,8 @@ function Parse-Primary {
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 $argumentInfo = Get-PrimitiveTypeInfo -Type $callArguments[$argIndex].Type
-                if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
+                $isWin64ApiBuiltin = $isBuiltin -and ([string]$target.Builtin -like 'Win64*')
+                if ($isBuiltin -and -not $isWin64ApiBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
                 if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
@@ -685,7 +686,7 @@ function Parse-Primary {
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
                 $allowInlineStringFromBytes = $false
                 if($isBuiltin){$allowInlineStringFromBytes = ([string]$target.Builtin -ceq 'StringFromBytes' -and $callArguments[$argIndex].Type -ceq 'Slice<UInt8>')}
-                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
+                if($isBuiltin -and -not $isWin64ApiBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
                     $owner=$callArguments[$argIndex].Symbol
@@ -1483,6 +1484,14 @@ function Get-IRBuiltinSpec {
  'WindowPump' { return [pscustomobject]@{Name='sh_window_pump_once';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('PeekMessageA','TranslateMessage','DispatchMessageA')} }
  'ThreadSyncProbe' { return [pscustomobject]@{Name='sh_thread_sync_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('CreateThread','WaitForSingleObject','CloseHandle','CreateMutexA','ReleaseMutex')} }
  'D3D11RenderDemo' { return [pscustomobject]@{Name='sh_d3d11_render_demo';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','D3D11CreateDeviceAndSwapChain','CreateDXGIFactory','QueryPerformanceCounter','QueryPerformanceFrequency','IsWindow','GetStdHandle','WriteFile','wsprintfA')} }
+ 'Win64VirtualAlloc' { return [pscustomobject]@{Name='VirtualAlloc';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32','UInt32');ReturnType='Ptr<UInt8>';RuntimeImports=@('VirtualAlloc')} }
+ 'Win64VirtualProtect' { return [pscustomobject]@{Name='VirtualProtect';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>');ReturnType='Integer';RuntimeImports=@('VirtualProtect')} }
+ 'Win64VirtualFree' { return [pscustomobject]@{Name='VirtualFree';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32');ReturnType='Integer';RuntimeImports=@('VirtualFree')} }
+ 'Win64FlushInstructionCache' { return [pscustomobject]@{Name='FlushInstructionCache';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','UInt64');ReturnType='Integer';RuntimeImports=@('FlushInstructionCache')} }
+ 'Win64LoadLibraryA' { return [pscustomobject]@{Name='LoadLibraryA';ParameterTypes=@('Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('LoadLibraryA')} }
+ 'Win64GetProcAddress' { return [pscustomobject]@{Name='GetProcAddress';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetProcAddress')} }
+ 'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt64');ReturnType='Integer';RuntimeImports=@('RtlAddFunctionTable')} }
+ 'Win64RtlDeleteFunctionTable' { return [pscustomobject]@{Name='RtlDeleteFunctionTable';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlDeleteFunctionTable')} }
  default { return $null }
  }
 }
@@ -1718,7 +1727,15 @@ function Get-IRRuntimeImportTable {
   [pscustomobject]@{Name='HeapFree';Dll='KERNEL32.dll';IatOffset=0x188},
   [pscustomobject]@{Name='GetCommandLineA';Dll='KERNEL32.dll';IatOffset=0x190},
   [pscustomobject]@{Name='RtlMoveMemory';Dll='KERNEL32.dll';IatOffset=0x198},
-  [pscustomobject]@{Name='lstrlenA';Dll='KERNEL32.dll';IatOffset=0x1A0}
+  [pscustomobject]@{Name='lstrlenA';Dll='KERNEL32.dll';IatOffset=0x1A0},
+  [pscustomobject]@{Name='VirtualAlloc';Dll='KERNEL32.dll';IatOffset=0x1A8},
+  [pscustomobject]@{Name='VirtualProtect';Dll='KERNEL32.dll';IatOffset=0x1B0},
+  [pscustomobject]@{Name='VirtualFree';Dll='KERNEL32.dll';IatOffset=0x1B8},
+  [pscustomobject]@{Name='FlushInstructionCache';Dll='KERNEL32.dll';IatOffset=0x1C0},
+  [pscustomobject]@{Name='LoadLibraryA';Dll='KERNEL32.dll';IatOffset=0x1C8},
+  [pscustomobject]@{Name='GetProcAddress';Dll='KERNEL32.dll';IatOffset=0x1D0},
+  [pscustomobject]@{Name='RtlAddFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1D8},
+  [pscustomobject]@{Name='RtlDeleteFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1E0}
  )
  $result=[System.Collections.Generic.List[object]]::new()
  foreach($item in $specs){
@@ -2192,6 +2209,14 @@ function Get-Win64ExternalApiParameterTypes {
         'CreateFileA' { return @('Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>') }
         'ReadFile'    { return @('Ptr<UInt8>','Ptr<UInt8>','UInt32','Ptr<UInt32>','Ptr<UInt8>') }
         'WriteFile'   { return @('Ptr<UInt8>','Ptr<UInt8>','UInt32','Ptr<UInt32>','Ptr<UInt8>') }
+        'VirtualAlloc' { return @('Ptr<UInt8>','UInt64','UInt32','UInt32') }
+        'VirtualProtect' { return @('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>') }
+        'VirtualFree' { return @('Ptr<UInt8>','UInt64','UInt32') }
+        'FlushInstructionCache' { return @('Ptr<UInt8>','Ptr<UInt8>','UInt64') }
+        'LoadLibraryA' { return @('Ptr<UInt8>') }
+        'GetProcAddress' { return @('Ptr<UInt8>','Ptr<UInt8>') }
+        'RtlAddFunctionTable' { return @('Ptr<UInt8>','UInt32','UInt64') }
+        'RtlDeleteFunctionTable' { return @('Ptr<UInt8>') }
         default { throw "External Win64 API '$Name' has no reviewed scalar/pointer signature descriptor." }
     }
 }
@@ -4841,7 +4866,7 @@ function Emit-IRBuiltinArguments {
 }
 function Emit-IRBuiltinCall {
     param([object]$Instruction)
-    $Node=[pscustomobject]@{Builtin=[string]$Instruction.Metadata.Builtin;Arguments=@($Instruction.Operands);Line=0;Column=0}
+    $Node=[pscustomobject]@{Builtin=[string]$Instruction.Metadata.Builtin;Name=[string]$Instruction.Metadata.Callee;Arguments=@($Instruction.Operands);Line=0;Column=0}
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
@@ -4927,6 +4952,20 @@ function Emit-IRBuiltinCall {
     }
     Emit-IRBuiltinArguments -Values @($Instruction.Operands) -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Instruction.Operands.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
+    if($Node.Builtin -like 'Win64*'){
+        $apiArguments=[System.Collections.Generic.List[object]]::new()
+        foreach($operand in @($Instruction.Operands)){
+            $slot=[int]$argSlots[$apiArguments.Count]
+            $primitive=Get-PrimitiveTypeInfo -Type ([string]$operand.Type)
+            $kind='FrameQword'
+            if($null -ne $primitive -and $primitive.Size -le 4){$kind='FrameDword'}
+            $apiArguments.Add(@{Kind=$kind;Type=[string]$operand.Type;SlotPosition=$slot})
+        }
+        Emit-Win64ExternalCall -Name $Node.Name -Arguments $apiArguments.ToArray()
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     switch ($Node.Builtin) {
         'ReadFile' {
             $pathSlot=$argSlots[0]
@@ -5548,7 +5587,15 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_window_probe'; Builtin = 'WindowProbe'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_window_pump_once'; Builtin = 'WindowPump'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'VirtualAlloc'; Builtin = 'Win64VirtualAlloc'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32','UInt32'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'VirtualProtect'; Builtin = 'Win64VirtualProtect'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'VirtualFree'; Builtin = 'Win64VirtualFree'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'FlushInstructionCache'; Builtin = 'Win64FlushInstructionCache'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>','UInt64'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'LoadLibraryA'; Builtin = 'Win64LoadLibraryA'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'GetProcAddress'; Builtin = 'Win64GetProcAddress'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','UInt64'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
