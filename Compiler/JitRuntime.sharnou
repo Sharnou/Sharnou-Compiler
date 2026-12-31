@@ -41,6 +41,18 @@ fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Bo
     }
     return true;
 }
+fn Stage9AJitPreflightImports(errorCode: Ptr<Integer>): Boolean {
+    // Resolve the exact fixed Win64 import contract before machine-code
+    // generation. The temporary canonical RVA is irrelevant to symbol lookup;
+    // the live mapper rebuilds and resolves the same table at its final RVA.
+    let idataStorage: Byte[]=new Byte[2048];
+    let idata: Slice<Byte> =idataStorage[0..len(idataStorage)];
+    let canonicalIdataRva: Integer=12288;
+    if(!Stage8CPeBuildImports(idata,canonicalIdataRva)){
+        *errorCode=21;return false;
+    }
+    return Stage9AResolveModuleImports(idata,canonicalIdataRva,errorCode);
+}
 fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Slice<Byte>, codeLength: Integer, dataLength: Integer, runtimeFunctions: Slice<Int64>, runtimeCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, jitExitCode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
     *errorCode=0;
     *jitExitCode=0;
