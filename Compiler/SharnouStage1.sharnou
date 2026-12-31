@@ -153,10 +153,10 @@ fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     let divisor: Int64=1;
     let i: Integer=0;
     while(i<4){
-        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*256) as Integer;
-        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*256) as Integer;
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
         result=result+(table[av*256+bv] as Int64)*divisor;
-        divisor=divisor*256;i=i+1;
+        divisor=divisor*(256 as Int64);i=i+1;
     }
     return result;
 }
@@ -165,26 +165,26 @@ fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     let divisor: Int64=1;
     let i: Integer=0;
     while(i<4){
-        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*256) as Integer;
-        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*256) as Integer;
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
         result=result+(table[av*256+bv] as Int64)*divisor;
-        divisor=divisor*256;i=i+1;
+        divisor=divisor*(256 as Int64);i=i+1;
     }
     return result;
 }
 fn Stage1ShaRotR(value: Int64, amount: Integer): Int64 {
     let lower: Int64=1;
     let i: Integer=0;
-    while(i<amount){lower=lower*2;i=i+1;}
+    while(i<amount){lower=lower*(2 as Int64);i=i+1;}
     let upper: Int64=1;
     i=0;
-    while(i<32-amount){upper=upper*2;i=i+1;}
+    while(i<32-amount){upper=upper*(2 as Int64);i=i+1;}
     let lowPart: Int64=value-((value/lower)*lower);
     return (value/lower)+(lowPart*upper);
 }
 fn Stage1ShaAdd(a: Int64, b: Int64): Int64 {
     let sum: Int64=a+b;
-    return sum-((sum/(4294967296 as Int64))*4294967296);
+    return sum-((sum/(4294967296 as Int64))*(4294967296 as Int64));
 }
 fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
     if(len(digest)<32 || len(input)>16777216 || len(xorTable)<65536 || len(andTable)<65536){return false;}
@@ -194,12 +194,12 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     let copyIndex: Integer=0;
     while(copyIndex<len(input)){padded[copyIndex]=input[copyIndex];copyIndex=copyIndex+1;}
     padded[len(input)]=128 as Byte;
-    let bitLength: Int64=(len(input) as Int64)*8;
+    let bitLength: Int64=(len(input) as Int64)*(8 as Int64);
     let lengthDivisor: Int64=72057594037927936;
     let lengthIndex: Integer=0;
     while(lengthIndex<8){
         let part: Int64=bitLength/lengthDivisor;
-        padded[paddedLength-8+lengthIndex]=(part-((part/(256 as Int64))*256)) as Byte;
+        padded[paddedLength-8+lengthIndex]=(part-((part/(256 as Int64))*(256 as Int64))) as Byte;
         lengthDivisor=lengthDivisor/(256 as Int64);
         lengthIndex=lengthIndex+1;
     }
@@ -280,7 +280,7 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
         let wi: Integer=0;
         while(wi<16){
             let offset: Integer=block*64+wi*4;
-            w[wi]=((padded[offset] as Int64)*16777216)+((padded[offset+1] as Int64)*65536)+((padded[offset+2] as Int64)*256)+(padded[offset+3] as Int64);
+            w[wi]=((padded[offset] as Int64)*(16777216 as Int64))+((padded[offset+1] as Int64)*(65536 as Int64))+((padded[offset+2] as Int64)*(256 as Int64))+(padded[offset+3] as Int64);
             wi=wi+1;
         }
         while(wi<64){
@@ -317,7 +317,7 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
         let byteIndex: Integer=0;
         while(byteIndex<4){
             let q: Int64=value/scale;
-            digest[outWord*4+byteIndex]=(q-((q/(256 as Int64))*256)) as Byte;
+            digest[outWord*4+byteIndex]=(q-((q/(256 as Int64))*(256 as Int64))) as Byte;
             scale=scale/(256 as Int64);byteIndex=byteIndex+1;
         }
         outWord=outWord+1;
