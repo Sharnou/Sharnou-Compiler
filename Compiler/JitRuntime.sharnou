@@ -210,7 +210,8 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         *errorCode=21;let ignoredCleanup9: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     registered=true;
-    let oldProtection: UInt32=0;
+    // UInt32 is a distinct scalar in Stage8B; integer literals require an explicit cast.
+    let oldProtection: UInt32=0 as UInt32;
     let protectText: Integer=VirtualProtect(&mappedBytes[textRva],textSpan as UInt64,32 as UInt32,&oldProtection);
     if(protectText==0){
         *errorCode=22;let ignoredCleanup10: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
