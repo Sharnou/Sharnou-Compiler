@@ -346,6 +346,26 @@ try {
     Record-Stage8C2 -Name 'Stage3 JIT pointer relocation/store uses a verifier-backed single-level Win64 intrinsic end to end' -Pass $jitPointerStoreQualified -Detail 'Stage0, Sema, typed-IR builder/verifier, x64 codegen and JitRuntime must agree on two full-width Ptr<UInt8> operands and opcode 47.'
     if (-not $jitPointerStoreQualified) { throw 'Native JIT pointer-store intrinsic is not consistently wired through Stage0 and the self-hosted pipeline.' }
 
+    $jitSliceQualified =
+        $stage0SourceText.Contains("'JitSlice'") -and
+        $stage0SourceText.Contains("Name='sh_jit_slice'") -and
+        $stage0SourceText.Contains("Node.Builtin -ceq 'JitSlice'") -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode33(') -and
+        $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,33)') -and
+        $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart16(') -and
+        $irBuilderSourceText.Contains('"Builtin":"JitSlice"') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,48,20005,node,0,0,true)') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
+        $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
+        $irVerifierSourceText.Contains('if(opcode==48)') -and
+        $irVerifierSourceText.Contains('opcode>48') -and
+        $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
+        $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
+        $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
+        -not [regex]::IsMatch($jitRuntimeSourceText,'\\b(?:base|destination)\\s*\\[')
+    Record-Stage8C2 -Name 'JIT mapped-memory access uses explicit bounded Slice<UInt8> views in both Stage0 and self-hosted codegen' -Pass $jitSliceQualified -Detail 'The mapper uses an explicit pointer+capacity intrinsic; all mapped-image indexing then flows through Slice bounds checks.'
+    if (-not $jitSliceQualified) { throw 'Native JIT mapped-memory slice intrinsic is not wired or raw pointer indexing remains in JitRuntime.' }
+
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
     $stage3Exe = Join-Path $evidenceRoot 'Stage3Compiler.exe'
