@@ -332,6 +332,13 @@ try {
     Record-Stage8C2 -Name 'Expanded 39-symbol ILT layout is disjoint from the complete Hint/Name table in Stage0 and self-hosted linker' -Pass $importLayoutQualified -Detail 'Hint/Name records must end before 0x540; the nine 8-byte-aligned ILTs occupy 0x540–0x6BF and descriptors remain at 0x700.'
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
+    $win64JitApiAbiQualified =
+        $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt64')") -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}') -and
+        $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base as UInt64)')
+    Record-Stage8C2 -Name 'RtlAddFunctionTable has the exact Win64 (PRUNTIME_FUNCTION,DWORD,DWORD64) ABI in Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'The base address is explicitly widened to UInt64; pointer and integer types remain distinct in typed IR.'
+    if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }
+
     $readOnlyDataCapacityQualified =
         $stage0SourceText.Contains('if ($script:DataLength -gt 0x400000)') -and
         $stage1SourceText.Contains('new Byte[4194304]') -and
