@@ -354,16 +354,22 @@ try {
         $stage0Text -match "'JitInvoke' \{ return \[pscustomobject\]@\{Name='sh_jit_invoke';ParameterTypes=@\('Ptr<UInt8>'\);ReturnType='Integer';RuntimeImports=@\(\)\} \}" -and
         $stage0Text -match "Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @\('Ptr<UInt8>'\)" -and
         $stage0Text -match "Emit-Bytes -Bytes \(\[byte\[\]\]@\(0x48,0x83,0xEC,0x20,0xFF,0xD0,0x48,0x83,0xC4,0x20\)\)" -and
-        $semaText -match 'Stage8BSemaTextCode29' -and
+        $semaText -match 'Stage8BSemaTextCode30' -and
+        $semaText -match 'Stage8BSemaTextCode31' -and
         $irBuilderText -match 'Stage8BFullFindWin64Builtin' -and
-        $irBuilderText -match 'if\(Stage8BSemaText\(source,nodes,nameNode,29\)\)\{return 9;\}' -and
-        $irBuilderText -match 'if\(opcode==44\)\{return Stage8BFullWriteText\(288\);\}' -and
-        $irVerifierText -match 'opcode==44' -and
-        $irVerifierText -match 'opcode>44' -and
+        $irBuilderText -match 'nameNode,29\)\)\{return 9;\}' -and
+        $irBuilderText -match 'nameNode,30\)\)\{return 10;\}' -and
+        $irBuilderText -match 'nameNode,31\)\)\{return 11;\}' -and
+        $irBuilderText -match 'opcode==45' -and
+        $irBuilderText -match 'opcode==46' -and
+        $irVerifierText -match 'opcode==45' -and
+        $irVerifierText -match 'opcode==46' -and
+        $irVerifierText -match 'opcode>46' -and
         $codegenText -match 'fn Stage8CX64EmitJitInvoke\(' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\)' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,208\)' -and
-        $codegenText -match 'if\(op==44\)\{return Stage8CX64EmitJitInvoke'
+        $codegenText -match 'if\(op==45\)\{return Stage8CX64EmitJitInvoke' -and
+        $codegenText -match 'Stage8CX64EmitCurrentProcessHandle'
     ) 'The helper must preserve Ptr<UInt8> width, validate the target register and emit shadow space + FF D0 + stack restoration.'
 
 
