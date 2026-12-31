@@ -1767,6 +1767,10 @@ fn Stage8BFullWriteTextPart11(index: Integer): Boolean {
     return false;
 }
 fn Stage8BFullWriteTextPart12(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"Win64RtlMoveMemory\",\"Callee\":\"RtlMoveMemory\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<Ptr<UInt8>>\",\"UInt64\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"RtlMoveMemory\"]}");return ignored>=-2147483647;}
+    return false;
+}
+fn Stage8BFullWriteTextPart13(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitInvoke\",\"Callee\":\"sh_jit_invoke\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
     return false;
 }
@@ -1784,6 +1788,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<264){return Stage8BFullWriteTextPart10(index-240);}
     if(index<288){return Stage8BFullWriteTextPart11(index-264);}
     if(index<312){return Stage8BFullWriteTextPart12(index-288);}
+    if(index<336){return Stage8BFullWriteTextPart13(index-312);}
     return false;
 }
 
