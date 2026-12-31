@@ -68,8 +68,29 @@ fn Stage1IsDiagnosticsMode(argument: Slice<Byte>, argumentLength: Integer): Bool
            (argument[10] as Integer)==105 && (argument[11] as Integer)==99 &&
            (argument[12] as Integer)==115 && (argument[13] as Integer)==0;
 }
-fn Stage1Trace(enabled: Boolean, message: String): Integer {
-    if(enabled){return sh_log(message);}
+fn Stage1Trace(enabled: Boolean, event: Integer): Integer {
+    if(!enabled){return 0;}
+    if(event==1){return sh_log("Stage1 trace: command-line buffers initialized.");}
+    if(event==2){return sh_log("Stage1 trace: command line parsed.");}
+    if(event==3){return sh_log("Stage1 trace: source file loaded.");}
+    if(event==4){return sh_log("Stage1 trace: source buffer copied.");}
+    if(event==5){return sh_log("Stage1 trace: allocating token buffer.");}
+    if(event==6){return sh_log("Stage1 trace: token buffer allocated.");}
+    if(event==7){return sh_log("Stage1 trace: token count.");}
+    if(event==8){return sh_log("Stage1 trace: allocating AST node buffer.");}
+    if(event==9){return sh_log("Stage1 trace: AST node buffer allocated.");}
+    if(event==10){return sh_log("Stage1 trace: AST node count.");}
+    if(event==11){return sh_log("Stage1 trace: semantic analysis started.");}
+    if(event==12){return sh_log("Stage1 trace: allocating typed IR workspace.");}
+    if(event==13){return sh_log("Stage1 trace: typed IR workspace allocated.");}
+    if(event==14){return sh_log("Stage1 trace: lowering typed IR.");}
+    if(event==15){return sh_log("Stage1 trace: IR lowering completed; instruction count.");}
+    if(event==16){return sh_log("Stage1 trace: typed IR verifier passed.");}
+    if(event==17){return sh_log("Stage1 trace: allocating x64 backend buffers.");}
+    if(event==18){return sh_log("Stage1 trace: x64 backend buffers allocated.");}
+    if(event==19){return sh_log("Stage1 trace: x64 code generation completed; code bytes.");}
+    if(event==20){return sh_log("Stage1 trace: read-only data bytes.");}
+    if(event==21){return sh_log("Stage1 trace: PE linker completed.");}
     return 0;
 }
 
@@ -105,7 +126,7 @@ while(commandIndex<commandLength){
     commandBytes[commandIndex]=command[commandIndex];
     commandIndex=commandIndex+1;
 }
-let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: command-line buffers initialized.");
+let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
@@ -120,7 +141,7 @@ let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumen
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
 let extraLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentD);
 let diagnosticsMode: Boolean=Stage1IsDiagnosticsMode(argumentD,extraLength);
-let traceStart: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: command line parsed.");
+let traceStart: Integer=Stage1Trace(diagnosticsMode,2);
 if(executableArgument<0 || inputLength<0){
     let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-mode=aot|--emit-mode=jit] <input.sharnou> [output.exe]");
     let exitResult1: Integer=sh_process_exit(11);
@@ -150,7 +171,7 @@ if(!jitMode){outputPath=sh_string_from_bytes(outputArgument[0..outputArgumentLen
 // ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
 let sourceText: String=read_file(inputPath);
 let sourceLength: Integer=len(sourceText);
-let traceSource: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: source file loaded.");
+let traceSource: Integer=Stage1Trace(diagnosticsMode,3);
 
 if(sourceLength<=0 || sourceLength>4194304){
     let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 4 MiB.");
@@ -168,14 +189,14 @@ while(sourceIndex<sourceLength){
     source[sourceIndex]=sourceText[sourceIndex];
     sourceIndex=sourceIndex+1;
 }
-let traceSourceCopied: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: source buffer copied.");
+let traceSourceCopied: Integer=Stage1Trace(diagnosticsMode,4);
 
-let traceTokenCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating token buffer.");
+let traceTokenCapacity: Integer=Stage1Trace(diagnosticsMode,5);
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
 let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
-let traceTokenAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: token buffer allocated.");
+let traceTokenAllocated: Integer=Stage1Trace(diagnosticsMode,6);
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
-let traceTokenCountLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: token count.");
+let traceTokenCountLabel: Integer=Stage1Trace(diagnosticsMode,7);
 let traceTokenCount: Integer=0;
 if(diagnosticsMode){traceTokenCount=Stage1LogInteger(tokenCount);}
 if(tokenCount<=0 || tokenCount*5+1>len(tokens)){
@@ -194,13 +215,13 @@ if(lexicalFailure){
     let exitResult4: Integer=sh_process_exit(15);
 }
 
-let traceNodeCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating AST node buffer.");
+let traceNodeCapacity: Integer=Stage1Trace(diagnosticsMode,8);
 let nodeStorage: Int64[]=new Int64[((tokenCount+8)*3)*10];
 let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
-let traceNodesAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: AST node buffer allocated.");
+let traceNodesAllocated: Integer=Stage1Trace(diagnosticsMode,9);
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
-let traceNodeCountLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: AST node count.");
+let traceNodeCountLabel: Integer=Stage1Trace(diagnosticsMode,10);
 let traceNodeCount: Integer=0;
 if(diagnosticsMode){traceNodeCount=Stage1LogInteger(nodeCount);}
 if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
@@ -209,17 +230,17 @@ if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
 }
 let errorNode: Integer=-1;
 let errorCode: Integer=0;
-let traceSemaStart: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: semantic analysis started.");
+let traceSemaStart: Integer=Stage1Trace(diagnosticsMode,11);
 if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
     let exitResult6: Integer=sh_process_exit(17);
 }
 
-let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating typed IR workspace.");
+let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,12);
 let workspaceStorage: Int64[]=new Int64[3251776];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
-let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: typed IR workspace allocated.");
-let traceLowerStart: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: lowering typed IR.");
+let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,13);
+let traceLowerStart: Integer=Stage1Trace(diagnosticsMode,14);
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let loweringFailureLog: Integer=sh_log("Stage1: IR lowering failed.");
     let loweringCodeLabel: Integer=sh_log("Stage1 IR lowering error code:");
@@ -228,7 +249,7 @@ if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&e
     let loweringNodeLog: Integer=Stage1LogInteger(errorNode);
     let exitResult7: Integer=sh_process_exit(18);
 }
-let traceLowerCountLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: IR lowering completed; instruction count.");
+let traceLowerCountLabel: Integer=Stage1Trace(diagnosticsMode,15);
 let traceLowerCount: Integer=0;
 if(diagnosticsMode){traceLowerCount=Stage1LogInteger(workspace[2] as Integer);}
 if(!Stage9AVerifyTypedIR(workspace,&errorNode,&errorCode)){
@@ -242,8 +263,8 @@ if(jitMode){
         let exitResultImport: Integer=sh_process_exit(21);
     }
 }
-let traceVerifyDone: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: typed IR verifier passed.");
-let traceBackendBuffers: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating x64 backend buffers.");
+let traceVerifyDone: Integer=Stage1Trace(diagnosticsMode,16);
+let traceBackendBuffers: Integer=Stage1Trace(diagnosticsMode,17);
 let codeStorage: Byte[]=new Byte[16777216];
 let dataStorage: Byte[]=new Byte[4194304];
 let labelsStorage: Int64[]=new Int64[8197];
@@ -256,7 +277,7 @@ let labels: Slice<Int64> =labelsStorage[0..len(labelsStorage)];
 let functionOffsets: Slice<Int64> =functionOffsetsStorage[0..len(functionOffsetsStorage)];
 let runtimeFunctions: Slice<Int64> =runtimeFunctionsStorage[0..len(runtimeFunctionsStorage)];
 let fixups: Slice<Int64> =fixupsStorage[0..len(fixupsStorage)];
-let traceBackendBuffersAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: x64 backend buffers allocated.");
+let traceBackendBuffersAllocated: Integer=Stage1Trace(diagnosticsMode,18);
 let codeLength: Integer=0;
 let dataLength: Integer=0;
 let runtimeCount: Integer=0;
@@ -266,10 +287,10 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
     let exitResult9: Integer=sh_process_exit(20);
 }
-let traceCodegenDone: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: x64 code generation completed; code bytes.");
+let traceCodegenDone: Integer=Stage1Trace(diagnosticsMode,19);
 let traceCodeBytes: Integer=0;
 if(diagnosticsMode){traceCodeBytes=Stage1LogInteger(codeLength);}
-let traceDataBytesLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: read-only data bytes.");
+let traceDataBytesLabel: Integer=Stage1Trace(diagnosticsMode,20);
 let traceDataBytes: Integer=0;
 if(diagnosticsMode){traceDataBytes=Stage1LogInteger(dataLength);}
 if(jitMode){
@@ -287,6 +308,6 @@ if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtim
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(21);
 }
-let traceLinked: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: PE linker completed.");
+let traceLinked: Integer=Stage1Trace(diagnosticsMode,21);
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
 let exitResult11: Integer=sh_process_exit(0);
