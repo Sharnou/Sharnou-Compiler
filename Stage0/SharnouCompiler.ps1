@@ -84,15 +84,15 @@ function Resolve-ModuleImports {
 
 function Get-SharnouDefaultImportSets {
     return @(
-        [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
-        [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
-        [pscustomobject]@{ Descriptor = 0x28; Lookup = 0x530; Iat = 0xA0; Dll = 'KERNEL32.dll'; Names = @('CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex') },
-        [pscustomobject]@{ Descriptor = 0x3C; Lookup = 0x580; Iat = 0xF0; Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow') },
-        [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x5C0; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
-        [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
-        [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
-        [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable') }
+        [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x540; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
+        [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x560; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
+        [pscustomobject]@{ Descriptor = 0x28; Lookup = 0x570; Iat = 0xA0; Dll = 'KERNEL32.dll'; Names = @('CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex') },
+        [pscustomobject]@{ Descriptor = 0x3C; Lookup = 0x5C0; Iat = 0xF0; Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow') },
+        [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x600; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
+        [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x610; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
+        [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x620; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
+        [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x638; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
+        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x648; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable') }
     )
 }
 
@@ -5915,7 +5915,7 @@ if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too la
 # This keeps the legacy RVAs for small code while allowing .text to grow beyond 4096 bytes.
 $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
-if ($script:DataLength -gt 0x2000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 8192." }
+if ($script:DataLength -gt 0x400000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4194304." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
 $idataVirtualSpan = Align-Up -Value 0x800 -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
@@ -5979,7 +5979,7 @@ function Emit-PeImportTable {
         foreach($name in @($set.Names)){
             if(-not $nameRvas.ContainsKey([string]$name)){
                 $bytes=[Text.Encoding]::ASCII.GetBytes([string]$name)
-                if($nameCursor+2+$bytes.Length+1 -gt $DescriptorBase){throw ('Emit-PeImportTable: Hint/Name table overlaps descriptors at '+$name)}
+                if($nameCursor+2+$bytes.Length+1 -gt 0x540){throw ('Emit-PeImportTable: Hint/Name table overlaps the ILT region at '+$name)}
                 Set-U16 -Buffer $Idata -Offset $nameCursor -Value 0
                 Set-AsciiZ -Buffer $Idata -Offset ($nameCursor+2) -Value ([string]$name)
                 $nameRvas[[string]$name]=[UInt32]($IdataRva+$nameCursor)
