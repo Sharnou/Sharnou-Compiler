@@ -602,7 +602,7 @@ let cacheSourceSha: String="";
 let cacheKeySha: String="";
 let cacheExpectedManifest: String="";
 if(jitCacheMode){
-    let directoryPath: String=sh_string_from_bytes(cacheDirectoryArgument[0..cacheDirectoryLength]);
+    let directoryPath: String=sh_string_from_bytes(cacheDirectoryArgument[0..cacheDirectoryLength-1]);
     let createDirectoryResult: Integer=CreateDirectoryA(&cacheDirectoryArgument[0],null);
     let normalizedStorage: Byte[]=new Byte[sourceLength];
     let normalized: Slice<Byte> =normalizedStorage[0..len(normalizedStorage)];
