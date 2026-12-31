@@ -295,6 +295,7 @@ try {
     $semaSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'Sema.sharnou'),$utf8Strict)
     $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
     $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
+    $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
     $stage8c2HarnessText = [IO.File]::ReadAllText($PSCommandPath,$utf8Strict)
 
     $stage1DiagnosticTraceQualified =
