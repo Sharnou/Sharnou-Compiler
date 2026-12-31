@@ -153,8 +153,8 @@ fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     let divisor: Int64=1;
     let i: Integer=0;
     while(i<4){
-        let av: Integer=((a/divisor)-((a/divisor)/256)*256) as Integer;
-        let bv: Integer=((b/divisor)-((b/divisor)/256)*256) as Integer;
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*256) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*256) as Integer;
         result=result+(table[av*256+bv] as Int64)*divisor;
         divisor=divisor*256;i=i+1;
     }
@@ -165,8 +165,8 @@ fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     let divisor: Int64=1;
     let i: Integer=0;
     while(i<4){
-        let av: Integer=((a/divisor)-((a/divisor)/256)*256) as Integer;
-        let bv: Integer=((b/divisor)-((b/divisor)/256)*256) as Integer;
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*256) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*256) as Integer;
         result=result+(table[av*256+bv] as Int64)*divisor;
         divisor=divisor*256;i=i+1;
     }
@@ -184,7 +184,7 @@ fn Stage1ShaRotR(value: Int64, amount: Integer): Int64 {
 }
 fn Stage1ShaAdd(a: Int64, b: Int64): Int64 {
     let sum: Int64=a+b;
-    return sum-((sum/4294967296)*4294967296);
+    return sum-((sum/(4294967296 as Int64))*4294967296);
 }
 fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
     if(len(digest)<32 || len(input)>16777216 || len(xorTable)<65536 || len(andTable)<65536){return false;}
@@ -199,8 +199,8 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     let lengthIndex: Integer=0;
     while(lengthIndex<8){
         let part: Int64=bitLength/lengthDivisor;
-        padded[paddedLength-8+lengthIndex]=(part-((part/256)*256)) as Byte;
-        lengthDivisor=lengthDivisor/256;
+        padded[paddedLength-8+lengthIndex]=(part-((part/(256 as Int64))*256)) as Byte;
+        lengthDivisor=lengthDivisor/(256 as Int64);
         lengthIndex=lengthIndex+1;
     }
     let kStorage: Int64[]=new Int64[64];
@@ -286,8 +286,8 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
         while(wi<64){
             let x: Int64=w[wi-15];
             let y: Int64=w[wi-2];
-            let s0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(x,7),Stage1ShaRotR(x,18),xorTable),x/8,xorTable);
-            let s1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(y,17),Stage1ShaRotR(y,19),xorTable),y/1024,xorTable);
+            let s0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(x,7),Stage1ShaRotR(x,18),xorTable),x/(8 as Int64),xorTable);
+            let s1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(y,17),Stage1ShaRotR(y,19),xorTable),y/(1024 as Int64),xorTable);
             let v: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(w[wi-16],s0),w[wi-7]),s1);
             w[wi]=v;wi=wi+1;
         }
@@ -317,8 +317,8 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
         let byteIndex: Integer=0;
         while(byteIndex<4){
             let q: Int64=value/scale;
-            digest[outWord*4+byteIndex]=(q-((q/256)*256)) as Byte;
-            scale=scale/256;byteIndex=byteIndex+1;
+            digest[outWord*4+byteIndex]=(q-((q/(256 as Int64))*256)) as Byte;
+            scale=scale/(256 as Int64);byteIndex=byteIndex+1;
         }
         outWord=outWord+1;
     }
