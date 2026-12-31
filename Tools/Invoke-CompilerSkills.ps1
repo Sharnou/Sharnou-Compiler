@@ -7,7 +7,9 @@ $evidence=Join-Path $root 'Build\CompilerSkills'
 $boot=Join-Path $root 'Build\Stage8C2Evidence'
 $manifest=Join-Path $boot 'stage8c2-selfhost-bootstrap-evidence.json'
 $verifier=Join-Path $root 'Tools\SharnouPEVerify.ps1'
-$pwsh=Join-Path $PSHOME 'pwsh.exe'
+$pwshCommand=Get-Command pwsh -ErrorAction SilentlyContinue
+if($null -eq $pwshCommand){throw 'PowerShell 7 (pwsh) is required to execute compiler engineering skill subtests.'}
+$pwsh=$pwshCommand.Source
 $utf8=[Text.UTF8Encoding]::new($false,$true)
 $script:Passed=0;$script:Failed=0;$script:Records=[Collections.Generic.List[object]]::new()
 function Record([string]$Name,[bool]$Pass,[string]$Detail){
