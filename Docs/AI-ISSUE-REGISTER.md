@@ -1284,3 +1284,9 @@ Implemented in the candidate branch:
 This documentation update creates a new qualification target. Run and audit all four exact-head Windows Server 2022 jobs (push cumulative, push Stage7A lane, pull_request cumulative, pull_request Stage7A lane) on the documentation-bearing HEAD. A prior SHA's SUCCESS, cancelled or in-progress workflow does not qualify the new HEAD. Require Stage8C2 bootstrap fixed point, Stage0/Stage3 AOT and Stage0 JIT parity, byte-identical Stage2/Stage3 compiler binaries, zero failing inherited tests, and independent PE/JIT artifact audit. Stage3 JIT remains a recorded defer even after the other checks pass.
 
 No source-level or CI-only declaration is an acceptance decision. Keep disposition DEFER / NOT ACCEPTED pending complete inspected outputs and owner review. Do not merge or modify the default branch or PRs #270–#287.
+
+### Current import-resolution refinement
+
+At candidate source/test HEAD `5b631af5e474971edbd87ed13970f22c877a0cc1`, the self-hosted PE import resolver checks all 31 supported named imports against their exact per-DLL/group/index allowlist; checks canonical DLL-name record offsets and zero descriptor timestamp/forwarder fields; bounds Hint/Name records; and verifies ILT/IAT alignment. The Stage0 JIT negative suite mutates a valid imported symbol to a deliberately unresolved name and expects loader rejection. The KERNEL32.dll NUL-inclusive string-bound check was corrected.
+
+This is not qualification evidence until the Windows Server 2022 tests complete and artifacts are independently examined. The next documentation-bearing HEAD is the qualification target. Self-hosted Stage3 native JIT remains unimplemented and therefore DEFER / NOT ACCEPTED.
