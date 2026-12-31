@@ -713,7 +713,7 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
         if(Stage8BSemaText(source,nodes,callee,31)){apiCode=11;}
         if(apiCode>0){
             let expectedCount: Integer=Stage8BSemaWin64ApiArgumentCount(apiCode);
-            if(argc!=expectedCount || arg<0){*en=n;*ec=55;return -1;}
+            if(argc!=expectedCount || (expectedCount>0 && arg<0)){*en=n;*ec=55;return -1;}
             let currentArgument: Integer=arg;
             let argumentIndex: Integer=0;
             while(currentArgument>=0){
