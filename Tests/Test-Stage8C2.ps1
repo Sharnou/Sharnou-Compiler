@@ -345,14 +345,14 @@ try {
 
     $compilerOwnedPointerIntrinsicsQualified =
         $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice'',''sh_jit_pointer_is_null''))') -and
-        $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice'',''JitPointerIsNull''))') -and
+        $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice'',''JitPointerIsNull'',''JitLoadPointer''))') -and
         $stage0SourceText.Contains('if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and (') -and
         $stage0SourceText.Contains('if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType') -and
         $stage0SourceText.Contains("'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
         $stage0SourceText.Contains("'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
         $stage0SourceText.Contains("'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }")
-    Record-Stage8C2 -Name 'Only three compiler-owned JIT intrinsics may cross the typed pointer/slice boundary; external imports remain strict' -Pass $compilerOwnedPointerIntrinsicsQualified -Detail 'JitInvoke, JitStorePointer and JitSlice are emitted inline by the compiler backend and do not marshal typed pointers/slices to external Win64 imports.'
-    if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the three fixed builtins.' }
+    Record-Stage8C2 -Name 'Only fixed compiler-owned JIT intrinsics may cross the typed pointer/slice boundary; external imports remain strict' -Pass $compilerOwnedPointerIntrinsicsQualified -Detail 'JitInvoke, JitStorePointer, JitSlice, JitPointerIsNull and JitLoadPointer are compiler-owned, fully typed operations; they do not marshal unchecked pointers to external APIs.'
+    if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the fixed builtin contract.' }
 
     $win64JitApiAbiQualified =
         $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>')") -and
@@ -433,6 +433,15 @@ try {
     $jitPointerNullQualified =
         $stage0SourceText.Contains("'JitPointerIsNull' { return [pscustomobject]@{Name='sh_jit_pointer_is_null';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
         $stage0SourceText.Contains("Name = 'sh_jit_pointer_is_null'; Builtin = 'JitPointerIsNull'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer'") -and
+        $stage0SourceText.Contains("'JitLoadPointer' { return [pscustomobject]@{Name='sh_jit_load_pointer';ParameterTypes=@('Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@()} }") -and
+        $stage0SourceText.Contains("Name = 'sh_jit_load_pointer'; Builtin = 'JitLoadPointer'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>'") -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode41(') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,56,10005,node,0,0,true)') -and
+        $irBuilderSourceText.Contains('JitLoadPointer') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitJitLoadPointer(') -and
+        $codegenSourceText.Contains('if(op==56){return Stage8CX64EmitJitLoadPointer(') -and
+        $irVerifierSourceText.Contains('opcode==56') -and
+        $irVerifierSourceText.Contains('opcode>56') -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode34(') -and
         $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,34)') -and
         $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart17(') -and
