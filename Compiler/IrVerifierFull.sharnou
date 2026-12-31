@@ -411,6 +411,13 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,386);
                     }
                 }
+                // JitPointerIsNull tests a full-width Ptr<UInt8> without exposing
+                // pointer/integer comparisons to user code or external ABI calls.
+                if(opcode==49){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=1 || ta!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,387);
+                    }
+                }
                 if(opcode>=36 && opcode<=44){
                     let apiCode: Integer=opcode-35;
                     if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
@@ -437,7 +444,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
                     }
                 }
-                if(opcode<1 || opcode>48){
+                if(opcode<1 || opcode>49){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
