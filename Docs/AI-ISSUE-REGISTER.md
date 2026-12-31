@@ -1365,3 +1365,20 @@ The Stage8B artifact (run 52886914638, artifact 18297659365) reports 41/41 PASS.
 The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed placeholder. Stage1 `--emit-mode=jit` still exits 22; `--emit-mode=jit-cache --cache-dir` is not implemented. Stage0's PowerShell/.NET native JIT and cache are not Stage3 native execution. No Stage3 memory allocation, import binder, DIR64 in-memory relocation, dynamic unwind registration, indirect ABI invocation, native content-addressed cache, cache tamper rejection, or Stage3 JIT parity has been qualified. Tests did not reach Stage3 because Stage1 -> Stage2 failed first.
 
 **Disposition: DEFER / NOT ACCEPTED.** No compiler source code was changed in this consolidation update. Do not promote or merge PR #287. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. Final documentation-head workflows must be launched and their logs/artifacts inspected; these pre-documentation runs cannot qualify a later docs-bearing SHA.
+
+
+### 2026-12-31 — Milestone 9A Stage1 capacity correction and skill gates
+
+**Current PR:** #287, OPEN / DRAFT / UNMERGED, branch `stage8c2-selfhost-bootstrap-20261229`; base Stage8C1 `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+
+**Root-cause correction:** the 11-module import-free compiler closure contained 269 function declarations. The Stage1 code generator's `functionOffsets` array held 512 Int64 entries while each function consumes two offsets, so its practical capacity was 256 although the backend contract permitted 320. The Stage0 → Stage1 → Stage2 exit 1 was explained by this mismatch. Commit `5843adadc4406986176ad814c5acfebe99ccdd9b` increases Stage1 and backend capacity to 640 entries, adds a pre-write 2-slot bounds guard, synchronizes JitRuntime's bound, and enforces Stage0's 319-declared-plus-synthetic-entry ceiling. This is not yet runtime-qualified.
+
+**Regression lock:** commit `d4b4975ebd2a0265fa85707d74fd67ef1127dfdc` adds `REG-20261231-FUNCTION-OFFSET-257`, its 257-function source reproducer, and execution/PE-verification in Stage8C2 tests.
+
+**Engineering-skill gates:** five specifications and `Tools/Invoke-CompilerSkills.ps1` are installed and wired into `Test.ps1` and both Windows workflows. The 5/5 runtime result is still unverified. The latest workflow shell/harness PowerShell 7 correction is commit `f66c6a77e023e017f95f5fe5f2294aec794e4288`.
+
+**Exact-head Actions state at the last poll before this docs commit:** PENDING / no jobs yet for push M6 run 52898185647, push Stage7A run 52898185639, PR M6 run 52898190301, and PR Stage7A run 52898190298. These are not PASS evidence. All four lanes must be repeated on the final documentation-bearing SHA and every step/artifact independently inspected.
+
+**Blocking scope:** self-hosted Stage3 native JIT and JIT-CACHE remain NOT IMPLEMENTED. `Compiler/JitRuntime.sharnou` retains error 901 / exit 22. No Win64 executable-memory allocation/protection, symbol binding, in-memory relocation/IAT resolution, dynamic unwind registration, direct ABI entry invocation, or content-addressed Stage3 cache has been qualified. Stage0's host JIT/cache and AOT outputs are not substitutes.
+
+**Disposition: DEFER / NOT ACCEPTED.** No milestone acceptance, promotion, merge, or default-branch action.

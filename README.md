@@ -114,3 +114,10 @@ These checks do not claim Windows RtlLookupFunctionEntry/RtlVirtualUnwind qualif
 ## Milestone 7B candidate status
 
 The isolated branch `milestone-7b-boolean-control-flow-20261223` is stacked on the B2 candidate at `b7838c649e867f8580b5b11f63af9d3828651be6`. Its 39-case suite is integrated into the cumulative Windows workflow with M1-M6 (83), stack-probe/unwind (6), runtime Win64 ABI (24), typed ABI planner (61), and Stage 7A (23), for a requested same-head total of 236 functional checks. This is candidate branch documentation only; do not infer owner acceptance, merge, promotion, or default-branch integration from the presence of the implementation or a workflow trigger.
+
+
+## Current self-hosting compiler qualification status — 2026-12-31
+
+The Stage 1 → Stage 2 11-module failure has a source-level bounded-buffer diagnosis: 269 functions exceeded the old 512-Int64 (256-function) x64 function-offset array. The branch fix expands this to 640 slots and adds an explicit two-slot bounds check. A 257-function reproducer is included in Stage8C2 tests. Five compiler engineering skills and an executable PowerShell harness are present in `Skills/` and `Tools/Invoke-CompilerSkills.ps1`.
+
+These changes are not yet Windows-qualified. The latest four exact-head Windows Server 2022 runs were pending without assigned jobs. The self-hosted Stage3 native JIT and JIT-CACHE are still not implemented; `Compiler/JitRuntime.sharnou` remains fail-closed. Milestone 9A is **DEFER / NOT ACCEPTED**; PR #287 remains OPEN / DRAFT / UNMERGED. See `Docs/AI-SESSION-STATE.md` and `Docs/AI-ISSUE-REGISTER.md` for exact commit/run evidence and outstanding gates.

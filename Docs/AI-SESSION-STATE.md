@@ -3183,3 +3183,54 @@ The Stage8B artifact (run 52886914638, artifact 18297659365) reports 41/41 PASS.
 The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed placeholder. Stage1 `--emit-mode=jit` still exits 22; `--emit-mode=jit-cache --cache-dir` is not implemented. Stage0's PowerShell/.NET native JIT and cache are not Stage3 native execution. No Stage3 memory allocation, import binder, DIR64 in-memory relocation, dynamic unwind registration, indirect ABI invocation, native content-addressed cache, cache tamper rejection, or Stage3 JIT parity has been qualified. Tests did not reach Stage3 because Stage1 -> Stage2 failed first.
 
 **Disposition: DEFER / NOT ACCEPTED.** No compiler source code was changed in this consolidation update. Do not promote or merge PR #287. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. Final documentation-head workflows must be launched and their logs/artifacts inspected; these pre-documentation runs cannot qualify a later docs-bearing SHA.
+
+
+## Milestone 9A Stage1 array-bound correction and engineering-skill installation — 2026-12-31
+
+Branch: `stage8c2-selfhost-bootstrap-20261229` · PR #287 · base `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. PR remains OPEN / DRAFT / UNMERGED.
+
+### 11-module Stage1 → Stage2 exit-1 diagnosis
+
+The earlier 10-module / 11-module artifact comparison isolated the missing capacity as the self-hosted x64 function-offset array, not the token, AST, symbol, IR, label, fixup, or PE section buffers. The 10-module baseline has 255 declared functions; the 11-module bundle has 269. Each lowered function consumes two Int64 entries in `functionOffsets`. A 512-entry backing array therefore supports only 256 functions even though the code generator accepted up to 320. The 11-module compiler bundle exceeded the actual offset storage while generating Stage2.
+
+Commit `5843adadc4406986176ad814c5acfebe99ccdd9b` corrects the shared capacity contract:
+- Stage1 allocates 640 Int64 function-offset slots (320 × 2).
+- CodeGenX64 validates both the 640-slot minimum and `functionCount * 2 <= len(functionOffsets)` before indexed writes.
+- JitRuntime's corresponding precondition is synchronized at 640 slots.
+- Stage0 uses its growable runtime-function collection and now fails closed above 319 declared functions, leaving the 320th PE runtime-function row for the synthetic entry.
+- The test checks the Stage0/Stage1/backend bound consistency.
+
+This is a source-level diagnosis and patch, not a Windows runtime pass. Commit `d4b4975ebd2a0265fa85707d74fd67ef1127dfdc` adds a locked 257-function reproducer with expected output 257 and integrates execution plus PE verification into `Tests/Test-Stage8C2.ps1`. The complete 11-module bootstrap is still the decisive test; the small fixture only crosses the former 256-function boundary.
+
+### Five compiler engineering skills installed
+
+Commit `d4b4975ebd2a0265fa85707d74fd67ef1127dfdc` adds:
+- `Skills/abi-frame-guard/SKILL.md`
+- `Skills/pe-header-audit/SKILL.md`
+- `Skills/stage0-selfhost-gate/SKILL.md`
+- `Skills/ir-codegen-regression/SKILL.md`
+- `Skills/perf-budget-triage/SKILL.md`
+- `Tools/Invoke-CompilerSkills.ps1`, wired after Test-Milestone9A in `Test.ps1` and into both Windows Server 2022 workflows with a dedicated evidence artifact.
+
+The skills define executable ABI/unwind, independent PE, 11-module fixed-point, regression-discipline, and performance/readability checks. Commit `f66c6a77e023e017f95f5fe5f2294aec794e4288` ensures the workflow uses PowerShell 7 for the combined suite and the skills harness discovers `pwsh` from PATH. The harness has not yet been observed executing successfully on a Windows runner; its requested 5/5 result is NOT YET VERIFIED.
+
+### Current exact-head Windows workflow queue
+
+The current source/test/head before this documentation update is `f66c6a77e023e017f95f5fe5f2294aec794e4288`. GitHub reports four exact-head Windows Server 2022 workflows as PENDING with no jobs assigned at the latest poll:
+
+| Event | Lane | Run | State |
+|---|---|---:|---|
+| push | Milestone 6 cumulative | 52898185647 | PENDING |
+| push | Stage 7A cumulative | 52898185639 | PENDING |
+| pull_request | Milestone 6 cumulative | 52898190301 | PENDING |
+| pull_request | Stage 7A cumulative | 52898190298 | PENDING |
+
+These runs have not produced job logs or artifacts; do not infer success or failure from pending state. This documentation commit creates a new HEAD and therefore does not qualify this source SHA. All four workflows must be re-triggered and inspected on the final documentation-bearing HEAD, including every step, Stage8C2/M9A manifests and exact-head artifacts. Download and independently audit all available PE/executable artifacts; verify on-disk Stage2/Stage3 SHA-256 and raw-byte equality.
+
+### Stage3 JIT/JIT-cache remains blocked
+
+`Compiler/JitRuntime.sharnou` remains the error-901 / exit-22 fail-closed placeholder. Stage1 `--emit-mode=jit` does not execute native code and there is no self-hosted Stage3 `--emit-mode=jit-cache --cache-dir` implementation. Stage0 PowerShell/.NET JIT/JIT-CACHE and Stage0/Stage3 AOT tests do not meet the requested self-hosted in-process JIT behavior. The requested VirtualAlloc/VirtualProtect/VirtualFree, instruction-cache flush, LoadLibraryA/GetProcAddress binding, dynamic RtlAddFunctionTable/RtlDeleteFunctionTable registration, executable-memory transition, direct Win64 ABI invocation and content-addressed PE cache are NOT IMPLEMENTED / NOT QUALIFIED. No positive Stage3 JIT or JIT-cache test result is claimed.
+
+### Disposition
+
+The function-offset source correction and five-skill source/harness installation are REPOSITORY PRESENT / STATIC REVIEWED. The 11-module deterministic bootstrap, Stage2/Stage3 fixed point, five skills 5/5 runtime result, all-four exact-head Windows CI, and independent final artifact audit remain NOT QUALIFIED pending the Windows runs. Native Stage3 JIT and JIT-cache remain DEFERRED. Overall Milestone 9A disposition: **DEFER / NOT ACCEPTED**. No merge, promotion, release, or default-branch change is authorized.

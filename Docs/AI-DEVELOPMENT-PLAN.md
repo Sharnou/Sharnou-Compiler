@@ -337,3 +337,12 @@ R5.1.a and R5.1.b have passed their bounded exact-head Windows qualification on 
 - PR #36 records R5.2/R5.3 design only and does not waive R5.1.c/.d. The Low-IL AppContainer DPAPI subtest remains INCONCLUSIVE because the Windows PowerShell runner could not load `System.Security`; it is not accepted evidence.
 
 This status overlay changes no milestone scope and does not approve merging any PR, installing a persistent service, enabling model-facing execution, or deploying an autonomous agent. Model-facing and autonomous execution remain DISABLED; Phase 2B.8 remains NOT SECURITY ACCEPTED.
+
+
+## Milestone 9A — 11-module bootstrap and native JIT status (2026-12-31)
+
+The Stage1 → Stage2 failure on the 11-module closure has a source-level capacity diagnosis: the compiler bundle has 269 declared functions, while the self-hosted backend's old `functionOffsets` array held 512 Int64 slots and required two slots per function (256-function practical limit). The branch correction enlarges it to 640 slots for the shared 320-function backend limit and adds a checked two-slot index guard. Stage0's growable runtime-function list explicitly bounds declared functions to 319 plus the synthetic entry. A 257-function regression fixture is wired into Stage8C2 tests. **This correction is awaiting Windows runtime proof and Stage2/Stage3 fixed-point requalification.**
+
+Five executable compiler-skill specifications and `Tools/Invoke-CompilerSkills.ps1` are present and wired to `Test.ps1` and both Windows Server 2022 workflows. Their 5/5 runtime gate is awaiting exact-head execution.
+
+**Blocking requirement:** Stage3 native `--emit-mode=jit` and content-addressed `--emit-mode=jit-cache --cache-dir` are not implemented. `Compiler/JitRuntime.sharnou` remains fail-closed (error 901 / exit 22); the Stage0 host JIT/cache is not Stage3 self-hosted execution. The requested Win64 native memory/symbol/unwind APIs and direct entry invocation are unimplemented/unqualified. Milestone 9A remains **DEFER / NOT ACCEPTED** until native Stage3 JIT/JIT-cache, AOT/JIT test coverage, 11-module fixed point, skills 5/5 and four exact-head Windows Server 2022 workflows plus artifact audit pass. PR #287 remains OPEN / DRAFT / UNMERGED.
