@@ -864,6 +864,24 @@ fn Stage8CX64EmitCurrentProcessHandle(code: Slice<Byte>, cursor: Ptr<Integer>, r
         Stage8CX64PutI64(code,cursor,(-1) as Int64) &&
         Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize);
 }
+fn Stage8CX64EmitJitStorePointer(code: Slice<Byte>, cursor: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
+    let regTypes: Slice<Int64> =registerContext[8192..12288];
+    if(count!=2 || start<0 || start+2>len(operands)){return false;}
+    let destinationReg: Integer=operands[start] as Integer;
+    let valueReg: Integer=operands[start+1] as Integer;
+    if(destinationReg<0 || destinationReg>=4096 || valueReg<0 || valueReg>=4096 ||
+       (regTypes[destinationReg] as Integer)!=10005 || (regTypes[valueReg] as Integer)!=10005){return false;}
+    // Store a full-width code pointer to the relocation anchor without creating
+    // an unsupported Ptr<Ptr<UInt8>> value in the source type system.
+    if(!Stage8CX64EmitLoadValue(code,cursor,destinationReg,registerContext,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64EmitLoadValue(code,cursor,valueReg,registerContext,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,17) ||
+       !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+    return true;
+}
 fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer): Boolean {
     let regSlots: Slice<Int64> =registerContext[0..4096];
     let regOps: Slice<Int64> =registerContext[4096..8192];
@@ -1203,6 +1221,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op>=36 && op<=44){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,op-35,registerContext,resultSlot,frameSize);}
     if(op==45){return Stage8CX64EmitJitInvoke(code,cursor,fixups,fixupCount,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==46){if(count!=0){return false;}return Stage8CX64EmitCurrentProcessHandle(code,cursor,resultSlot,frameSize);}
+    if(op==47){return Stage8CX64EmitJitStorePointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);
