@@ -6098,7 +6098,7 @@ function Emit-PeImportTable {
     if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer or descriptor base.'}
     $sets=Resolve-ModuleImports -ImportSets $ImportSets -IdataLength $Idata.Length
     [Array]::Clear($Idata,0,$Idata.Length)
-    $dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}
+    $dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x228;'DXGI.dll'=0x232}
     foreach($dll in $dllOffsets.Keys){Set-AsciiZ -Buffer $Idata -Offset ([int]$dllOffsets[$dll]) -Value $dll}
     $nameRvas=@{};$nameCursor=0x240
     foreach($set in $sets){
