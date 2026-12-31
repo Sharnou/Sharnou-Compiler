@@ -46,7 +46,7 @@ function Get-SharnouWin64CallPlan {
     if($frameBytes -gt [int]::MaxValue){throw 'Win64 outgoing frame arithmetic overflow.'}
     $frameSize=[int]([Math]::Ceiling([double]$frameBytes/16.0)*16)
     if($frameSize -lt 0x20 -or ($frameSize%16) -ne 0){throw 'Win64 outgoing frame alignment invariant failed.'}
-    return [pscustomobject]@{Version=1;CallingConvention='MicrosoftX64';ArgumentCount=$ArgumentCount;Arguments=$placements.ToArray();ShadowSpaceBytes=0x20;StackArgumentCount=$stackCount;StackArgumentBytes=($stackCount*8);FrameSize=$frameSize;CallSiteAlignment=16;ReturnType=$ret.CanonicalType;ReturnClass=$ret.AbiClass;ReturnWidthBits=$ret.WidthBits;ReturnSigned=$ret.Signed;ReturnExtension=$ret.Extension;ReturnRegister='RAX'}
+    return [pscustomobject]@{Version=1;CallingConvention='MicrosoftX64';ArgumentCount=$ArgumentCount;Arguments=$placements.ToArray();ShadowSpaceBytes=0x20;StackArgumentCount=$stackCount;StackArgumentBytes=($stackCount*8);FrameSize=$frameSize;TotalStackDeltaBytes=$frameSize;CallSiteAlignment=16;ReturnType=$ret.CanonicalType;ReturnClass=$ret.AbiClass;ReturnWidthBits=$ret.WidthBits;ReturnSigned=$ret.Signed;ReturnExtension=$ret.Extension;ReturnRegister='RAX'}
 }
 function Assert-SharnouWin64ArgumentDescriptor {
     [CmdletBinding()]

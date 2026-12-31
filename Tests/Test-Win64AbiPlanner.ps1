@@ -59,7 +59,7 @@ try {
     $plan=Get-SharnouWin64CallPlan -Signature $sig -ArgumentCount 10
     Assert-Plan ($plan.Arguments[0].Register -eq 'RCX' -and $plan.Arguments[1].Register -eq 'RDX' -and $plan.Arguments[2].Register -eq 'R8' -and $plan.Arguments[3].Register -eq 'R9') 'first four scalar/pointer parameters use positional Win64 GPRs'
     Assert-Plan ($plan.Arguments[4].StackOffset -eq 0x20 -and $plan.Arguments[9].StackOffset -eq 0x48) 'fifth through tenth parameters use exact caller stack offsets'
-    Assert-Plan ($plan.ShadowSpaceBytes -eq 32 -and $plan.FrameSize -eq 0x50 -and $plan.CallSiteAlignment -eq 16) 'home area, stack arguments and call-site alignment are planned'
+    Assert-Plan ($plan.ShadowSpaceBytes -eq 32 -and $plan.FrameSize -eq 0x50 -and $plan.TotalStackDeltaBytes -eq $plan.FrameSize -and $plan.CallSiteAlignment -eq 16) 'home area, stack arguments, total stack delta and call-site alignment are planned'
     Assert-Plan ($plan.ReturnRegister -eq 'RAX' -and $plan.ReturnWidthBits -eq 32 -and -not $plan.ReturnSigned -and $plan.ReturnExtension -eq 'ZeroExtend') 'unsigned return metadata is explicit and targets RAX'
 
     $maxSignature = New-TestSignature -ParameterTypes (@('I32') * 16)
