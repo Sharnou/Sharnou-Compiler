@@ -221,12 +221,13 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
 }
 if(jitMode){
     let jitError: Integer=0;
-    if(!Stage9AJitExecuteNative(workspace,code,data,codeLength,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&jitError)){
-        let ignored: Integer=sh_log("Stage1: native JIT execution is unavailable in this self-hosted backend; refusing AOT fallback.");
-        let exitResultJit: Integer=sh_process_exit(22);
+    let jitExitCode: Integer=0;
+    if(!Stage9AJitExecuteNative(workspace,code,data,codeLength,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&jitExitCode,&jitError)){
+        let ignored: Integer=sh_log("Stage1: native JIT execution failed closed.");
+        let exitResultJit: Integer=sh_process_exit(jitError);
     }
     let jitSuccess: Integer=sh_log("Stage1: native JIT execution completed.");
-    let jitExit: Integer=sh_process_exit(0);
+    let jitExit: Integer=sh_process_exit(jitExitCode);
 }
 let outputPathBytes: Slice<Byte> =outputArgument[0..outputArgumentLength];
 let linkError: Integer=0;
