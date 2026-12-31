@@ -280,15 +280,15 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     let expectedIats: Int64[]=new Int64[9];
     let expectedDlls: Int64[]=new Int64[9];
     let expectedCounts: Int64[]=new Int64[9];
-    expectedLookups[0]=1280;expectedIats[0]=112;expectedDlls[0]=0;expectedCounts[0]=3;
-    expectedLookups[1]=1312;expectedIats[1]=144;expectedDlls[1]=1;expectedCounts[1]=1;
-    expectedLookups[2]=1328;expectedIats[2]=160;expectedDlls[2]=0;expectedCounts[2]=9;
-    expectedLookups[3]=1408;expectedIats[3]=240;expectedDlls[3]=1;expectedCounts[3]=7;
-    expectedLookups[4]=1472;expectedIats[4]=304;expectedDlls[4]=2;expectedCounts[4]=1;
-    expectedLookups[5]=1488;expectedIats[5]=320;expectedDlls[5]=3;expectedCounts[5]=1;
-    expectedLookups[6]=1504;expectedIats[6]=336;expectedDlls[6]=0;expectedCounts[6]=2;
-    expectedLookups[7]=1536;expectedIats[7]=360;expectedDlls[7]=1;expectedCounts[7]=1;
-    expectedLookups[8]=1568;expectedIats[8]=376;expectedDlls[8]=0;expectedCounts[8]=6;
+    expectedLookups[0]=1280 as Int64;expectedIats[0]=112 as Int64;expectedDlls[0]=0 as Int64;expectedCounts[0]=3 as Int64;
+    expectedLookups[1]=1312 as Int64;expectedIats[1]=144 as Int64;expectedDlls[1]=1 as Int64;expectedCounts[1]=1 as Int64;
+    expectedLookups[2]=1328 as Int64;expectedIats[2]=160 as Int64;expectedDlls[2]=0 as Int64;expectedCounts[2]=9 as Int64;
+    expectedLookups[3]=1408 as Int64;expectedIats[3]=240 as Int64;expectedDlls[3]=1 as Int64;expectedCounts[3]=7 as Int64;
+    expectedLookups[4]=1472 as Int64;expectedIats[4]=304 as Int64;expectedDlls[4]=2 as Int64;expectedCounts[4]=1 as Int64;
+    expectedLookups[5]=1488 as Int64;expectedIats[5]=320 as Int64;expectedDlls[5]=3 as Int64;expectedCounts[5]=1 as Int64;
+    expectedLookups[6]=1504 as Int64;expectedIats[6]=336 as Int64;expectedDlls[6]=0 as Int64;expectedCounts[6]=2 as Int64;
+    expectedLookups[7]=1536 as Int64;expectedIats[7]=360 as Int64;expectedDlls[7]=1 as Int64;expectedCounts[7]=1 as Int64;
+    expectedLookups[8]=1568 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=6 as Int64;
     while(i<9){
         let d: Integer=descriptorBase+i*20;
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
