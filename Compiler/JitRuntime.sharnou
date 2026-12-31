@@ -4,6 +4,25 @@ import "IrVerifierFull.sharnou";
 // The native JIT maps the exact self-hosted PE section layout into one
 // VirtualAlloc reservation. The PE entry, imports, relative fixups and unwind
 // records are validated before any memory becomes executable.
+fn Stage9AJitApplyDir64(base: Ptr<UInt8>, imageSize: Integer, dataRva: Integer, entryRva: Integer, relocationRva: Integer, relocation: Slice<Byte>): Boolean {
+    if(imageSize<=0 || dataRva<0 || entryRva<0 || relocationRva<0 ||
+       dataRva+8>imageSize || entryRva>=imageSize || relocationRva+12>imageSize ||
+       len(relocation)!=12){return false;}
+    let pageRva: Integer=Stage9APeReadU32(relocation,0);
+    let blockSize: Integer=Stage9APeReadU32(relocation,4);
+    let typeOffset: Integer=(relocation[8] as Integer)+((relocation[9] as Integer)*256);
+    let padding: Integer=(relocation[10] as Integer)+((relocation[11] as Integer)*256);
+    let relocationType: Integer=typeOffset/4096;
+    let relocationOffset: Integer=typeOffset-(relocationType*4096);
+    // The self-hosted PE linker emits exactly one DIR64 at .rdata+0:
+    // preferred ImageBase (0x140000000) + entry RVA. The in-memory loader
+    // applies the loader delta by replacing that qword with Base + EntryRva.
+    if(pageRva!=dataRva || blockSize!=12 || relocationType!=10 ||
+       relocationOffset!=0 || padding!=0){return false;}
+    let mappedEntry: Ptr<UInt8>=&base[entryRva];
+    let copied: Integer=RtlMoveMemory(&base[dataRva],&mappedEntry,8 as UInt64);
+    return true;
+}
 fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, destinationCapacity: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
     if(destinationOffset<0 || destinationCapacity<0 || sourceLength<0 || sourceLength>len(source) ||
        destinationOffset>destinationCapacity || sourceLength>destinationCapacity-destinationOffset){return false;}
@@ -41,7 +60,8 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     let dataRva: Integer=textRva+textSpan;
     let dataSpan: Integer=Stage8CPeAlign(dataLength,4096);
     let idataRva: Integer=dataRva+dataSpan;
-    let pdataRva: Integer=idataRva+4096;
+    let relocRva: Integer=idataRva+4096;
+    let pdataRva: Integer=relocRva+4096;
     let pdataLength: Integer=runtimeCount*12;
     let pdataSpan: Integer=Stage8CPeAlign(pdataLength,4096);
     let xdataRva: Integer=pdataRva+pdataSpan;
@@ -71,6 +91,11 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     if(entryOffset<0 || entryOffset>=codeLength){*errorCode=21;return false;}
     let entryAddressRva: Integer=textRva+entryOffset;
     let entryAddress: Ptr<UInt8>=null;
+    let relocStorage: Byte[]=new Byte[12];
+    let reloc: Slice<Byte> =relocStorage[0..len(relocStorage)];
+    if(!Stage8CPeU32(reloc,0,dataRva) || !Stage8CPeU32(reloc,4,12) ||
+       !Stage8CPeU16(reloc,8,40960) || !Stage8CPeU16(reloc,10,0) ||
+       !Stage8CPeU64Parts(data,0,1073745920,1)){*errorCode=21;return false;}
     let allocation: Ptr<UInt8>=VirtualAlloc(null,allocationSize as UInt64,12288,4);
     if(allocation==null){*errorCode=22;return false;}
     let base: Ptr<UInt8>=allocation;
@@ -84,10 +109,10 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         *errorCode=22;let ignoredCleanup: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     entryAddressLocal=&base[entryAddressRva];
-    let anchorCopy: Integer=RtlMoveMemory(&data[0],&entryAddressLocal,8 as UInt64);
-    // Re-copy .rdata after writing the final mapped entry address into its
-    // first 8-byte anchor.
-    if(!Stage9AJitCopyToMemory(base,dataRva,allocationSize,data,dataLength) ||
+    // Apply the PE32+ DIR64 relocation explicitly. The only relocation in
+    // the canonical image is the .rdata anchor at RVA .rdata+0.
+    if(!Stage9AJitCopyToMemory(base,relocRva,allocationSize,reloc,12) ||
+       !Stage9AJitApplyDir64(base,allocationSize,dataRva,entryAddressRva,relocRva,reloc) ||
        !Stage9AJitCopyToMemory(base,idataRva,allocationSize,idata,2048)){
         *errorCode=22;let ignoredCleanup2: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
@@ -170,10 +195,11 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     }
     let protectData: Integer=VirtualProtect(&base[dataRva],dataSpan as UInt64,2,&oldProtection);
     let protectIdata: Integer=VirtualProtect(&base[idataRva],4096 as UInt64,2,&oldProtection);
+    let protectReloc: Integer=VirtualProtect(&base[relocRva],4096 as UInt64,2,&oldProtection);
     let protectPdata: Integer=VirtualProtect(&base[pdataRva],pdataSpan as UInt64,2,&oldProtection);
     let protectXdata: Integer=VirtualProtect(&base[xdataRva],xdataSpan as UInt64,2,&oldProtection);
     let protectStub: Integer=VirtualProtect(&base[stubRva],4096 as UInt64,32,&oldProtection);
-    if(protectData==0 || protectIdata==0 || protectPdata==0 || protectXdata==0 || protectStub==0){
+    if(protectData==0 || protectIdata==0 || protectReloc==0 || protectPdata==0 || protectXdata==0 || protectStub==0){
         *errorCode=22;let ignoredCleanup11: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     let process: Ptr<UInt8>=sh_current_process_handle();
