@@ -1,16 +1,187 @@
 import "PeLinker.sharnou";
+import "IrVerifierFull.sharnou";
 
-// The host-side Stage0 JIT loader is implemented in Stage0/NativeJitRuntime.ps1.
-// The self-hosted native backend currently emits a PE32+ image, but does not yet
-// expose a position-independent in-memory entry/relocation contract. Refuse JIT
-// rather than silently writing an AOT executable or executing unverified code.
-fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Slice<Byte>, codeLength: Integer, dataLength: Integer, runtimeFunctions: Slice<Int64>, runtimeCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, errorCode: Ptr<Integer>): Boolean {
-    if(len(workspace)<3251776 || codeLength<=0 || codeLength>len(code) || dataLength<8 || dataLength>len(data) ||
-       runtimeCount<1 || runtimeCount>320 || runtimeCount*4>len(runtimeFunctions) ||
-       fixupCount<0 || fixupCount*4>len(fixups) || len(labels)<8197 || len(functionOffsets)<640){
-        *errorCode=900;
-        return false;
+// The native JIT maps the exact self-hosted PE section layout into one
+// VirtualAlloc reservation. The PE entry, imports, relative fixups and unwind
+// records are validated before any memory becomes executable.
+fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
+    if(destinationOffset<0 || sourceLength<0 || sourceLength>len(source)){return false;}
+    let i: Integer=0;
+    while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}
+    return true;
+}
+fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Boolean): Boolean {
+    if(registered && functionTable!=null){
+        let deleted: Integer=RtlDeleteFunctionTable(functionTable);
     }
-    *errorCode=901;
-    return false;
+    if(base!=null){
+        let released: Integer=VirtualFree(base,0 as UInt64,32768);
+        if(released==0){return false;}
+    }
+    return true;
+}
+fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Slice<Byte>, codeLength: Integer, dataLength: Integer, runtimeFunctions: Slice<Int64>, runtimeCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, jitExitCode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
+    *errorCode=0;
+    *jitExitCode=0;
+    if(len(workspace)<3251776 || codeLength<=0 || codeLength>len(code) ||
+       dataLength<8 || dataLength>len(data) || runtimeCount<1 || runtimeCount>320 ||
+       runtimeCount*4>len(runtimeFunctions) || fixupCount<0 || fixupCount*4>len(fixups) ||
+       len(labels)<8197 || len(functionOffsets)<640){
+        *errorCode=900;return false;
+    }
+    let verifyNode: Integer=-1;
+    let verifyCode: Integer=0;
+    if(!Stage9AVerifyTypedIR(workspace,&verifyNode,&verifyCode)){
+        *errorCode=19;return false;
+    }
+    let textRva: Integer=4096;
+    let textSpan: Integer=Stage8CPeAlign(codeLength,4096);
+    let dataRva: Integer=textRva+textSpan;
+    let dataSpan: Integer=Stage8CPeAlign(dataLength,4096);
+    let idataRva: Integer=dataRva+dataSpan;
+    let pdataRva: Integer=idataRva+4096;
+    let pdataLength: Integer=runtimeCount*12;
+    let pdataSpan: Integer=Stage8CPeAlign(pdataLength,4096);
+    let xdataRva: Integer=pdataRva+pdataSpan;
+    let xdataLength: Integer=runtimeCount*12;
+    let xdataSpan: Integer=Stage8CPeAlign(xdataLength,4096);
+    let stubRva: Integer=xdataRva+xdataSpan;
+    let allocationSize: Integer=stubRva+4096;
+    if(textSpan<=0 || dataSpan<=0 || pdataSpan<=0 || xdataSpan<=0 ||
+       allocationSize<=stubRva || allocationSize>67108864){
+        *errorCode=900;return false;
+    }
+    // Validate and build the same fixed nine-descriptor / 39-symbol import
+    // contract emitted by the native PE linker. The resolver checks every
+    // descriptor, hint/name record, ILT terminator and IAT range.
+    let idataStorage: Byte[]=new Byte[2048];
+    let idata: Slice<Byte> =idataStorage[0..len(idataStorage)];
+    let importError: Integer=0;
+    if(!Stage9AEmitPeImportTable(idata,idataRva,&importError)){
+        *errorCode=21;return false;
+    }
+    if(!Stage8CPePatchCode(code,codeLength,fixups,fixupCount,labels,functionOffsets,dataRva,idataRva,textRva)){
+        *errorCode=21;return false;
+    }
+    // The canonical .rdata anchor is a DIR64 image-base + entry pointer.
+    // Replace it with the actual address of the mapped JIT entry.
+    let entryOffset: Integer=functionOffsets[0] as Integer;
+    if(entryOffset<0 || entryOffset>=codeLength){*errorCode=21;return false;}
+    let entryAddressRva: Integer=textRva+entryOffset;
+    let entryAddress: Ptr<UInt8>=null;
+    let allocation: Ptr<UInt8>=VirtualAlloc(null,allocationSize as UInt64,12288,4);
+    if(allocation==null){*errorCode=22;return false;}
+    let base: Ptr<UInt8>=allocation;
+    let functionTable: Ptr<UInt8>=null;
+    let registered: Boolean=false;
+    let entryAddressLocal: Ptr<UInt8>=null;
+    // First the RW copy: nothing is executable while bytes, imports and
+    // relocatable pointers are being prepared.
+    if(!Stage9AJitCopyToMemory(base,textRva,code,codeLength) ||
+       !Stage9AJitCopyToMemory(base,dataRva,data,dataLength)){
+        *errorCode=22;let ignoredCleanup: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    entryAddressLocal=&base[entryAddressRva];
+    let anchorCopy: Integer=RtlMoveMemory(&data[0],&entryAddressLocal,8 as UInt64);
+    // Re-copy .rdata after writing the final mapped entry address into its
+    // first 8-byte anchor.
+    if(!Stage9AJitCopyToMemory(base,dataRva,data,dataLength) ||
+       !Stage9AJitCopyToMemory(base,idataRva,idata,2048)){
+        *errorCode=22;let ignoredCleanup2: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    let groups: Integer=0;
+    while(groups<9){
+        let descriptor: Integer=1792+groups*20;
+        let lookupRva: Integer=Stage9APeReadU32(idata,descriptor);
+        let dllRva: Integer=Stage9APeReadU32(idata,descriptor+12);
+        let iatRva: Integer=Stage9APeReadU32(idata,descriptor+16);
+        let lookupOffset: Integer=lookupRva-idataRva;
+        let dllOffset: Integer=dllRva-idataRva;
+        let iatOffset: Integer=iatRva-idataRva;
+        let importCount: Integer=0;
+        if(groups==0){importCount=3;}
+        if(groups==1){importCount=1;}
+        if(groups==2){importCount=9;}
+        if(groups==3){importCount=7;}
+        if(groups==4 || groups==5 || groups==7){importCount=1;}
+        if(groups==6){importCount=2;}
+        if(groups==8){importCount=14;}
+        if(lookupOffset<0 || dllOffset<0 || iatOffset<0 || importCount<1){
+            *errorCode=21;let ignoredCleanup3: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+        }
+        let library: Ptr<UInt8>=LoadLibraryA(&idata[dllOffset]);
+        if(library==null){
+            *errorCode=21;let ignoredCleanup4: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+        }
+        let index: Integer=0;
+        while(index<importCount){
+            let hintNameRva: Integer=Stage9APeReadU32(idata,lookupOffset+index*8);
+            let hintNameOffset: Integer=hintNameRva-idataRva;
+            if(hintNameOffset<640 || hintNameOffset>=1344){
+                *errorCode=21;let ignoredCleanup5: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+            }
+            let procedure: Ptr<UInt8>=GetProcAddress(library,&idata[hintNameOffset+2]);
+            if(procedure==null){
+                *errorCode=21;let ignoredCleanup6: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+            }
+            let iatSlot: Integer=iatOffset+index*8;
+            let pointerWrite: Integer=RtlMoveMemory(&idata[iatSlot],&procedure,8 as UInt64);
+            index=index+1;
+        }
+        groups=groups+1;
+    }
+    // ExitProcess is redirected to a private leaf bridge. It returns the
+    // caller's exit code in EAX and executes LEAVE/RET to unwind the generated
+    // entry frame back into the sh_jit_invoke caller rather than terminating
+    // the host compiler process.
+    let exitStub: Ptr<UInt8>=&base[stubRva];
+    base[stubRva+0]=139 as Byte;
+    base[stubRva+1]=193 as Byte;
+    base[stubRva+2]=201 as Byte;
+    base[stubRva+3]=195 as Byte;
+    let exitSlot: Integer=128;
+    let exitPatch: Integer=RtlMoveMemory(&idata[exitSlot],&exitStub,8 as UInt64);
+    let i: Integer=0;
+    while(i<2048){base[idataRva+i]=idata[i];i=i+1;}
+    let pdataStorage: Byte[]=new Byte[pdataLength];
+    let xdataStorage: Byte[]=new Byte[xdataLength];
+    let pdata: Slice<Byte> =pdataStorage[0..len(pdataStorage)];
+    let xdata: Slice<Byte> =xdataStorage[0..len(xdataStorage)];
+    let unwindError: Integer=0;
+    if(!Stage9AEmitPeUnwindInfo(runtimeFunctions,runtimeCount,codeLength,textRva,xdataRva,pdata,xdata,&unwindError)){
+        *errorCode=21;let ignoredCleanup7: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    if(!Stage9AJitCopyToMemory(base,pdataRva,pdata,pdataLength) ||
+       !Stage9AJitCopyToMemory(base,xdataRva,xdata,xdataLength)){
+        *errorCode=22;let ignoredCleanup8: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    functionTable=&base[pdataRva];
+    let addResult: Integer=RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base);
+    if(addResult==0){
+        *errorCode=21;let ignoredCleanup9: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    registered=true;
+    let oldProtection: UInt32=0;
+    let protectText: Integer=VirtualProtect(&base[textRva],textSpan as UInt64,32,&oldProtection);
+    if(protectText==0){
+        *errorCode=22;let ignoredCleanup10: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    let protectData: Integer=VirtualProtect(&base[dataRva],dataSpan as UInt64,2,&oldProtection);
+    let protectIdata: Integer=VirtualProtect(&base[idataRva],4096 as UInt64,2,&oldProtection);
+    let protectPdata: Integer=VirtualProtect(&base[pdataRva],pdataSpan as UInt64,2,&oldProtection);
+    let protectXdata: Integer=VirtualProtect(&base[xdataRva],xdataSpan as UInt64,2,&oldProtection);
+    let protectStub: Integer=VirtualProtect(&base[stubRva],4096 as UInt64,32,&oldProtection);
+    if(protectData==0 || protectIdata==0 || protectPdata==0 || protectXdata==0 || protectStub==0){
+        *errorCode=22;let ignoredCleanup11: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    let process: Ptr<UInt8>=sh_current_process_handle();
+    let flushResult: Integer=FlushInstructionCache(process,&base[textRva],allocationSize as UInt64);
+    if(flushResult==0){
+        *errorCode=22;let ignoredCleanup12: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
+    let nativeEntry: Ptr<UInt8>=&base[entryAddressRva];
+    *jitExitCode=sh_jit_invoke(nativeEntry);
+    let cleanupResult: Boolean=Stage9AJitCleanup(base,functionTable,registered);
+    if(!cleanupResult){*errorCode=22;return false;}
+    return true;
 }
