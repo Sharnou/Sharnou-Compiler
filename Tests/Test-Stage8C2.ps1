@@ -331,7 +331,7 @@ try {
         $semaSourceText.Contains('fn Stage8BSemaTextCode32(') -and
         $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,32)') -and
         $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart15(') -and
-        $irBuilderSourceText.Contains('"Builtin":"JitStorePointer"') -and
+        $irBuilderSourceText.Contains('\"Builtin\":\"JitStorePointer\"') -and
         $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,47,3,node,0,0,true)') -and
         $codegenSourceText.Contains('fn Stage8CX64EmitJitStorePointer(') -and
         $codegenSourceText.Contains('if(op==47){return Stage8CX64EmitJitStorePointer(') -and
@@ -354,7 +354,7 @@ try {
         $semaSourceText.Contains('fn Stage8BSemaTextCode33(') -and
         $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,33)') -and
         $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart16(') -and
-        $irBuilderSourceText.Contains('"Builtin":"JitSlice"') -and
+        $irBuilderSourceText.Contains('\"Builtin\":\"JitSlice\"') -and
         $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,48,20005,node,0,0,true)') -and
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
