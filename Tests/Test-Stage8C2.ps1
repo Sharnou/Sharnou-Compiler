@@ -335,7 +335,9 @@ try {
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
     $compilerOwnedPointerIntrinsicsQualified =
-        $stage0SourceText.Contains("$allowCompilerPointerIntrinsic = $isBuiltin -and [string]$target.Builtin -cin @('JitInvoke','JitStorePointer','JitSlice')") -and
+        $stage0SourceText.Contains("([string]$target.Name -in @('sh_jit_invoke','sh_jit_store_pointer','sh_jit_slice'))") -and
+        $stage0SourceText.Contains("([string]$target.Builtin -in @('JitInvoke','JitStorePointer','JitSlice'))") -and
+        $stage0SourceText.Contains('if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and (') -and
         $stage0SourceText.Contains("if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType") -and
         $stage0SourceText.Contains("'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
         $stage0SourceText.Contains("'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
