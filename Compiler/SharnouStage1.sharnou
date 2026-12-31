@@ -379,7 +379,8 @@ fn Stage1BuildManifest(sourceSha: Slice<Byte>, exeSha: Slice<Byte>, exeSize: Int
     i=0;
     while(i<len(sizePrefix)){output[*written+i]=sizePrefix[i];i=i+1;}
     *written=*written+len(sizePrefix);
-    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,output[*written..len(output)]);
+    let numberOutputBuffer: Slice<Byte> =output[*written..len(output)];
+    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,numberOutputBuffer);
     if(numberWritten<0){return false;}
     *written=*written+numberWritten;
     let modeSuffix: String="\nMode=jit-cache\n";
@@ -636,7 +637,8 @@ if(jitCacheMode){
     }
     let sourceShaStorage: Byte[]=new Byte[65];
     let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];
-    if(!Stage1Sha256Hex(normalized[0..normalizedLength],sourceShaBuffer,xorTable,andTable)){
+    let normalizedDigestInput: Slice<Byte> =normalized[0..normalizedLength];
+    if(!Stage1Sha256Hex(normalizedDigestInput,sourceShaBuffer,xorTable,andTable)){
         let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
         let exitSourceShaFailure: Integer=sh_process_exit(23);
     }
@@ -666,7 +668,8 @@ if(jitCacheMode){
     while(copyTarget<len(targetTag)){identity[identityCursor]=targetTag[copyTarget];identityCursor=identityCursor+1;copyTarget=copyTarget+1;}
     let cacheKeyStorage: Byte[]=new Byte[65];
     let cacheKeyBuffer: Slice<Byte> =cacheKeyStorage[0..len(cacheKeyStorage)];
-    if(!Stage1Sha256Hex(identity[0..identityCursor],cacheKeyBuffer,xorTable,andTable)){
+    let cacheIdentityInput: Slice<Byte> =identity[0..identityCursor];
+    if(!Stage1Sha256Hex(cacheIdentityInput,cacheKeyBuffer,xorTable,andTable)){
         let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
         let exitCacheKeyFailure: Integer=sh_process_exit(23);
     }
@@ -734,7 +737,9 @@ if(jitCacheMode){
         let manifestStorage: Byte[]=new Byte[256];
         let manifestBuffer: Slice<Byte> =manifestStorage[0..len(manifestStorage)];
         let manifestLength: Integer=0;
-        if(!Stage1BuildManifest(sourceShaBuffer[0..64],cachedShaBuffer[0..64],cachedLength,manifestBuffer,&manifestLength)){
+        let cachedManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+        let cachedManifestExeDigest: Slice<Byte> =cachedShaBuffer[0..64];
+        if(!Stage1BuildManifest(cachedManifestSourceDigest,cachedManifestExeDigest,cachedLength,manifestBuffer,&manifestLength)){
             let ignored: Integer=sh_log("Stage1: failed to build expected cache manifest.");
             let exitCachedManifest: Integer=sh_process_exit(23);
         }
@@ -751,7 +756,8 @@ if(jitCacheMode){
             let exitCachedIntegrity: Integer=sh_process_exit(23);
         }
         let hitMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_HIT");
-        let childExit: Integer=Stage1RunCachedExecutable(cacheExePathBytes[0..cacheExePathLength+1],cacheExePathLength);
+        let cachedExecutablePath: Slice<Byte> =cacheExePathBytes[0..cacheExePathLength+1];
+        let childExit: Integer=Stage1RunCachedExecutable(cachedExecutablePath,cacheExePathLength);
         let exitCacheHit: Integer=sh_process_exit(childExit);
     }
     outputPath=cacheExePath;
@@ -915,7 +921,9 @@ if(jitCacheMode){
     let manifestStorage2: Byte[]=new Byte[256];
     let manifestBuffer2: Slice<Byte> =manifestStorage2[0..len(manifestStorage2)];
     let manifestLength2: Integer=0;
-    if(!Stage1BuildManifest(sourceShaBuffer[0..64],executableShaBuffer[0..64],imageLength,manifestBuffer2,&manifestLength2)){
+    let missManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+    let missManifestExeDigest: Slice<Byte> =executableShaBuffer[0..64];
+    if(!Stage1BuildManifest(missManifestSourceDigest,missManifestExeDigest,imageLength,manifestBuffer2,&manifestLength2)){
         let ignored: Integer=sh_log("Stage1: unable to format JIT-cache manifest.");
         let exitManifestFormat: Integer=sh_process_exit(23);
     }
@@ -936,7 +944,9 @@ if(jitCacheMode){
     let manifestAfterStorage: Byte[]=new Byte[256];
     let manifestAfterBuffer: Slice<Byte> =manifestAfterStorage[0..len(manifestAfterStorage)];
     let manifestAfterLength: Integer=0;
-    if(!Stage1BuildManifest(sourceShaBuffer[0..64],verifyImageShaBuffer[0..64],imageLength,manifestAfterBuffer,&manifestAfterLength)){
+    let readbackManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+    let readbackManifestExeDigest: Slice<Byte> =verifyImageShaBuffer[0..64];
+    if(!Stage1BuildManifest(readbackManifestSourceDigest,readbackManifestExeDigest,imageLength,manifestAfterBuffer,&manifestAfterLength)){
         let ignored: Integer=sh_log("Stage1: cache PE read-back manifest formatting failed.");
         let exitVerifyManifestFormat: Integer=sh_process_exit(23);
     }
@@ -952,7 +962,8 @@ if(jitCacheMode){
         let exitManifestReadback: Integer=sh_process_exit(23);
     }
     let missMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_MISS");
-    let childExit: Integer=Stage1RunCachedExecutable(cacheExePathBytes[0..cacheExePathLength+1],cacheExePathLength);
+    let missExecutablePath: Slice<Byte> =cacheExePathBytes[0..cacheExePathLength+1];
+    let childExit: Integer=Stage1RunCachedExecutable(missExecutablePath,cacheExePathLength);
     let exitCacheMiss: Integer=sh_process_exit(childExit);
 }
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
