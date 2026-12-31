@@ -39,7 +39,7 @@ fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Bo
         if(deleted==0){return false;}
     }
     if(sh_jit_pointer_is_null(base)==0){
-        let released: Integer=VirtualFree(base,0 as UInt64,32768);
+        let released: Integer=VirtualFree(base,0 as UInt64,32768 as UInt32);
         if(released==0){return false;}
     }
     return true;
