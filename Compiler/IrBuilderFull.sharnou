@@ -45,7 +45,8 @@ fn Stage8BFullAddBlock(workspace: Slice<Int64>, fnIndex: Integer, labelKind: Int
 }
 fn Stage8BFullSetCurrent(workspace: Slice<Int64>, fnIndex: Integer, blockIndex: Integer): Boolean {
     if (fnIndex < 0 || fnIndex >= 320) { return false; }
-    workspace[6464+(fnIndex*20+15)]=blockIndex as Int64;
+    // Function records begin at workspace[64]; 6464 is the start of the block table.
+    workspace[64+(fnIndex*20+15)]=blockIndex as Int64;
     return true;
 }
 fn Stage8BFullSetTerm(workspace: Slice<Int64>, blockIndex: Integer, term: Integer, targetA: Integer, targetB: Integer, condition: Integer, returnValue: Integer): Boolean {
