@@ -161,6 +161,36 @@ function Get-M9APeInfo {
         ImportSize=[int](Get-M9AU32 -Bytes $bytes -Offset ($optional+124))
     }
 }
+
+function Get-M9AImportDllNames {
+    param([Parameter(Mandatory)][object] $Image)
+    if ($Image.ImportRva -le 0 -or $Image.ImportSize -lt 20 -or ($Image.ImportSize % 20) -ne 0) { throw 'PE import audit: malformed import directory.' }
+    $descriptorOffset = Get-M9ARvaOffset -Image $Image -Rva $Image.ImportRva -Length $Image.ImportSize
+    $names = [Collections.Generic.List[string]]::new()
+    $terminated = $false
+    for ($i=0; $i -lt ($Image.ImportSize/20); $i++) {
+        $o = $descriptorOffset + 20*$i
+        $oft = Get-M9AU32 -Bytes $Image.Bytes -Offset $o
+        $nameRva = Get-M9AU32 -Bytes $Image.Bytes -Offset ($o+12)
+        $iat = Get-M9AU32 -Bytes $Image.Bytes -Offset ($o+16)
+        if ($oft -eq 0 -and $nameRva -eq 0 -and $iat -eq 0) { $terminated=$true; break }
+        if ($oft -eq 0 -or $nameRva -eq 0 -or $iat -eq 0) { throw 'PE import audit: partially empty descriptor.' }
+        $nameOffset = Get-M9ARvaOffset -Image $Image -Rva ([int]$nameRva) -Length 1
+        $dllBytes = [Collections.Generic.List[byte]]::new()
+        $nameTerminated = $false
+        for ($j=0; $j -lt 260; $j++) {
+            if ($nameOffset+$j -ge $Image.Bytes.Length) { throw 'PE import audit: DLL name crosses file bounds.' }
+            $b = $Image.Bytes[$nameOffset+$j]
+            if ($b -eq 0) { $nameTerminated=$true; break }
+            $dllBytes.Add($b)
+        }
+        if (-not $nameTerminated -or $dllBytes.Count -eq 0) { throw 'PE import audit: DLL name is empty or unterminated.' }
+        $names.Add([Text.Encoding]::ASCII.GetString($dllBytes.ToArray()))
+    }
+    if (-not $terminated) { throw 'PE import audit: descriptor terminator is absent.' }
+    return @($names.ToArray() | Sort-Object -Unique)
+}
+
 function Get-M9ARvaOffset {
     param([object] $Image,[int] $Rva,[int] $Length=1)
     foreach ($section in $Image.Sections) {
@@ -319,6 +349,16 @@ try {
         $jitModuleText -match 'fn Stage9AJitExecuteNative\('
     ) 'Stage1 CLI mode handling or explicit JIT gate is missing.'
 
+
+    Assert-M9A 'Stage0 exposes content-addressed JIT cache with normalized source closure, compiler build hash and target' (
+        $stage0Text -match "ValidateSet\('AOT','JIT','JIT-CACHE'\)" -and
+        $stage0Text -match 'function Get-SharnouM9AJitCacheIdentity' -and
+        $stage0Text -match 'TypedIRSHA256' -and
+        $stage0Text -match 'CACHE_HIT' -and
+        $stage0Text -match 'CACHE_MISS' -and
+        $stage0Text -match 'lowering=skipped codegen=skipped link=skipped'
+    ) 'JIT cache CLI, identity, typed-IR artifact or warm-cache path is missing.'
+
     Assert-M9A 'Milestone 9A remains wired into the inherited combined test runner' (
         $testRunnerText -match 'Test-Milestone9A\.ps1'
     ) 'Test.ps1 is not wired to Milestone 9A.'
@@ -332,6 +372,11 @@ try {
         $stage2Hash -ceq $stage3Hash -and
         [bool]$bundleManifest.Bootstrap.FixedPointSHA256Equal
     ) ('Stage2=' + $stage2Hash + '; Stage3=' + $stage3Hash)
+    $actualStage2Hash = (Get-FileHash -LiteralPath $stage2Path -Algorithm SHA256).Hash
+    $actualStage3Hash = (Get-FileHash -LiteralPath $stage3Path -Algorithm SHA256).Hash
+    Assert-M9A 'On-disk Stage2Compiler.exe and Stage3Compiler.exe retain the exact byte-identical fixed point' (
+        $actualStage2Hash -ceq $actualStage3Hash -and $actualStage2Hash -ceq $stage2Hash -and $actualStage3Hash -ceq $stage3Hash
+    ) ('Actual Stage2=' + $actualStage2Hash + '; Actual Stage3=' + $actualStage3Hash)
 
     $source = Join-Path $evidenceRoot 'm9a-positive-control-flow.sharnou'
     $stage0Aot = Join-Path $evidenceRoot 'Stage0-AOT.exe'
@@ -397,6 +442,109 @@ print(answer);
         $stage0Unwind.Fingerprint -ceq $stage3Unwind.Fingerprint -and
         $stage0Unwind.Count -eq $stage3Unwind.Count
     ) ('Stage0=' + $stage0Unwind.Fingerprint + '; Stage3=' + $stage3Unwind.Fingerprint)
+
+
+    $cacheDirectory = Join-Path $evidenceRoot 'JitCache'
+    $cacheArgs = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$source,'-EmitMode','JIT-CACHE','-CacheDir',$cacheDirectory)
+    $cacheMiss = Invoke-M9AProcess -Executable $powerShellPath -Arguments $cacheArgs -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage0 JIT-cache cold compile/execute' -Result $cacheMiss
+    Assert-M9A 'JIT-cache cold execution records CACHE_MISS after lowering/codegen/link' ($cacheMiss.StdOut -match '(?m)^CACHE_MISS key=[0-9A-F]{64} .*lowering=executed codegen=executed link=executed')
+    $cacheHit = Invoke-M9AProcess -Executable $powerShellPath -Arguments $cacheArgs -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage0 JIT-cache warm execute' -Result $cacheHit
+    Assert-M9A 'JIT-cache warm execution records CACHE_HIT and skips lowering/codegen/link' (
+        $cacheHit.StdOut -match '(?m)^CACHE_HIT key=[0-9A-F]{64} .*lowering=skipped codegen=skipped link=skipped' -and
+        $cacheHit.StdOut -notmatch '(?m)^CACHE_MISS'
+    )
+    $missComparable = ([Regex]::Split($cacheMiss.StdOut,'\r\n|\n') | Where-Object { $_ -notmatch '^CACHE_(MISS|HIT)\b' }) -join [Environment]::NewLine
+    $hitComparable = ([Regex]::Split($cacheHit.StdOut,'\r\n|\n') | Where-Object { $_ -notmatch '^CACHE_(MISS|HIT)\b' }) -join [Environment]::NewLine
+    Assert-M9A 'JIT-cache hit and miss have identical program stdout/stderr/exit code' (
+        $cacheMiss.ExitCode -eq $cacheHit.ExitCode -and
+        $cacheMiss.StdErr -ceq $cacheHit.StdErr -and
+        $missComparable -ceq $hitComparable
+    ) ('miss=[' + $missComparable + '] hit=[' + $hitComparable + ']')
+    $cacheExecutables = @(Get-ChildItem -LiteralPath $cacheDirectory -Filter '*.exe' -File)
+    $cacheIrFiles = @(Get-ChildItem -LiteralPath $cacheDirectory -Filter '*.ir.json' -File)
+    $cacheManifests = @(Get-ChildItem -LiteralPath $cacheDirectory -Filter '*.json' -File | Where-Object { $_.Name -notlike '*.ir.json' })
+    Assert-M9A 'JIT-cache writes one PE, one typed-IR artifact and one manifest' (
+        $cacheExecutables.Count -eq 1 -and $cacheIrFiles.Count -eq 1 -and $cacheManifests.Count -eq 1
+    )
+    $cachedPe = Get-M9APeInfo -Path $cacheExecutables[0].FullName
+    $cachedManifest = Get-Content -LiteralPath $cacheManifests[0].FullName -Raw | ConvertFrom-Json
+    $cachedIrBytes = [IO.File]::ReadAllBytes($cacheIrFiles[0].FullName)
+    $cachedIr = [Text.Encoding]::UTF8.GetString($cachedIrBytes) | ConvertFrom-Json
+    Assert-M9A 'Cached PE and SharnouIR.v2 typed-IR hashes/lengths bind to the manifest' (
+        [string]$cachedManifest.ImageSHA256 -ceq (Get-FileHash -LiteralPath $cacheExecutables[0].FullName -Algorithm SHA256).Hash -and
+        [int64]$cachedManifest.ImageLength -eq [int64](Get-Item -LiteralPath $cacheExecutables[0].FullName).Length -and
+        [string]$cachedManifest.TypedIRSHA256 -ceq (Get-FileHash -LiteralPath $cacheIrFiles[0].FullName -Algorithm SHA256).Hash -and
+        [int64]$cachedManifest.TypedIRLength -eq [int64]$cachedIrBytes.Length -and
+        [string]$cachedIr.IRKind -ceq 'ModuleIR' -and [string]$cachedIr.Schema -ceq 'SharnouIR.v2' -and
+        [int]$cachedManifest.ImageTimestamp -eq 0 -and $cachedPe.Machine -eq 0x8664
+    )
+    $cachePeVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$cacheExecutables[0].FullName) -TimeoutMilliseconds 60000
+    Assert-M9AProcessSuccess -Name 'Cached AOT PE independent verification' -Result $cachePeVerify
+
+    $gameSource = Join-Path $evidenceRoot 'm9a-game-loop.sharnou'
+    $stage0GameExe = Join-Path $evidenceRoot 'Stage0-Game.exe'
+    $stage3GameExe = Join-Path $evidenceRoot 'Stage3-Game.exe'
+    $gameSourceText = @'
+struct GameLoopState {
+    frame: Integer;
+    score: Int64;
+}
+let state: GameLoopState = GameLoopState { frame: 0, score: 0 as Int64 };
+let history: Int64[] = new Int64[4];
+let frame: Integer = 0;
+while (frame < 4) {
+    state.frame = frame;
+    state.score = state.score + (frame as Int64);
+    history[frame] = state.score;
+    frame = frame + 1;
+}
+let recent: Slice<Int64> = history[1..4];
+if (state.frame < 0) {
+    let unreachableRender: Integer = sh_d3d11_render_demo("Sharnou Game Loop", 4);
+}
+print(state.frame);
+print(state.score);
+print(len(recent));
+print(recent[2]);
+'@
+    [IO.File]::WriteAllText($gameSource,$gameSourceText,$utf8NoBom)
+    $stage0GameBuild = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$gameSource,'-Output',$stage0GameExe,'-EmitMode','AOT') -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Stage0 standalone game-loop AOT compile' -Result $stage0GameBuild
+    $stage3GameBuild = Invoke-M9AProcess -Executable $stage3Path -Arguments @($gameSource,$stage3GameExe) -TimeoutMilliseconds 300000
+    Assert-M9AProcessSuccess -Name 'Self-hosted Stage3 standalone game-loop AOT compile' -Result $stage3GameBuild
+    if (-not (Test-Path -LiteralPath $stage0GameExe -PathType Leaf) -or -not (Test-Path -LiteralPath $stage3GameExe -PathType Leaf)) {
+        throw 'Stage0 or Stage3 did not emit the standalone game-loop PE executable.'
+    }
+    $stage0GamePe = Get-M9APeInfo -Path $stage0GameExe
+    $stage3GamePe = Get-M9APeInfo -Path $stage3GameExe
+    $stage0GameUnwind = Get-M9AUnwindFingerprint -Image $stage0GamePe
+    $gameUnwind = Get-M9AUnwindFingerprint -Image $stage3GamePe
+    $gameImports = Get-M9AImportDllNames -Image $stage3GamePe
+    Assert-M9A 'Standalone game PE has the six required sections and Win64 unwind records' (
+        (($stage3GamePe.SectionNames -join ',') -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata') -and $gameUnwind.Count -gt 0
+    ) ('UnwindRecords=' + $gameUnwind.Count)
+    Assert-M9A 'Standalone game PE import table contains KERNEL32, USER32, D3D11 and DXGI' (
+        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $gameImports }).Count -eq 0
+    ) ('Imports=' + ($gameImports -join ','))
+    foreach ($gamePath in @($stage0GameExe,$stage3GameExe)) {
+        $gameVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$gamePath) -TimeoutMilliseconds 60000
+        Assert-M9AProcessSuccess -Name ('Standalone game PE verification: ' + [IO.Path]::GetFileName($gamePath)) -Result $gameVerify
+    }
+    $stage0GameRun = Invoke-M9AProcess -Executable $stage0GameExe -TimeoutMilliseconds 60000
+    $stage3GameRun = Invoke-M9AProcess -Executable $stage3GameExe -TimeoutMilliseconds 60000
+    Assert-M9AProcessSuccess -Name 'Stage0 standalone game native execution' -Result $stage0GameRun
+    Assert-M9AProcessSuccess -Name 'Stage3 standalone game native execution' -Result $stage3GameRun
+    $expectedGameOutput = "3$([Environment]::NewLine)6$([Environment]::NewLine)3$([Environment]::NewLine)6"
+    Assert-M9A 'Stage0/Stage3 standalone game-loop script output matches' (
+        $stage0GameRun.StdOut.TrimEnd([char[]]@([char]13,[char]10)) -ceq $expectedGameOutput -and
+        $stage3GameRun.StdOut.TrimEnd([char[]]@([char]13,[char]10)) -ceq $expectedGameOutput -and
+        $stage0GameRun.StdOut -ceq $stage3GameRun.StdOut -and $stage0GameRun.ExitCode -eq $stage3GameRun.ExitCode
+    ) ('Stage0=[' + $stage0GameRun.StdOut + '] Stage3=[' + $stage3GameRun.StdOut + ']')
+    Assert-M9A 'Stage0/Stage3 game-loop .pdata/.xdata fingerprints match' (
+        $stage0GameUnwind.Count -eq $gameUnwind.Count -and $stage0GameUnwind.Fingerprint -ceq $gameUnwind.Fingerprint
+    )
 
     . $jitRuntimePath
     $badImport = [byte[]]$stage0Pe.Bytes.Clone()
@@ -466,6 +614,9 @@ print(answer);
         Stage0AOT=[pscustomobject]@{SHA256=(Get-FileHash -LiteralPath $stage0Aot -Algorithm SHA256).Hash;RuntimeExit=$stage0Run.ExitCode;StdOut=$stage0Run.StdOut}
         Stage0JIT=[pscustomobject]@{EvidenceImageSHA256=(Get-FileHash -LiteralPath $stage0JitImage -Algorithm SHA256).Hash;RuntimeExit=$stage0Jit.ExitCode;StdOut=$stage0Jit.StdOut}
         Stage3AOT=[pscustomobject]@{SHA256=(Get-FileHash -LiteralPath $stage3Aot -Algorithm SHA256).Hash;RuntimeExit=$stage3Run.ExitCode;StdOut=$stage3Run.StdOut}
+        Stage0JITCache=[pscustomobject]@{CacheKey=[string]$cachedManifest.CacheKey;PEPath=$cacheExecutables[0].FullName;PE_SHA256=[string]$cachedManifest.ImageSHA256;TypedIR_SHA256=[string]$cachedManifest.TypedIRSHA256;MissExit=$cacheMiss.ExitCode;HitExit=$cacheHit.ExitCode;HitMarker=([bool]($cacheHit.StdOut -match 'CACHE_HIT'))}
+        Stage0GameAOT=[pscustomobject]@{Path=$stage0GameExe;SHA256=(Get-FileHash -LiteralPath $stage0GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage0GameRun.ExitCode;StdOut=$stage0GameRun.StdOut}
+        Stage3GameAOT=[pscustomobject]@{Path=$stage3GameExe;SHA256=(Get-FileHash -LiteralPath $stage3GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage3GameRun.ExitCode;StdOut=$stage3GameRun.StdOut;Imports=$gameImports;UnwindCount=$gameUnwind.Count}
         Stage2SHA256=[string]$manifest.Bootstrap.Stage2SHA256
         Stage3SHA256=[string]$manifest.Bootstrap.Stage3SHA256
         FixedPointSHA256Equal=[bool]$manifest.Bootstrap.FixedPointSHA256Equal
