@@ -19,16 +19,18 @@ fn Stage9AJitApplyDir64(base: Ptr<UInt8>, imageSize: Integer, dataRva: Integer, 
     // applies the loader delta by replacing that qword with Base + EntryRva.
     if(pageRva!=dataRva || blockSize!=12 || relocationType!=10 ||
        relocationOffset!=0 || padding!=0){return false;}
-    let mappedEntry: Ptr<UInt8>=&base[entryRva];
-    let stored: Integer=sh_jit_store_pointer(&base[dataRva],mappedEntry);
+    let mappedBytes: Slice<Byte>=sh_jit_slice(base,imageSize as UInt64);
+    let mappedEntry: Ptr<UInt8>=&mappedBytes[entryRva];
+    let stored: Integer=sh_jit_store_pointer(&mappedBytes[dataRva],mappedEntry);
     if(stored==0){return false;}
     return true;
 }
 fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, destinationCapacity: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
     if(destinationOffset<0 || destinationCapacity<0 || sourceLength<0 || sourceLength>len(source) ||
        destinationOffset>destinationCapacity || sourceLength>destinationCapacity-destinationOffset){return false;}
+    let destinationBytes: Slice<Byte>=sh_jit_slice(destination,destinationCapacity as UInt64);
     let i: Integer=0;
-    while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}
+    while(i<sourceLength){destinationBytes[destinationOffset+i]=source[i];i=i+1;}
     return true;
 }
 fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Boolean): Boolean {
@@ -112,16 +114,15 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     let allocation: Ptr<UInt8>=VirtualAlloc(null,allocationSize as UInt64,12288,4);
     if(allocation==null){*errorCode=22;return false;}
     let base: Ptr<UInt8>=allocation;
+    let mappedBytes: Slice<Byte>=sh_jit_slice(base,allocationSize as UInt64);
     let functionTable: Ptr<UInt8>=null;
     let registered: Boolean=false;
-    let entryAddressLocal: Ptr<UInt8>=null;
     // First the RW copy: nothing is executable while bytes, imports and
     // relocatable pointers are being prepared.
     if(!Stage9AJitCopyToMemory(base,textRva,allocationSize,code,codeLength) ||
        !Stage9AJitCopyToMemory(base,dataRva,allocationSize,data,dataLength)){
         *errorCode=22;let ignoredCleanup: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    entryAddressLocal=&base[entryAddressRva];
     // Apply the PE32+ DIR64 relocation explicitly. The only relocation in
     // the canonical image is the .rdata anchor at RVA .rdata+0.
     if(!Stage9AJitCopyToMemory(base,relocRva,allocationSize,reloc,12) ||
@@ -177,18 +178,18 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     // caller's exit code in EAX and executes LEAVE/RET to unwind the generated
     // entry frame back into the sh_jit_invoke caller rather than terminating
     // the host compiler process.
-    let exitStub: Ptr<UInt8>=&base[stubRva];
-    base[stubRva+0]=139 as Byte;
-    base[stubRva+1]=193 as Byte;
-    base[stubRva+2]=201 as Byte;
-    base[stubRva+3]=195 as Byte;
+    let exitStub: Ptr<UInt8>=&mappedBytes[stubRva];
+    mappedBytes[stubRva+0]=139 as Byte;
+    mappedBytes[stubRva+1]=193 as Byte;
+    mappedBytes[stubRva+2]=201 as Byte;
+    mappedBytes[stubRva+3]=195 as Byte;
     let exitSlot: Integer=128;
     let exitPatch: Integer=sh_jit_store_pointer(&idata[exitSlot],exitStub);
     if(exitPatch==0){
         *errorCode=21;let ignoredCleanupExit: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     let i: Integer=0;
-    while(i<2048){base[idataRva+i]=idata[i];i=i+1;}
+    while(i<2048){mappedBytes[idataRva+i]=idata[i];i=i+1;}
     let pdataStorage: Byte[]=new Byte[pdataLength];
     let xdataStorage: Byte[]=new Byte[xdataLength];
     let pdata: Slice<Byte> =pdataStorage[0..len(pdataStorage)];
@@ -201,32 +202,32 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
        !Stage9AJitCopyToMemory(base,xdataRva,allocationSize,xdata,xdataLength)){
         *errorCode=22;let ignoredCleanup8: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    functionTable=&base[pdataRva];
+    functionTable=&mappedBytes[pdataRva];
     let addResult: Integer=RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base);
     if(addResult==0){
         *errorCode=21;let ignoredCleanup9: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     registered=true;
     let oldProtection: UInt32=0;
-    let protectText: Integer=VirtualProtect(&base[textRva],textSpan as UInt64,32,&oldProtection);
+    let protectText: Integer=VirtualProtect(&mappedBytes[textRva],textSpan as UInt64,32,&oldProtection);
     if(protectText==0){
         *errorCode=22;let ignoredCleanup10: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    let protectData: Integer=VirtualProtect(&base[dataRva],dataSpan as UInt64,2,&oldProtection);
-    let protectIdata: Integer=VirtualProtect(&base[idataRva],4096 as UInt64,2,&oldProtection);
-    let protectReloc: Integer=VirtualProtect(&base[relocRva],4096 as UInt64,2,&oldProtection);
-    let protectPdata: Integer=VirtualProtect(&base[pdataRva],pdataSpan as UInt64,2,&oldProtection);
-    let protectXdata: Integer=VirtualProtect(&base[xdataRva],xdataSpan as UInt64,2,&oldProtection);
-    let protectStub: Integer=VirtualProtect(&base[stubRva],4096 as UInt64,32,&oldProtection);
+    let protectData: Integer=VirtualProtect(&mappedBytes[dataRva],dataSpan as UInt64,2,&oldProtection);
+    let protectIdata: Integer=VirtualProtect(&mappedBytes[idataRva],4096 as UInt64,2,&oldProtection);
+    let protectReloc: Integer=VirtualProtect(&mappedBytes[relocRva],4096 as UInt64,2,&oldProtection);
+    let protectPdata: Integer=VirtualProtect(&mappedBytes[pdataRva],pdataSpan as UInt64,2,&oldProtection);
+    let protectXdata: Integer=VirtualProtect(&mappedBytes[xdataRva],xdataSpan as UInt64,2,&oldProtection);
+    let protectStub: Integer=VirtualProtect(&mappedBytes[stubRva],4096 as UInt64,32,&oldProtection);
     if(protectData==0 || protectIdata==0 || protectReloc==0 || protectPdata==0 || protectXdata==0 || protectStub==0){
         *errorCode=22;let ignoredCleanup11: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     let process: Ptr<UInt8>=sh_current_process_handle();
-    let flushResult: Integer=FlushInstructionCache(process,&base[textRva],(allocationSize-textRva) as UInt64);
+    let flushResult: Integer=FlushInstructionCache(process,&mappedBytes[textRva],(allocationSize-textRva) as UInt64);
     if(flushResult==0){
         *errorCode=22;let ignoredCleanup12: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    let nativeEntry: Ptr<UInt8>=&base[entryAddressRva];
+    let nativeEntry: Ptr<UInt8>=&mappedBytes[entryAddressRva];
     *jitExitCode=sh_jit_invoke(nativeEntry);
     let cleanupResult: Boolean=Stage9AJitCleanup(base,functionTable,registered);
     if(!cleanupResult){*errorCode=22;return false;}
