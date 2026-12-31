@@ -2631,7 +2631,7 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
 // Stage8BFullLowerProgram, this entry point deliberately does not serialize
 // JSON to stdout or allocate a second hidden workspace.
 fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<3250496){*en=root;*ec=270;return false;}
+    if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<3251776){*en=root;*ec=270;return false;}
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
     *en=Stage8BFullGet(nodes,root,5); *ec=272;

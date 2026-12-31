@@ -253,6 +253,7 @@ try {
     $stage0Text = Get-Content -LiteralPath $stage0Path -Raw
     $jitText = Get-Content -LiteralPath $jitRuntimePath -Raw
     $irVerifierText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrVerifierFull.sharnou') -Raw
+    $irBuilderText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\IrBuilderFull.sharnou') -Raw
     $peLinkerText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\PeLinker.sharnou') -Raw
     $codegenText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\CodeGenX64.sharnou') -Raw
     $stage1Text = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\SharnouStage1.sharnou') -Raw
@@ -274,6 +275,14 @@ try {
         $irVerifierText -match 'fn Stage9AVerifyTypedIR\(' -and
         $stage1Text -match 'Stage9AVerifyTypedIR\(workspace'
     ) 'Typed IR verifier is not wired before code generation.'
+
+    Assert-M9A 'Self-hosted ModuleIR workspace supports the 320-function Milestone 9A compiler module set' (
+        $irBuilderText -match 'workspace\[64\.\.6464\]' -and
+        $irBuilderText -match 'index>=320' -and
+        $irVerifierText -match 'functionCount<1 \|\| functionCount>320' -and
+        $stage1Text -match 'new Int64\[3251776\]' -and
+        $stage1Text -match 'new Int64\[1280\]'
+    ) 'Function-table capacity and all dependent workspace/buffer bounds are not consistently expanded.'
 
     Assert-M9A 'Self-hosted PE linker resolves imports and calls the named import-table serializer' (
         $peLinkerText -match 'fn Stage9AResolveModuleImports\(' -and
