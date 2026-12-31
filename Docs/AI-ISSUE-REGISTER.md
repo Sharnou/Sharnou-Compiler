@@ -1290,3 +1290,7 @@ No source-level or CI-only declaration is an acceptance decision. Keep dispositi
 At candidate source/test HEAD `5b631af5e474971edbd87ed13970f22c877a0cc1`, the self-hosted PE import resolver checks all 31 supported named imports against their exact per-DLL/group/index allowlist; checks canonical DLL-name record offsets and zero descriptor timestamp/forwarder fields; bounds Hint/Name records; and verifies ILT/IAT alignment. The Stage0 JIT negative suite mutates a valid imported symbol to a deliberately unresolved name and expects loader rejection. The KERNEL32.dll NUL-inclusive string-bound check was corrected.
 
 This is not qualification evidence until the Windows Server 2022 tests complete and artifacts are independently examined. The next documentation-bearing HEAD is the qualification target. Self-hosted Stage3 native JIT remains unimplemented and therefore DEFER / NOT ACCEPTED.
+
+### IR workspace direct-offset correction
+
+The 320-function workspace expansion also required shifting direct arithmetic references, not just slice boundaries. At source HEAD `c5a2b3024832b4c5e3f8cc29a6778008ed3ccc3e`, all eight dynamic direct-address reference patterns in `IrBuilderFull.sharnou` were shifted to match the new workspace layout. A recursive scan across all self-hosted compiler modules found no remaining legacy workspace base expressions, old slice boundaries, or old workspace-length guard. This is a code-inspection check only and is not a substitute for Windows Server 2022 qualification.
