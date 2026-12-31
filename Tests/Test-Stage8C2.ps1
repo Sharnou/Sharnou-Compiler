@@ -335,8 +335,8 @@ try {
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
     $compilerOwnedPointerIntrinsicsQualified =
-        $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice''))') -and
-        $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice''))') -and
+        $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice'',''sh_jit_pointer_is_null''))') -and
+        $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice'',''JitPointerIsNull''))') -and
         $stage0SourceText.Contains('if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and (') -and
         $stage0SourceText.Contains('if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType') -and
         $stage0SourceText.Contains("'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
@@ -403,6 +403,23 @@ try {
         -not [regex]::IsMatch($jitRuntimeSourceText,'\b(?:base|destination)\s*\[')
     Record-Stage8C2 -Name 'JIT mapped-memory access uses explicit bounded Slice<UInt8> views in both Stage0 and self-hosted codegen' -Pass $jitSliceQualified -Detail 'The mapper uses an explicit pointer+capacity intrinsic; all mapped-image indexing then flows through Slice bounds checks.'
     if (-not $jitSliceQualified) { throw 'Native JIT mapped-memory slice intrinsic is not wired or raw pointer indexing remains in JitRuntime.' }
+
+    $jitPointerNullQualified =
+        $stage0SourceText.Contains("'JitPointerIsNull' { return [pscustomobject]@{Name='sh_jit_pointer_is_null';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
+        $stage0SourceText.Contains("Name = 'sh_jit_pointer_is_null'; Builtin = 'JitPointerIsNull'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer'") -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode34(') -and
+        $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,34)') -and
+        $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart17(') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,49,3,node,0,0,true)') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitJitPointerIsNull(') -and
+        $codegenSourceText.Contains('if(op==49){return Stage8CX64EmitJitPointerIsNull(') -and
+        $irVerifierSourceText.Contains('if(opcode==49)') -and
+        $irVerifierSourceText.Contains('opcode>49') -and
+        $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(allocation)!=0') -and
+        $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(library)!=0') -and
+        $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(procedure)!=0')
+    Record-Stage8C2 -Name 'Native JIT uses verified full-width pointer-null checks without language-level pointer comparisons' -Pass $jitPointerNullQualified -Detail 'Stage0, Sema, IR builder, IR verifier, x64 codegen and JitRuntime agree on the single-argument Ptr<UInt8> -> Integer opcode 49 intrinsic.'
+    if (-not $jitPointerNullQualified) { throw 'Typed JIT pointer-null intrinsic is not consistently wired through the self-hosted compiler.' }
 
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
