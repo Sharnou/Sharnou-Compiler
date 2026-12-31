@@ -63,7 +63,7 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
     else{if(group==5){dllName="DXGI.dll";apiList="CreateDXGIFactory";}
     else{if(group==6){dllName="KERNEL32.dll";apiList="QueryPerformanceCounter;QueryPerformanceFrequency";}
     else{if(group==7){dllName="USER32.dll";apiList="IsWindow";}
-    else{if(group==8){dllName="KERNEL32.dll";apiList="GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA;VirtualAlloc;VirtualProtect;VirtualFree;FlushInstructionCache;LoadLibraryA;GetProcAddress;RtlAddFunctionTable;RtlDeleteFunctionTable";}else{return false;}}}}}}}}}
+    else{if(group==8){dllName="KERNEL32.dll";apiList="GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA;VirtualAlloc;VirtualProtect;VirtualFree;FlushInstructionCache;LoadLibraryA;GetProcAddress;RtlAddFunctionTable;RtlDeleteFunctionTable;CreateDirectoryA;CreateProcessA;GetExitCodeProcess";}else{return false;}}}}}}}}}
     if(len(apiList)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
        iatOffset<0 || dllOffset<0 || *nameCursor<0){return false;}
     let descriptorRva: Integer=idataRva+lookupOffset;
@@ -98,16 +98,16 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
 }
 fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
     let i: Integer=0;while(i<len(idata)){idata[i]=0 as Byte;i=i+1;}
-    let cursor: Integer=640;
-    if(!Stage8CPeImportSet(idata,idataRva,1792,1344,112,512,0,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1812,1376,144,528,1,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1832,1392,160,512,2,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1852,1472,240,528,3,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1872,1536,304,544,4,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1892,1552,320,560,5,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1912,1568,336,512,6,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1932,1592,360,528,7,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1952,1608,376,512,8,&cursor)){return false;}
+    let cursor: Integer=576;
+    if(!Stage8CPeImportSet(idata,idataRva,1792,1344,112,528,0,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1812,1376,144,541,1,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1832,1392,160,528,2,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1852,1472,240,541,3,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1536,304,551,4,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1552,320,561,5,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1912,1568,336,528,6,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1932,1592,360,541,7,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1952,1608,376,528,8,&cursor)){return false;}
     return cursor<1344;
 }
 fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, dataRva: Integer, idataRva: Integer, textRva: Integer): Boolean {
@@ -172,7 +172,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
        !Stage8CPeU64(image,o+72,67108864) || !Stage8CPeU64(image,o+80,65536) ||
        !Stage8CPeU64(image,o+88,1048576) || !Stage8CPeU64(image,o+96,4096) ||
        !Stage8CPeU32(image,o+108,16) ||
-       !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,384)){*errorCode=8;return false;}
+       !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,408)){*errorCode=8;return false;}
     // Import, exception and base-relocation directories.
     if(!Stage8CPeU32(image,o+120,idataRva+1792) || !Stage8CPeU32(image,o+124,200) ||
        !Stage8CPeU32(image,o+136,pdataRva) || !Stage8CPeU32(image,o+140,pdataLength) ||
@@ -310,9 +310,12 @@ fn Stage9APeImportNameEquals(buffer: Slice<Byte>, offset: Integer, group: Intege
         if(index==11){expected="GetProcAddress";}
         if(index==12){expected="RtlAddFunctionTable";}
         if(index==13){expected="RtlDeleteFunctionTable";}
+        if(index==14){expected="CreateDirectoryA";}
+        if(index==15){expected="CreateProcessA";}
+        if(index==16){expected="GetExitCodeProcess";}
     }
     let count: Integer=len(expected);
-    if(count<=0 || offset<640 || offset+count+1>1344 || offset+count+1>len(buffer)){return false;}
+    if(count<=0 || offset<576 || offset+count+1>1344 || offset+count+1>len(buffer)){return false;}
     let i: Integer=0;
     while(i<count){
         if((buffer[offset+i] as Integer)!=(expected[i] as Integer)){return false;}
@@ -349,7 +352,7 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     expectedLookups[5]=1552 as Int64;expectedIats[5]=320 as Int64;expectedDlls[5]=3 as Int64;expectedCounts[5]=1 as Int64;
     expectedLookups[6]=1568 as Int64;expectedIats[6]=336 as Int64;expectedDlls[6]=0 as Int64;expectedCounts[6]=2 as Int64;
     expectedLookups[7]=1592 as Int64;expectedIats[7]=360 as Int64;expectedDlls[7]=1 as Int64;expectedCounts[7]=1 as Int64;
-    expectedLookups[8]=1608 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=14 as Int64;
+    expectedLookups[8]=1608 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=17 as Int64;
     while(i<9){
         let d: Integer=descriptorBase+i*20;
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
@@ -357,14 +360,14 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
         let forwarderChain: Integer=Stage9APeReadU32(idata,d+8);
         let nameRva: Integer=Stage9APeReadU32(idata,d+12)-idataRva;
         let firstThunk: Integer=Stage9APeReadU32(idata,d+16)-idataRva;
-        let expectedNameOffset: Integer=512;
-        if((expectedDlls[i] as Integer)==1){expectedNameOffset=528;}
-        if((expectedDlls[i] as Integer)==2){expectedNameOffset=544;}
-        if((expectedDlls[i] as Integer)==3){expectedNameOffset=560;}
+        let expectedNameOffset: Integer=528;
+        if((expectedDlls[i] as Integer)==1){expectedNameOffset=541;}
+        if((expectedDlls[i] as Integer)==2){expectedNameOffset=551;}
+        if((expectedDlls[i] as Integer)==3){expectedNameOffset=561;}
         if(oft!=(expectedLookups[i] as Integer) || firstThunk!=(expectedIats[i] as Integer) || oft<0 ||
            timestamp!=0 || forwarderChain!=0 ||
            (oft-(oft/8)*8)!=0 || (firstThunk-(firstThunk/8)*8)!=0 ||
-           nameRva!=expectedNameOffset || nameRva<0 || nameRva>=640){*errorCode=10+i;return false;}
+           nameRva!=expectedNameOffset || nameRva<0 || nameRva>=576){*errorCode=10+i;return false;}
         let dllOk: Boolean=false;
         if((expectedDlls[i] as Integer)==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,0);}
         if((expectedDlls[i] as Integer)==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,1);}
@@ -381,7 +384,7 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
             if(iltLow<=0 || iltHigh!=0 || iatLow!=iltLow || iatHigh!=0 ||
                iltLow<0 || iltLow>=idataRva+len(idata)-3){*errorCode=50+i;return false;}
             let hintOffset: Integer=iltLow-idataRva;
-            if(hintOffset<640 || hintOffset>=1344 ||
+            if(hintOffset<576 || hintOffset>=1344 ||
                Stage9APeReadU32(idata,hintOffset)<0 || (idata[hintOffset] as Integer)!=0 ||
                (idata[hintOffset+1] as Integer)!=0 ||
                !Stage9APeNameIsSafe(idata,hintOffset+2) ||
