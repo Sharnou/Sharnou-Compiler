@@ -336,7 +336,8 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitStorePointer(') -and
         $codegenSourceText.Contains('if(op==47){return Stage8CX64EmitJitStorePointer(') -and
         $irVerifierSourceText.Contains('if(opcode==47)') -and
-        $irVerifierSourceText.Contains('opcode>47') -and
+        $irVerifierSourceText.Contains('opcode==47') -and
+        $irVerifierSourceText.Contains('opcode==48') -and
         $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&base[dataRva],mappedEntry)') -and
         $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[iatSlot],procedure)') -and
         $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[exitSlot],exitStub)') -and
@@ -362,7 +363,7 @@ try {
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
-        -not [regex]::IsMatch($jitRuntimeSourceText,'\\b(?:base|destination)\\s*\\[')
+        -not [regex]::IsMatch($jitRuntimeSourceText,'\b(?:base|destination)\s*\[')
     Record-Stage8C2 -Name 'JIT mapped-memory access uses explicit bounded Slice<UInt8> views in both Stage0 and self-hosted codegen' -Pass $jitSliceQualified -Detail 'The mapper uses an explicit pointer+capacity intrinsic; all mapped-image indexing then flows through Slice bounds checks.'
     if (-not $jitSliceQualified) { throw 'Native JIT mapped-memory slice intrinsic is not wired or raw pointer indexing remains in JitRuntime.' }
 
