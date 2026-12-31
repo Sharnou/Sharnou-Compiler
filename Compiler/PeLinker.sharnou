@@ -63,7 +63,7 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
     else{if(group==5){dllName="DXGI.dll";apiList="CreateDXGIFactory";}
     else{if(group==6){dllName="KERNEL32.dll";apiList="QueryPerformanceCounter;QueryPerformanceFrequency";}
     else{if(group==7){dllName="USER32.dll";apiList="IsWindow";}
-    else{if(group==8){dllName="KERNEL32.dll";apiList="GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA";}else{return false;}}}}}}}}}
+    else{if(group==8){dllName="KERNEL32.dll";apiList="GetProcessHeap;HeapAlloc;HeapFree;GetCommandLineA;RtlMoveMemory;lstrlenA;VirtualAlloc;VirtualProtect;VirtualFree;FlushInstructionCache;LoadLibraryA;GetProcAddress;RtlAddFunctionTable;RtlDeleteFunctionTable";}else{return false;}}}}}}}}}
     if(len(apiList)<1 || descriptorOffset<0 || descriptorOffset+20>len(idata) || lookupOffset<0 ||
        iatOffset<0 || dllOffset<0 || *nameCursor<0){return false;}
     let descriptorRva: Integer=idataRva+lookupOffset;
@@ -172,7 +172,7 @@ fn Stage8CPeLinkAndWrite(pathBytes: Slice<Byte>, code: Slice<Byte>, codeLength: 
        !Stage8CPeU64(image,o+72,67108864) || !Stage8CPeU64(image,o+80,65536) ||
        !Stage8CPeU64(image,o+88,1048576) || !Stage8CPeU64(image,o+96,4096) ||
        !Stage8CPeU32(image,o+108,16) ||
-       !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,320)){*errorCode=8;return false;}
+       !Stage8CPeU32(image,o+208,idataRva+112) || !Stage8CPeU32(image,o+212,384)){*errorCode=8;return false;}
     // Import, exception and base-relocation directories.
     if(!Stage8CPeU32(image,o+120,idataRva+1792) || !Stage8CPeU32(image,o+124,200) ||
        !Stage8CPeU32(image,o+136,pdataRva) || !Stage8CPeU32(image,o+140,pdataLength) ||
@@ -341,7 +341,7 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     expectedLookups[5]=1488 as Int64;expectedIats[5]=320 as Int64;expectedDlls[5]=3 as Int64;expectedCounts[5]=1 as Int64;
     expectedLookups[6]=1504 as Int64;expectedIats[6]=336 as Int64;expectedDlls[6]=0 as Int64;expectedCounts[6]=2 as Int64;
     expectedLookups[7]=1536 as Int64;expectedIats[7]=360 as Int64;expectedDlls[7]=1 as Int64;expectedCounts[7]=1 as Int64;
-    expectedLookups[8]=1568 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=6 as Int64;
+    expectedLookups[8]=1568 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=14 as Int64;
     while(i<9){
         let d: Integer=descriptorBase+i*20;
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
