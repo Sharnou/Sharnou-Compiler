@@ -382,12 +382,6 @@ fn Stage1CopyStringToBuffer(value: String, output: Slice<Byte>): Boolean {
     output[i]=0 as Byte;
     return true;
 }
-fn Stage1StringBytes(value: String): Byte[] {
-    let storage: Byte[]=new Byte[len(value)+1];
-    let output: Slice<Byte> =storage[0..len(storage)];
-    let ok: Boolean=Stage1CopyStringToBuffer(value,output);
-    return storage;
-}
 fn Stage1PeNameEquals(image: Slice<Byte>, offset: Integer, name: String): Boolean {
     if(offset<0 || offset+8>len(image) || len(name)>8){return false;}
     let i: Integer=0;
