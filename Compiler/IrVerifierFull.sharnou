@@ -398,6 +398,14 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                 if(opcode==35){
                     if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
                 }
+                // JitStorePointer is an internal compiler intrinsic. Both
+                // operands are first-level pointers; it writes exactly one
+                // qword and has no imported Win32 symbol.
+                if(opcode==47){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,385);
+                    }
+                }
                 if(opcode>=36 && opcode<=44){
                     let apiCode: Integer=opcode-35;
                     if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
@@ -424,7 +432,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
                     }
                 }
-                if(opcode<1 || opcode>46){
+                if(opcode<1 || opcode>47){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
