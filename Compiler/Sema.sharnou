@@ -401,7 +401,7 @@ fn Stage8BSemaTextCode28(source: Slice<Byte>, start: Integer, length: Integer): 
         (source[start+21] as Integer) == 101;
 }
 
-// JIT invocation accepts a full-width UInt64 entry point. Integer is 32-bit
+// JIT invocation accepts a full-width Ptr<UInt8> entry point. Integer is 32-bit
 // in the Sharnou type system and cannot safely carry a Win64 code address.
 // Win64 memory copy builtin used by the native JIT binder.
 fn Stage8BSemaTextCode29(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
@@ -679,7 +679,7 @@ fn Stage8BSemaWin64ApiParameter(apiCode: Integer, argumentIndex: Integer): Integ
     if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 11;}}
     if(apiCode==5){if(argumentIndex==0){return 10005;}}
     if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
-    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}
+    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}
     if(apiCode==8){if(argumentIndex==0){return 10005;}}
     if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}
     if(apiCode==10){if(argumentIndex==0){return 10005;}}

@@ -346,10 +346,10 @@ try {
     if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the three fixed builtins.' }
 
     $win64JitApiAbiQualified =
-        $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt64')") -and
-        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}') -and
-        $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base as UInt64)')
-    Record-Stage8C2 -Name 'RtlAddFunctionTable has the exact Win64 (PRUNTIME_FUNCTION,DWORD,DWORD64) ABI in Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'The base address is explicitly widened to UInt64; pointer and integer types remain distinct in typed IR.'
+        $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>')") -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}') -and
+        $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base)')
+    Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'BaseAddress is represented as Ptr<UInt8> throughout the native call path; no lossy pointer-to-Integer conversion is permitted.'
     if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }
 
     $readOnlyDataCapacityQualified =

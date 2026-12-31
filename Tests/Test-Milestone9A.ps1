@@ -374,6 +374,9 @@ try {
         $jitModuleText -match 'sh_jit_slice' -and
         $jitModuleText -match 'RtlAddFunctionTable\(functionTable,runtimeCount as UInt32,base\)' -and
         $stage0Text -match "Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @\('Ptr<UInt8>','UInt32','Ptr<UInt8>'\)" -and
+        $stage0Text -match "'Win64RtlAddFunctionTable' \{ return \[pscustomobject\]@\{Name='RtlAddFunctionTable';ParameterTypes=@\('Ptr<UInt8>','UInt32','Ptr<UInt8>'\)" -and
+        $stage0Text -match "'RtlAddFunctionTable' \{ return @\('Ptr<UInt8>','UInt32','Ptr<UInt8>'\) \}" -and
+        $semaText -match 'if\(apiCode==7\)\{if\(argumentIndex==0\)\{return 10005;\}if\(argumentIndex==1\)\{return 9;\}if\(argumentIndex==2\)\{return 10005;\}\}' -and
         $irBuilderText -match 'if\(apiCode==7\)\{if\(argumentIndex==0\)\{return 10005;\}if\(argumentIndex==1\)\{return 9;\}if\(argumentIndex==2\)\{return 10005;\}\}' -and
         $jitModuleText -match 'sh_jit_invoke' -and
         $jitModuleText -notmatch '\*errorCode=901'
