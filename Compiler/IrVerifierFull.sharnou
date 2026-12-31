@@ -418,7 +418,13 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,383);
                     }
                 }
-                if(opcode<1 || opcode>45){
+                // CurrentProcessHandle materializes the documented HANDLE -1 pseudo-value.
+                if(opcode==46){
+                    if((instructions[ins+8] as Integer)!=11 || opCount!=0 || typeCode!=10005){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
+                    }
+                }
+                if(opcode<1 || opcode>46){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
