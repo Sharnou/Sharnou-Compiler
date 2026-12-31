@@ -103,8 +103,8 @@ fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
     if(!Stage8CPeImportSet(idata,idataRva,1812,1376,144,541,1,&cursor)){return false;}
     if(!Stage8CPeImportSet(idata,idataRva,1832,1392,160,528,2,&cursor)){return false;}
     if(!Stage8CPeImportSet(idata,idataRva,1852,1472,240,541,3,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1872,1536,304,551,4,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1892,1552,320,561,5,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1536,304,552,4,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1552,320,562,5,&cursor)){return false;}
     if(!Stage8CPeImportSet(idata,idataRva,1912,1568,336,528,6,&cursor)){return false;}
     if(!Stage8CPeImportSet(idata,idataRva,1932,1592,360,541,7,&cursor)){return false;}
     if(!Stage8CPeImportSet(idata,idataRva,1952,1608,376,528,8,&cursor)){return false;}
@@ -362,8 +362,8 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
         let firstThunk: Integer=Stage9APeReadU32(idata,d+16)-idataRva;
         let expectedNameOffset: Integer=528;
         if((expectedDlls[i] as Integer)==1){expectedNameOffset=541;}
-        if((expectedDlls[i] as Integer)==2){expectedNameOffset=551;}
-        if((expectedDlls[i] as Integer)==3){expectedNameOffset=561;}
+        if((expectedDlls[i] as Integer)==2){expectedNameOffset=552;}
+        if((expectedDlls[i] as Integer)==3){expectedNameOffset=562;}
         if(oft!=(expectedLookups[i] as Integer) || firstThunk!=(expectedIats[i] as Integer) || oft<0 ||
            timestamp!=0 || forwarderChain!=0 ||
            (oft-(oft/8)*8)!=0 || (firstThunk-(firstThunk/8)*8)!=0 ||
