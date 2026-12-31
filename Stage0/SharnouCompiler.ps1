@@ -5556,7 +5556,6 @@ $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 
 $importSets = Get-SharnouDefaultImportSets
-$resolvedImportSets = Resolve-ModuleImports -ImportSets $importSets -IdataLength 0x800
 $script:M9AJitCacheState = $null
 if ($EmitMode -ceq 'JIT-CACHE') {
     if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
