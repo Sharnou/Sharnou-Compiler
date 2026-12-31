@@ -186,8 +186,8 @@ function ConvertTo-WindowsQuotedArgument {
 function Invoke-IRJsonCompileChild {
  param([string]$Compiler,[string]$IRPath,[string]$ExePath)
  $psi=[System.Diagnostics.ProcessStartInfo]::new()
- $hostExecutable=(Get-Process -Id $PID).Path
- if([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)){throw 'Unable to resolve the active PowerShell executable for source-free IR compilation.'}
+ $hostExecutable = if ([int]$PSVersionTable.PSVersion.Major -ge 6) { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+ if([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)){throw ('Unable to resolve the active PowerShell executable for source-free IR compilation. Expected: ' + $hostExecutable)}
  $psi.FileName=$hostExecutable
  $argv=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
  $psi.Arguments=(($argv|ForEach-Object{ConvertTo-WindowsQuotedArgument -Value $_}) -join ' ')
