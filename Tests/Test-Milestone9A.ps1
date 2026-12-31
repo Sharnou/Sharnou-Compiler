@@ -290,6 +290,8 @@ try {
     $jitModuleText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\JitRuntime.sharnou') -Raw
     $semaText = Get-Content -LiteralPath (Join-Path $repoRoot 'Compiler\Sema.sharnou') -Raw
     $testRunnerText = Get-Content -LiteralPath (Join-Path $repoRoot 'Test.ps1') -Raw
+    $jitPreflightPosition = $stage1Text.IndexOf('Stage9AJitPreflightImports',[StringComparison]::Ordinal)
+    $codegenPosition = $stage1Text.IndexOf('Stage8CCodeGenX64',[StringComparison]::Ordinal)
 
     Assert-M9A 'Stage0 exposes Verify-TypedIR and uses it on verification/compile paths' (
         $stage0Text -match 'function Verify-TypedIR' -and
@@ -353,6 +355,12 @@ try {
         $jitModuleText -match 'Stage8CPePatchCode' -and
         $jitModuleText -match 'Stage9AEmitPeUnwindInfo'
     ) 'Stage1 JIT path must verify IR, resolve imports, patch code, emit unwind data and invoke the mapped image.'
+    Assert-M9A 'Stage3 verifies IR and resolves imports before self-hosted x64 JIT code generation' (
+        $jitPreflightPosition -ge 0 -and
+        $codegenPosition -gt $jitPreflightPosition -and
+        $jitModuleText -match 'Stage8CPeBuildImports' -and
+        $jitModuleText -match 'Stage9AResolveModuleImports'
+    ) 'The live JIT path must reject invalid IR and unresolved imports before invoking Stage8CCodeGenX64.'
     Assert-M9A 'Self-hosted native JIT uses RW allocation, W^X permissions, cache flush, unwind registration and safe release' (
         $jitModuleText -match 'VirtualAlloc' -and
         $jitModuleText -match 'VirtualProtect' -and
