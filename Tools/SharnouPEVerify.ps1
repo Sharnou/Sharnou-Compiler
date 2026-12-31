@@ -351,6 +351,7 @@ $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
 if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing.' }
 if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
 if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
+if($iatSize -ne 0x198){Fail-PE 'Canonical 42-symbol IAT directory must cover exactly 0x70..0x207.'}
 if ($relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) { Fail-PE 'Relocation directory is outside .reloc.' }
 if (($importRva % 4) -ne 0 -or ($importSize % 20) -ne 0 -or ($iatRva % 8) -ne 0 -or ($iatSize % 8) -ne 0) {
     Fail-PE 'Import descriptor, IAT, or ILT directory alignment is invalid.'
@@ -358,6 +359,7 @@ if (($importRva % 4) -ne 0 -or ($importSize % 20) -ne 0 -or ($iatRva % 8) -ne 0 
 if ($importSize -lt 40 -or $relocSize -ne 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing or has a non-canonical size.' }
 if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
 if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
+if($iatSize -ne 0x198){Fail-PE 'Canonical 42-symbol IAT directory must cover exactly 0x70..0x207.'}
 if ($relocRva -ne $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) { Fail-PE 'Relocation directory is outside or does not begin at .reloc.' }
 $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $idataRanges = [System.Collections.Generic.List[object]]::new()
@@ -390,6 +392,8 @@ while ($true) {
 
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
     if ([string]::IsNullOrWhiteSpace($dllName) -or $dllName -notin @('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')) { Fail-PE ("Import descriptor {0} names an unsupported DLL." -f $descriptorIndex) }
+    $expectedDllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}
+    if($nameRva -ne ([UInt64]$idata.Rva+[UInt64]$expectedDllOffsets[$dllName])){Fail-PE ("Import descriptor {0} DLL-name record is not at its canonical .idata offset." -f $descriptorIndex)}
     $null = $foundDlls.Add($dllName)
     if ($seenDllRvas.Add([UInt64]$nameRva)) {
         $dllLength = [System.Text.Encoding]::ASCII.GetByteCount($dllName) + 1
@@ -414,6 +418,7 @@ while ($true) {
         }
         if ($iatValue -ne $thunkValue) { Fail-PE ("IAT/ILT contents differ before loader binding for '$dllName'.") }
         if ($thunkValue -gt [UInt32]::MaxValue -or ($thunkValue % 2) -ne 0) { Fail-PE 'Import-by-name RVA is invalid or not 2-byte aligned.' }
+        if($thunkValue -lt ([UInt64]$idata.Rva+0x240) -or $thunkValue -ge ([UInt64]$idata.Rva+0x540)){Fail-PE 'Hint/Name record is outside the canonical 0x240..0x53F .idata range.'}
         $null = Convert-RvaToOffset -Rva ([UInt64]$thunkValue) -Size 3 -Sections $sections.ToArray() -FileSize $bytes.Length
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
         if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
@@ -445,10 +450,10 @@ for ($rangeIndex = 0; $rangeIndex -lt $idataRanges.Count; $rangeIndex++) {
     }
 }
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
-foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow', 'GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable')) {
+foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow', 'GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess')) {
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
 }
-if($foundImports.Count -ne 39){Fail-PE ("Expected exactly 39 distinct imported APIs, found {0}." -f $foundImports.Count)}
+if($foundImports.Count -ne 42){Fail-PE ("Expected exactly 42 distinct imported APIs, found {0}." -f $foundImports.Count)}
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
 $blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
