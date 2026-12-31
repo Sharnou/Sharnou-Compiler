@@ -3132,3 +3132,18 @@ The Stage0 source remains one coherent body. JIT-cache output is a PE + SharnouI
 The four Actions runs for source candidate `25d26be8a104bb01e317734349ce913e2f8ece01` were created but were still PENDING with no jobs assigned at the time of this update: push cumulative `52875354340`, push Stage7A lane `52875354287`, PR cumulative `52875361809`, and PR Stage7A lane `52875361758`. The following documentation commits create a newer candidate SHA, so these prior-SHA runs cannot qualify the final branch head. Poll the four final-head lanes at 5–10 second intervals, inspect all job steps/logs and download the exact-head artifacts before recording a disposition.
 
 **Disposition remains DEFER / NOT ACCEPTED.** `Compiler/JitRuntime.sharnou` is still a fail-closed Stage3 native-JIT stub (exit 22, no AOT fallback). Stage0 host JIT and JIT-CACHE, plus Stage0/Stage3 AOT, do not satisfy self-hosted Stage3 JIT execution parity. PR #288 and Issue #8 retain this blocker. Keep PR #288 OPEN / DRAFT / UNMERGED; do not promote, merge, or modify the default branch.
+
+
+### Milestone 9A inherited Stage 8B / 8C-1 root-cause correction — 2026-12-31
+
+Code candidate before this documentation update: `1bd0889766904c20c32012ca09327e800cd4420f`; PR #288 remains stacked on `14ef20c112c62cf14780375d84334f2f9f93ddca` and OPEN / DRAFT / UNMERGED.
+
+**Stage 8B and Stage 8C-2 lowering root cause found and corrected in `Compiler/IrBuilderFull.sharnou`.** Function records begin at `workspace[64..6464]`; block records begin at `workspace[6464..104768]`. `Stage8BFullSetCurrent` had incorrectly written function field 15 at `workspace[6464 + fnIndex*20 + 15]`, i.e. into the block table, leaving the current-function block at `-1`. The same bad base was used by `Stage8BFullLowerBranchCondition` when reading the current block. Both accesses now use `workspace[64 + fnIndex*20 + 15]`. This explains the previously observed Stage 8B `REJECT_LOWERING ... 274` (a generic phase marker retained when the later instruction append sees no current block) and Stage 8C-2 alloca error 231 (the current block check rejects `-1`). The block table's own offset remains 6464; only the function-record field access was corrected.
+
+**Stage 8C-1 static invariant root cause found and corrected in `Tests/Test-Stage8C.ps1`.** The test still asserted the earlier IR workspace size/ranges. It now asserts the actual current layout: workspace size 3,251,776 Int64 values; instruction region `104768..1939776`; register-type region `2152768..3201344`; struct region `3201344..3201856`; fields region `3201856..3208000`. Register-count limits, instruction-count bounds, ABI checks, verifier checks, and PE checks were not relaxed.
+
+The previous exact-head failures also showed Milestone 9A's prerequisite artifact was absent only because Stage 8C-2 had failed earlier in the cumulative workflow. New exact-head Windows Server 2022 push and PR workflows have been queued for the corrected source.
+
+**Stage3 native JIT remains a separate blocking gap.** `Compiler/JitRuntime.sharnou` is still a fail-closed placeholder (error 901); Stage1 `--emit-mode=jit` exits 22 without AOT fallback. Stage0's host JIT/JIT-CACHE implementation does not satisfy self-hosted Stage1/2/3 JIT, and a working self-hosted `--emit-mode=jit-cache --cache-dir` path has not been delivered. Do not claim Stage3 JIT/JIT-cache parity or accept Milestone 9A on the basis of Stage0 tests.
+
+**Disposition: DEFER / NOT ACCEPTED.** Exact-head CI on the corrected source and subsequent final documentation-bearing SHA must be inspected. Keep PR #288 OPEN / DRAFT / UNMERGED. No promotion, merge, or default-branch change is authorized.
