@@ -233,6 +233,20 @@ let errorCode: Integer=0;
 let traceSemaStart: Integer=Stage1Trace(diagnosticsMode,11);
 if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
+    let semaCodeLabel: Integer=sh_log("Stage1 semantic error code:");
+    let semaCodeValue: Integer=Stage1LogInteger(errorCode);
+    let semaNodeLabel: Integer=sh_log("Stage1 semantic error node:");
+    let semaNodeValue: Integer=Stage1LogInteger(errorNode);
+    if(errorNode>=0 && errorNode<nodeCount){
+        let semaKindLabel: Integer=sh_log("Stage1 semantic AST kind:");
+        let semaKindValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,0));
+        let semaStartLabel: Integer=sh_log("Stage1 semantic source offset:");
+        let semaStartValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,5));
+        let semaLineLabel: Integer=sh_log("Stage1 semantic source line:");
+        let semaLineValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,7));
+        let semaColumnLabel: Integer=sh_log("Stage1 semantic source column:");
+        let semaColumnValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,8));
+    }
     let exitResult6: Integer=sh_process_exit(17);
 }
 
