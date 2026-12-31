@@ -1499,6 +1499,7 @@ function Get-IRBuiltinSpec {
  'Win64GetProcAddress' { return [pscustomobject]@{Name='GetProcAddress';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetProcAddress')} }
  'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt64');ReturnType='Integer';RuntimeImports=@('RtlAddFunctionTable')} }
  'Win64RtlDeleteFunctionTable' { return [pscustomobject]@{Name='RtlDeleteFunctionTable';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlDeleteFunctionTable')} }
+ 'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -4973,6 +4974,18 @@ function Emit-IRBuiltinCall {
         Emit-IRSaveResult -Instruction $Instruction
         return
     }
+    if($Node.Builtin -ceq 'JitInvoke'){
+        if($Instruction.Operands.Count -ne 1 -or [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_invoke requires exactly one full-width Ptr<UInt8> entry point.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+        Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x20,0xFF,0xD0,0x48,0x83,0xC4,0x20))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     switch ($Node.Builtin) {
         'ReadFile' {
             $pathSlot=$argSlots[0]
@@ -5602,7 +5615,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'LoadLibraryA'; Builtin = 'Win64LoadLibraryA'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
     [pscustomobject]@{ Name = 'GetProcAddress'; Builtin = 'Win64GetProcAddress'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
     [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','UInt64'); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
