@@ -267,7 +267,7 @@ function Write-M9AManifest {
         Failed=$script:Failed
         Deferred=$script:Deferred
         Stage0JIT='PASS'
-        SelfHostedStage3JIT='DEFERRED_FAIL_CLOSED'
+        SelfHostedStage3JIT='NATIVE_WIN64_JIT'
         Checks=@($script:Records)
     }
     [IO.File]::WriteAllText((Join-Path $evidenceRoot 'milestone9a-evidence.json'),($manifest | ConvertTo-Json -Depth 20),$utf8NoBom)
@@ -661,7 +661,7 @@ print(recent[2]);
     Assert-M9A 'Invalid source fails closed in self-hosted Stage3 AOT mode' (-not $invalidStage3AotResult.TimedOut -and $invalidStage3AotResult.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $invalidStage3Aot))
 
     $invalidStage3JitResult = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit',$invalidSource) -TimeoutMilliseconds 120000
-    Assert-M9A 'Invalid source is rejected before the deferred Stage3 JIT backend' (-not $invalidStage3JitResult.TimedOut -and $invalidStage3JitResult.ExitCode -ne 0 -and $invalidStage3JitResult.ExitCode -ne 22)
+    Assert-M9A 'Invalid source is rejected before native Stage3 JIT execution' (-not $invalidStage3JitResult.TimedOut -and $invalidStage3JitResult.ExitCode -ne 0 -and $invalidStage3JitResult.ExitCode -ne 22)
 
     $validStage3JitResult = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit',$source) -TimeoutMilliseconds 120000
     Assert-M9AProcessSuccess -Name 'Stage3 native JIT execution' -Result $validStage3JitResult
