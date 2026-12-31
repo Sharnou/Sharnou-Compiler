@@ -69,6 +69,13 @@ function Resolve-ModuleImports {
         if($lookup -lt 0 -or $iatStart -lt 0 -or ($lookup%8) -ne 0 -or ($iatStart%8) -ne 0){throw ('Resolve-ModuleImports: ILT/IAT alignment failure for '+$dll)}
         $names=@($set.Names)
         if($names.Count -lt 1 -or $names.Count -gt 64){throw ('Resolve-ModuleImports: named import count is invalid for '+$dll)}
+        # The 39-symbol canonical table reserves 0x280..0x53F for Hint/Name
+        # records, 0x540..0x6BF for ILTs, 0x70..0x1EF for IATs, and 0x700+
+        # for descriptors. Include each table's null terminator in every bound.
+        $lookupEnd=$lookup+(($names.Count+1)*8)
+        $iatEnd=$iatStart+(($names.Count+1)*8)
+        if($lookup -lt 0x540 -or $lookupEnd -gt 0x6C0){throw ('Resolve-ModuleImports: ILT range overlaps Hint/Name or descriptor storage for '+$dll)}
+        if($iatStart -lt 0x70 -or $iatEnd -gt 0x1F0){throw ('Resolve-ModuleImports: IAT range is outside the declared 0x70..0x1EF directory for '+$dll)}
         for($i=0;$i -lt $names.Count;$i++){
             $name=[string]$names[$i]
             if($name.Length -lt 1 -or $name.Length -gt 240 -or $name -notmatch '^[A-Za-z_?$@][A-Za-z0-9_?$@.]*$'){throw ('Resolve-ModuleImports: malformed named import '+$dll+'!'+$name)}
