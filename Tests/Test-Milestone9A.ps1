@@ -725,7 +725,7 @@ print(recent[2]);
     $stage3Timestamp = Get-M9AU32 -Bytes $stage3CachedPe.Bytes -Offset ($stage3PeOffset + 8)
     Assert-M9A 'Stage3 cached PE is zero-timestamp AMD64 PE32+ with six canonical sections and registered-unwind data' (
         $stage3CachedPe.Machine -eq 0x8664 -and
-        $stage3CachedPe.SectionNames -join ',' -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata' -and
+        (($stage3CachedPe.SectionNames -join ',') -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata') -and
         $stage3Timestamp -eq 0 -and
         $stage3CachedUnwind.Count -gt 0 -and
         (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $stage3CachedImports }).Count -eq 0
@@ -751,6 +751,8 @@ print(recent[2]);
     $stage3NormalizedSourceSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stage3NormalizedSourceBytes)).ToLowerInvariant()
     Assert-M9A 'Stage3 native cache SourceSHA256 is SHA-256 of normalized source bytes' ($stage3ManifestSource.Success -and $stage3ManifestSource.Groups[1].Value -ceq $stage3NormalizedSourceSha) ('manifest=' + $stage3ManifestSource.Groups[1].Value + '; expected=' + $stage3NormalizedSourceSha)
 
+    $stage3CacheExeShaBeforeHit = (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash
+    $stage3CacheManifestShaBeforeHit = (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash
     $stage3CacheHit = Invoke-M9AProcess -Executable $stage3Path -Arguments $stage3JitCacheArgs -TimeoutMilliseconds 300000
     Assert-M9AProcessSuccess -Name 'Stage3 native JIT-cache CACHE_HIT and child execution' -Result $stage3CacheHit
     Assert-M9A 'Stage3 JIT-cache warm execution emits CACHE_HIT and does not emit CACHE_MISS' (
@@ -762,10 +764,14 @@ print(recent[2]);
         $stage3CacheHit.ExitCode -eq $stage3CacheMiss.ExitCode -and
         $stage3CacheHitProgramOutput -ceq $stage3CacheMissProgramOutput -and
         $stage3CacheHit.StdErr -ceq $stage3CacheMiss.StdErr -and
-        (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $stage3CachedSha -and
-        (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash -ceq (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash
+        (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash -ceq $stage3CacheExeShaBeforeHit -and
+        (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash -ceq $stage3CacheManifestShaBeforeHit
     ) ('hit=[' + $stage3CacheHitProgramOutput + '] miss=[' + $stage3CacheMissProgramOutput + ']')
 
+    Assert-M9A 'Stage3 CACHE_HIT does not rewrite PE or manifest artifacts' (
+        (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash -ceq $stage3CacheExeShaBeforeHit -and
+        (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash -ceq $stage3CacheManifestShaBeforeHit
+    )
     $stage3CacheBytesBeforeTamper = [IO.File]::ReadAllBytes($stage3CachedExe)
     $stage3TextSection = @($stage3CachedPe.Sections | Where-Object { $_.Name -ceq '.text' })[0]
     if ($null -eq $stage3TextSection -or $stage3TextSection.RawSize -lt 32) { throw 'Stage3 cache PE has no safely mutable .text payload for integrity test.' }
