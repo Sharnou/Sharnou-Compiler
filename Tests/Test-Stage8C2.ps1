@@ -396,7 +396,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
         $irVerifierSourceText.Contains('if(opcode==48)') -and
-        $irVerifierSourceText.Contains('opcode>48') -and
+        $irVerifierSourceText.Contains('opcode>49') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
