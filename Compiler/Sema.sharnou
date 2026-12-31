@@ -487,6 +487,21 @@ fn Stage8BSemaTextCode32(source: Slice<Byte>, start: Integer, length: Integer): 
         (source[start+18] as Integer) == 101 &&
         (source[start+19] as Integer) == 114;
 }
+fn Stage8BSemaTextCode33(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    // Produces a bounded Slice<UInt8> view over a trusted native allocation.
+    return length == 12 && (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 106 &&
+        (source[start+4] as Integer) == 105 &&
+        (source[start+5] as Integer) == 116 &&
+        (source[start+6] as Integer) == 95 &&
+        (source[start+7] as Integer) == 115 &&
+        (source[start+8] as Integer) == 108 &&
+        (source[start+9] as Integer) == 105 &&
+        (source[start+10] as Integer) == 99 &&
+        (source[start+11] as Integer) == 101;
+}
 fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
     let nodeKind: Integer = Stage8BSemaGet(nodes,n,0);
     if (n < 0 || (nodeKind != 6 && nodeKind != 20)) { return false; }
@@ -525,6 +540,7 @@ fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCo
     if(valueCode==30){return Stage8BSemaTextCode30(source,start,length);}
     if(valueCode==31){return Stage8BSemaTextCode31(source,start,length);}
     if(valueCode==32){return Stage8BSemaTextCode32(source,start,length);}
+    if(valueCode==33){return Stage8BSemaTextCode33(source,start,length);}
     return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
@@ -733,6 +749,17 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             let secondType: Integer=Stage8BSemaExpression(source,nodes,program,second,symbols,count,depth,&secondOwner,en,ec);
             if(firstType!=10005 || secondType!=10005){*en=n;*ec=59;return -1;}
             return 3;
+        }
+        if(Stage8BSemaText(source,nodes,callee,33)){
+            if(argc!=2 || arg<0){*en=n;*ec=60;return -1;}
+            let second: Integer=Stage8BSemaGet(nodes,arg,4);
+            if(second<0 || Stage8BSemaGet(nodes,second,4)>=0){*en=n;*ec=60;return -1;}
+            let firstOwner: Integer=-1;
+            let secondOwner: Integer=-1;
+            let firstType: Integer=Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&firstOwner,en,ec);
+            let secondType: Integer=Stage8BSemaExpression(source,nodes,program,second,symbols,count,depth,&secondOwner,en,ec);
+            if(firstType!=10005 || secondType!=11){*en=n;*ec=61;return -1;}
+            return 20005;
         }
         let apiCode: Integer=0;
         if(Stage8BSemaText(source,nodes,callee,21)){apiCode=1;}
