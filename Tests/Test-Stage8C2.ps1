@@ -344,13 +344,14 @@ try {
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
     $compilerOwnedPointerIntrinsicsQualified =
-        $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice'',''sh_jit_pointer_is_null''))') -and
+        $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice'',''sh_jit_pointer_is_null'',''sh_jit_load_pointer''))') -and
         $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice'',''JitPointerIsNull'',''JitLoadPointer''))') -and
         $stage0SourceText.Contains('if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and (') -and
         $stage0SourceText.Contains('if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType') -and
         $stage0SourceText.Contains("'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
         $stage0SourceText.Contains("'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }") -and
-        $stage0SourceText.Contains("'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }")
+        $stage0SourceText.Contains("'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }") -and
+        $stage0SourceText.Contains("'JitLoadPointer' { return [pscustomobject]@{Name='sh_jit_load_pointer';ParameterTypes=@('Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@()} }")
     Record-Stage8C2 -Name 'Only fixed compiler-owned JIT intrinsics may cross the typed pointer/slice boundary; external imports remain strict' -Pass $compilerOwnedPointerIntrinsicsQualified -Detail 'JitInvoke, JitStorePointer, JitSlice, JitPointerIsNull and JitLoadPointer are compiler-owned, fully typed operations; they do not marshal unchecked pointers to external APIs.'
     if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the fixed builtin contract.' }
 
