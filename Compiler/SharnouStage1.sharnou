@@ -409,14 +409,17 @@ fn Stage1PeNameEquals(image: Slice<Byte>, offset: Integer, nameCode: Integer): B
 }
 fn Stage1ReadPeU16(image: Slice<Byte>, offset: Integer): Integer {
     if(offset<0 || offset+2>len(image)){return -1;}
-    return (image[offset] as Integer) | ((image[offset+1] as Integer)<<8);
+    let lowByte: Int64=image[offset] as Int64;
+    let highByte: Int64=image[offset+1] as Int64;
+    return (lowByte+highByte*(256 as Int64)) as Integer;
 }
 fn Stage1ReadPeU32(image: Slice<Byte>, offset: Integer): Integer {
     if(offset<0 || offset+4>len(image)){return -1;}
-    return (image[offset] as Integer) |
-           ((image[offset+1] as Integer)<<8) |
-           ((image[offset+2] as Integer)<<16) |
-           ((image[offset+3] as Integer)<<24);
+    let byte0: Int64=image[offset] as Int64;
+    let byte1: Int64=image[offset+1] as Int64;
+    let byte2: Int64=image[offset+2] as Int64;
+    let byte3: Int64=image[offset+3] as Int64;
+    return (byte0+byte1*(256 as Int64)+byte2*(65536 as Int64)+byte3*(16777216 as Int64)) as Integer;
 }
 fn Stage1VerifyCachedPe(image: Slice<Byte>): Boolean {
     if(len(image)<512 || (image[0] as Integer)!=77 || (image[1] as Integer)!=90){return false;}
