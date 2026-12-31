@@ -3064,3 +3064,33 @@ The four unique import DLLs are KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll
 This documentation append creates a new exact HEAD. It is not qualified by the preceding four runs. Trigger and verify the same four Windows Server 2022 workflows on the documentation-bearing successor SHA, then record those successor run IDs and artifact hashes before claiming the docs-bearing HEAD is requalified.
 
 PR #287 must remain OPEN / DRAFT / UNMERGED for owner review. No merge, default-branch promotion, release, or owner acceptance is implied. The default branch and PRs #270–#286 remain untouched.
+
+## Milestone 9A — Named PE/IR Architecture Functions and Native JIT/AOT (2026-12-31)
+
+**Disposition: DEFER / NOT ACCEPTED.** PR #288 remains OPEN / DRAFT / UNMERGED. The implementation is not eligible for acceptance: the self-hosted Stage3 native JIT execution backend is explicitly fail-closed and deferred, and the documentation-bearing HEAD has not completed its four-run Windows Server 2022 qualification and independent artifact audit.
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Branch: `milestone-9a-jit-aot-pe-modules-20261231`.
+- Required parent: Stage8C2 fixed-point HEAD `14ef20c112c62cf14780375d84334f2f9f93ddca`.
+- Candidate source/test HEAD immediately before this documentation append: `27292d25942442a88408ae4ef0f0b15b9da67a99`.
+- Draft PR: #288, targeting `stage8c2-selfhost-bootstrap-20261229`; no default-branch change and no changes to PRs #270–#287.
+
+### Implemented source surface
+
+Stage0 `Stage0/SharnouCompiler.ps1` exposes `Verify-TypedIR`, `Emit-PeUnwindInfo`, `Resolve-ModuleImports`, `Emit-PeImportTable`, and explicit `-EmitMode AOT|JIT`. The host JIT loader in `Stage0/NativeJitRuntime.ps1` performs AMD64 PE image validation, RW allocation and section mapping, DIR64 relocation processing, Win64 import binding, dynamic function-table registration, W^X protection transitions, instruction-cache flush, in-process entry invocation, and cleanup/unregistration. The self-hosted modules expose `Stage9AVerifyTypedIR`, `Stage9AEmitPeUnwindInfo`, `Stage9AResolveModuleImports`, and `Stage9AEmitPeImportTable`; the Stage1 CLI defaults to AOT and accepts `--emit-mode=aot` / `--emit-mode=jit`.
+
+### Self-hosted JIT limitation
+
+`Compiler/JitRuntime.sharnou` does **not** yet implement the self-hosted native JIT loader. `Stage9AJitExecuteNative` validates its input bounds and then returns false; the Stage1 JIT CLI exits 22 and explicitly refuses AOT fallback. The test records this as DEFER, not PASS. Consequently, Stage0 host JIT source implementation and self-hosted AOT work do not satisfy the requested Stage3 JIT execution parity. Required remaining work includes position-independent image mapping, relocation and IAT binding, W^X, dynamic unwind registration/deletion, Win64 ABI entry invocation, and guaranteed cleanup in the self-hosted runtime.
+
+### Stage8C2 regression found while integrating the expanded module set
+
+At source/test HEAD `f7bccacb233430a7719ba323e2e678ea48486df0`, cumulative push run `52868783389` / job `163668645710` failed in `Tests/Test-Stage8C2.ps1`: Stage1 exited 18 with `Stage1: IR lowering failed.` Stage0 had successfully emitted Stage1Compiler.exe, and the eleven-module deterministic bundle had 440,845 bytes (SHA-256 `5A88323E3E0C346929123EE7A9E480FA2B462C565C75E6AA9A07F3290E041FFA`). Stage2 and Stage3 were not emitted; the following Milestone 9A test could not find Stage3Compiler.exe, so its 426-byte failure artifact is not executable/JIT qualification evidence.
+
+Source inspection identified the fixed-capacity cause: `Stage8BFullCreateFunctions` rejected the function table at `index>=256` (error code 238), while the expanded compiler bundle contained 267 top-level function declarations. The prior function-table slice held only 256 twenty-cell records. The subsequent source commits expand the table to 320 functions, shift every downstream workspace region by 1,280 Int64 cells, increase workspace storage from 3,250,496 to 3,251,776 cells, align verifier/codegen/PE/JIT bounds to 320, and enlarge Stage1's runtime-function buffer to 1,280 Int64 cells. The Milestone 9A test now asserts the synchronized capacity and workspace contract. This is a source-level root-cause correction; it must be proven by the final exact-HEAD Windows runs.
+
+### Qualification and acceptance gates
+
+The source/test candidate HEAD `27292d25942442a88408ae4ef0f0b15b9da67a99` has not been accepted on the basis of the earlier `f7bccac` failure or any superseded/in-flight workflow. The documentation commit below is itself a new HEAD and must be validated by all four Windows Server 2022 workflow lanes: push cumulative M1–M6/ABI/Stage7A–8C2/M9A, push Stage7A–8C2/M9A, pull_request cumulative, and pull_request Stage7A. All four must complete SUCCESS for the same documentation-bearing SHA. Download and independently audit the resulting Stage8C2 and Milestone9A artifacts; verify Stage1→Stage2→Stage3 fixed-point byte equality, Stage0/Stage3 AOT fixtures and PE unwind parity, and Stage0 JIT fixtures. Report the Stage3 JIT limitation as DEFER until a real in-process self-hosted backend has independent runtime evidence.
+
+No milestone ACCEPT, promotion, merge, release, or default-branch change is authorized by this record. Continue using DEFER / REVISE / EXCLUDE until required outputs are inspected against explicit criteria and the owner reviews the evidence.

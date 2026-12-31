@@ -1266,3 +1266,21 @@ All three final-head executables passed independent parsing: AMD64 `0x8664`, PE3
 The native String Const emitter bound was synchronized with the 512-entry IR string pool; temporary Stage1 diagnostics/traces were removed. The separate runtime-guard test contract was corrected to expect the observed Stage0-compatible exit status 1. No IR verifier, PE verifier, linker validation or PE acceptance criterion was weakened.
 
 **Disposition remains DEFER / NOT ACCEPTED pending owner review.** This documentation update creates a successor HEAD, which must receive four new exact-head Windows Server 2022 SUCCESS runs and its own artifact audit. Keep PR #287 OPEN / DRAFT / UNMERGED. Do not modify the default branch or PRs #270–#286.
+
+## Milestone 9A — Named PE/IR Architecture Functions and Native JIT/AOT
+
+**Status: IN PROGRESS — DEFER / NOT ACCEPTED.** Draft PR #288 (`milestone-9a-jit-aot-pe-modules-20261231`) is stacked directly on the verified Stage8C2 fixed point `14ef20c112c62cf14780375d84334f2f9f93ddca`, targets `stage8c2-selfhost-bootstrap-20261229`, and must remain OPEN / DRAFT / UNMERGED.
+
+Implemented in the candidate branch:
+- Stage0 named typed-IR, unwind, import-resolution and import-table functions, AOT default and host-side native JIT runtime.
+- Self-hosted named verifier/unwind/import/linker entry points and Stage1 `--emit-mode=aot|jit` parser.
+- `Tests/Test-Milestone9A.ps1`, integrated in `Test.ps1` and both Windows Server 2022 workflows.
+- The self-hosted IR workspace has been expanded from 256 to 320 function records with all subsequent workspace offsets, capacity guards, and dependent Stage1/codegen/PE/JIT buffers synchronized. The test suite asserts this contract.
+
+**Known blocking gap:** `Compiler/JitRuntime.sharnou` still contains a fail-closed placeholder; self-hosted Stage3 JIT execution does not exist. A JIT request exits 22 and refuses AOT fallback. Stage3 native JIT parity is therefore DEFER and Milestone 9A cannot be ACCEPTED.
+
+**Observed CI regression and source correction:** exact candidate `f7bccacb233430a7719ba323e2e678ea48486df0`, cumulative push run `52868783389` / job `163668645710`, failed Stage8C2 self-hosting: Stage1→Stage2 exited 18 with generic IR-lowering failure. Its eleven-module bundle had 267 function declarations, exceeding the fixed 256-entry self-hosted function table (the insertion guard rejects at index 256, error 238). Follow-up commits expanded the function capacity to 320 and shifted downstream workspace regions by 1,280 Int64 cells; workspace length is now 3,251,776 cells. The latest code/test candidate before this documentation append was `27292d25942442a88408ae4ef0f0b15b9da67a99`. This correction still requires exact-head Windows proof.
+
+This documentation update creates a new qualification target. Run and audit all four exact-head Windows Server 2022 jobs (push cumulative, push Stage7A lane, pull_request cumulative, pull_request Stage7A lane) on the documentation-bearing HEAD. A prior SHA's SUCCESS, cancelled or in-progress workflow does not qualify the new HEAD. Require Stage8C2 bootstrap fixed point, Stage0/Stage3 AOT and Stage0 JIT parity, byte-identical Stage2/Stage3 compiler binaries, zero failing inherited tests, and independent PE/JIT artifact audit. Stage3 JIT remains a recorded defer even after the other checks pass.
+
+No source-level or CI-only declaration is an acceptance decision. Keep disposition DEFER / NOT ACCEPTED pending complete inspected outputs and owner review. Do not merge or modify the default branch or PRs #270–#287.
