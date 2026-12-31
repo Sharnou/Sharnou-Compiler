@@ -398,7 +398,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                 if(opcode==35){
                     if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
                 }
-                if(opcode>=36 && opcode<=43){
+                if(opcode>=36 && opcode<=44){
                     let apiCode: Integer=opcode-35;
                     if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
                     if(apiCode==1 && (opCount!=4 || ta!=10005 || tc!=11 || t2!=9 || t3!=9 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,374);}
@@ -409,15 +409,16 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                     if(apiCode==6 && (opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,379);}
                     if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
                     if(apiCode==8 && (opCount!=1 || ta!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,381);}
+                    if(apiCode==9 && (opCount!=3 || ta!=10005 || tc!=110005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,382);}
                 }
                 // JitInvoke is a compiler-owned indirect call, not a PE import.
                 // Its target must remain a full-width Ptr<UInt8> and its return is Integer.
-                if(opcode==44){
-                    if((instructions[ins+8] as Integer)!=9 || opCount!=1 || ta!=10005 || typeCode!=3){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,382);
+                if(opcode==45){
+                    if((instructions[ins+8] as Integer)!=10 || opCount!=1 || ta!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,383);
                     }
                 }
-                if(opcode<1 || opcode>44){
+                if(opcode<1 || opcode>45){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
