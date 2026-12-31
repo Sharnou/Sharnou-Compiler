@@ -293,6 +293,7 @@ try {
     $codegenSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'CodeGenX64.sharnou'),$utf8Strict)
     $stage0SourceText = [IO.File]::ReadAllText($stage0Path,$utf8Strict)
     $semaSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'Sema.sharnou'),$utf8Strict)
+    $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
     $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
     $stage8c2HarnessText = [IO.File]::ReadAllText($PSCommandPath,$utf8Strict)
 
@@ -386,7 +387,6 @@ try {
     Record-Stage8C2 -Name 'Stage0 .rdata capacity is consistent with the 4 MiB self-hosted data buffer and PE linker bound' -Pass $readOnlyDataCapacityQualified -Detail 'The former 8 KiB guard rejected the 11-module source bundle at 8,300 bytes; the bounded capacity now matches the self-hosted 4 MiB contract.'
     if (-not $readOnlyDataCapacityQualified) { throw 'Stage0 and self-hosted .rdata capacities are inconsistent.' }
 
-    $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
     $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
     $jitPointerStoreQualified =
         $stage0SourceText.Contains("'JitStorePointer'") -and
