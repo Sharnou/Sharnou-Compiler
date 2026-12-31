@@ -455,7 +455,17 @@ print(answer);
         $cacheHit.StdOut -match '(?m)^CACHE_HIT key=[0-9A-F]{64} .*lowering=skipped codegen=skipped link=skipped' -and
         $cacheHit.StdOut -notmatch '(?m)^CACHE_MISS'
     )
-    $missComparable = ([Regex]::Split($cacheMiss.StdOut,'\r\n|\n') | Where-Object { $_ -notmatch '^CACHE_(MISS|HIT)\b' }) -join [Environment]::NewLine
+    
+    $cacheMissAudit = [Regex]::Match($cacheMiss.StdOut,'(?m)^CACHE_MISS key=([0-9A-F]{64}) sourceSHA256=([0-9A-F]{64}) compilerSHA256=([0-9A-F]{64}) ')
+    $cacheHitAudit = [Regex]::Match($cacheHit.StdOut,'(?m)^CACHE_HIT key=([0-9A-F]{64}) sourceSHA256=([0-9A-F]{64}) compilerSHA256=([0-9A-F]{64}) ')
+    Assert-M9A 'Cold and warm executions resolve the exact same content-addressed cache identity' (
+        $cacheMissAudit.Success -and $cacheHitAudit.Success -and
+        $cacheMissAudit.Groups[1].Value -ceq $cacheHitAudit.Groups[1].Value -and
+        $cacheMissAudit.Groups[2].Value -ceq $cacheHitAudit.Groups[2].Value -and
+        $cacheMissAudit.Groups[3].Value -ceq $cacheHitAudit.Groups[3].Value
+    ) ('Miss=' + $cacheMissAudit.Value + '; Hit=' + $cacheHitAudit.Value)
+
+$missComparable = ([Regex]::Split($cacheMiss.StdOut,'\r\n|\n') | Where-Object { $_ -notmatch '^CACHE_(MISS|HIT)\b' }) -join [Environment]::NewLine
     $hitComparable = ([Regex]::Split($cacheHit.StdOut,'\r\n|\n') | Where-Object { $_ -notmatch '^CACHE_(MISS|HIT)\b' }) -join [Environment]::NewLine
     Assert-M9A 'JIT-cache hit and miss have identical program stdout/stderr/exit code' (
         $cacheMiss.ExitCode -eq $cacheHit.ExitCode -and
@@ -510,6 +520,7 @@ print(len(recent));
 print(recent[2]);
 '@
     [IO.File]::WriteAllText($gameSource,$gameSourceText,$utf8NoBom)
+    Assert-M9A 'Game-loop source includes a Win64 D3D11 engine call path' ($gameSourceText -match 'sh_d3d11_render_demo' -and $gameSourceText -match 'GameLoopState' -and $gameSourceText -match 'Slice<Int64>') 'Game fixture omitted the game state, slice or D3D11 call site.'
     $stage0GameBuild = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$gameSource,'-Output',$stage0GameExe,'-EmitMode','AOT') -TimeoutMilliseconds 300000
     Assert-M9AProcessSuccess -Name 'Stage0 standalone game-loop AOT compile' -Result $stage0GameBuild
     $stage3GameBuild = Invoke-M9AProcess -Executable $stage3Path -Arguments @($gameSource,$stage3GameExe) -TimeoutMilliseconds 300000
@@ -522,12 +533,14 @@ print(recent[2]);
     $stage0GameUnwind = Get-M9AUnwindFingerprint -Image $stage0GamePe
     $gameUnwind = Get-M9AUnwindFingerprint -Image $stage3GamePe
     $gameImports = Get-M9AImportDllNames -Image $stage3GamePe
+    $stage0GameImports = Get-M9AImportDllNames -Image $stage0GamePe
     Assert-M9A 'Standalone game PE has the six required sections and Win64 unwind records' (
         (($stage3GamePe.SectionNames -join ',') -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata') -and $gameUnwind.Count -gt 0
     ) ('UnwindRecords=' + $gameUnwind.Count)
-    Assert-M9A 'Standalone game PE import table contains KERNEL32, USER32, D3D11 and DXGI' (
-        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $gameImports }).Count -eq 0
-    ) ('Imports=' + ($gameImports -join ','))
+    Assert-M9A 'Stage0 and Stage3 standalone game PE import tables contain KERNEL32, USER32, D3D11 and DXGI' (
+        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $gameImports }).Count -eq 0 -and
+        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $stage0GameImports }).Count -eq 0
+    ) ('Stage0=' + ($stage0GameImports -join ',') + '; Stage3=' + ($gameImports -join ','))
     foreach ($gamePath in @($stage0GameExe,$stage3GameExe)) {
         $gameVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$gamePath) -TimeoutMilliseconds 60000
         Assert-M9AProcessSuccess -Name ('Standalone game PE verification: ' + [IO.Path]::GetFileName($gamePath)) -Result $gameVerify
