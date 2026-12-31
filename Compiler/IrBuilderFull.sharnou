@@ -369,6 +369,7 @@ fn Stage8BFullFindWin64Builtin(source: Slice<Byte>, nodes: Slice<Int64>, nameNod
     if(Stage8BSemaText(source,nodes,nameNode,26)){return 6;}
     if(Stage8BSemaText(source,nodes,nameNode,27)){return 7;}
     if(Stage8BSemaText(source,nodes,nameNode,28)){return 8;}
+    if(Stage8BSemaText(source,nodes,nameNode,29)){return 9;}
     return 0;
 }
 fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer): Integer {
@@ -379,20 +380,20 @@ fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer
     if(apiCode==5){if(argumentIndex==0){return 10005;}}
     if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
     if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}
-    if(apiCode==8){if(argumentIndex==0){return 10005;}}
+    if(apiCode==8 || apiCode==9){if(argumentIndex==0){return 10005;}}
     return -1;
 }
 fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
-    if(apiCode==5 || apiCode==8){return 1;}
+    if(apiCode==5 || apiCode==8 || apiCode==9){return 1;}
     return -1;
 }
 fn Stage8BFullWin64BuiltinReturnType(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==5 || apiCode==6){return 10005;}
     if(apiCode>=2 && apiCode<=4){return 3;}
-    if(apiCode==7 || apiCode==8){return 3;}
+    if(apiCode==7 || apiCode==8 || apiCode==9){return 3;}
     return -1;
 }
 
@@ -1762,6 +1763,10 @@ fn Stage8BFullWriteTextPart11(index: Integer): Boolean {
     if(index==7){let ignored: Integer=sh_write("{\"Builtin\":\"Win64RtlDeleteFunctionTable\",\"Callee\":\"RtlDeleteFunctionTable\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"RtlDeleteFunctionTable\"]}");return ignored>=-2147483647;}
     return false;
 }
+fn Stage8BFullWriteTextPart12(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitInvoke\",\"Callee\":\"sh_jit_invoke\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
+    return false;
+}
 fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<24){return Stage8BFullWriteTextPart0(index-0);}
     if(index<48){return Stage8BFullWriteTextPart1(index-24);}
@@ -1775,6 +1780,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<240){return Stage8BFullWriteTextPart9(index-216);}
     if(index<264){return Stage8BFullWriteTextPart10(index-240);}
     if(index<288){return Stage8BFullWriteTextPart11(index-264);}
+    if(index<312){return Stage8BFullWriteTextPart12(index-288);}
     return false;
 }
 
@@ -2134,7 +2140,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==33){return Stage8BFullWriteText(242);}
     if(opcode==34){return Stage8BFullWriteText(243);}
     if(opcode==35){return Stage8BFullWriteText(244);}
-    if(opcode>=36 && opcode<=43){return Stage8BFullWriteText(86);}
+    if(opcode>=36 && opcode<=44){return Stage8BFullWriteText(86);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2353,6 +2359,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
         return Stage8BFullWriteText(129);
     }
     if(opcode>=36 && opcode<=43){return Stage8BFullWriteText(264+(opcode-36));}
+    if(opcode==44){return Stage8BFullWriteText(288);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
