@@ -325,13 +325,22 @@ try {
         $stage0SourceText.Contains('Lookup = 0x620; Iat = 0x150') -and
         $stage0SourceText.Contains('Lookup = 0x638; Iat = 0x168') -and
         $stage0SourceText.Contains('Lookup = 0x648; Iat = 0x178') -and
+        $stage0SourceText.Contains("Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess')") -and
         $stage0SourceText.Contains('nameCursor+2+$bytes.Length+1 -gt 0x540') -and
+        $stage0SourceText.Contains('$nameRvas=@{};$nameCursor=0x240') -and
+        $stage0SourceText.Contains("$dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}") -and
+        $stage0SourceText.Contains("'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8") -and
+        $stage0SourceText.Contains('($opt + 212) -Value 0x198') -and
         $peLinkerSourceText.Contains('return cursor<1344;') -and
+        $peLinkerSourceText.Contains('let cursor: Integer=576;') -and
         $peLinkerSourceText.Contains('if(n+nameLength+3>1344){return false;}') -and
         $peLinkerSourceText.Contains('expectedLookups[0]=1344 as Int64') -and
         $peLinkerSourceText.Contains('expectedLookups[8]=1608 as Int64') -and
-        $peLinkerSourceText.Contains('hintOffset>=1344')
-    Record-Stage8C2 -Name 'Expanded 39-symbol ILT layout is disjoint from the complete Hint/Name table in Stage0 and self-hosted linker' -Pass $importLayoutQualified -Detail 'Hint/Name records must end before 0x540; the nine 8-byte-aligned ILTs occupy 0x540–0x6BF and descriptors remain at 0x700.'
+        $peLinkerSourceText.Contains('expectedCounts[8]=17 as Int64') -and
+        $peLinkerSourceText.Contains('nameRva>=576') -and
+        $jitRuntimeSourceText.Contains('if(groups==8){importCount=17;}') -and
+        $jitRuntimeSourceText.Contains('if(hintNameOffset<576 || hintNameOffset>=1344)')
+    Record-Stage8C2 -Name 'Expanded 42-symbol ILT/IAT layout remains disjoint from relocated DLL names and Hint/Name table' -Pass $importLayoutQualified -Detail 'Hint/Name records occupy 0x240–0x53F; ILTs 0x540–0x6D7; IATs 0x70–0x207; descriptors remain at 0x700.'
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
     $compilerOwnedPointerIntrinsicsQualified =
@@ -351,6 +360,23 @@ try {
         $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base)')
     Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'BaseAddress is represented as Ptr<UInt8> throughout the native call path; no lossy pointer-to-Integer conversion is permitted.'
     if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }
+    $win64ProcessApiQualified =
+        $semaSourceText.Contains('fn Stage8BSemaTextCode35(') -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode36(') -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode37(') -and
+        $semaSourceText.Contains('if(apiCode==13){return 10;}') -and
+        $irBuilderSourceText.Contains('let argumentRegistersStorage: Int64[]=new Int64[10];') -and
+        $irBuilderSourceText.Contains('if(apiCode>=12){apiOpcode=38+apiCode;}') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,apiOpcode,resultType,node,apiCode,0,true)') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitWin64ApiCall(') -and
+        $codegenSourceText.Contains('if(apiCode==13){return 10;}') -and
+        $codegenSourceText.Contains('let stackOffset: Integer=32+(index-4)*8;') -and
+        $irVerifierSourceText.Contains('opcode>=50 && opcode<=55') -and
+        $irVerifierSourceText.Contains('opcode>55') -and
+        $jitRuntimeSourceText.Contains('Stage9AResolveModuleImports') -and
+        $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')")
+    Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
+    if (-not $win64ProcessApiQualified) { throw 'Native Win64 process API contracts are not consistently wired.' }
 
     $readOnlyDataCapacityQualified =
         $stage0SourceText.Contains('if ($script:DataLength -gt 0x400000)') -and
@@ -396,7 +422,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
         $irVerifierSourceText.Contains('if(opcode==48)') -and
-        $irVerifierSourceText.Contains('opcode>49') -and
+        $irVerifierSourceText.Contains('opcode>55') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
@@ -414,7 +440,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitPointerIsNull(') -and
         $codegenSourceText.Contains('if(op==49){return Stage8CX64EmitJitPointerIsNull(') -and
         $irVerifierSourceText.Contains('if(opcode==49)') -and
-        $irVerifierSourceText.Contains('opcode>49') -and
+        $irVerifierSourceText.Contains('opcode>55') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(allocation)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(library)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(procedure)!=0')
