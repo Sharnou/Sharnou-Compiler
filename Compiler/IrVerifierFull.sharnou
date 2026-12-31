@@ -407,7 +407,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                     if(apiCode==4 && (opCount!=3 || ta!=10005 || tc!=10005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,377);}
                     if(apiCode==5 && (opCount!=1 || ta!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,378);}
                     if(apiCode==6 && (opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,379);}
-                    if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
+                    if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
                     if(apiCode==8 && (opCount!=1 || ta!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,381);}
                     if(apiCode==9 && (opCount!=3 || ta!=10005 || tc!=110005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,382);}
                 }
