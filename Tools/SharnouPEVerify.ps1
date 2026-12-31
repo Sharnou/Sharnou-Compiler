@@ -392,7 +392,7 @@ while ($true) {
 
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
     if ([string]::IsNullOrWhiteSpace($dllName) -or $dllName -notin @('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')) { Fail-PE ("Import descriptor {0} names an unsupported DLL." -f $descriptorIndex) }
-    $expectedDllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}
+    $expectedDllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x228;'DXGI.dll'=0x232}
     if($nameRva -ne ([UInt64]$idata.Rva+[UInt64]$expectedDllOffsets[$dllName])){Fail-PE ("Import descriptor {0} DLL-name record is not at its canonical .idata offset." -f $descriptorIndex)}
     $null = $foundDlls.Add($dllName)
     if ($seenDllRvas.Add([UInt64]$nameRva)) {
