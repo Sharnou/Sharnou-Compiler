@@ -787,6 +787,22 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,2)){*en=node;*ec=213;return -1;}
             return result;
         }
+        if(Stage8BSemaText(source,nodes,calleeNode,33)){
+            let pointerNode: Integer=Stage8BFullGet(nodes,node,3);
+            let lengthNode: Integer=Stage8BFullGet(nodes,pointerNode,4);
+            if(Stage8BFullGet(nodes,node,9)!=2 || pointerNode<0 || lengthNode<0 || Stage8BFullGet(nodes,lengthNode,4)>=0){*en=node;*ec=214;return -1;}
+            let pointerReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,pointerNode,en,ec);
+            if(pointerReg<0){return -1;}
+            let lengthReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,lengthNode,en,ec);
+            if(lengthReg<0){return -1;}
+            let state: Slice<Int64> =workspace[0..64];
+            let operandStart: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,pointerReg)<0 || Stage8BFullAppendOperand(workspace,lengthReg)<0){*en=node;*ec=215;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,48,20005,node,0,0,true);
+            let instructionIndex: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,2)){*en=node;*ec=216;return -1;}
+            return result;
+        }
         let apiCode: Integer=Stage8BFullFindWin64Builtin(source,nodes,calleeNode);
         if(apiCode>0){
             let expectedCount: Integer=Stage8BFullWin64BuiltinArgumentCount(apiCode);
@@ -1801,6 +1817,10 @@ fn Stage8BFullWriteTextPart15(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitStorePointer\",\"Callee\":\"sh_jit_store_pointer\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
     return false;
 }
+fn Stage8BFullWriteTextPart16(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitSlice\",\"Callee\":\"sh_jit_slice\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"UInt64\"],\"ReturnType\":\"Slice<UInt8>\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
+    return false;
+}
 fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<24){return Stage8BFullWriteTextPart0(index-0);}
     if(index<48){return Stage8BFullWriteTextPart1(index-24);}
@@ -1818,6 +1838,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<336){return Stage8BFullWriteTextPart13(index-312);}
     if(index<360){return Stage8BFullWriteTextPart14(index-336);}
     if(index<384){return Stage8BFullWriteTextPart15(index-360);}
+    if(index<408){return Stage8BFullWriteTextPart16(index-384);}
     return false;
 }
 
