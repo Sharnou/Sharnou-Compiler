@@ -292,6 +292,7 @@ try {
     $stage1SourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'SharnouStage1.sharnou'),$utf8Strict)
     $codegenSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'CodeGenX64.sharnou'),$utf8Strict)
     $stage0SourceText = [IO.File]::ReadAllText($stage0Path,$utf8Strict)
+    $stage8c2HarnessText = [IO.File]::ReadAllText($PSCommandPath,$utf8Strict)
 
     $stage1DiagnosticTraceQualified =
         $stage1SourceText.Contains('fn Stage1IsDiagnosticsMode(') -and
@@ -300,7 +301,7 @@ try {
         $stage1SourceText.Contains('Stage1 trace: AST node count.') -and
         $stage1SourceText.Contains('Stage1 trace: IR lowering completed; instruction count.') -and
         $stage1SourceText.Contains('Stage1 trace: x64 code generation completed; code bytes.') -and
-        $s.Contains("$nativeArguments.Add('--diagnostics')")
+        $stage8c2HarnessText.Contains('$nativeArguments.Add(''--diagnostics'')')
     Record-Stage8C2 -Name 'Stage1 exposes opt-in native phase diagnostics and Stage8C2 enables them only for fixed-point builds' -Pass $stage1DiagnosticTraceQualified -Detail 'The AOT bootstrap test requests --diagnostics; ordinary CLI output remains unchanged.'
     if (-not $stage1DiagnosticTraceQualified) { throw 'Stage1 diagnostic option or bootstrap trace harness is incomplete.' }
     $offsetCapacityQualified = $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[640];') -and
