@@ -814,10 +814,19 @@ fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: S
     while(index<count){
         let argumentReg: Integer=operands[start+index] as Integer;
         if(argumentReg<0 || argumentReg>=4096 || !Stage8CX64EmitLoadValue(code,cursor,argumentReg,registerContext,frameSize)){return false;}
-        if(index==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
-        if(index==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
-        if(index==2){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
-        if(index==3){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+        let types: Slice<Int64> =registerContext[8192..12288];
+        let argumentType: Integer=types[argumentReg] as Integer;
+        if(argumentType==9){
+            if(index==0){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+            if(index==1){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
+            if(index==2){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
+            if(index==3){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+        }else{
+            if(index==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+            if(index==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
+            if(index==2){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
+            if(index==3){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+        }
         index=index+1;
     }
     if(!Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,iatOffset) ||

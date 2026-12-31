@@ -371,6 +371,17 @@ fn Stage8BFullFindWin64Builtin(source: Slice<Byte>, nodes: Slice<Int64>, nameNod
     if(Stage8BSemaText(source,nodes,nameNode,28)){return 8;}
     return 0;
 }
+fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer): Integer {
+    if(apiCode==1){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2 || argumentIndex==3){return 9;}}
+    if(apiCode==2){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}if(argumentIndex==3){return 10009;}}
+    if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}}
+    if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 11;}}
+    if(apiCode==5){if(argumentIndex==0){return 10005;}}
+    if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
+    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}
+    if(apiCode==8){if(argumentIndex==0){return 10005;}}
+    return -1;
+}
 fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
@@ -763,6 +774,12 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             while(argNode>=0 && argumentCount<4){
                 let argumentReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,argNode,en,ec);
                 if(argumentReg<0){return -1;}
+                let expectedType: Integer=Stage8BFullWin64BuiltinParameterType(apiCode,argumentCount);
+                let registerTypes: Slice<Int64> =workspace[2152768..3201344];
+                if(expectedType<0){*en=argNode;*ec=207;return -1;}
+                if((registerTypes[fnIndex*4096+argumentReg] as Integer)==0 && Stage8BFullIsPointerType(expectedType)){
+                    if(!Stage8BFullRetypeNullConstant(workspace,fnIndex,argumentReg,expectedType,argNode)){*en=argNode;*ec=208;return -1;}
+                }
                 argumentRegisters[argumentCount]=argumentReg as Int64;
                 argumentCount=argumentCount+1;
                 argNode=Stage8BFullGet(nodes,argNode,4);
