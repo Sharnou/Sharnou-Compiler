@@ -1294,3 +1294,12 @@ This is not qualification evidence until the Windows Server 2022 tests complete 
 ### IR workspace direct-offset correction
 
 The 320-function workspace expansion also required shifting direct arithmetic references, not just slice boundaries. At source HEAD `c5a2b3024832b4c5e3f8cc29a6778008ed3ccc3e`, all eight dynamic direct-address reference patterns in `IrBuilderFull.sharnou` were shifted to match the new workspace layout. A recursive scan across all self-hosted compiler modules found no remaining legacy workspace base expressions, old slice boundaries, or old workspace-length guard. This is a code-inspection check only and is not a substitute for Windows Server 2022 qualification.
+
+
+### Stage0 script-integrity, content-addressed cache, and standalone game AOT
+
+The Stage0 source was normalized to one coherent script body at candidate HEAD 5563b45f4f076fdab463044f07227c5f2c4a9539; the four requested architecture functions and the cache identity helper each occur exactly once. A supplementary JIT-CACHE mode keys normalized module closure + compiler build SHA-256 + target, writes a typed-IR JSON / native PE / manifest triplet with bound hashes and lengths, revalidates them on warm hits, and executes the cached image through the existing Stage0 native JIT loader. This is an acceleration/cache mode, not the required self-hosted Stage3 native JIT implementation.
+
+Tests now include byte-level Stage2/Stage3 fixed-point validation, cache cold/hot parity and manifest integrity, and a standalone game-loop AOT source compiled by Stage0 and Stage3 with PE section/import/unwind inspection and runtime stdout/exit parity.
+
+The outstanding blocker is unchanged: Compiler/JitRuntime.sharnou is an explicit Stage3 native-JIT fail-closed stub (exit 22, no AOT fallback). Keep this milestone DEFER / NOT ACCEPTED. The candidate HEAD and this documentation-bearing successor require four exact-head Windows Server 2022 runs and independent artifact audit before any technical qualification statement.

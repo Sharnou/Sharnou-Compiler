@@ -3106,3 +3106,16 @@ This source refinement is not qualified from inspection alone. The following doc
 ### IR workspace direct-offset audit correction — 2026-12-31
 
 A full-tree scan found that expanding the self-hosted function table required shifting not only typed workspace slices but also direct arithmetic expressions against the workspace base. At source HEAD `c5a2b3024832b4c5e3f8cc29a6778008ed3ccc3e`, all eight direct-address expression patterns in `Compiler/IrBuilderFull.sharnou` were shifted to the new workspace layout: function table base 64→6464 (two sites), local table 2069568→2070848 (two sites), instruction table 103488→104768 (three sites), block table 5184→6464 (one site), and register type table 2151488→2152768 (one site). A scan of every `Compiler/*.sharnou` file found no remaining old base-offset slice, direct arithmetic, or 3,250,496-cell workspace guard. This is a source-level integrity check; the final documentation-bearing HEAD still requires all four Windows Server 2022 lanes and exact-head artifact inspection.
+
+
+### Stage0 single-body integrity repair and cache/game AOT additions — 2026-12-31
+
+At source/test HEAD 5563b45f4f076fdab463044f07227c5f2c4a9539, Stage0/SharnouCompiler.ps1 was normalized back to one coherent script body (6,123 lines) after a malformed intermediate revision had repeated compiler bodies. Independent source inspection now finds exactly one each of Verify-TypedIR, Emit-PeUnwindInfo, Emit-PeImportTable, and Get-SharnouM9AJitCacheIdentity. The clean file retains the Stage0 native JIT path, AOT path, four named architecture functions, and the additional deterministic JIT-CACHE path.
+
+The supplementary host-side JIT cache uses a content-addressed identity over normalized root/module source closure, Stage0 compiler build SHA-256, and target identifier. Cold runs perform lowering/codegen/link and persist a PE, typed-IR JSON and manifest with SHA-256/length binding; warm runs revalidate these artifacts before execution and explicitly report that lowering/codegen/link were skipped. This cache mode is distinct from the required in-memory -EmitMode JIT; it is not claimed as the self-hosted Stage3 JIT backend.
+
+The M9A test suite also independently verifies on-disk Stage2/Stage3 fixed-point hashes, validates the standalone Stage0/Stage3 game-loop AOT executables, checks their six-section layout and import closure, compares stdout/exit status, and fingerprints .pdata/.xdata.
+
+The self-hosted Stage3 JIT limitation remains DEFER / NOT ACCEPTED; Compiler/JitRuntime.sharnou still refuses execution with exit 22 rather than falling back to AOT.
+
+All additions remain source-level pending proof. The new documentation-bearing HEAD must be tested by all four Windows Server 2022 lanes (push cumulative, push Stage7A, PR cumulative, PR Stage7A) at one exact SHA. Require zero failed steps, inspect Stage8C2 and M9A JSON evidence, verify Stage2/Stage3 byte identity, independently audit all PE/import/unwind artifacts and compare all four workflow artifact payloads. A prior source SHA, cancelled run, or documentation-ancestor run is not qualification evidence for the final HEAD.
