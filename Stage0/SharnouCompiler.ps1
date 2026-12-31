@@ -699,8 +699,8 @@ function Parse-Primary {
                 # cross an imported Win64 API boundary, so validate them
                 # separately from the fixed external-builtin ABI.
                 $allowCompilerPointerIntrinsic = $isBuiltin -and (
-                    ([string]$target.Name -in @('sh_jit_invoke','sh_jit_store_pointer','sh_jit_slice')) -or
-                    ([string]$target.Builtin -in @('JitInvoke','JitStorePointer','JitSlice'))
+                    ([string]$target.Name -in @('sh_jit_invoke','sh_jit_store_pointer','sh_jit_slice','sh_jit_pointer_is_null')) -or
+                    ([string]$target.Builtin -in @('JitInvoke','JitStorePointer','JitSlice','JitPointerIsNull'))
                 )
                 if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
@@ -1521,6 +1521,7 @@ function Get-IRBuiltinSpec {
  'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
  'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }
+ 'JitPointerIsNull' { return [pscustomobject]@{Name='sh_jit_pointer_is_null';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -5039,6 +5040,17 @@ function Emit-IRBuiltinCall {
         Emit-IRSaveResult -Instruction $Instruction
         return
     }
+    if($Node.Builtin -ceq 'JitPointerIsNull'){
+        if($Instruction.Operands.Count -ne 1 -or [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_pointer_is_null requires exactly one full-width Ptr<UInt8> argument.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        # TEST RAX,RAX; SETE AL; MOVZX EAX,AL: 1 for null, 0 otherwise.
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0,0x0F,0x94,0xC0,0x0F,0xB6,0xC0))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     if($Node.Builtin -ceq 'CurrentProcessHandle'){
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF))
         $script:TempDepth=$baseDepth
@@ -5679,7 +5691,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' },
     [pscustomobject]@{ Name = 'sh_jit_store_pointer'; Builtin = 'JitStorePointer'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_jit_slice'; Builtin = 'JitSlice'; ParameterTypes = @('Ptr<UInt8>','UInt64'); ReturnType = 'Slice<UInt8>' }
+    [pscustomobject]@{ Name = 'sh_jit_slice'; Builtin = 'JitSlice'; ParameterTypes = @('Ptr<UInt8>','UInt64'); ReturnType = 'Slice<UInt8>' },
+    [pscustomobject]@{ Name = 'sh_jit_pointer_is_null'; Builtin = 'JitPointerIsNull'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
