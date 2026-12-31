@@ -117,6 +117,358 @@ fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice
     return count+1;
 }
 
+
+// Native SHA-256 helpers for Stage3 content-addressed PE cache. All words are
+// represented as non-negative Int64 values modulo 2^32. Byte-pair lookup tables
+// implement the SHA-256 Boolean operations without relying on external tools.
+fn Stage1ShaInitTables(xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(xorTable)<65536 || len(andTable)<65536){return false;}
+    let a: Integer=0;
+    while(a<256){
+        let b: Integer=0;
+        while(b<256){
+            let aa: Integer=a;
+            let bb: Integer=b;
+            let xorValue: Integer=0;
+            let andValue: Integer=0;
+            let place: Integer=1;
+            let bit: Integer=0;
+            while(bit<8){
+                let abit: Integer=aa-(aa/2)*2;
+                let bbit: Integer=bb-(bb/2)*2;
+                if(abit!=bbit){xorValue=xorValue+place;}
+                if(abit==1 && bbit==1){andValue=andValue+place;}
+                aa=aa/2;bb=bb/2;place=place*2;bit=bit+1;
+            }
+            xorTable[a*256+b]=xorValue as Byte;
+            andTable[a*256+b]=andValue as Byte;
+            b=b+1;
+        }
+        a=a+1;
+    }
+    return true;
+}
+fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
+    let result: Int64=0;
+    let divisor: Int64=1;
+    let i: Integer=0;
+    while(i<4){
+        let av: Integer=((a/divisor)-((a/divisor)/256)*256) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/256)*256) as Integer;
+        result=result+(table[av*256+bv] as Int64)*divisor;
+        divisor=divisor*256;i=i+1;
+    }
+    return result;
+}
+fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
+    let result: Int64=0;
+    let divisor: Int64=1;
+    let i: Integer=0;
+    while(i<4){
+        let av: Integer=((a/divisor)-((a/divisor)/256)*256) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/256)*256) as Integer;
+        result=result+(table[av*256+bv] as Int64)*divisor;
+        divisor=divisor*256;i=i+1;
+    }
+    return result;
+}
+fn Stage1ShaRotR(value: Int64, amount: Integer): Int64 {
+    let lower: Int64=1;
+    let i: Integer=0;
+    while(i<amount){lower=lower*2;i=i+1;}
+    let upper: Int64=1;
+    i=0;
+    while(i<32-amount){upper=upper*2;i=i+1;}
+    let lowPart: Int64=value-((value/lower)*lower);
+    return (value/lower)+(lowPart*upper);
+}
+fn Stage1ShaAdd(a: Int64, b: Int64): Int64 {
+    let sum: Int64=a+b;
+    return sum-((sum/4294967296)*4294967296);
+}
+fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(digest)<32 || len(input)>16777216 || len(xorTable)<65536 || len(andTable)<65536){return false;}
+    let paddedLength: Integer=((len(input)+9+63)/64)*64;
+    let paddedStorage: Byte[]=new Byte[paddedLength];
+    let padded: Slice<Byte> =paddedStorage[0..len(paddedStorage)];
+    let copyIndex: Integer=0;
+    while(copyIndex<len(input)){padded[copyIndex]=input[copyIndex];copyIndex=copyIndex+1;}
+    padded[len(input)]=128 as Byte;
+    let bitLength: Int64=(len(input) as Int64)*8;
+    let lengthDivisor: Int64=72057594037927936;
+    let lengthIndex: Integer=0;
+    while(lengthIndex<8){
+        let part: Int64=bitLength/lengthDivisor;
+        padded[paddedLength-8+lengthIndex]=(part-((part/256)*256)) as Byte;
+        lengthDivisor=lengthDivisor/256;
+        lengthIndex=lengthIndex+1;
+    }
+    let kStorage: Int64[]=new Int64[64];
+    let k: Slice<Int64> =kStorage[0..len(kStorage)];
+    k[0]=1116352408 as Int64;
+    k[1]=1899447441 as Int64;
+    k[2]=3049323471 as Int64;
+    k[3]=3921009573 as Int64;
+    k[4]=961987163 as Int64;
+    k[5]=1508970993 as Int64;
+    k[6]=2453635748 as Int64;
+    k[7]=2870763221 as Int64;
+    k[8]=3624381080 as Int64;
+    k[9]=310598401 as Int64;
+    k[10]=607225278 as Int64;
+    k[11]=1426881987 as Int64;
+    k[12]=1925078388 as Int64;
+    k[13]=2162078206 as Int64;
+    k[14]=2614888103 as Int64;
+    k[15]=3248222580 as Int64;
+    k[16]=3835390401 as Int64;
+    k[17]=4022224774 as Int64;
+    k[18]=264347078 as Int64;
+    k[19]=604807628 as Int64;
+    k[20]=770255983 as Int64;
+    k[21]=1249150122 as Int64;
+    k[22]=1555081692 as Int64;
+    k[23]=1996064986 as Int64;
+    k[24]=2554220882 as Int64;
+    k[25]=2821834349 as Int64;
+    k[26]=2952996808 as Int64;
+    k[27]=3210313671 as Int64;
+    k[28]=3336571891 as Int64;
+    k[29]=3584528711 as Int64;
+    k[30]=113926993 as Int64;
+    k[31]=338241895 as Int64;
+    k[32]=666307205 as Int64;
+    k[33]=773529912 as Int64;
+    k[34]=1294757372 as Int64;
+    k[35]=1396182291 as Int64;
+    k[36]=1695183700 as Int64;
+    k[37]=1986661051 as Int64;
+    k[38]=2177026350 as Int64;
+    k[39]=2456956037 as Int64;
+    k[40]=2730485921 as Int64;
+    k[41]=2820302411 as Int64;
+    k[42]=3259730800 as Int64;
+    k[43]=3345764771 as Int64;
+    k[44]=3516065817 as Int64;
+    k[45]=3600352804 as Int64;
+    k[46]=4094571909 as Int64;
+    k[47]=275423344 as Int64;
+    k[48]=430227734 as Int64;
+    k[49]=506948616 as Int64;
+    k[50]=659060556 as Int64;
+    k[51]=883997877 as Int64;
+    k[52]=958139571 as Int64;
+    k[53]=1322822218 as Int64;
+    k[54]=1537002063 as Int64;
+    k[55]=1747873779 as Int64;
+    k[56]=1955562222 as Int64;
+    k[57]=2024104815 as Int64;
+    k[58]=2227730452 as Int64;
+    k[59]=2361852424 as Int64;
+    k[60]=2428436474 as Int64;
+    k[61]=2756734187 as Int64;
+    k[62]=3204031479 as Int64;
+    k[63]=3329325298 as Int64;
+    let hStorage: Int64[]=new Int64[8];
+    let h: Slice<Int64> =hStorage[0..len(hStorage)];
+    h[0]=1779033703;h[1]=3144134277 as Int64;h[2]=1013904242;h[3]=2773480762 as Int64;
+    h[4]=1359893119;h[5]=2600822924 as Int64;h[6]=528734635;h[7]=1541459225;
+    let wStorage: Int64[]=new Int64[64];
+    let w: Slice<Int64> =wStorage[0..len(wStorage)];
+    let block: Integer=0;
+    while(block<paddedLength/64){
+        let wi: Integer=0;
+        while(wi<16){
+            let offset: Integer=block*64+wi*4;
+            w[wi]=((padded[offset] as Int64)*16777216)+((padded[offset+1] as Int64)*65536)+((padded[offset+2] as Int64)*256)+(padded[offset+3] as Int64);
+            wi=wi+1;
+        }
+        while(wi<64){
+            let x: Int64=w[wi-15];
+            let y: Int64=w[wi-2];
+            let s0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(x,7),Stage1ShaRotR(x,18),xorTable),x/8,xorTable);
+            let s1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(y,17),Stage1ShaRotR(y,19),xorTable),y/1024,xorTable);
+            let v: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(w[wi-16],s0),w[wi-7]),s1);
+            w[wi]=v;wi=wi+1;
+        }
+        let a: Int64=h[0];let b: Int64=h[1];let c0: Int64=h[2];let d: Int64=h[3];
+        let e: Int64=h[4];let f: Int64=h[5];let g: Int64=h[6];let hh: Int64=h[7];
+        let aa: Int64=a;let bb: Int64=b;let cc: Int64=c0;let dd: Int64=d;
+        let ee: Int64=e;let ff: Int64=f;let gg: Int64=g;let hhh: Int64=hh;
+        let round: Integer=0;
+        while(round<64){
+            let big1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(ee,6),Stage1ShaRotR(ee,11),xorTable),Stage1ShaRotR(ee,25),xorTable);
+            let choose: Int64=Stage1ShaXor32(Stage1ShaAnd32(ee,ff,andTable),Stage1ShaAnd32(4294967295 as Int64-ee,gg,andTable),xorTable);
+            let temp1: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(hhh,big1),choose),k[round]),w[round]);
+            let big0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(aa,2),Stage1ShaRotR(aa,13),xorTable),Stage1ShaRotR(aa,22),xorTable);
+            let majority: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaAnd32(aa,bb,andTable),Stage1ShaAnd32(aa,cc,andTable),xorTable),Stage1ShaAnd32(bb,cc,andTable),xorTable);
+            let temp2: Int64=Stage1ShaAdd(big0,majority);
+            hhh=gg;gg=ff;ff=ee;ee=Stage1ShaAdd(dd,temp1);dd=cc;cc=bb;bb=aa;aa=Stage1ShaAdd(temp1,temp2);
+            round=round+1;
+        }
+        h[0]=Stage1ShaAdd(h[0],aa);h[1]=Stage1ShaAdd(h[1],bb);h[2]=Stage1ShaAdd(h[2],cc);h[3]=Stage1ShaAdd(h[3],dd);
+        h[4]=Stage1ShaAdd(h[4],ee);h[5]=Stage1ShaAdd(h[5],ff);h[6]=Stage1ShaAdd(h[6],gg);h[7]=Stage1ShaAdd(h[7],hhh);
+        block=block+1;
+    }
+    let outWord: Integer=0;
+    while(outWord<8){
+        let value: Int64=h[outWord];
+        let scale: Int64=16777216;
+        let byteIndex: Integer=0;
+        while(byteIndex<4){
+            let q: Int64=value/scale;
+            digest[outWord*4+byteIndex]=(q-((q/256)*256)) as Byte;
+            scale=scale/256;byteIndex=byteIndex+1;
+        }
+        outWord=outWord+1;
+    }
+    return true;
+}
+fn Stage1Sha256Hex(input: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): String {
+    let digestStorage: Byte[]=new Byte[32];
+    let digest: Slice<Byte> =digestStorage[0..len(digestStorage)];
+    if(!Stage1Sha256(input,digest,xorTable,andTable)){return "";}
+    let hexStorage: Byte[]=new Byte[64];
+    let hex: Slice<Byte> =hexStorage[0..len(hexStorage)];
+    let digits: String="0123456789abcdef";
+    let i: Integer=0;
+    while(i<32){
+        let value: Integer=digest[i] as Integer;
+        let high: Integer=value/16;
+        let low: Integer=value-high*16;
+        hex[i*2]=digits[high];hex[i*2+1]=digits[low];i=i+1;
+    }
+    return sh_string_from_bytes(hex);
+}
+fn Stage1IntegerString(value: Integer): String {
+    let digitsStorage: Byte[]=new Byte[12];
+    let digits: Slice<Byte> =digitsStorage[0..len(digitsStorage)];
+    let remaining: Integer=value;
+    let count: Integer=0;
+    if(remaining==0){digits[0]=48 as Byte;count=1;}
+    while(remaining>0 && count<11){
+        let digit: Integer=remaining-(remaining/10)*10;
+        digits[count]=(48+digit) as Byte;remaining=remaining/10;count=count+1;
+    }
+    let outputStorage: Byte[]=new Byte[count];
+    let output: Slice<Byte> =outputStorage[0..len(outputStorage)];
+    let i: Integer=0;
+    while(i<count){output[i]=digits[count-1-i];i=i+1;}
+    return sh_string_from_bytes(output);
+}
+fn Stage1CopyStringToBuffer(value: String, output: Slice<Byte>): Boolean {
+    if(len(output)<len(value)+1){return false;}
+    let i: Integer=0;
+    while(i<len(value)){output[i]=value[i];i=i+1;}
+    output[i]=0 as Byte;
+    return true;
+}
+fn Stage1StringBytes(value: String): Byte[] {
+    let storage: Byte[]=new Byte[len(value)+1];
+    let output: Slice<Byte> =storage[0..len(storage)];
+    let ok: Boolean=Stage1CopyStringToBuffer(value,output);
+    return storage;
+}
+fn Stage1PeNameEquals(image: Slice<Byte>, offset: Integer, name: String): Boolean {
+    if(offset<0 || offset+8>len(image) || len(name)>8){return false;}
+    let i: Integer=0;
+    while(i<8){
+        let expected: Integer=0;
+        if(i<len(name)){expected=name[i] as Integer;}
+        if((image[offset+i] as Integer)!=expected){return false;}
+        i=i+1;
+    }
+    return true;
+}
+fn Stage1VerifyCachedPe(image: Slice<Byte>): Boolean {
+    if(len(image)<512 || (image[0] as Integer)!=77 || (image[1] as Integer)!=90){return false;}
+    let peOffset: Integer=Stage9APeReadU32(image,60);
+    if(peOffset<64 || peOffset+264>len(image)){return false;}
+    if((image[peOffset] as Integer)!=80 || (image[peOffset+1] as Integer)!=69 ||
+       (image[peOffset+2] as Integer)!=0 || (image[peOffset+3] as Integer)!=0){return false;}
+    if(Stage9APeReadU16(image,peOffset+4)!=34404 || Stage9APeReadU16(image,peOffset+6)!=6 ||
+       Stage9APeReadU32(image,peOffset+8)!=0 || Stage9APeReadU16(image,peOffset+20)!=240 ||
+       Stage9APeReadU16(image,peOffset+24)!=523){return false;}
+    let sectionTable: Integer=peOffset+24+240;
+    if(!Stage1PeNameEquals(image,sectionTable+0,".text") ||
+       !Stage1PeNameEquals(image,sectionTable+40,".rdata") ||
+       !Stage1PeNameEquals(image,sectionTable+80,".idata") ||
+       !Stage1PeNameEquals(image,sectionTable+120,".reloc") ||
+       !Stage1PeNameEquals(image,sectionTable+160,".pdata") ||
+       !Stage1PeNameEquals(image,sectionTable+200,".xdata")){return false;}
+    return true;
+}
+fn Stage1RunCachedExecutable(path: String): Integer {
+    let pathStorage: Byte[]=new Byte[len(path)+1];
+    let pathBuffer: Slice<Byte> =pathStorage[0..len(pathStorage)];
+    if(!Stage1CopyStringToBuffer(path,pathBuffer)){return 23;}
+    let commandStorage: Byte[]=new Byte[len(path)+3];
+    let commandBuffer: Slice<Byte> =commandStorage[0..len(commandStorage)];
+    commandBuffer[0]=34 as Byte;
+    let i: Integer=0;
+    while(i<len(path)){commandBuffer[i+1]=path[i];i=i+1;}
+    commandBuffer[i+1]=34 as Byte;commandBuffer[i+2]=0 as Byte;
+    let startupStorage: Byte[]=new Byte[104];
+    let startup: Slice<Byte> =startupStorage[0..len(startupStorage)];
+    startup[0]=104 as Byte;
+    startup[60]=1 as Byte;startup[61]=0 as Byte;startup[62]=0 as Byte;startup[63]=0 as Byte;
+    let processStorage: Byte[]=new Byte[24];
+    let processInfo: Slice<Byte> =processStorage[0..len(processStorage)];
+    let stdinHandle: Ptr<UInt8> =GetStdHandle((-10) as UInt32);
+    let stdoutHandle: Ptr<UInt8> =GetStdHandle((-11) as UInt32);
+    let stderrHandle: Ptr<UInt8> =GetStdHandle((-12) as UInt32);
+    if(sh_jit_pointer_is_null(stdinHandle)!=0 || sh_jit_pointer_is_null(stdoutHandle)!=0 || sh_jit_pointer_is_null(stderrHandle)!=0){return 23;}
+    if(sh_jit_store_pointer(&startup[80],stdinHandle)==0 ||
+       sh_jit_store_pointer(&startup[88],stdoutHandle)==0 ||
+       sh_jit_store_pointer(&startup[96],stderrHandle)==0){return 23;}
+    let created: Integer=CreateProcessA(&pathBuffer[0],&commandBuffer[0],null,null,1 as UInt32,0 as UInt32,null,null,&startup[0],&processInfo[0]);
+    if(created==0){return 23;}
+    let processHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[0]);
+    let threadHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[8]);
+    if(sh_jit_pointer_is_null(processHandle)!=0 || sh_jit_pointer_is_null(threadHandle)!=0){
+        if(sh_jit_pointer_is_null(threadHandle)==0){let closeThread: Integer=CloseHandle(threadHandle);}
+        if(sh_jit_pointer_is_null(processHandle)==0){let closeProcess: Integer=CloseHandle(processHandle);}
+        return 23;
+    }
+    let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
+    let exitCodeStorage: Byte[]=new Byte[4];
+    let exitCodeBytes: Slice<Byte> =exitCodeStorage[0..len(exitCodeStorage)];
+    if(waitResult!=0 || GetExitCodeProcess(processHandle,&exitCodeBytes[0] as Ptr<UInt32>)==0){
+        let closeThread2: Integer=CloseHandle(threadHandle);
+        let closeProcess2: Integer=CloseHandle(processHandle);
+        return 23;
+    }
+    let childExit: Integer=(exitCodeBytes[0] as Integer)+((exitCodeBytes[1] as Integer)*256)+
+        ((exitCodeBytes[2] as Integer)*65536)+((exitCodeBytes[3] as Integer)*16777216);
+    let closeThread3: Integer=CloseHandle(threadHandle);
+    let closeProcess3: Integer=CloseHandle(processHandle);
+    if(closeThread3==0 || closeProcess3==0){return 23;}
+    return childExit;
+}
+fn Stage1IsJitCacheMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=22 || len(argument)<22){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==106 && (argument[13] as Integer)==105 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==45 &&
+           (argument[16] as Integer)==99 && (argument[17] as Integer)==97 &&
+           (argument[18] as Integer)==99 && (argument[19] as Integer)==104 &&
+           (argument[20] as Integer)==101 && (argument[21] as Integer)==0;
+}
+fn Stage1IsCacheDirOption(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=12 || len(argument)<12){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==99 && (argument[3] as Integer)==97 &&
+           (argument[4] as Integer)==99 && (argument[5] as Integer)==104 &&
+           (argument[6] as Integer)==101 && (argument[7] as Integer)==45 &&
+           (argument[8] as Integer)==100 && (argument[9] as Integer)==105 &&
+           (argument[10] as Integer)==114 && (argument[11] as Integer)==0;
+}
+
 let command: String=command_line();
 let commandLength: Integer=len(command);
 let commandStorage: Byte[]=new Byte[commandLength];
