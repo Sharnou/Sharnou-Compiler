@@ -620,6 +620,7 @@ fn Stage8BSemaWin64ApiParameter(apiCode: Integer, argumentIndex: Integer): Integ
     return -1;
 }
 fn Stage8BSemaWin64ApiArgumentCount(apiCode: Integer): Integer {
+    if(apiCode==11){return 0;}
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
