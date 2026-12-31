@@ -693,7 +693,16 @@ function Parse-Primary {
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 $argumentInfo = Get-PrimitiveTypeInfo -Type $callArguments[$argIndex].Type
                 $isWin64ApiBuiltin = $isBuiltin -and ([string]$target.Builtin -like 'Win64*')
-                if ($isBuiltin -and -not $isWin64ApiBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
+                # These three compiler-owned intrinsics have bespoke x64
+                # lowering and deliberately carry full-width pointers,
+                # UInt64 sizes, and Slice<UInt8> descriptors. They do not
+                # cross an imported Win64 API boundary, so validate them
+                # separately from the fixed external-builtin ABI.
+                $allowCompilerPointerIntrinsic = $isBuiltin -and (
+                    ([string]$target.Name -in @('sh_jit_invoke','sh_jit_store_pointer','sh_jit_slice')) -or
+                    ([string]$target.Builtin -in @('JitInvoke','JitStorePointer','JitSlice'))
+                )
+                if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
                 if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
@@ -701,10 +710,6 @@ function Parse-Primary {
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
                 $allowInlineStringFromBytes = $false
                 if($isBuiltin){$allowInlineStringFromBytes = ([string]$target.Builtin -ceq 'StringFromBytes' -and $callArguments[$argIndex].Type -ceq 'Slice<UInt8>')}
-                # Only compiler-owned JIT memory/call intrinsics may carry raw
-                # pointer/slice values. They are emitted inline by the codegen
-                # switch below, never marshalled as external Win64 imports.
-                $allowCompilerPointerIntrinsic = $isBuiltin -and [string]$target.Builtin -cin @('JitInvoke','JitStorePointer','JitSlice')
                 if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
