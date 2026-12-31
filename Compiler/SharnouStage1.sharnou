@@ -271,8 +271,8 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     k[63]=3329325298 as Int64;
     let hStorage: Int64[]=new Int64[8];
     let h: Slice<Int64> =hStorage[0..len(hStorage)];
-    h[0]=1779033703;h[1]=3144134277 as Int64;h[2]=1013904242;h[3]=2773480762 as Int64;
-    h[4]=1359893119;h[5]=2600822924 as Int64;h[6]=528734635;h[7]=1541459225;
+    h[0]=1779033703 as Int64;h[1]=3144134277 as Int64;h[2]=1013904242 as Int64;h[3]=2773480762 as Int64;
+    h[4]=1359893119 as Int64;h[5]=2600822924 as Int64;h[6]=528734635 as Int64;h[7]=1541459225 as Int64;
     let wStorage: Int64[]=new Int64[64];
     let w: Slice<Int64> =wStorage[0..len(wStorage)];
     let block: Integer=0;
