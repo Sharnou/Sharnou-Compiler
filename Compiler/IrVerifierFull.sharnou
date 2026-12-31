@@ -406,6 +406,11 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,385);
                     }
                 }
+                if(opcode==48){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=2 || ta!=10005 || tc!=11 || typeCode!=20005){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,386);
+                    }
+                }
                 if(opcode>=36 && opcode<=44){
                     let apiCode: Integer=opcode-35;
                     if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
@@ -432,7 +437,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
                     }
                 }
-                if(opcode<1 || opcode>47){
+                if(opcode<1 || opcode>48){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
