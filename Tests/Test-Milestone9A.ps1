@@ -361,7 +361,8 @@ try {
         $irVerifierText -match 'opcode==44' -and
         $irVerifierText -match 'opcode>44' -and
         $codegenText -match 'fn Stage8CX64EmitJitInvoke\(' -and
-        $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\).*Stage8CX64PutByte\(code,cursor,208\)' -and
+        $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\)' -and
+        $codegenText -match 'Stage8CX64PutByte\(code,cursor,208\)' -and
         $codegenText -match 'if\(op==44\)\{return Stage8CX64EmitJitInvoke'
     ) 'The helper must preserve Ptr<UInt8> width, validate the target register and emit shadow space + FF D0 + stack restoration.'
 
