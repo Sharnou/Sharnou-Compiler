@@ -405,6 +405,23 @@ try {
     ) 'The helper must preserve Ptr<UInt8> width, validate the target register and emit shadow space + FF D0 + stack restoration.'
 
 
+    Assert-M9A 'Stage3 JIT-cache is native Sharnou with canonical source/build/target hashing and inherited child stdio' (
+        $stage1Text -match 'fn Stage1Sha256\(' -and
+        $stage1Text -match 'fn Stage1Sha256Hex\(' -and
+        $stage1Text -match 'fn Stage1NormalizeSource\(' -and
+        $stage1Text -match 'fn Stage1IsJitCacheMode\(' -and
+        $stage1Text -match 'fn Stage1IsCacheDirOption\(' -and
+        $stage1Text -match 'STAGE1_JIT_CACHE: CACHE_MISS' -and
+        $stage1Text -match 'STAGE1_JIT_CACHE: CACHE_HIT' -and
+        $stage1Text -match 'CreateDirectoryA' -and
+        $stage1Text -match 'CreateProcessA' -and
+        $stage1Text -match 'WaitForSingleObject' -and
+        $stage1Text -match 'GetExitCodeProcess' -and
+        $stage1Text -match 'startup\[61\]=1 as Byte' -and
+        $stage1Text -match 'Stage1RunCachedExecutable' -and
+        $stage1Text -notmatch 'powershell.exe|pwsh.exe|Stage0\\SharnouCompiler'
+    ) 'Native Stage1 cache hashing, fail-closed verification, process launch and stdout/stderr inheritance must be Sharnou-owned.'
+    
     Assert-M9A 'Stage0 exposes content-addressed JIT cache with normalized source closure, compiler build hash and target' (
         $stage0Text -match "ValidateSet\('AOT','JIT','JIT-CACHE'\)" -and
         $stage0Text -match 'function Get-SharnouM9AJitCacheIdentity' -and
