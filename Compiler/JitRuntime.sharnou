@@ -4,8 +4,9 @@ import "IrVerifierFull.sharnou";
 // The native JIT maps the exact self-hosted PE section layout into one
 // VirtualAlloc reservation. The PE entry, imports, relative fixups and unwind
 // records are validated before any memory becomes executable.
-fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
-    if(destinationOffset<0 || sourceLength<0 || sourceLength>len(source)){return false;}
+fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, destinationCapacity: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
+    if(destinationOffset<0 || destinationCapacity<0 || sourceLength<0 || sourceLength>len(source) ||
+       destinationOffset>destinationCapacity || sourceLength>destinationCapacity-destinationOffset){return false;}
     let i: Integer=0;
     while(i<sourceLength){destination[destinationOffset+i]=source[i];i=i+1;}
     return true;
@@ -13,6 +14,7 @@ fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, s
 fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Boolean): Boolean {
     if(registered && functionTable!=null){
         let deleted: Integer=RtlDeleteFunctionTable(functionTable);
+        if(deleted==0){return false;}
     }
     if(base!=null){
         let released: Integer=VirtualFree(base,0 as UInt64,32768);
@@ -77,16 +79,16 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     let entryAddressLocal: Ptr<UInt8>=null;
     // First the RW copy: nothing is executable while bytes, imports and
     // relocatable pointers are being prepared.
-    if(!Stage9AJitCopyToMemory(base,textRva,code,codeLength) ||
-       !Stage9AJitCopyToMemory(base,dataRva,data,dataLength)){
+    if(!Stage9AJitCopyToMemory(base,textRva,allocationSize,code,codeLength) ||
+       !Stage9AJitCopyToMemory(base,dataRva,allocationSize,data,dataLength)){
         *errorCode=22;let ignoredCleanup: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     entryAddressLocal=&base[entryAddressRva];
     let anchorCopy: Integer=RtlMoveMemory(&data[0],&entryAddressLocal,8 as UInt64);
     // Re-copy .rdata after writing the final mapped entry address into its
     // first 8-byte anchor.
-    if(!Stage9AJitCopyToMemory(base,dataRva,data,dataLength) ||
-       !Stage9AJitCopyToMemory(base,idataRva,idata,2048)){
+    if(!Stage9AJitCopyToMemory(base,dataRva,allocationSize,data,dataLength) ||
+       !Stage9AJitCopyToMemory(base,idataRva,allocationSize,idata,2048)){
         *errorCode=22;let ignoredCleanup2: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     let groups: Integer=0;
@@ -151,8 +153,8 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     if(!Stage9AEmitPeUnwindInfo(runtimeFunctions,runtimeCount,codeLength,textRva,xdataRva,pdata,xdata,&unwindError)){
         *errorCode=21;let ignoredCleanup7: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    if(!Stage9AJitCopyToMemory(base,pdataRva,pdata,pdataLength) ||
-       !Stage9AJitCopyToMemory(base,xdataRva,xdata,xdataLength)){
+    if(!Stage9AJitCopyToMemory(base,pdataRva,allocationSize,pdata,pdataLength) ||
+       !Stage9AJitCopyToMemory(base,xdataRva,allocationSize,xdata,xdataLength)){
         *errorCode=22;let ignoredCleanup8: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     functionTable=&base[pdataRva];
@@ -175,7 +177,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         *errorCode=22;let ignoredCleanup11: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
     let process: Ptr<UInt8>=sh_current_process_handle();
-    let flushResult: Integer=FlushInstructionCache(process,&base[textRva],allocationSize as UInt64);
+    let flushResult: Integer=FlushInstructionCache(process,&base[textRva],(allocationSize-textRva) as UInt64);
     if(flushResult==0){
         *errorCode=22;let ignoredCleanup12: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
