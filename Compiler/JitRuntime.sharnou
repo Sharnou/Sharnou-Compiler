@@ -110,7 +110,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     if(!Stage8CPeU32(reloc,0,dataRva) || !Stage8CPeU32(reloc,4,12) ||
        !Stage8CPeU16(reloc,8,40960) || !Stage8CPeU16(reloc,10,0) ||
        !Stage8CPeU64Parts(data,0,1073745920,1)){*errorCode=21;return false;}
-    let allocation: Ptr<UInt8> =VirtualAlloc(null,allocationSize as UInt64,12288,4);
+    let allocation: Ptr<UInt8> =VirtualAlloc(null,allocationSize as UInt64,12288 as UInt32,4 as UInt32);
     if(sh_jit_pointer_is_null(allocation)!=0){*errorCode=22;return false;}
     let base: Ptr<UInt8> =allocation;
     let mappedBytes=sh_jit_slice(base,allocationSize as UInt64);
@@ -213,16 +213,16 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     }
     registered=true;
     let oldProtection: UInt32=0;
-    let protectText: Integer=VirtualProtect(&mappedBytes[textRva],textSpan as UInt64,32,&oldProtection);
+    let protectText: Integer=VirtualProtect(&mappedBytes[textRva],textSpan as UInt64,32 as UInt32,&oldProtection);
     if(protectText==0){
         *errorCode=22;let ignoredCleanup10: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
-    let protectData: Integer=VirtualProtect(&mappedBytes[dataRva],dataSpan as UInt64,2,&oldProtection);
-    let protectIdata: Integer=VirtualProtect(&mappedBytes[idataRva],4096 as UInt64,2,&oldProtection);
-    let protectReloc: Integer=VirtualProtect(&mappedBytes[relocRva],4096 as UInt64,2,&oldProtection);
-    let protectPdata: Integer=VirtualProtect(&mappedBytes[pdataRva],pdataSpan as UInt64,2,&oldProtection);
-    let protectXdata: Integer=VirtualProtect(&mappedBytes[xdataRva],xdataSpan as UInt64,2,&oldProtection);
-    let protectStub: Integer=VirtualProtect(&mappedBytes[stubRva],4096 as UInt64,32,&oldProtection);
+    let protectData: Integer=VirtualProtect(&mappedBytes[dataRva],dataSpan as UInt64,2 as UInt32,&oldProtection);
+    let protectIdata: Integer=VirtualProtect(&mappedBytes[idataRva],4096 as UInt64,2 as UInt32,&oldProtection);
+    let protectReloc: Integer=VirtualProtect(&mappedBytes[relocRva],4096 as UInt64,2 as UInt32,&oldProtection);
+    let protectPdata: Integer=VirtualProtect(&mappedBytes[pdataRva],pdataSpan as UInt64,2 as UInt32,&oldProtection);
+    let protectXdata: Integer=VirtualProtect(&mappedBytes[xdataRva],xdataSpan as UInt64,2 as UInt32,&oldProtection);
+    let protectStub: Integer=VirtualProtect(&mappedBytes[stubRva],4096 as UInt64,32 as UInt32,&oldProtection);
     if(protectData==0 || protectIdata==0 || protectReloc==0 || protectPdata==0 || protectXdata==0 || protectStub==0){
         *errorCode=22;let ignoredCleanup11: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
     }
