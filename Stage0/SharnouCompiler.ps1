@@ -1501,6 +1501,7 @@ function Get-IRBuiltinSpec {
  'Win64RtlDeleteFunctionTable' { return [pscustomobject]@{Name='RtlDeleteFunctionTable';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlDeleteFunctionTable')} }
  'Win64RtlMoveMemory' { return [pscustomobject]@{Name='RtlMoveMemory';ParameterTypes=@('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64');ReturnType='Integer';RuntimeImports=@('RtlMoveMemory')} }
  'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
+ 'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -4987,6 +4988,12 @@ function Emit-IRBuiltinCall {
         Emit-IRSaveResult -Instruction $Instruction
         return
     }
+    if($Node.Builtin -ceq 'CurrentProcessHandle'){
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     switch ($Node.Builtin) {
         'ReadFile' {
             $pathSlot=$argSlots[0]
@@ -5618,7 +5625,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','UInt64'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'RtlMoveMemory'; Builtin = 'Win64RtlMoveMemory'; ParameterTypes = @('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64'); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
