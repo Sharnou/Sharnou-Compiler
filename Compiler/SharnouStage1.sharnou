@@ -105,6 +105,7 @@ while(commandIndex<commandLength){
     commandBytes[commandIndex]=command[commandIndex];
     commandIndex=commandIndex+1;
 }
+let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: command-line buffers initialized.");
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
@@ -167,10 +168,12 @@ while(sourceIndex<sourceLength){
     source[sourceIndex]=sourceText[sourceIndex];
     sourceIndex=sourceIndex+1;
 }
+let traceSourceCopied: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: source buffer copied.");
 
 let traceTokenCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating token buffer.");
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
 let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
+let traceTokenAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: token buffer allocated.");
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
 let traceTokenCountLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: token count.");
 let traceTokenCount: Integer=0;
@@ -194,6 +197,7 @@ if(lexicalFailure){
 let traceNodeCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating AST node buffer.");
 let nodeStorage: Int64[]=new Int64[((tokenCount+8)*3)*10];
 let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
+let traceNodesAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: AST node buffer allocated.");
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
 let traceNodeCountLabel: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: AST node count.");
@@ -214,6 +218,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: allocating typed IR workspace.");
 let workspaceStorage: Int64[]=new Int64[3251776];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
+let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: typed IR workspace allocated.");
 let traceLowerStart: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: lowering typed IR.");
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let loweringFailureLog: Integer=sh_log("Stage1: IR lowering failed.");
@@ -251,6 +256,7 @@ let labels: Slice<Int64> =labelsStorage[0..len(labelsStorage)];
 let functionOffsets: Slice<Int64> =functionOffsetsStorage[0..len(functionOffsetsStorage)];
 let runtimeFunctions: Slice<Int64> =runtimeFunctionsStorage[0..len(runtimeFunctionsStorage)];
 let fixups: Slice<Int64> =fixupsStorage[0..len(fixupsStorage)];
+let traceBackendBuffersAllocated: Integer=Stage1Trace(diagnosticsMode,"Stage1 trace: x64 backend buffers allocated.");
 let codeLength: Integer=0;
 let dataLength: Integer=0;
 let runtimeCount: Integer=0;
