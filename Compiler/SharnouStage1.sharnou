@@ -407,15 +407,26 @@ fn Stage1PeNameEquals(image: Slice<Byte>, offset: Integer, nameCode: Integer): B
     }
     return true;
 }
+fn Stage1ReadPeU16(image: Slice<Byte>, offset: Integer): Integer {
+    if(offset<0 || offset+2>len(image)){return -1;}
+    return (image[offset] as Integer) | ((image[offset+1] as Integer)<<8);
+}
+fn Stage1ReadPeU32(image: Slice<Byte>, offset: Integer): Integer {
+    if(offset<0 || offset+4>len(image)){return -1;}
+    return (image[offset] as Integer) |
+           ((image[offset+1] as Integer)<<8) |
+           ((image[offset+2] as Integer)<<16) |
+           ((image[offset+3] as Integer)<<24);
+}
 fn Stage1VerifyCachedPe(image: Slice<Byte>): Boolean {
     if(len(image)<512 || (image[0] as Integer)!=77 || (image[1] as Integer)!=90){return false;}
-    let peOffset: Integer=Stage9APeReadU32(image,60);
+    let peOffset: Integer=Stage1ReadPeU32(image,60);
     if(peOffset<64 || peOffset+264>len(image)){return false;}
     if((image[peOffset] as Integer)!=80 || (image[peOffset+1] as Integer)!=69 ||
        (image[peOffset+2] as Integer)!=0 || (image[peOffset+3] as Integer)!=0){return false;}
-    if(Stage9APeReadU16(image,peOffset+4)!=34404 || Stage9APeReadU16(image,peOffset+6)!=6 ||
-       Stage9APeReadU32(image,peOffset+8)!=0 || Stage9APeReadU16(image,peOffset+20)!=240 ||
-       Stage9APeReadU16(image,peOffset+24)!=523){return false;}
+    if(Stage1ReadPeU16(image,peOffset+4)!=34404 || Stage1ReadPeU16(image,peOffset+6)!=6 ||
+       Stage1ReadPeU32(image,peOffset+8)!=0 || Stage1ReadPeU16(image,peOffset+20)!=240 ||
+       Stage1ReadPeU16(image,peOffset+24)!=523){return false;}
     let sectionTable: Integer=peOffset+24+240;
     if(!Stage1PeNameEquals(image,sectionTable+0,1) ||
        !Stage1PeNameEquals(image,sectionTable+40,2) ||
