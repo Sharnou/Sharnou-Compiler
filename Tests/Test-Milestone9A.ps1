@@ -617,6 +617,17 @@ print(recent[2]);
     )
     Record-M9ADeferred -Name 'Self-hosted Stage3 native JIT execution' -Detail 'The Stage1 frontend and PE/AOT linker are self-hosted, but a native position-independent in-memory entry ABI, import binder and dynamic unwind-registration backend are not yet implemented in Compiler/JitRuntime.sharnou. The CLI therefore rejects JIT with exit 22 and never falls back to AOT.'
 
+    $stage3JitCacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache-unsupported'
+    if (Test-Path -LiteralPath $stage3JitCacheDirectory) { Remove-Item -LiteralPath $stage3JitCacheDirectory -Recurse -Force }
+    $stage3JitCacheResult = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit-cache','--cache-dir',$stage3JitCacheDirectory,$source) -TimeoutMilliseconds 120000
+    $stage3JitCacheArtifacts = if (Test-Path -LiteralPath $stage3JitCacheDirectory -PathType Container) { @(Get-ChildItem -LiteralPath $stage3JitCacheDirectory -Recurse -File) } else { @() }
+    Assert-M9A 'Unsupported Stage3 JIT-cache mode fails closed and emits no cache artifact' (
+        -not $stage3JitCacheResult.TimedOut -and
+        $stage3JitCacheResult.ExitCode -ne 0 -and
+        $stage3JitCacheArtifacts.Count -eq 0
+    ) ('exit=' + $stage3JitCacheResult.ExitCode + '; stdout=' + $stage3JitCacheResult.StdOut + '; stderr=' + $stage3JitCacheResult.StdErr)
+    Record-M9ADeferred -Name 'Self-hosted Stage3 native JIT-cache execution' -Detail 'The self-hosted Stage1 argument parser and Compiler/JitRuntime.sharnou do not implement --emit-mode=jit-cache --cache-dir. The negative test proves rejection without writing a cache payload; Stage0 host JIT-cache is not a Stage3 implementation.'
+
     $manifest = Get-Content -LiteralPath $stage8c2ManifestPath -Raw | ConvertFrom-Json
     $summary = [ordered]@{
         Schema='Sharnou.Milestone9A.Evidence.v1'
