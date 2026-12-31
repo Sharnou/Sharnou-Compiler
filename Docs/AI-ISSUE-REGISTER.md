@@ -1329,3 +1329,39 @@ Root cause in `Tests/Test-Stage8C.ps1`: static source-pattern assertions still e
 The Stage3 native JIT/JIT-cache gap remains blocking: `Compiler/JitRuntime.sharnou` still refuses execution with error 901, and Stage1 JIT exits 22. The Stage0 host JIT/cache implementation is not equivalent to a self-hosted Stage3 loader. No Stage3 JIT success is claimed.
 
 **Disposition: DEFER / NOT ACCEPTED.** Exact-head Windows workflows and artifacts must be inspected on the final documentation-bearing commit. PR #288 must remain OPEN / DRAFT / UNMERGED.
+
+
+## PR #288 fast-forward consolidation and Milestone 9A requalification — 2026-12-31
+
+PR #288's 34-commit Milestone 9A stack was fast-forwarded directly onto `stage8c2-selfhost-bootstrap-20261229`. The branch advanced from Stage 8C-2 `14ef20c112c62cf14780375d84334f2f9f93ddca` to consolidated HEAD `4a77706bada123f31e50916d0c4060c57e606a92`; this is a non-forced fast-forward. PR #287's original base remains `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. PR #288 is CLOSED / MERGED as a consequence of its head becoming an ancestor of the target branch. The source branch `milestone-9a-jit-aot-pe-modules-20261231` still exists because the available GitHub actions do not expose branch deletion.
+
+PR inventory verification: PRs #270–#278 and #280–#287 are OPEN / DRAFT / UNMERGED. PR #279 returned GitHub 404 and could not be verified as an extant PR. No default-branch or PR #270–#286 changes were made.
+
+The original Stage 8C-2 base `14ef20c112c62cf14780375d84334f2f9f93ddca` did have four green Windows Server 2022 lanes: push cumulative `52836845225`, push Stage7A `52836845149`, PR cumulative `52836856688`, and PR Stage7A `52836856733`. Those runs do not qualify the later consolidated head.
+
+### Exact consolidated HEAD workflow results
+
+All four requested lanes were triggered against `4a77706bada123f31e50916d0c4060c57e606a92` on PR #287:
+
+| Lane | Run | Job | Result at this snapshot |
+|---|---:|---:|---|
+| Push Stage7A lane | 52886910558 | 163729228693 | IN_PROGRESS; combined Step 5 failed; independent Stage8C2 Step 11 running |
+| Push cumulative M1–M6 + ABI + Stage7A–9A | 52886910503 | 163729228784 | FAILURE; Stage8C2 Step 17 and Milestone9A Step 18 failed |
+| PR cumulative M1–M6 + ABI + Stage7A–9A | 52886914638 | 163729241505 | FAILURE; Stage8C2 Step 17 and Milestone9A Step 18 failed |
+| PR Stage7A lane | 52886914619 | 163729241203 | IN_PROGRESS; combined Step 5 failed; independent Stage8C2 Step 11 running |
+
+The cumulative runs' exact failure is reproducible: Stage0 produced Stage1Compiler.exe and the PE verifier accepted it, but Stage1Compiler.exe -> Stage2Compiler.exe returned exit code 1 with no stdout/stderr and emitted no executable. The dependent Milestone9A test then failed before its Stage3 tests because Build/Stage8C2Evidence/Stage3Compiler.exe did not exist. This does not identify the underlying Stage1 runtime trap; the code-level root cause remains undiagnosed.
+
+The combined Stage7A lane Step 5 failed on both push and PR. In both lanes, the independently executed Stage8C1 test subsequently passed and Stage8C2 testing was still running at the time of this snapshot. No full 4-of-4 green claim is made.
+
+### Artifact audit summary
+
+The PR cumulative Stage8C2 artifact (run 52886914638, artifact 18297943475; ZIP size 527,459 bytes; SHA-256 `90DFE2FC67FB769FBF8AEA08B5F065728922BEE4CF7F904E926EB7354D53C752`) contains a valid AMD64 PE32+ Stage1Compiler.exe (2,216,960 bytes; SHA-256 `D71721F9C4AEED1AA6A5838B4296F89AF6A66E58D3478FC2D6C92FCCE0D300B4`), with timestamp zero, six sections, nine import descriptors / 31 named imports, a DIR64 relocation, 270 .pdata rows, and version-1 .xdata records. Its deterministic 11-module import-free source bundle is 444,917 bytes; SHA-256 `B668538CF160A77FDDAAC6D4EA86C090325FB8AB4C3541796ECC08179C7B5717`. The bootstrap manifest records 2 PASS / 1 FAIL; Stage2/Stage3 binaries were not emitted.
+
+The Stage8B artifact (run 52886914638, artifact 18297659365) reports 41/41 PASS. Stage1MiddleEnd.exe is AMD64 PE32+, six sections, nine import descriptors / 31 named imports, a DIR64 relocation, and 212 .pdata rows with bounded version-1 .xdata. Independent static parsing covered 113 PE candidates across the inherited Stage7B/7C/7D/7E/8A/8C1/8B/8C2 archives; malformed negative-PE fixtures were counted as expected negatives rather than normal executable failures. These static/Stage8B/Stage8C1 results do not turn the failed bootstrap run green.
+
+### Stage3 JIT/JIT-cache blocking gap
+
+The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed placeholder. Stage1 `--emit-mode=jit` still exits 22; `--emit-mode=jit-cache --cache-dir` is not implemented. Stage0's PowerShell/.NET native JIT and cache are not Stage3 native execution. No Stage3 memory allocation, import binder, DIR64 in-memory relocation, dynamic unwind registration, indirect ABI invocation, native content-addressed cache, cache tamper rejection, or Stage3 JIT parity has been qualified. Tests did not reach Stage3 because Stage1 -> Stage2 failed first.
+
+**Disposition: DEFER / NOT ACCEPTED.** No compiler source code was changed in this consolidation update. Do not promote or merge PR #287. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. Final documentation-head workflows must be launched and their logs/artifacts inspected; these pre-documentation runs cannot qualify a later docs-bearing SHA.
