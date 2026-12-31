@@ -1303,3 +1303,16 @@ The Stage0 source was normalized to one coherent script body at candidate HEAD 5
 Tests now include byte-level Stage2/Stage3 fixed-point validation, cache cold/hot parity and manifest integrity, and a standalone game-loop AOT source compiled by Stage0 and Stage3 with PE section/import/unwind inspection and runtime stdout/exit parity.
 
 The outstanding blocker is unchanged: Compiler/JitRuntime.sharnou is an explicit Stage3 native-JIT fail-closed stub (exit 22, no AOT fallback). Keep this milestone DEFER / NOT ACCEPTED. The candidate HEAD and this documentation-bearing successor require four exact-head Windows Server 2022 runs and independent artifact audit before any technical qualification statement.
+
+
+### Milestone 9A — Stage0 host JIT cache and standalone game AOT status (2026-12-31)
+
+Candidate source/test HEAD prior to this docs update: `25d26be8a104bb01e317734349ce913e2f8ece01`; PR #288 is stacked on Stage 8C-2 `14ef20c112c62cf14780375d84334f2f9f93ddca` and must stay OPEN / DRAFT / UNMERGED.
+
+Stage0 exposes AOT, in-memory native JIT and a content-addressed JIT-CACHE path. The cache key commits to normalized source/module closure, Stage0 compiler build SHA-256 and emit target. A cache miss stores and executes a zero-timestamp AMD64 PE together with verified SharnouIR.v2 JSON and a hash/length-bound manifest. A hit checks all three artifacts, re-verifies typed IR/import contracts, skips lowering/codegen/linking, and executes the cached PE. The common import-set binding now also covers AST-free typed-IR compilation; both compiler paths verify typed IR before resolving imports.
+
+The test suite adds cache miss/hit parity and identity assertions; Stage0/Stage3 standalone game-loop AOT compilation and native execution; six-section PE, import descriptor, unwind fingerprint, and raw Stage2Compiler.exe/Stage3Compiler.exe SHA-256 checks. These are implementation/test additions, not yet a qualification result.
+
+At this update, source HEAD `25d26be8a104bb01e317734349ce913e2f8ece01` had four pending Windows Server 2022 workflows with no jobs assigned (push cumulative `52875354340`, push Stage7A `52875354287`, PR cumulative `52875361809`, PR Stage7A `52875361758`). The docs commits that follow create a new HEAD; all four workflows must be re-run and independently audited against that final exact SHA. Earlier-head passes/failures are not substitutes.
+
+**Blocking issue remains:** `Compiler/JitRuntime.sharnou` does not implement self-hosted Stage3 native JIT and exits 22 without AOT fallback. Disposition remains DEFER / NOT ACCEPTED. Do not mark Milestone 9A accepted until the Stage3 JIT path is implemented and exact-head Windows evidence is inspected. No merge/default-branch change is authorized.
