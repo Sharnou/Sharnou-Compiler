@@ -321,9 +321,11 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
     let a: Integer=-1; let c: Integer=-1;
     if(opCount>0){a=operands[opStart] as Integer;}
     if(opCount>1){c=operands[opStart+1] as Integer;}
-    let ta: Integer=-1; let tc: Integer=-1;
+    let ta: Integer=-1; let tc: Integer=-1;let t2: Integer=-1;let t3: Integer=-1;
     if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
     if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
+    if(opCount>2){let r2: Integer=operands[opStart+2] as Integer;if(r2<0 || r2>=4096){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,371);}t2=regTypes[functionIndex*4096+r2] as Integer;}
+    if(opCount>3){let r3: Integer=operands[opStart+3] as Integer;if(r3<0 || r3>=4096){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,372);}t3=regTypes[functionIndex*4096+r3] as Integer;}
                 if(opcode==25){
                     let structNode: Integer=instructions[ins+8] as Integer;
                     let declaredCount: Integer=0;
@@ -396,7 +398,19 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                 if(opcode==35){
                     if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
                 }
-                if(opcode<1 || opcode>35){
+                if(opcode>=36 && opcode<=43){
+                    let apiCode: Integer=opcode-35;
+                    if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
+                    if(apiCode==1 && (opCount!=4 || ta!=10005 || tc!=11 || t2!=9 || t3!=9 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,374);}
+                    if(apiCode==2 && (opCount!=4 || ta!=10005 || tc!=11 || t2!=9 || t3!=10009 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,375);}
+                    if(apiCode==3 && (opCount!=3 || ta!=10005 || tc!=11 || t2!=9 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,376);}
+                    if(apiCode==4 && (opCount!=3 || ta!=10005 || tc!=10005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,377);}
+                    if(apiCode==5 && (opCount!=1 || ta!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,378);}
+                    if(apiCode==6 && (opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,379);}
+                    if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
+                    if(apiCode==8 && (opCount!=1 || ta!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,381);}
+                }
+                if(opcode<1 || opcode>43){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 
