@@ -814,7 +814,8 @@ fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: S
     let index: Integer=0;
     while(index<count){
         let argumentReg: Integer=operands[start+index] as Integer;
-        if(argumentReg<0 || argumentReg>=4096 || !Stage8CX64EmitLoadValue(code,cursor,argumentReg,registerContext,frameSize)){return false;}
+        if(argumentReg<0 || argumentReg>=4096 ||
+           !Stage8CX64EmitLoadValueOrAddress(code,cursor,argumentReg,registerContext,frameSize)){return false;}
         let types: Slice<Int64> =registerContext[8192..12288];
         let argumentType: Integer=types[argumentReg] as Integer;
         if(argumentType==9){
