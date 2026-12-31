@@ -444,15 +444,14 @@ fn Stage1RunCachedExecutable(path: String): Integer {
         return 23;
     }
     let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
-    let exitCodeStorage: Byte[]=new Byte[4];
-    let exitCodeBytes: Slice<Byte> =exitCodeStorage[0..len(exitCodeStorage)];
-    if(waitResult!=0 || GetExitCodeProcess(processHandle,&exitCodeBytes[0] as Ptr<UInt32>)==0){
+    let exitCodeStorage: UInt32[]=new UInt32[1];
+    let exitCodeBytes: Slice<UInt32> =exitCodeStorage[0..len(exitCodeStorage)];
+    if(waitResult!=0 || GetExitCodeProcess(processHandle,&exitCodeBytes[0])==0){
         let closeThread2: Integer=CloseHandle(threadHandle);
         let closeProcess2: Integer=CloseHandle(processHandle);
         return 23;
     }
-    let childExit: Integer=(exitCodeBytes[0] as Integer)+((exitCodeBytes[1] as Integer)*256)+
-        ((exitCodeBytes[2] as Integer)*65536)+((exitCodeBytes[3] as Integer)*16777216);
+    let childExit: Integer=exitCodeBytes[0] as Integer;
     let closeThread3: Integer=CloseHandle(threadHandle);
     let closeProcess3: Integer=CloseHandle(processHandle);
     if(closeThread3==0 || closeProcess3==0){return 23;}
