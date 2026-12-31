@@ -795,6 +795,8 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
 fn Stage8CX64Win64ApiIatOffset(apiCode: Integer): Integer {
     if(apiCode==1){return 424;}if(apiCode==2){return 432;}if(apiCode==3){return 440;}if(apiCode==4){return 448;}
     if(apiCode==5){return 456;}if(apiCode==6){return 464;}if(apiCode==7){return 472;}if(apiCode==8){return 480;}if(apiCode==9){return 408;}
+    if(apiCode==12){return 488;}if(apiCode==13){return 496;}if(apiCode==14){return 504;}
+    if(apiCode==15){return 112;}if(apiCode==16){return 208;}if(apiCode==17){return 184;}
     return -1;
 }
 fn Stage8CX64Win64ApiArgumentCount(apiCode: Integer): Integer {
@@ -802,15 +804,23 @@ fn Stage8CX64Win64ApiArgumentCount(apiCode: Integer): Integer {
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
     if(apiCode==9){return 3;}
-    if(apiCode==5 || apiCode==8){return 1;}
+    if(apiCode==5 || apiCode==8 || apiCode==15 || apiCode==17){return 1;}
+    if(apiCode==12 || apiCode==14 || apiCode==16){return 2;}
+    if(apiCode==13){return 10;}
     return -1;
 }
 fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, apiCode: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
     let expectedCount: Integer=Stage8CX64Win64ApiArgumentCount(apiCode);
     let iatOffset: Integer=Stage8CX64Win64ApiIatOffset(apiCode);
-    if(expectedCount<1 || iatOffset<0 || count!=expectedCount || start<0 || start+count>len(operands)){return false;}
-    if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) ||
-       !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,32)){return false;}
+    if(expectedCount<1 || expectedCount>10 || iatOffset<0 || count!=expectedCount || start<0 || start+count>len(operands)){return false;}
+    // Reserve 32-byte shadow space plus all parameters after RCX/RDX/R8/R9.
+    // The resulting allocation is always a 16-byte multiple at the CALL site.
+    let outgoingBytes: Integer=32;
+    if(count>4){outgoingBytes=32+(count-4)*8;}
+    let callFrame: Integer=Stage8CPeAlign(outgoingBytes,16);
+    if(callFrame<32 || callFrame>128 || (callFrame-(callFrame/16)*16)!=0){return false;}
+    if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
+       !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
     let index: Integer=0;
     while(index<count){
         let argumentReg: Integer=operands[start+index] as Integer;
@@ -818,22 +828,33 @@ fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: S
            !Stage8CX64EmitLoadValueOrAddress(code,cursor,argumentReg,registerContext,frameSize)){return false;}
         let types: Slice<Int64> =registerContext[8192..12288];
         let argumentType: Integer=types[argumentReg] as Integer;
-        if(argumentType==9){
-            if(index==0){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
-            if(index==1){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
-            if(index==2){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
-            if(index==3){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+        if(index<4){
+            if(argumentType==9){
+                if(index==0){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+                if(index==1){if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
+                if(index==2){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
+                if(index==3){if(!Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+            }else{
+                if(index==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+                if(index==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
+                if(index==2){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
+                if(index==3){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+            }
         }else{
-            if(index==0){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
-            if(index==1){if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,194)){return false;}}
-            if(index==2){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}}
-            if(index==3){if(!Stage8CX64PutByte(code,cursor,73) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193)){return false;}}
+            if(argumentType==9){
+                // MOV EAX,EAX zero-extends UInt32 before placing the 64-bit stack slot.
+                if(!Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,192)){return false;}
+            }
+            let stackOffset: Integer=32+(index-4)*8;
+            if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) ||
+               !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) ||
+               !Stage8CX64PutByte(code,cursor,stackOffset)){return false;}
         }
         index=index+1;
     }
     if(!Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,iatOffset) ||
-       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) ||
-       !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,32) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
+       !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutI32(code,cursor,callFrame) ||
        !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
     return true;
 }
@@ -1246,6 +1267,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==34){return Stage8CX64EmitRawWrite(code,cursor,fixups,fixupCount,registerContext,frameSize,a,resultSlot);}
     if(op==35){return Stage8CX64EmitWriteFile(code,cursor,fixups,fixupCount,labels,registerContext,a,b,resultSlot,frameSize);}
     if(op>=36 && op<=44){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,op-35,registerContext,resultSlot,frameSize);}
+    if(op>=50 && op<=55){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,op-38,registerContext,resultSlot,frameSize);}
     if(op==45){return Stage8CX64EmitJitInvoke(code,cursor,fixups,fixupCount,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==46){if(count!=0){return false;}return Stage8CX64EmitCurrentProcessHandle(code,cursor,resultSlot,frameSize);}
     if(op==47){return Stage8CX64EmitJitStorePointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
