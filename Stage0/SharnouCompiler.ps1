@@ -110,6 +110,14 @@ function Get-SharnouM9ASha256Hex {
     finally { $sha.Dispose() }
 }
 
+function Get-SharnouM9AFileSha256Hex {
+    param([Parameter(Mandatory)][string] $Path)
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
 function Get-SharnouM9AJitCacheIdentity {
     [CmdletBinding()]
     param(
@@ -1502,6 +1510,7 @@ function Get-IRBuiltinSpec {
  'Win64RtlMoveMemory' { return [pscustomobject]@{Name='RtlMoveMemory';ParameterTypes=@('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64');ReturnType='Integer';RuntimeImports=@('RtlMoveMemory')} }
  'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
+ 'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -4988,6 +4997,22 @@ function Emit-IRBuiltinCall {
         Emit-IRSaveResult -Instruction $Instruction
         return
     }
+    if($Node.Builtin -ceq 'JitStorePointer'){
+        if($Instruction.Operands.Count -ne 2 -or
+           [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>' -or
+           [string]$Instruction.Operands[1].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_store_pointer requires destination and value as full-width Ptr<UInt8> arguments.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) # mov rcx, rax (destination)
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[1])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # mov rdx, rax (pointer value)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x11)) # mov qword ptr [rcx], rdx
+        Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     if($Node.Builtin -ceq 'CurrentProcessHandle'){
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF))
         $script:TempDepth=$baseDepth
@@ -5626,7 +5651,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'RtlMoveMemory'; Builtin = 'Win64RtlMoveMemory'; ParameterTypes = @('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' }
+    [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'sh_jit_store_pointer'; Builtin = 'JitStorePointer'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
@@ -6188,7 +6214,7 @@ try {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
     throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
 }
-$sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
+$sha256 = Get-SharnouM9AFileSha256Hex -Path $outputFullPath
 Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll'
