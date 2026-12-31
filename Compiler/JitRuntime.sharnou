@@ -34,11 +34,11 @@ fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, d
     return true;
 }
 fn Stage9AJitCleanup(base: Ptr<UInt8>, functionTable: Ptr<UInt8>, registered: Boolean): Boolean {
-    if(registered && functionTable!=null){
+    if(registered){
         let deleted: Integer=RtlDeleteFunctionTable(functionTable);
         if(deleted==0){return false;}
     }
-    if(base!=null){
+    if(sh_jit_pointer_is_null(base)==0){
         let released: Integer=VirtualFree(base,0 as UInt64,32768);
         if(released==0){return false;}
     }
@@ -105,14 +105,13 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     let entryOffset: Integer=functionOffsets[0] as Integer;
     if(entryOffset<0 || entryOffset>=codeLength){*errorCode=21;return false;}
     let entryAddressRva: Integer=textRva+entryOffset;
-    let entryAddress: Ptr<UInt8> =null;
     let relocStorage: Byte[]=new Byte[12];
     let reloc: Slice<Byte> =relocStorage[0..len(relocStorage)];
     if(!Stage8CPeU32(reloc,0,dataRva) || !Stage8CPeU32(reloc,4,12) ||
        !Stage8CPeU16(reloc,8,40960) || !Stage8CPeU16(reloc,10,0) ||
        !Stage8CPeU64Parts(data,0,1073745920,1)){*errorCode=21;return false;}
     let allocation: Ptr<UInt8> =VirtualAlloc(null,allocationSize as UInt64,12288,4);
-    if(allocation==null){*errorCode=22;return false;}
+    if(sh_jit_pointer_is_null(allocation)!=0){*errorCode=22;return false;}
     let base: Ptr<UInt8> =allocation;
     let mappedBytes=sh_jit_slice(base,allocationSize as UInt64);
     let functionTable: Ptr<UInt8> =null;
@@ -151,7 +150,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
             *errorCode=21;let ignoredCleanup3: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
         }
         let library: Ptr<UInt8> =LoadLibraryA(&idata[dllOffset]);
-        if(library==null){
+        if(sh_jit_pointer_is_null(library)!=0){
             *errorCode=21;let ignoredCleanup4: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
         }
         let index: Integer=0;
@@ -162,7 +161,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
                 *errorCode=21;let ignoredCleanup5: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
             }
             let procedure: Ptr<UInt8> =GetProcAddress(library,&idata[hintNameOffset+2]);
-            if(procedure==null){
+            if(sh_jit_pointer_is_null(procedure)!=0){
                 *errorCode=21;let ignoredCleanup6: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
             }
             let iatSlot: Integer=iatOffset+index*8;
