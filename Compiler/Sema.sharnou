@@ -613,7 +613,7 @@ fn Stage8BSemaWin64ApiParameter(apiCode: Integer, argumentIndex: Integer): Integ
     if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 11;}}
     if(apiCode==5){if(argumentIndex==0){return 10005;}}
     if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
-    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 11;}}
+    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}
     if(apiCode==8){if(argumentIndex==0){return 10005;}}
     if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}
     if(apiCode==10){if(argumentIndex==0){return 10005;}}
