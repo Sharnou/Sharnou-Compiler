@@ -126,7 +126,6 @@ while(commandIndex<commandLength){
     commandBytes[commandIndex]=command[commandIndex];
     commandIndex=commandIndex+1;
 }
-let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
@@ -141,6 +140,7 @@ let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumen
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
 let extraLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentD);
 let diagnosticsMode: Boolean=Stage1IsDiagnosticsMode(argumentD,extraLength);
+let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
 let traceStart: Integer=Stage1Trace(diagnosticsMode,2);
 if(executableArgument<0 || inputLength<0){
     let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-mode=aot|--emit-mode=jit] <input.sharnou> [output.exe]");
