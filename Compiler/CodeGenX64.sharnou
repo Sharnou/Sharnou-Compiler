@@ -916,6 +916,17 @@ fn Stage8CX64EmitJitSlice(code: Slice<Byte>, cursor: Ptr<Integer>, operands: Sli
        !Stage8CX64EmitStoreRax(code,cursor,resultSlot+8,frameSize)){return false;}
     return true;
 }
+fn Stage8CX64EmitJitLoadPointer(code: Slice<Byte>, cursor: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
+    let regTypes: Slice<Int64> =registerContext[8192..12288];
+    if(count!=1 || start<0 || start+1>len(operands)){return false;}
+    let pointerReg: Integer=operands[start] as Integer;
+    if(pointerReg<0 || pointerReg>=4096 || (regTypes[pointerReg] as Integer)!=10005){return false;}
+    // MOV RAX,[RAX] loads one full-width pointer from PROCESS_INFORMATION.
+    if(!Stage8CX64EmitLoadValue(code,cursor,pointerReg,registerContext,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,139) || !Stage8CX64PutByte(code,cursor,0) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+    return true;
+}
 fn Stage8CX64EmitJitPointerIsNull(code: Slice<Byte>, cursor: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
     let regTypes: Slice<Int64> =registerContext[8192..12288];
     if(count!=1 || start<0 || start+1>len(operands)){return false;}
@@ -1273,6 +1284,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==47){return Stage8CX64EmitJitStorePointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==48){return Stage8CX64EmitJitSlice(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==49){return Stage8CX64EmitJitPointerIsNull(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
+    if(op==56){return Stage8CX64EmitJitLoadPointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);
