@@ -33,13 +33,13 @@ fn Stage8BFullVerifyFail(en: Ptr<Integer>, ec: Ptr<Integer>, node: Integer, code
 }
 fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
-    let functions: Slice<Int64> =workspace[64..5184];
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..1938496];
-    let operands: Slice<Int64> =workspace[1938496..2069568];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let fields: Slice<Int64> =workspace[3200576..3206720];
-    let phiRows: Slice<Int64> =workspace[3232064..3248448];
+    let functions: Slice<Int64> =workspace[64..6464];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let instructions: Slice<Int64> =workspace[104768..1939776];
+    let operands: Slice<Int64> =workspace[1939776..2070848];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
+    let fields: Slice<Int64> =workspace[3201856..3208000];
+    let phiRows: Slice<Int64> =workspace[3233344..3249728];
     let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
     let matrixSize: Integer=functionBlockCount*functionBlockCount;
     let edgeBase: Integer=functionBlockCount;
@@ -191,13 +191,13 @@ fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch
 fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
     let functionCount: Integer=state[0] as Integer;
-    let functions: Slice<Int64> =workspace[64..5184];
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..1938496];
-    let operands: Slice<Int64> =workspace[1938496..2069568];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let fields: Slice<Int64> =workspace[3200576..3206720];
-    let phiRows: Slice<Int64> =workspace[3232064..3248448];
+    let functions: Slice<Int64> =workspace[64..6464];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let instructions: Slice<Int64> =workspace[104768..1939776];
+    let operands: Slice<Int64> =workspace[1939776..2070848];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
+    let fields: Slice<Int64> =workspace[3201856..3208000];
+    let phiRows: Slice<Int64> =workspace[3233344..3249728];
     let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
     let matrixSize: Integer=functionBlockCount*functionBlockCount;
     let edgeBase: Integer=functionBlockCount;
@@ -245,7 +245,7 @@ fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratc
                     let param: Integer=0;
                     while(param<opCount){
                         let expected: Integer=-1; let li: Integer=0;
-                        let locals: Slice<Int64> =workspace[2069568..2151488];
+                        let locals: Slice<Int64> =workspace[2070848..2152768];
                         while(li<(state[4] as Integer)){
                             let lb: Integer=li*10;
                             if((locals[lb] as Integer)==target && (locals[lb+4] as Integer)==1 &&
@@ -281,13 +281,13 @@ fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratc
 
 fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
-    let functions: Slice<Int64> =workspace[64..5184];
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..1938496];
-    let operands: Slice<Int64> =workspace[1938496..2069568];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let fields: Slice<Int64> =workspace[3200576..3206720];
-    let phiRows: Slice<Int64> =workspace[3232064..3248448];
+    let functions: Slice<Int64> =workspace[64..6464];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let instructions: Slice<Int64> =workspace[104768..1939776];
+    let operands: Slice<Int64> =workspace[1939776..2070848];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
+    let fields: Slice<Int64> =workspace[3201856..3208000];
+    let phiRows: Slice<Int64> =workspace[3233344..3249728];
     let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
     let matrixSize: Integer=functionBlockCount*functionBlockCount;
     let edgeBase: Integer=functionBlockCount;
@@ -405,13 +405,13 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
 
 fn Stage8BFullVerifyInstructionGuards(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
-    let functions: Slice<Int64> =workspace[64..5184];
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..1938496];
-    let operands: Slice<Int64> =workspace[1938496..2069568];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
-    let fields: Slice<Int64> =workspace[3200576..3206720];
-    let phiRows: Slice<Int64> =workspace[3232064..3248448];
+    let functions: Slice<Int64> =workspace[64..6464];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let instructions: Slice<Int64> =workspace[104768..1939776];
+    let operands: Slice<Int64> =workspace[1939776..2070848];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
+    let fields: Slice<Int64> =workspace[3201856..3208000];
+    let phiRows: Slice<Int64> =workspace[3233344..3249728];
     let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
     let matrixSize: Integer=functionBlockCount*functionBlockCount;
     let edgeBase: Integer=functionBlockCount;
@@ -495,8 +495,8 @@ fn Stage8BFullVerifyInstructionGuards(workspace: Slice<Int64>, verificationScrat
 }
 
 fn Stage8BFullVerifyFunctionCFG(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, firstBlock: Integer, blocksForFunction: Integer, registerCount: Integer, returnType: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
     let blockSeen: Slice<Int64> =verificationScratch[0..blocksForFunction];
     let matrixSize: Integer=blocksForFunction*blocksForFunction;
     let edgeBase: Integer=blocksForFunction;
@@ -641,9 +641,9 @@ fn Stage8BFullVerifyFunctionCFG(workspace: Slice<Int64>, verificationScratch: Sl
 }
 
 fn Stage8BFullVerifyFunctionInstructions(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, firstBlock: Integer, blocksForFunction: Integer, registerCount: Integer, instructionCount: Integer, operandCount: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    let blocks: Slice<Int64> =workspace[5184..103488];
-    let instructions: Slice<Int64> =workspace[103488..1938496];
-    let regTypes: Slice<Int64> =workspace[2151488..3200064];
+    let blocks: Slice<Int64> =workspace[6464..104768];
+    let instructions: Slice<Int64> =workspace[104768..1939776];
+    let regTypes: Slice<Int64> =workspace[2152768..3201344];
     let matrixSize: Integer=blocksForFunction*blocksForFunction;
     let domBase: Integer=blocksForFunction+matrixSize;
     let vectorBase: Integer=blocksForFunction+matrixSize*3;
@@ -724,9 +724,9 @@ fn Stage8BFullVerifyFunctionInstructions(workspace: Slice<Int64>, verificationSc
 }
 
 fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
-    if(len(workspace)<3250496){return Stage8BFullVerifyFail(en,ec,-1,299);}
+    if(len(workspace)<3251776){return Stage8BFullVerifyFail(en,ec,-1,299);}
     let state: Slice<Int64> =workspace[0..64];
-    let functions: Slice<Int64> =workspace[64..5184];
+    let functions: Slice<Int64> =workspace[64..6464];
     let functionCount: Integer=state[0] as Integer;
     let blockCount: Integer=state[1] as Integer;
     let instructionCount: Integer=state[2] as Integer;
@@ -734,7 +734,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
     let structCount: Integer=state[5] as Integer;
     let fieldCount: Integer=state[6] as Integer;
     let phiCount: Integer=state[9] as Integer;
-    if(functionCount<1 || functionCount>256 || blockCount<2 || blockCount>8192 ||
+    if(functionCount<1 || functionCount>320 || blockCount<2 || blockCount>8192 ||
        instructionCount<0 || instructionCount>131072 || operandCount<0 || operandCount>131072 ||
        structCount<0 || structCount>128 || fieldCount<0 || fieldCount>1024 || phiCount<0 || phiCount>8192){
         return Stage8BFullVerifyFail(en,ec,-1,300);
@@ -770,6 +770,6 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
 
 // Milestone 9A public typed-IR verifier entry point.
 fn Stage9AVerifyTypedIR(workspace: Slice<Int64>, errorNode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
-    if(len(workspace)<3250496){*errorNode=-1;*errorCode=299;return false;}
+    if(len(workspace)<3251776){*errorNode=-1;*errorCode=299;return false;}
     return Stage8BFullVerifyModule(workspace,errorNode,errorCode);
 }

@@ -184,7 +184,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let exitResult6: Integer=sh_process_exit(17);
 }
 
-let workspaceStorage: Int64[]=new Int64[3250496];
+let workspaceStorage: Int64[]=new Int64[3251776];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
     let loweringFailureLog: Integer=sh_log("Stage1: IR lowering failed.");
@@ -202,7 +202,7 @@ let codeStorage: Byte[]=new Byte[16777216];
 let dataStorage: Byte[]=new Byte[4194304];
 let labelsStorage: Int64[]=new Int64[8197];
 let functionOffsetsStorage: Int64[]=new Int64[512];
-let runtimeFunctionsStorage: Int64[]=new Int64[1024];
+let runtimeFunctionsStorage: Int64[]=new Int64[1280];
 let fixupsStorage: Int64[]=new Int64[131072];
 let code: Slice<Byte> =codeStorage[0..len(codeStorage)];
 let data: Slice<Byte> =dataStorage[0..len(dataStorage)];
