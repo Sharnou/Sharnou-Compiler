@@ -20,7 +20,8 @@ fn Stage9AJitApplyDir64(base: Ptr<UInt8>, imageSize: Integer, dataRva: Integer, 
     if(pageRva!=dataRva || blockSize!=12 || relocationType!=10 ||
        relocationOffset!=0 || padding!=0){return false;}
     let mappedEntry: Ptr<UInt8>=&base[entryRva];
-    let copied: Integer=RtlMoveMemory(&base[dataRva],&mappedEntry,8 as UInt64);
+    let stored: Integer=sh_jit_store_pointer(&base[dataRva],mappedEntry);
+    if(stored==0){return false;}
     return true;
 }
 fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, destinationCapacity: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
@@ -164,7 +165,10 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
                 *errorCode=21;let ignoredCleanup6: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
             }
             let iatSlot: Integer=iatOffset+index*8;
-            let pointerWrite: Integer=RtlMoveMemory(&idata[iatSlot],&procedure,8 as UInt64);
+            let pointerWrite: Integer=sh_jit_store_pointer(&idata[iatSlot],procedure);
+            if(pointerWrite==0){
+                *errorCode=21;let ignoredCleanupSymbols: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+            }
             index=index+1;
         }
         groups=groups+1;
@@ -179,7 +183,10 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     base[stubRva+2]=201 as Byte;
     base[stubRva+3]=195 as Byte;
     let exitSlot: Integer=128;
-    let exitPatch: Integer=RtlMoveMemory(&idata[exitSlot],&exitStub,8 as UInt64);
+    let exitPatch: Integer=sh_jit_store_pointer(&idata[exitSlot],exitStub);
+    if(exitPatch==0){
+        *errorCode=21;let ignoredCleanupExit: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
+    }
     let i: Integer=0;
     while(i<2048){base[idataRva+i]=idata[i];i=i+1;}
     let pdataStorage: Byte[]=new Byte[pdataLength];
