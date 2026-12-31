@@ -375,7 +375,7 @@ try {
         $codegenSourceText.Contains('if(apiCode==13){return 10;}') -and
         $codegenSourceText.Contains('let stackOffset: Integer=32+(index-4)*8;') -and
         $irVerifierSourceText.Contains('opcode>=50 && opcode<=55') -and
-        $irVerifierSourceText.Contains('opcode>55') -and
+        $irVerifierSourceText.Contains('opcode>56') -and
         $jitRuntimeSourceText.Contains('Stage9AResolveModuleImports') -and
         $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')")
     Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
@@ -388,7 +388,7 @@ try {
     Record-Stage8C2 -Name 'Stage0 .rdata capacity is consistent with the 4 MiB self-hosted data buffer and PE linker bound' -Pass $readOnlyDataCapacityQualified -Detail 'The former 8 KiB guard rejected the 11-module source bundle at 8,300 bytes; the bounded capacity now matches the self-hosted 4 MiB contract.'
     if (-not $readOnlyDataCapacityQualified) { throw 'Stage0 and self-hosted .rdata capacities are inconsistent.' }
 
-    $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
+
     $jitPointerStoreQualified =
         $stage0SourceText.Contains("'JitStorePointer'") -and
         $stage0SourceText.Contains("Name = 'sh_jit_store_pointer'") -and
@@ -424,7 +424,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
         $irVerifierSourceText.Contains('if(opcode==48)') -and
-        $irVerifierSourceText.Contains('opcode>55') -and
+        $irVerifierSourceText.Contains('opcode>56') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
@@ -451,7 +451,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitPointerIsNull(') -and
         $codegenSourceText.Contains('if(op==49){return Stage8CX64EmitJitPointerIsNull(') -and
         $irVerifierSourceText.Contains('if(opcode==49)') -and
-        $irVerifierSourceText.Contains('opcode>55') -and
+        $irVerifierSourceText.Contains('opcode>56') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(allocation)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(library)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(procedure)!=0')
