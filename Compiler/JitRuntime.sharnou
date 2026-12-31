@@ -149,12 +149,10 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         if(lookupOffset<0 || dllOffset<0 || iatOffset<0 || importCount<1){
             *errorCode=21;let ignoredCleanup3: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
         }
-        // The compiler PE imports all four supported system DLLs, so normally
-        // they are already mapped. GetModuleHandleA avoids incrementing a module
-        // reference count on every JIT invocation; LoadLibraryA is the fail-safe
-        // fallback for a future host that does not already hold the module.
-        let library: Ptr<UInt8> =GetModuleHandleA(&idata[dllOffset]);
-        if(sh_jit_pointer_is_null(library)!=0){library=LoadLibraryA(&idata[dllOffset]);}
+        // Resolve each descriptor through the integrated LoadLibraryA API.
+        // This Stage3 CLI process exits after one JIT invocation, so the OS
+        // releases these module references during process teardown.
+        let library: Ptr<UInt8> =LoadLibraryA(&idata[dllOffset]);
         if(sh_jit_pointer_is_null(library)!=0){
             *errorCode=21;let ignoredCleanup4: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
         }
