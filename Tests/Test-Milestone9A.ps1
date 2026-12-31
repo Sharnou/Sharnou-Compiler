@@ -706,10 +706,10 @@ print(recent[2]);
 
     $stage3JitCacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache'
     if (Test-Path -LiteralPath $stage3JitCacheDirectory) { Remove-Item -LiteralPath $stage3JitCacheDirectory -Recurse -Force }
-    New-Item -ItemType Directory -Path $stage3JitCacheDirectory -Force | Out-Null
     $stage3JitCacheArgs = @('--emit-mode=jit-cache','--cache-dir',$stage3JitCacheDirectory,$source)
     $stage3CacheMiss = Invoke-M9AProcess -Executable $stage3Path -Arguments $stage3JitCacheArgs -TimeoutMilliseconds 300000
     Assert-M9AProcessSuccess -Name 'Stage3 native JIT-cache CACHE_MISS and child execution' -Result $stage3CacheMiss
+    Assert-M9A 'Stage3 native JIT-cache creates a missing cache directory through the native CreateDirectoryA path' (Test-Path -LiteralPath $stage3JitCacheDirectory -PathType Container)
     Assert-M9A 'Stage3 JIT-cache cold execution emits the native CACHE_MISS marker' ($stage3CacheMiss.StdOut -match '(?m)^STAGE1_JIT_CACHE: CACHE_MISS\r?$')
     $stage3CacheMissProgramOutput = [Regex]::Replace($stage3CacheMiss.StdOut,'(?m)^STAGE1_JIT_CACHE: CACHE_MISS\r?\n','')
     Assert-M9A 'Stage3 JIT-cache miss executes the cached child with exact AOT stdout/stderr/exit parity' (
@@ -767,6 +767,24 @@ print(recent[2]);
     $stage3NormalizedSourceBytes = [Text.UTF8Encoding]::new($false).GetBytes($stage3NormalizedSourceText)
     $stage3NormalizedSourceSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stage3NormalizedSourceBytes)).ToLowerInvariant()
     Assert-M9A 'Stage3 native cache SourceSHA256 is SHA-256 of normalized source bytes' ($stage3ManifestSource.Success -and $stage3ManifestSource.Groups[1].Value -ceq $stage3NormalizedSourceSha) ('manifest=' + $stage3ManifestSource.Groups[1].Value + '; expected=' + $stage3NormalizedSourceSha)
+
+    $stage3CompilerImageBytes = [IO.File]::ReadAllBytes($stage3Path)
+    $stage3CacheTargetBytes = [Text.Encoding]::UTF8.GetBytes('win64-amd64')
+    $stage3CacheIdentityBytes = [byte[]]::new($stage3NormalizedSourceBytes.Length + 1 + $stage3CompilerImageBytes.Length + 1 + $stage3CacheTargetBytes.Length)
+    [Buffer]::BlockCopy($stage3NormalizedSourceBytes,0,$stage3CacheIdentityBytes,0,$stage3NormalizedSourceBytes.Length)
+    $stage3CacheIdentityOffset = $stage3NormalizedSourceBytes.Length
+    $stage3CacheIdentityBytes[$stage3CacheIdentityOffset] = [byte]0
+    $stage3CacheIdentityOffset++
+    [Buffer]::BlockCopy($stage3CompilerImageBytes,0,$stage3CacheIdentityBytes,$stage3CacheIdentityOffset,$stage3CompilerImageBytes.Length)
+    $stage3CacheIdentityOffset += $stage3CompilerImageBytes.Length
+    $stage3CacheIdentityBytes[$stage3CacheIdentityOffset] = [byte]0
+    $stage3CacheIdentityOffset++
+    [Buffer]::BlockCopy($stage3CacheTargetBytes,0,$stage3CacheIdentityBytes,$stage3CacheIdentityOffset,$stage3CacheTargetBytes.Length)
+    $stage3ExpectedCacheKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stage3CacheIdentityBytes)).ToLowerInvariant()
+    $stage3ActualCacheKey = [IO.Path]::GetFileNameWithoutExtension($stage3CachedExe)
+    Assert-M9A 'Stage3 native cache key equals SHA-256(normalized source || NUL || compiler image || NUL || win64-amd64)' (
+        $stage3ActualCacheKey -ceq $stage3ExpectedCacheKey
+    ) ('cache key=' + $stage3ActualCacheKey + '; independently calculated=' + $stage3ExpectedCacheKey)
 
     $stage3CacheExeShaBeforeHit = (Get-FileHash -LiteralPath $stage3CachedExe -Algorithm SHA256).Hash
     $stage3CacheManifestShaBeforeHit = (Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash
