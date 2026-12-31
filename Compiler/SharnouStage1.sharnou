@@ -340,7 +340,7 @@ fn Stage1Sha256Hex(input: Slice<Byte>, output: Slice<Byte>, xorTable: Slice<Byte
     output[64]=0 as Byte;
     return true;
 }
-fn Stage1IntegerToBuffer(value: Integer, output: Slice<Byte>): Integer {
+fn Stage1IntegerToBuffer(value: Integer, output: Slice<Byte>, startOffset: Integer): Integer {
     let digitsStorage: Byte[]=new Byte[12];
     let digits: Slice<Byte> =digitsStorage[0..len(digitsStorage)];
     let remaining: Integer=value;
@@ -350,9 +350,9 @@ fn Stage1IntegerToBuffer(value: Integer, output: Slice<Byte>): Integer {
         let digit: Integer=remaining-(remaining/10)*10;
         digits[count]=(48+digit) as Byte;remaining=remaining/10;count=count+1;
     }
-    if(len(output)<count){return -1;}
+    if(startOffset<0 || startOffset>len(output) || len(output)-startOffset<count){return -1;}
     let i: Integer=0;
-    while(i<count){output[i]=digits[count-1-i];i=i+1;}
+    while(i<count){output[startOffset+i]=digits[count-1-i];i=i+1;}
     return count;
 }
 fn Stage1BuildManifest(sourceSha: Slice<Byte>, exeSha: Slice<Byte>, exeSize: Integer, output: Slice<Byte>, written: Ptr<Integer>): Boolean {
@@ -379,8 +379,7 @@ fn Stage1BuildManifest(sourceSha: Slice<Byte>, exeSha: Slice<Byte>, exeSize: Int
     i=0;
     while(i<len(sizePrefix)){output[*written+i]=sizePrefix[i];i=i+1;}
     *written=*written+len(sizePrefix);
-    let numberOutputBuffer: Slice<Byte> =output[*written..len(output)];
-    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,numberOutputBuffer);
+    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,output,*written);
     if(numberWritten<0){return false;}
     *written=*written+numberWritten;
     let modeSuffix: String="\nMode=jit-cache\n";
