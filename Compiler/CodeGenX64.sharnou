@@ -794,13 +794,14 @@ fn Stage8CX64EmitAggregateInit(workspace: Slice<Int64>, code: Slice<Byte>, curso
 }
 fn Stage8CX64Win64ApiIatOffset(apiCode: Integer): Integer {
     if(apiCode==1){return 424;}if(apiCode==2){return 432;}if(apiCode==3){return 440;}if(apiCode==4){return 448;}
-    if(apiCode==5){return 456;}if(apiCode==6){return 464;}if(apiCode==7){return 472;}if(apiCode==8){return 480;}
+    if(apiCode==5){return 456;}if(apiCode==6){return 464;}if(apiCode==7){return 472;}if(apiCode==8){return 480;}if(apiCode==9){return 408;}
     return -1;
 }
 fn Stage8CX64Win64ApiArgumentCount(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
+    if(apiCode==9){return 3;}
     if(apiCode==5 || apiCode==8){return 1;}
     return -1;
 }
@@ -1191,8 +1192,8 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==33){return Stage8CX64EmitProcessExit(code,cursor,fixups,fixupCount,a,registerContext,frameSize);}
     if(op==34){return Stage8CX64EmitRawWrite(code,cursor,fixups,fixupCount,registerContext,frameSize,a,resultSlot);}
     if(op==35){return Stage8CX64EmitWriteFile(code,cursor,fixups,fixupCount,labels,registerContext,a,b,resultSlot,frameSize);}
-    if(op>=36 && op<=43){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,op-35,registerContext,resultSlot,frameSize);}
-    if(op==44){return Stage8CX64EmitJitInvoke(code,cursor,fixups,fixupCount,operands,start,count,registerContext,resultSlot,frameSize);}
+    if(op>=36 && op<=44){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,op-35,registerContext,resultSlot,frameSize);}
+    if(op==45){return Stage8CX64EmitJitInvoke(code,cursor,fixups,fixupCount,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);
