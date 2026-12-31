@@ -1382,3 +1382,9 @@ The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed p
 **Blocking scope:** self-hosted Stage3 native JIT and JIT-CACHE remain NOT IMPLEMENTED. `Compiler/JitRuntime.sharnou` retains error 901 / exit 22. No Win64 executable-memory allocation/protection, symbol binding, in-memory relocation/IAT resolution, dynamic unwind registration, direct ABI entry invocation, or content-addressed Stage3 cache has been qualified. Stage0's host JIT/cache and AOT outputs are not substitutes.
 
 **Disposition: DEFER / NOT ACCEPTED.** No milestone acceptance, promotion, merge, or default-branch action.
+
+### Stage3 cache-mode fail-closed regression added — 2026-12-31
+
+Commit `dc135934598b346ca72b3d717a2e4485d123ab2b` extends `Tests/Test-Milestone9A.ps1` to invoke the self-hosted Stage3 compiler using `--emit-mode=jit-cache --cache-dir <isolated-dir> <source>`. Because this backend mode is not implemented, the required current behavior is a non-zero rejection with no cache output/artifacts. The test records this as DEFER rather than misrepresenting a cache hit/miss. This adds the missing explicit fail-closed cache-mode check; it does not implement Stage3 JIT-cache functionality.
+
+The previous four Actions runs for documentation SHA `eb15bad0de8708db195251dcb6fc80829c5b2673` do not qualify this new code head. This addendum is on a new source head, and the following documentation commit creates another final HEAD; only four runs at that final documentation-bearing SHA can qualify the branch.

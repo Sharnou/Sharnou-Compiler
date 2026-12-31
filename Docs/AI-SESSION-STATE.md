@@ -3234,3 +3234,9 @@ These runs have not produced job logs or artifacts; do not infer success or fail
 ### Disposition
 
 The function-offset source correction and five-skill source/harness installation are REPOSITORY PRESENT / STATIC REVIEWED. The 11-module deterministic bootstrap, Stage2/Stage3 fixed point, five skills 5/5 runtime result, all-four exact-head Windows CI, and independent final artifact audit remain NOT QUALIFIED pending the Windows runs. Native Stage3 JIT and JIT-cache remain DEFERRED. Overall Milestone 9A disposition: **DEFER / NOT ACCEPTED**. No merge, promotion, release, or default-branch change is authorized.
+
+### Stage3 cache-mode fail-closed regression added — 2026-12-31
+
+Commit `dc135934598b346ca72b3d717a2e4485d123ab2b` extends `Tests/Test-Milestone9A.ps1` to invoke the self-hosted Stage3 compiler using `--emit-mode=jit-cache --cache-dir <isolated-dir> <source>`. Because this backend mode is not implemented, the required current behavior is a non-zero rejection with no cache output/artifacts. The test records this as DEFER rather than misrepresenting a cache hit/miss. This adds the missing explicit fail-closed cache-mode check; it does not implement Stage3 JIT-cache functionality.
+
+The previous four Actions runs for documentation SHA `eb15bad0de8708db195251dcb6fc80829c5b2673` do not qualify this new code head. This addendum is on a new source head, and the following documentation commit creates another final HEAD; only four runs at that final documentation-bearing SHA can qualify the branch.

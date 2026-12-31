@@ -346,3 +346,7 @@ The Stage1 → Stage2 failure on the 11-module closure has a source-level capaci
 Five executable compiler-skill specifications and `Tools/Invoke-CompilerSkills.ps1` are present and wired to `Test.ps1` and both Windows Server 2022 workflows. Their 5/5 runtime gate is awaiting exact-head execution.
 
 **Blocking requirement:** Stage3 native `--emit-mode=jit` and content-addressed `--emit-mode=jit-cache --cache-dir` are not implemented. `Compiler/JitRuntime.sharnou` remains fail-closed (error 901 / exit 22); the Stage0 host JIT/cache is not Stage3 self-hosted execution. The requested Win64 native memory/symbol/unwind APIs and direct entry invocation are unimplemented/unqualified. Milestone 9A remains **DEFER / NOT ACCEPTED** until native Stage3 JIT/JIT-cache, AOT/JIT test coverage, 11-module fixed point, skills 5/5 and four exact-head Windows Server 2022 workflows plus artifact audit pass. PR #287 remains OPEN / DRAFT / UNMERGED.
+
+## Stage3 JIT-cache fail-closed test status (2026-12-31)
+
+Commit `dc135934598b346ca72b3d717a2e4485d123ab2b` adds an explicit Stage3 `--emit-mode=jit-cache --cache-dir` negative test to Milestone 9A. It requires a non-zero rejection and an empty isolated cache directory while recording JIT-cache as DEFER. This prevents a silent AOT fallback from being mistaken for cache operation. Positive Stage3 cache miss/hit is not implemented; this does not change Milestone 9A's DEFER / NOT ACCEPTED disposition.
