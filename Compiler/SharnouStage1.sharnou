@@ -445,6 +445,29 @@ fn Stage1RunCachedExecutable(path: String): Integer {
     if(closeThread3==0 || closeProcess3==0){return 23;}
     return childExit;
 }
+fn Stage1NormalizeSource(input: Slice<Byte>, output: Slice<Byte>, normalizedLength: Ptr<Integer>): Boolean {
+    if(len(output)<len(input)){return false;}
+    *normalizedLength=0;
+    let i: Integer=0;
+    while(i<len(input)){
+        let b: Integer=input[i] as Integer;
+        if(b==13){
+            if(i+1<len(input) && (input[i+1] as Integer)==10){i=i+1;}
+            output[*normalizedLength]=10 as Byte;
+        }else{
+            output[*normalizedLength]=b as Byte;
+        }
+        *normalizedLength=*normalizedLength+1;
+        i=i+1;
+    }
+    return true;
+}
+fn Stage1StringsEqual(a: String, b: String): Boolean {
+    if(len(a)!=len(b)){return false;}
+    let i: Integer=0;
+    while(i<len(a)){if(a[i]!=b[i]){return false;}i=i+1;}
+    return true;
+}
 fn Stage1IsJitCacheMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
     if(argumentLength!=22 || len(argument)<22){return false;}
     return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
@@ -482,42 +505,60 @@ let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
 let argumentDStorage: Byte[]=new Byte[commandLength+2];
+let argumentEStorage: Byte[]=new Byte[commandLength+2];
 let argumentA: Slice<Byte> =argumentAStorage[0..len(argumentAStorage)];
 let argumentB: Slice<Byte> =argumentBStorage[0..len(argumentBStorage)];
 let argumentC: Slice<Byte> =argumentCStorage[0..len(argumentCStorage)];
 let argumentD: Slice<Byte> =argumentDStorage[0..len(argumentDStorage)];
+let argumentE: Slice<Byte> =argumentEStorage[0..len(argumentEStorage)];
 let commandCursor: Integer=0;
 let executableArgument: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentA);
 let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentB);
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
 let extraLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentD);
+let fifthLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentE);
 let diagnosticsMode: Boolean=Stage1IsDiagnosticsMode(argumentD,extraLength);
 let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
 let traceStart: Integer=Stage1Trace(diagnosticsMode,2);
 if(executableArgument<0 || inputLength<0){
-    let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-mode=aot|--emit-mode=jit] <input.sharnou> [output.exe]");
+    let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-mode=aot|--emit-mode=jit|--emit-mode=jit-cache --cache-dir <dir>] <source> [output.exe]");
     let exitResult1: Integer=sh_process_exit(11);
 }
 let jitMode: Boolean=false;
+let jitCacheMode: Boolean=false;
+let cacheDirectoryArgument: Slice<Byte> =argumentD[0..0];
+let cacheDirectoryLength: Integer=0;
 let sourceArgument: Slice<Byte> =argumentB[0..inputLength];
 let outputArgument: Slice<Byte> =argumentC[0..0];
 let sourceArgumentLength: Integer=inputLength;
 let outputArgumentLength: Integer=0;
 if(outputLength>0){outputArgument=argumentC[0..outputLength];outputArgumentLength=outputLength;}
-if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
-    if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
-    sourceArgument=argumentC[0..outputLength];
-    sourceArgumentLength=outputLength;
-    if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
-    if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
+if(Stage1IsJitCacheMode(argumentB,inputLength)){
+    if(!Stage1IsCacheDirOption(argumentC,outputLength) || extraLength<=0 || fifthLength<=0){
+        let ignored: Integer=sh_log("Stage1: jit-cache syntax is --emit-mode=jit-cache --cache-dir <dir> <source>.");
+        let exitCacheUsage: Integer=sh_process_exit(11);
+    }
+    cacheDirectoryArgument=argumentD[0..extraLength];
+    cacheDirectoryLength=extraLength;
+    sourceArgument=argumentE[0..fifthLength];
+    sourceArgumentLength=fifthLength;
+    jitCacheMode=true;
+}else{
+    if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
+        if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
+        sourceArgument=argumentC[0..outputLength];
+        sourceArgumentLength=outputLength;
+        if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
+        if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
+    }
 }
-if(sourceArgumentLength<=0 || (!jitMode && outputArgumentLength<=0)){
-    let ignored: Integer=sh_log("Stage1: AOT mode requires an output path; JIT mode requires only a source path.");
+if(sourceArgumentLength<=0 || (!jitMode && !jitCacheMode && outputArgumentLength<=0)){
+    let ignored: Integer=sh_log("Stage1: AOT mode requires an output path; JIT mode requires only a source path; JIT-cache requires --cache-dir.");
     let exitResultMode2: Integer=sh_process_exit(11);
 }
 let inputPath: String=sh_string_from_bytes(sourceArgument[0..sourceArgumentLength]);
 let outputPath: String="";
-if(!jitMode){outputPath=sh_string_from_bytes(outputArgument[0..outputArgumentLength]);}
+if(!jitMode && !jitCacheMode){outputPath=sh_string_from_bytes(outputArgument[0..outputArgumentLength]);}
 // Read the complete source into an owned heap-backed String. The Stage0
 // read_file runtime uses the reviewed Win64 call-frame path for GetFileSizeEx,
 // ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
@@ -542,6 +583,91 @@ while(sourceIndex<sourceLength){
     sourceIndex=sourceIndex+1;
 }
 let traceSourceCopied: Integer=Stage1Trace(diagnosticsMode,4);
+
+let cacheExePath: String="";
+let cacheManifestPath: String="";
+let cacheSourceSha: String="";
+let cacheKeySha: String="";
+let cacheExpectedManifest: String="";
+if(jitCacheMode){
+    let directoryPath: String=sh_string_from_bytes(cacheDirectoryArgument[0..cacheDirectoryLength]);
+    let createDirectoryResult: Integer=CreateDirectoryA(&cacheDirectoryArgument[0],null);
+    let normalizedStorage: Byte[]=new Byte[sourceLength];
+    let normalized: Slice<Byte> =normalizedStorage[0..len(normalizedStorage)];
+    let normalizedLength: Integer=0;
+    if(!Stage1NormalizeSource(source,normalized,&normalizedLength)){
+        let ignored: Integer=sh_log("Stage1: failed to normalize cache source identity.");
+        let exitNormalize: Integer=sh_process_exit(23);
+    }
+    let xorTableStorage: Byte[]=new Byte[65536];
+    let andTableStorage: Byte[]=new Byte[65536];
+    let xorTable: Slice<Byte> =xorTableStorage[0..len(xorTableStorage)];
+    let andTable: Slice<Byte> =andTableStorage[0..len(andTableStorage)];
+    if(!Stage1ShaInitTables(xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 table initialization failed.");
+        let exitShaInit: Integer=sh_process_exit(23);
+    }
+    cacheSourceSha=Stage1Sha256Hex(normalized[0..normalizedLength],xorTable,andTable);
+    if(len(cacheSourceSha)!=64){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
+        let exitSourceSha: Integer=sh_process_exit(23);
+    }
+    let compilerPath: String=sh_string_from_bytes(argumentA[0..executableArgument]);
+    let compilerImageText: String=read_file(compilerPath);
+    let compilerImageLength: Integer=len(compilerImageText);
+    if(compilerImageLength<=0 || compilerImageLength>4194304){
+        let ignored: Integer=sh_log("Stage1: compiler build identity is unavailable or exceeds 4 MiB.");
+        let exitCompilerIdentity: Integer=sh_process_exit(23);
+    }
+    let identityStorage: Byte[]=new Byte[normalizedLength+compilerImageLength+13];
+    let identity: Slice<Byte> =identityStorage[0..len(identityStorage)];
+    let identityCursor: Integer=0;
+    let copyNorm: Integer=0;
+    while(copyNorm<normalizedLength){identity[identityCursor]=normalized[copyNorm];identityCursor=identityCursor+1;copyNorm=copyNorm+1;}
+    identity[identityCursor]=0 as Byte;identityCursor=identityCursor+1;
+    let copyCompiler: Integer=0;
+    while(copyCompiler<compilerImageLength){identity[identityCursor]=compilerImageText[copyCompiler];identityCursor=identityCursor+1;copyCompiler=copyCompiler+1;}
+    identity[identityCursor]=0 as Byte;identityCursor=identityCursor+1;
+    let targetTag: String="win64-amd64";
+    let copyTarget: Integer=0;
+    while(copyTarget<len(targetTag)){identity[identityCursor]=targetTag[copyTarget];identityCursor=identityCursor+1;copyTarget=copyTarget+1;}
+    cacheKeySha=Stage1Sha256Hex(identity[0..identityCursor],xorTable,andTable);
+    if(len(cacheKeySha)!=64){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
+        let exitCacheKey: Integer=sh_process_exit(23);
+    }
+    cacheExePath=directoryPath+"\\"+cacheKeySha+".exe";
+    cacheManifestPath=directoryPath+"\\"+cacheKeySha+".manifest";
+    let hasCachedExe: Boolean=sh_file_exists(cacheExePath)!=0;
+    let hasCachedManifest: Boolean=sh_file_exists(cacheManifestPath)!=0;
+    if(hasCachedExe && hasCachedManifest){
+        let cachedText: String=read_file(cacheExePath);
+        let cachedLength: Integer=len(cachedText);
+        if(cachedLength<=0 || cachedLength>4194304){
+            let ignored: Integer=sh_log("Stage1: cached executable size is invalid; refusing to execute.");
+            let exitCachedSize: Integer=sh_process_exit(23);
+        }
+        let cachedStorage: Byte[]=new Byte[cachedLength];
+        let cached: Slice<Byte> =cachedStorage[0..len(cachedStorage)];
+        let cachedCopy: Integer=0;
+        while(cachedCopy<cachedLength){cached[cachedCopy]=cachedText[cachedCopy];cachedCopy=cachedCopy+1;}
+        if(!Stage1VerifyCachedPe(cached)){
+            let ignored: Integer=sh_log("Stage1: cached PE signature, architecture, timestamp or section layout is invalid.");
+            let exitCachedPe: Integer=sh_process_exit(23);
+        }
+        let cachedSha: String=Stage1Sha256Hex(cached,xorTable,andTable);
+        cacheExpectedManifest="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+cachedSha+"\nExeSize="+Stage1IntegerString(cachedLength)+"\nMode=jit-cache\n";
+        let actualManifest: String=read_file(cacheManifestPath);
+        if(!Stage1StringsEqual(actualManifest,cacheExpectedManifest)){
+            let ignored: Integer=sh_log("Stage1: cached executable or manifest integrity mismatch; refusing to execute.");
+            let exitCachedIntegrity: Integer=sh_process_exit(23);
+        }
+        let hitMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_HIT");
+        let childExit: Integer=Stage1RunCachedExecutable(cacheExePath);
+        let exitCacheHit: Integer=sh_process_exit(childExit);
+    }
+    outputPath=cacheExePath;
+}
 
 let traceTokenCapacity: Integer=Stage1Trace(diagnosticsMode,5);
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
@@ -659,7 +785,7 @@ if(diagnosticsMode){traceCodeBytes=Stage1LogInteger(codeLength);}
 let traceDataBytesLabel: Integer=Stage1Trace(diagnosticsMode,20);
 let traceDataBytes: Integer=0;
 if(diagnosticsMode){traceDataBytes=Stage1LogInteger(dataLength);}
-if(jitMode){
+if(jitMode && !jitCacheMode){
     let jitError: Integer=0;
     let jitExitCode: Integer=0;
     if(!Stage9AJitExecuteNative(workspace,code,data,codeLength,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&jitExitCode,&jitError)){
@@ -668,12 +794,50 @@ if(jitMode){
     }
     let jitExit: Integer=sh_process_exit(jitExitCode);
 }
-let outputPathBytes: Slice<Byte> =outputArgument[0..outputArgumentLength];
+let outputPathStorage: Byte[]=new Byte[len(outputPath)+1];
+let outputPathBytes: Slice<Byte> =outputPathStorage[0..len(outputPathStorage)];
+if(!Stage1CopyStringToBuffer(outputPath,outputPathBytes)){
+    let ignored: Integer=sh_log("Stage1: output path exceeds the generated path buffer.");
+    let exitOutputPath: Integer=sh_process_exit(21);
+}
 let linkError: Integer=0;
 if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(21);
 }
 let traceLinked: Integer=Stage1Trace(diagnosticsMode,21);
+if(jitCacheMode){
+    let imageText: String=read_file(cacheExePath);
+    let imageLength: Integer=len(imageText);
+    if(imageLength<=0 || imageLength>4194304){
+        let ignored: Integer=sh_log("Stage1: linked cache PE size is invalid.");
+        let exitLinkedSize: Integer=sh_process_exit(23);
+    }
+    let imageStorage: Byte[]=new Byte[imageLength];
+    let image: Slice<Byte> =imageStorage[0..len(imageStorage)];
+    let imageIndex: Integer=0;
+    while(imageIndex<imageLength){image[imageIndex]=imageText[imageIndex];imageIndex=imageIndex+1;}
+    if(!Stage1VerifyCachedPe(image)){
+        let ignored: Integer=sh_log("Stage1: generated cache PE failed native integrity validation.");
+        let exitGeneratedPe: Integer=sh_process_exit(23);
+    }
+    let executableSha: String=Stage1Sha256Hex(image,xorTable,andTable);
+    cacheExpectedManifest="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+executableSha+"\nExeSize="+Stage1IntegerString(imageLength)+"\nMode=jit-cache\n";
+    let manifestWrite: Integer=write_file(cacheManifestPath,cacheExpectedManifest);
+    if(manifestWrite==0){
+        let ignored: Integer=sh_log("Stage1: unable to write native JIT-cache manifest.");
+        let exitManifest: Integer=sh_process_exit(23);
+    }
+    let verifyManifest: String=read_file(cacheManifestPath);
+    let verifyImageSha: String=Stage1Sha256Hex(image,xorTable,andTable);
+    let expectedAfterWrite: String="SourceSHA256="+cacheSourceSha+"\nExeSHA256="+verifyImageSha+"\nExeSize="+Stage1IntegerString(imageLength)+"\nMode=jit-cache\n";
+    if(!Stage1StringsEqual(verifyManifest,expectedAfterWrite)){
+        let ignored: Integer=sh_log("Stage1: newly written cache manifest failed read-back integrity.");
+        let exitManifestReadback: Integer=sh_process_exit(23);
+    }
+    let missMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_MISS");
+    let childExit: Integer=Stage1RunCachedExecutable(cacheExePath);
+    let exitCacheMiss: Integer=sh_process_exit(childExit);
+}
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
 let exitResult11: Integer=sh_process_exit(0);
