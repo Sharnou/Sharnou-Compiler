@@ -276,10 +276,10 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     if(len(idata)<2048 || idataRva<=0){*errorCode=1;return false;}
     let descriptorBase: Integer=1792;
     let i: Integer=0;let descriptorCount: Integer=0;let nullDescriptor: Boolean=false;
-    let expectedLookups: Integer[]=new Integer[9];
-    let expectedIats: Integer[]=new Integer[9];
-    let expectedDlls: Integer[]=new Integer[9];
-    let expectedCounts: Integer[]=new Integer[9];
+    let expectedLookups: Int64[]=new Int64[9];
+    let expectedIats: Int64[]=new Int64[9];
+    let expectedDlls: Int64[]=new Int64[9];
+    let expectedCounts: Int64[]=new Int64[9];
     expectedLookups[0]=1280;expectedIats[0]=112;expectedDlls[0]=0;expectedCounts[0]=3;
     expectedLookups[1]=1312;expectedIats[1]=144;expectedDlls[1]=1;expectedCounts[1]=1;
     expectedLookups[2]=1328;expectedIats[2]=160;expectedDlls[2]=0;expectedCounts[2]=9;
@@ -294,17 +294,17 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
         let nameRva: Integer=Stage9APeReadU32(idata,d+12)-idataRva;
         let firstThunk: Integer=Stage9APeReadU32(idata,d+16)-idataRva;
-        if(oft!=expectedLookups[i] || firstThunk!=expectedIats[i] || oft<0 ||
+        if(oft!=(expectedLookups[i] as Integer) || firstThunk!=(expectedIats[i] as Integer) || oft<0 ||
            (oft-(oft/8)*8)!=0 || (firstThunk-(firstThunk/8)*8)!=0 ||
            nameRva<0 || nameRva>=len(idata)){*errorCode=10+i;return false;}
         let dllOk: Boolean=false;
-        if(expectedDlls[i]==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,0);}
-        if(expectedDlls[i]==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,1);}
-        if(expectedDlls[i]==2){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,2);}
-        if(expectedDlls[i]==3){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,3);}
+        if((expectedDlls[i] as Integer)==0){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,0);}
+        if((expectedDlls[i] as Integer)==1){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,1);}
+        if((expectedDlls[i] as Integer)==2){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,2);}
+        if((expectedDlls[i] as Integer)==3){dllOk=Stage9APeReadAsciiEquals(idata,nameRva,3);}
         if(!dllOk){*errorCode=30+i;return false;}
         let t: Integer=0;
-        while(t<expectedCounts[i]){
+        while(t<(expectedCounts[i] as Integer)){
             let slot: Integer=oft+t*8;
             let iltLow: Integer=Stage9APeReadU32(idata,slot);
             let iltHigh: Integer=Stage9APeReadU32(idata,slot+4);
@@ -317,8 +317,8 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
                (idata[hintOffset+1] as Integer)!=0 || !Stage9APeNameIsSafe(idata,hintOffset+2)){*errorCode=70+i;return false;}
             t=t+1;
         }
-        if(Stage9APeReadU32(idata,oft+expectedCounts[i]*8)!=0 ||
-           Stage9APeReadU32(idata,firstThunk+expectedCounts[i]*8)!=0){*errorCode=90+i;return false;}
+        if(Stage9APeReadU32(idata,oft+(expectedCounts[i] as Integer)*8)!=0 ||
+           Stage9APeReadU32(idata,firstThunk+(expectedCounts[i] as Integer)*8)!=0){*errorCode=90+i;return false;}
         descriptorCount=descriptorCount+1;i=i+1;
     }
     // The IMAGE_IMPORT_DESCRIPTOR terminator is all zero after the nine fixed descriptors.
