@@ -5479,6 +5479,7 @@ if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath)){
  Write-Host 'SharnouIR injection verification: PASS; code generation and PE linking were not entered.';return
 }
 $script:IRCompileMode=$false
+$importSets = Get-SharnouDefaultImportSets
 if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
  if(-not [string]::IsNullOrWhiteSpace($Source)){throw '-Source must not be provided with -CompileIRJsonPath; IR JSON is the only input.'}
  if([string]::IsNullOrWhiteSpace($OutputExe)){throw '-OutputExe is required with -CompileIRJsonPath.'}
@@ -5504,6 +5505,7 @@ if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
    $script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})
   }
   $null=Verify-TypedIR -Module $script:SharnouIR
+  $resolvedImportSets = Resolve-ModuleImports -ImportSets $importSets -IdataLength 0x800
  }catch{
   if(Test-Path -LiteralPath $outputFullPath){Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue}
   throw ("CompileIRJsonPath rejected input before PE emission: " + $_.Exception.Message)
@@ -5555,7 +5557,6 @@ $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 
-$importSets = Get-SharnouDefaultImportSets
 $script:M9AJitCacheState = $null
 if ($EmitMode -ceq 'JIT-CACHE') {
     if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
