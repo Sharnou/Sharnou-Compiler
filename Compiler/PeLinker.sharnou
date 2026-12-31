@@ -302,6 +302,14 @@ fn Stage9APeImportNameEquals(buffer: Slice<Byte>, offset: Integer, group: Intege
         if(index==3){expected="GetCommandLineA";}
         if(index==4){expected="RtlMoveMemory";}
         if(index==5){expected="lstrlenA";}
+        if(index==6){expected="VirtualAlloc";}
+        if(index==7){expected="VirtualProtect";}
+        if(index==8){expected="VirtualFree";}
+        if(index==9){expected="FlushInstructionCache";}
+        if(index==10){expected="LoadLibraryA";}
+        if(index==11){expected="GetProcAddress";}
+        if(index==12){expected="RtlAddFunctionTable";}
+        if(index==13){expected="RtlDeleteFunctionTable";}
     }
     let count: Integer=len(expected);
     if(count<=0 || offset<640 || offset+count+1>1792 || offset+count+1>len(buffer)){return false;}
