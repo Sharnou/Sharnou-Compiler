@@ -293,6 +293,33 @@ try {
     Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 320 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail '640 Int64 offsets = 2 offsets/function; Stage0 uses growable runtime-function records and enforces the shared 320-row PE bound.'
     if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }
 
+    $peLinkerSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'PeLinker.sharnou'),$utf8Strict)
+    $importLayoutQualified =
+        $stage0SourceText.Contains('Lookup = 0x540; Iat = 0x70') -and
+        $stage0SourceText.Contains('Lookup = 0x560; Iat = 0x90') -and
+        $stage0SourceText.Contains('Lookup = 0x570; Iat = 0xA0') -and
+        $stage0SourceText.Contains('Lookup = 0x5C0; Iat = 0xF0') -and
+        $stage0SourceText.Contains('Lookup = 0x600; Iat = 0x130') -and
+        $stage0SourceText.Contains('Lookup = 0x610; Iat = 0x140') -and
+        $stage0SourceText.Contains('Lookup = 0x620; Iat = 0x150') -and
+        $stage0SourceText.Contains('Lookup = 0x638; Iat = 0x168') -and
+        $stage0SourceText.Contains('Lookup = 0x648; Iat = 0x178') -and
+        $stage0SourceText.Contains('nameCursor+2+$bytes.Length+1 -gt 0x540') -and
+        $peLinkerSourceText.Contains('return cursor<1344;') -and
+        $peLinkerSourceText.Contains('if(n+nameLength+3>1344){return false;}') -and
+        $peLinkerSourceText.Contains('expectedLookups[0]=1344 as Int64') -and
+        $peLinkerSourceText.Contains('expectedLookups[8]=1608 as Int64') -and
+        $peLinkerSourceText.Contains('hintOffset>=1344')
+    Record-Stage8C2 -Name 'Expanded 39-symbol ILT layout is disjoint from the complete Hint/Name table in Stage0 and self-hosted linker' -Pass $importLayoutQualified -Detail 'Hint/Name records must end before 0x540; the nine 8-byte-aligned ILTs occupy 0x540–0x6BF and descriptors remain at 0x700.'
+    if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
+
+    $readOnlyDataCapacityQualified =
+        $stage0SourceText.Contains('if ($script:DataLength -gt 0x400000)') -and
+        $stage1SourceText.Contains('new Byte[4194304]') -and
+        $peLinkerSourceText.Contains('dataLength>4194304')
+    Record-Stage8C2 -Name 'Stage0 .rdata capacity is consistent with the 4 MiB self-hosted data buffer and PE linker bound' -Pass $readOnlyDataCapacityQualified -Detail 'The former 8 KiB guard rejected the 11-module source bundle at 8,300 bytes; the bounded capacity now matches the self-hosted 4 MiB contract.'
+    if (-not $readOnlyDataCapacityQualified) { throw 'Stage0 and self-hosted .rdata capacities are inconsistent.' }
+
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
     $stage3Exe = Join-Path $evidenceRoot 'Stage3Compiler.exe'
