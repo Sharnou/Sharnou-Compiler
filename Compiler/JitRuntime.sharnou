@@ -19,7 +19,7 @@ fn Stage9AJitApplyDir64(base: Ptr<UInt8>, imageSize: Integer, dataRva: Integer, 
     // applies the loader delta by replacing that qword with Base + EntryRva.
     if(pageRva!=dataRva || blockSize!=12 || relocationType!=10 ||
        relocationOffset!=0 || padding!=0){return false;}
-    let mappedBytes: Slice<Byte>=sh_jit_slice(base,imageSize as UInt64);
+    let mappedBytes=sh_jit_slice(base,imageSize as UInt64);
     let mappedEntry: Ptr<UInt8>=&mappedBytes[entryRva];
     let stored: Integer=sh_jit_store_pointer(&mappedBytes[dataRva],mappedEntry);
     if(stored==0){return false;}
@@ -28,7 +28,7 @@ fn Stage9AJitApplyDir64(base: Ptr<UInt8>, imageSize: Integer, dataRva: Integer, 
 fn Stage9AJitCopyToMemory(destination: Ptr<UInt8>, destinationOffset: Integer, destinationCapacity: Integer, source: Slice<Byte>, sourceLength: Integer): Boolean {
     if(destinationOffset<0 || destinationCapacity<0 || sourceLength<0 || sourceLength>len(source) ||
        destinationOffset>destinationCapacity || sourceLength>destinationCapacity-destinationOffset){return false;}
-    let destinationBytes: Slice<Byte>=sh_jit_slice(destination,destinationCapacity as UInt64);
+    let destinationBytes=sh_jit_slice(destination,destinationCapacity as UInt64);
     let i: Integer=0;
     while(i<sourceLength){destinationBytes[destinationOffset+i]=source[i];i=i+1;}
     return true;
@@ -114,7 +114,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     let allocation: Ptr<UInt8>=VirtualAlloc(null,allocationSize as UInt64,12288,4);
     if(allocation==null){*errorCode=22;return false;}
     let base: Ptr<UInt8>=allocation;
-    let mappedBytes: Slice<Byte>=sh_jit_slice(base,allocationSize as UInt64);
+    let mappedBytes=sh_jit_slice(base,allocationSize as UInt64);
     let functionTable: Ptr<UInt8>=null;
     let registered: Boolean=false;
     // First the RW copy: nothing is executable while bytes, imports and
