@@ -5963,9 +5963,9 @@ foreach ($item in $script:DataItems) { if ($item.Bytes.Length -gt 0) { Set-Bytes
 # Dynamically sized RVA layout and independently aligned raw file layout: .text/.rdata/.idata/.reloc.
 $textRawSize = Align-Up -Value $codeBytes.Length -Alignment 0x200
 $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
-# Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
-# stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
-# no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
+# The canonical nine-descriptor import builder uses disjoint, 8-byte-aligned ILT/IAT ranges.
+# The expanded 39-symbol set extends the final KERNEL32 thunk table through 0x1E8;
+# the 0x180-byte IAT directory covers offsets 0x70..0x1EF without overlap.
 
 function Emit-PeImportTable {
     param([Parameter(Mandatory)][byte[]] $Idata,[Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataRva,[int] $DescriptorBase=0x700)
@@ -6021,6 +6021,8 @@ $script:StdLibIatOffsets = @{
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
     'GetProcessHeap' = [UInt32]0x178; 'HeapAlloc' = [UInt32]0x180; 'HeapFree' = [UInt32]0x188
     'GetCommandLineA' = [UInt32]0x190; 'RtlMoveMemory' = [UInt32]0x198; 'lstrlenA' = [UInt32]0x1A0
+    'VirtualAlloc' = [UInt32]0x1A8; 'VirtualProtect' = [UInt32]0x1B0; 'VirtualFree' = [UInt32]0x1B8; 'FlushInstructionCache' = [UInt32]0x1C0
+    'LoadLibraryA' = [UInt32]0x1C8; 'GetProcAddress' = [UInt32]0x1D0; 'RtlAddFunctionTable' = [UInt32]0x1D8; 'RtlDeleteFunctionTable' = [UInt32]0x1E0
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -6061,7 +6063,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x140
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x180
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
