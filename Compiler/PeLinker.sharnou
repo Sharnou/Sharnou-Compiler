@@ -83,7 +83,7 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
         if(finish<=start){return false;}
         let n: Integer=*nameCursor;
         let nameLength: Integer=finish-start;
-        if(n+nameLength+3>len(idata)){return false;}
+        if(n+nameLength+3>1344){return false;}
         if(!Stage8CPeU16(idata,n,0)){return false;}
         let j: Integer=0;while(j<nameLength){idata[n+2+j]=apiList[start+j] as Byte;j=j+1;}
         idata[n+2+nameLength]=0 as Byte;
@@ -99,16 +99,16 @@ fn Stage8CPeImportSet(idata: Slice<Byte>, idataRva: Integer, descriptorOffset: I
 fn Stage8CPeBuildImports(idata: Slice<Byte>, idataRva: Integer): Boolean {
     let i: Integer=0;while(i<len(idata)){idata[i]=0 as Byte;i=i+1;}
     let cursor: Integer=640;
-    if(!Stage8CPeImportSet(idata,idataRva,1792,1280,112,512,0,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1812,1312,144,528,1,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1832,1328,160,512,2,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1852,1408,240,528,3,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1872,1472,304,544,4,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1892,1488,320,560,5,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1912,1504,336,512,6,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1932,1536,360,528,7,&cursor)){return false;}
-    if(!Stage8CPeImportSet(idata,idataRva,1952,1568,376,512,8,&cursor)){return false;}
-    return cursor<1792;
+    if(!Stage8CPeImportSet(idata,idataRva,1792,1344,112,512,0,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1812,1376,144,528,1,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1832,1392,160,512,2,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1852,1472,240,528,3,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1872,1536,304,544,4,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1892,1552,320,560,5,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1912,1568,336,512,6,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1932,1592,360,528,7,&cursor)){return false;}
+    if(!Stage8CPeImportSet(idata,idataRva,1952,1608,376,512,8,&cursor)){return false;}
+    return cursor<1344;
 }
 fn Stage8CPePatchCode(code: Slice<Byte>, codeLength: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, dataRva: Integer, idataRva: Integer, textRva: Integer): Boolean {
     let i: Integer=0;
@@ -312,7 +312,7 @@ fn Stage9APeImportNameEquals(buffer: Slice<Byte>, offset: Integer, group: Intege
         if(index==13){expected="RtlDeleteFunctionTable";}
     }
     let count: Integer=len(expected);
-    if(count<=0 || offset<640 || offset+count+1>1792 || offset+count+1>len(buffer)){return false;}
+    if(count<=0 || offset<640 || offset+count+1>1344 || offset+count+1>len(buffer)){return false;}
     let i: Integer=0;
     while(i<count){
         if((buffer[offset+i] as Integer)!=(expected[i] as Integer)){return false;}
@@ -341,15 +341,15 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
     let expectedIats: Int64[]=new Int64[9];
     let expectedDlls: Int64[]=new Int64[9];
     let expectedCounts: Int64[]=new Int64[9];
-    expectedLookups[0]=1280 as Int64;expectedIats[0]=112 as Int64;expectedDlls[0]=0 as Int64;expectedCounts[0]=3 as Int64;
-    expectedLookups[1]=1312 as Int64;expectedIats[1]=144 as Int64;expectedDlls[1]=1 as Int64;expectedCounts[1]=1 as Int64;
-    expectedLookups[2]=1328 as Int64;expectedIats[2]=160 as Int64;expectedDlls[2]=0 as Int64;expectedCounts[2]=9 as Int64;
-    expectedLookups[3]=1408 as Int64;expectedIats[3]=240 as Int64;expectedDlls[3]=1 as Int64;expectedCounts[3]=7 as Int64;
-    expectedLookups[4]=1472 as Int64;expectedIats[4]=304 as Int64;expectedDlls[4]=2 as Int64;expectedCounts[4]=1 as Int64;
-    expectedLookups[5]=1488 as Int64;expectedIats[5]=320 as Int64;expectedDlls[5]=3 as Int64;expectedCounts[5]=1 as Int64;
-    expectedLookups[6]=1504 as Int64;expectedIats[6]=336 as Int64;expectedDlls[6]=0 as Int64;expectedCounts[6]=2 as Int64;
-    expectedLookups[7]=1536 as Int64;expectedIats[7]=360 as Int64;expectedDlls[7]=1 as Int64;expectedCounts[7]=1 as Int64;
-    expectedLookups[8]=1568 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=14 as Int64;
+    expectedLookups[0]=1344 as Int64;expectedIats[0]=112 as Int64;expectedDlls[0]=0 as Int64;expectedCounts[0]=3 as Int64;
+    expectedLookups[1]=1376 as Int64;expectedIats[1]=144 as Int64;expectedDlls[1]=1 as Int64;expectedCounts[1]=1 as Int64;
+    expectedLookups[2]=1392 as Int64;expectedIats[2]=160 as Int64;expectedDlls[2]=0 as Int64;expectedCounts[2]=9 as Int64;
+    expectedLookups[3]=1472 as Int64;expectedIats[3]=240 as Int64;expectedDlls[3]=1 as Int64;expectedCounts[3]=7 as Int64;
+    expectedLookups[4]=1536 as Int64;expectedIats[4]=304 as Int64;expectedDlls[4]=2 as Int64;expectedCounts[4]=1 as Int64;
+    expectedLookups[5]=1552 as Int64;expectedIats[5]=320 as Int64;expectedDlls[5]=3 as Int64;expectedCounts[5]=1 as Int64;
+    expectedLookups[6]=1568 as Int64;expectedIats[6]=336 as Int64;expectedDlls[6]=0 as Int64;expectedCounts[6]=2 as Int64;
+    expectedLookups[7]=1592 as Int64;expectedIats[7]=360 as Int64;expectedDlls[7]=1 as Int64;expectedCounts[7]=1 as Int64;
+    expectedLookups[8]=1608 as Int64;expectedIats[8]=376 as Int64;expectedDlls[8]=0 as Int64;expectedCounts[8]=14 as Int64;
     while(i<9){
         let d: Integer=descriptorBase+i*20;
         let oft: Integer=Stage9APeReadU32(idata,d)-idataRva;
@@ -381,7 +381,7 @@ fn Stage9AResolveModuleImports(idata: Slice<Byte>, idataRva: Integer, errorCode:
             if(iltLow<=0 || iltHigh!=0 || iatLow!=iltLow || iatHigh!=0 ||
                iltLow<0 || iltLow>=idataRva+len(idata)-3){*errorCode=50+i;return false;}
             let hintOffset: Integer=iltLow-idataRva;
-            if(hintOffset<640 || hintOffset>=1792 ||
+            if(hintOffset<640 || hintOffset>=1344 ||
                Stage9APeReadU32(idata,hintOffset)<0 || (idata[hintOffset] as Integer)!=0 ||
                (idata[hintOffset+1] as Integer)!=0 ||
                !Stage9APeNameIsSafe(idata,hintOffset+2) ||
