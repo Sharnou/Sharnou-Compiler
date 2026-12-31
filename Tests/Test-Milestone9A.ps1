@@ -812,6 +812,12 @@ print(recent[2]);
     Assert-M9A 'Compiler engineering skills independently pass 5/5' ($skillsEvidence.Result -ceq 'PASS' -and [int]$skillsEvidence.Passed -eq 5 -and [int]$skillsEvidence.Failed -eq 0 -and [int]$skillsEvidence.Total -eq 5)
     
     $manifest = Get-Content -LiteralPath $stage8c2ManifestPath -Raw | ConvertFrom-Json
+    Assert-M9A 'SHA256(Stage2Compiler.exe) equals SHA256(Stage3Compiler.exe) at the verified bootstrap fixed point' (
+        [string]$manifest.Bootstrap.Stage2SHA256 -ceq [string]$manifest.Bootstrap.Stage3SHA256 -and
+        [bool]$manifest.Bootstrap.FixedPointSHA256Equal -and
+        (Get-FileHash -LiteralPath $stage2Path -Algorithm SHA256).Hash -ceq [string]$manifest.Bootstrap.Stage2SHA256 -and
+        (Get-FileHash -LiteralPath $stage3Path -Algorithm SHA256).Hash -ceq [string]$manifest.Bootstrap.Stage3SHA256
+    )
     $summary = [ordered]@{
         Schema='Sharnou.Milestone9A.Evidence.v1'
         Result=$(if($script:Failed -eq 0 -and $script:Deferred -eq 0){'PASS'}else{'DEFER'})
@@ -822,7 +828,7 @@ print(recent[2]);
         Stage0JIT=[pscustomobject]@{EvidenceImageSHA256=(Get-FileHash -LiteralPath $stage0JitImage -Algorithm SHA256).Hash;RuntimeExit=$stage0Jit.ExitCode;StdOut=$stage0Jit.StdOut}
         Stage3AOT=[pscustomobject]@{SHA256=(Get-FileHash -LiteralPath $stage3Aot -Algorithm SHA256).Hash;RuntimeExit=$stage3Run.ExitCode;StdOut=$stage3Run.StdOut}
         Stage0JITCache=[pscustomobject]@{CacheKey=[string]$cachedManifest.CacheKey;PEPath=$cacheExecutables[0].FullName;PE_SHA256=[string]$cachedManifest.ImageSHA256;TypedIR_SHA256=[string]$cachedManifest.TypedIRSHA256;MissExit=$cacheMiss.ExitCode;HitExit=$cacheHit.ExitCode;HitMarker=([bool]($cacheHit.StdOut -match 'CACHE_HIT'))}
-        Stage3JITCache=[pscustomobject]@{CacheKey=$stage3CachedExe | Split-Path -LeafBase;PEPath=$stage3CachedExe;PE_SHA256=$stage3CachedSha;ManifestPath=$stage3CachedManifestPath;ManifestSHA256=(Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash;MissExit=$stage3CacheMiss.ExitCode;HitExit=$stage3CacheHit.ExitCode;TamperedExit=$stage3TamperedCache.ExitCode;MissStdOut=$stage3CacheMissProgramOutput;HitStdOut=$stage3CacheHitProgramOutput}
+        Stage3JITCache=[pscustomobject]@{CacheKey=([IO.Path]::GetFileNameWithoutExtension($stage3CachedExe));PEPath=$stage3CachedExe;PE_SHA256=$stage3CachedSha;ManifestPath=$stage3CachedManifestPath;ManifestSHA256=(Get-FileHash -LiteralPath $stage3CachedManifestPath -Algorithm SHA256).Hash;MissExit=$stage3CacheMiss.ExitCode;HitExit=$stage3CacheHit.ExitCode;TamperedExit=$stage3TamperedCache.ExitCode;MissStdOut=$stage3CacheMissProgramOutput;HitStdOut=$stage3CacheHitProgramOutput}
         Stage0GameAOT=[pscustomobject]@{Path=$stage0GameExe;SHA256=(Get-FileHash -LiteralPath $stage0GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage0GameRun.ExitCode;StdOut=$stage0GameRun.StdOut}
         Stage3GameAOT=[pscustomobject]@{Path=$stage3GameExe;SHA256=(Get-FileHash -LiteralPath $stage3GameExe -Algorithm SHA256).Hash;RuntimeExit=$stage3GameRun.ExitCode;StdOut=$stage3GameRun.StdOut;Imports=$gameImports;UnwindCount=$gameUnwind.Count}
         Stage2SHA256=[string]$manifest.Bootstrap.Stage2SHA256
