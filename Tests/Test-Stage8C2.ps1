@@ -338,7 +338,7 @@ try {
         $irVerifierSourceText.Contains('if(opcode==47)') -and
         $irVerifierSourceText.Contains('opcode==47') -and
         $irVerifierSourceText.Contains('opcode==48') -and
-        $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&base[dataRva],mappedEntry)') -and
+        $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&mappedBytes[dataRva],mappedEntry)') -and
         $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[iatSlot],procedure)') -and
         $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[exitSlot],exitStub)') -and
         -not $jitRuntimeSourceText.Contains('&mappedEntry') -and
