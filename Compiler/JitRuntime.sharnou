@@ -145,7 +145,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         if(groups==3){importCount=7;}
         if(groups==4 || groups==5 || groups==7){importCount=1;}
         if(groups==6){importCount=2;}
-        if(groups==8){importCount=14;}
+        if(groups==8){importCount=17;}
         if(lookupOffset<0 || dllOffset<0 || iatOffset<0 || importCount<1){
             *errorCode=21;let ignoredCleanup3: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
         }
@@ -160,7 +160,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
         while(index<importCount){
             let hintNameRva: Integer=Stage9APeReadU32(idata,lookupOffset+index*8);
             let hintNameOffset: Integer=hintNameRva-idataRva;
-            if(hintNameOffset<640 || hintNameOffset>=1344){
+            if(hintNameOffset<576 || hintNameOffset>=1344){
                 *errorCode=21;let ignoredCleanup5: Boolean=Stage9AJitCleanup(base,functionTable,registered);return false;
             }
             let procedure: Ptr<UInt8> =GetProcAddress(library,&idata[hintNameOffset+2]);
