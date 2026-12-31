@@ -343,12 +343,29 @@ try {
         $jitText -match 'GetProcAddressByOrdinal'
     ) 'A required native loader primitive is missing.'
 
-    Assert-M9A 'Stage1 accepts explicit AOT/JIT mode flags and refuses silent AOT fallback' (
+    Assert-M9A 'Stage1 wires the live self-hosted native JIT and never silently falls back to AOT' (
         $stage1Text -match '--emit-mode=aot' -and
         $stage1Text -match '--emit-mode=jit' -and
         $stage1Text -match 'Stage9AJitExecuteNative' -and
-        $jitModuleText -match 'fn Stage9AJitExecuteNative\('
-    ) 'Stage1 CLI mode handling or explicit JIT gate is missing.'
+        $jitModuleText -match 'fn Stage9AJitExecuteNative\(' -and
+        $jitModuleText -match 'Stage9AVerifyTypedIR' -and
+        $jitModuleText -match 'Stage9AEmitPeImportTable' -and
+        $jitModuleText -match 'Stage8CPePatchCode' -and
+        $jitModuleText -match 'Stage9AEmitPeUnwindInfo'
+    ) 'Stage1 JIT path must verify IR, resolve imports, patch code, emit unwind data and invoke the mapped image.'
+    Assert-M9A 'Self-hosted native JIT uses RW allocation, W^X permissions, cache flush, unwind registration and safe release' (
+        $jitModuleText -match 'VirtualAlloc' -and
+        $jitModuleText -match 'VirtualProtect' -and
+        $jitModuleText -match 'VirtualFree' -and
+        $jitModuleText -match 'FlushInstructionCache' -and
+        $jitModuleText -match 'RtlAddFunctionTable' -and
+        $jitModuleText -match 'RtlDeleteFunctionTable' -and
+        $jitModuleText -match 'LoadLibraryA' -and
+        $jitModuleText -match 'GetProcAddress' -and
+        $jitModuleText -match 'RtlMoveMemory' -and
+        $jitModuleText -match 'sh_jit_invoke' -and
+        $jitModuleText -notmatch '\*errorCode=901'
+    ) 'A native execution primitive, import binder, unwind lifetime or fail-closed guard is missing.'
 
     Assert-M9A 'Verified Win64 indirect-call helper carries a full-width pointer through Sema, IR, verifier and x64 codegen' (
         $stage0Text -match "'JitInvoke' \{ return \[pscustomobject\]@\{Name='sh_jit_invoke';ParameterTypes=@\('Ptr<UInt8>'\);ReturnType='Integer';RuntimeImports=@\(\)\} \}" -and
@@ -647,13 +664,13 @@ print(recent[2]);
     Assert-M9A 'Invalid source is rejected before the deferred Stage3 JIT backend' (-not $invalidStage3JitResult.TimedOut -and $invalidStage3JitResult.ExitCode -ne 0 -and $invalidStage3JitResult.ExitCode -ne 22)
 
     $validStage3JitResult = Invoke-M9AProcess -Executable $stage3Path -Arguments @('--emit-mode=jit',$source) -TimeoutMilliseconds 120000
-    Assert-M9A 'Stage3 JIT request fails closed without AOT fallback' (
-        -not $validStage3JitResult.TimedOut -and
-        $validStage3JitResult.ExitCode -eq 22 -and
-        $validStage3JitResult.StdOut -match 'native JIT execution is unavailable' -and
+    Assert-M9AProcessSuccess -Name 'Stage3 native JIT execution' -Result $validStage3JitResult
+    Assert-M9A 'Stage3 native JIT stdout, exit code and stderr match the independently executed AOT image' (
+        $validStage3JitResult.ExitCode -eq $stage0Run.ExitCode -and
+        $validStage3JitResult.StdOut -ceq $stage0Run.StdOut -and
+        $validStage3JitResult.StdErr -ceq $stage0Run.StdErr -and
         -not (Test-Path -LiteralPath (Join-Path $evidenceRoot 'stage3-jit-fallback.exe'))
-    )
-    Record-M9ADeferred -Name 'Self-hosted Stage3 native JIT execution' -Detail 'The Stage1 frontend and PE/AOT linker are self-hosted, but a native position-independent in-memory entry ABI, import binder and dynamic unwind-registration backend are not yet implemented in Compiler/JitRuntime.sharnou. The CLI therefore rejects JIT with exit 22 and never falls back to AOT.'
+    ) ('JIT stdout=' + $validStage3JitResult.StdOut + '; AOT stdout=' + $stage0Run.StdOut + '; JIT exit=' + $validStage3JitResult.ExitCode)
 
     $stage3JitCacheDirectory = Join-Path $evidenceRoot 'stage3-jit-cache-unsupported'
     if (Test-Path -LiteralPath $stage3JitCacheDirectory) { Remove-Item -LiteralPath $stage3JitCacheDirectory -Recurse -Force }
