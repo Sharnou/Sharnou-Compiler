@@ -1316,3 +1316,16 @@ The test suite adds cache miss/hit parity and identity assertions; Stage0/Stage3
 At this update, source HEAD `25d26be8a104bb01e317734349ce913e2f8ece01` had four pending Windows Server 2022 workflows with no jobs assigned (push cumulative `52875354340`, push Stage7A `52875354287`, PR cumulative `52875361809`, PR Stage7A `52875361758`). The docs commits that follow create a new HEAD; all four workflows must be re-run and independently audited against that final exact SHA. Earlier-head passes/failures are not substitutes.
 
 **Blocking issue remains:** `Compiler/JitRuntime.sharnou` does not implement self-hosted Stage3 native JIT and exits 22 without AOT fallback. Disposition remains DEFER / NOT ACCEPTED. Do not mark Milestone 9A accepted until the Stage3 JIT path is implemented and exact-head Windows evidence is inspected. No merge/default-branch change is authorized.
+
+
+### Milestone 9A inherited Stage 8B / 8C-1 failure diagnosis — 2026-12-31
+
+Code candidate before this documentation update: `1bd0889766904c20c32012ca09327e800cd4420f`; PR #288 remains stacked on verified Stage 8C-2 `14ef20c112c62cf14780375d84334f2f9f93ddca`.
+
+Root cause in `Compiler/IrBuilderFull.sharnou`: `Stage8BFullSetCurrent` and `Stage8BFullLowerBranchCondition` used base offset 6464 for the current function record's field 15. The function table actually starts at workspace offset 64; 6464 starts the block table. Both current-block accesses now use `workspace[64 + fnIndex*20 + 15]`. The incorrect write left the current block as -1; instruction emission then failed, producing the retained generic Stage8B lowering code 274 and Stage8C-2 alloca code 231.
+
+Root cause in `Tests/Test-Stage8C.ps1`: static source-pattern assertions still expected the old IR workspace dimensions. They now assert the actual 3,251,776-value workspace and current instruction/register/struct/field ranges. Register and instruction limits, PE validation, verifier checks and ABI assertions are unchanged.
+
+The Stage3 native JIT/JIT-cache gap remains blocking: `Compiler/JitRuntime.sharnou` still refuses execution with error 901, and Stage1 JIT exits 22. The Stage0 host JIT/cache implementation is not equivalent to a self-hosted Stage3 loader. No Stage3 JIT success is claimed.
+
+**Disposition: DEFER / NOT ACCEPTED.** Exact-head Windows workflows and artifacts must be inspected on the final documentation-bearing commit. PR #288 must remain OPEN / DRAFT / UNMERGED.
