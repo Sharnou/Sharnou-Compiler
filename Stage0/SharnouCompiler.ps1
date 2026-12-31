@@ -6090,18 +6090,6 @@ if ($EmitMode -in @('JIT','JIT-CACHE')) {
     return
 }
 
-    if (-not [string]::IsNullOrWhiteSpace($JitEvidencePath)) {
-        $jitEvidenceFullPath=[System.IO.Path]::GetFullPath($JitEvidencePath)
-        $jitEvidenceDirectory=[System.IO.Path]::GetDirectoryName($jitEvidenceFullPath)
-        if (-not [string]::IsNullOrEmpty($jitEvidenceDirectory)) { [System.IO.Directory]::CreateDirectory($jitEvidenceDirectory) | Out-Null }
-        [System.IO.File]::WriteAllBytes($jitEvidenceFullPath,$image)
-    }
-    $jitResult=Invoke-SharnouJitImage -Image $image
-    Write-Verbose ("Stage0 JIT completed: exit={0}; imports={1}; runtimeFunctions={2}; SHA256={3}" -f $jitResult.ExitCode,$jitResult.ResolvedImports,$jitResult.RuntimeFunctions,$jitResult.FixedPointImageSHA256)
-    if($jitResult.ExitCode -ne 0){exit [int]$jitResult.ExitCode}
-    return
-}
-
 $outputDirectory = [System.IO.Path]::GetDirectoryName($outputFullPath)
 [System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
 $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
