@@ -3119,3 +3119,16 @@ The M9A test suite also independently verifies on-disk Stage2/Stage3 fixed-point
 The self-hosted Stage3 JIT limitation remains DEFER / NOT ACCEPTED; Compiler/JitRuntime.sharnou still refuses execution with exit 22 rather than falling back to AOT.
 
 All additions remain source-level pending proof. The new documentation-bearing HEAD must be tested by all four Windows Server 2022 lanes (push cumulative, push Stage7A, PR cumulative, PR Stage7A) at one exact SHA. Require zero failed steps, inspect Stage8C2 and M9A JSON evidence, verify Stage2/Stage3 byte identity, independently audit all PE/import/unwind artifacts and compare all four workflow artifact payloads. A prior source SHA, cancelled run, or documentation-ancestor run is not qualification evidence for the final HEAD.
+
+
+### Milestone 9A — latest Stage0 cache/AOT integration refinement — 2026-12-31
+
+Latest source/test candidate before this documentation update: `25d26be8a104bb01e317734349ce913e2f8ece01`, branch `milestone-9a-jit-aot-pe-modules-20261231`, PR #288, exact Stage 8C-2 base `14ef20c112c62cf14780375d84334f2f9f93ddca`.
+
+Additional correction: the canonical KERNEL32/USER32/D3D11/DXGI import sets are now bound in the common compile path so both source compilation and AST-free `-CompileIRJsonPath` compilation can use the same PE import emitter. AST-free typed-IR compilation calls `Verify-TypedIR` before `Resolve-ModuleImports`; source-mode and JIT-cache hit paths preserve the same ordering. This closes the missing-import-set regression discovered during the Stage 8C-1 inherited test lane.
+
+The Stage0 source remains one coherent body. JIT-cache output is a PE + SharnouIR.v2 typed-IR JSON + manifest triplet; each image/IR byte sequence is SHA-256/length bound in the manifest. Cold/hot tests compare stdout/stderr/exit codes and the exact cache key, normalized source digest and compiler build digest. Stage0 and Stage3 game-loop AOT binaries are independently PE-verified and natively executed; import descriptors are checked against all four engine DLLs, and .pdata/.xdata fingerprints and on-disk Stage2/Stage3 SHA-256 equality are compared.
+
+The four Actions runs for source candidate `25d26be8a104bb01e317734349ce913e2f8ece01` were created but were still PENDING with no jobs assigned at the time of this update: push cumulative `52875354340`, push Stage7A lane `52875354287`, PR cumulative `52875361809`, and PR Stage7A lane `52875361758`. The following documentation commits create a newer candidate SHA, so these prior-SHA runs cannot qualify the final branch head. Poll the four final-head lanes at 5–10 second intervals, inspect all job steps/logs and download the exact-head artifacts before recording a disposition.
+
+**Disposition remains DEFER / NOT ACCEPTED.** `Compiler/JitRuntime.sharnou` is still a fail-closed Stage3 native-JIT stub (exit 22, no AOT fallback). Stage0 host JIT and JIT-CACHE, plus Stage0/Stage3 AOT, do not satisfy self-hosted Stage3 JIT execution parity. PR #288 and Issue #8 retain this blocker. Keep PR #288 OPEN / DRAFT / UNMERGED; do not promote, merge, or modify the default branch.
