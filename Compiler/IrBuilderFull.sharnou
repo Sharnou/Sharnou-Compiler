@@ -2374,7 +2374,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==30){
         return Stage8BFullWriteText(129);
     }
-    if(opcode>=36 && opcode<=44){return Stage8BFullWriteText(264+(opcode-36));}
+    if(opcode>=36 && opcode<=43){return Stage8BFullWriteText(264+(opcode-36));}
     if(opcode==44){return Stage8BFullWriteText(288);}
     if(opcode==45){return Stage8BFullWriteText(312);}
     if(opcode==46){return Stage8BFullWriteText(336);}
