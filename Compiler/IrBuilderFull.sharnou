@@ -372,6 +372,12 @@ fn Stage8BFullFindWin64Builtin(source: Slice<Byte>, nodes: Slice<Int64>, nameNod
     if(Stage8BSemaText(source,nodes,nameNode,29)){return 9;}
     if(Stage8BSemaText(source,nodes,nameNode,30)){return 10;}
     if(Stage8BSemaText(source,nodes,nameNode,31)){return 11;}
+    if(Stage8BSemaText(source,nodes,nameNode,35)){return 12;}
+    if(Stage8BSemaText(source,nodes,nameNode,36)){return 13;}
+    if(Stage8BSemaText(source,nodes,nameNode,37)){return 14;}
+    if(Stage8BSemaText(source,nodes,nameNode,38)){return 15;}
+    if(Stage8BSemaText(source,nodes,nameNode,39)){return 16;}
+    if(Stage8BSemaText(source,nodes,nameNode,40)){return 17;}
     return 0;
 }
 fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer): Integer {
@@ -384,6 +390,12 @@ fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer
     if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}
     if(apiCode==8 || apiCode==10){if(argumentIndex==0){return 10005;}}
     if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}
+    if(apiCode==12){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
+    if(apiCode==13){if(argumentIndex==0 || argumentIndex==1 || argumentIndex==2 || argumentIndex==3 || argumentIndex==6 || argumentIndex==7 || argumentIndex==8 || argumentIndex==9){return 10005;}if(argumentIndex==4 || argumentIndex==5){return 9;}}
+    if(apiCode==14){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10009;}}
+    if(apiCode==15){if(argumentIndex==0){return 9;}}
+    if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}}
+    if(apiCode==17){if(argumentIndex==0){return 10005;}}
     return -1;
 }
 fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
@@ -393,13 +405,18 @@ fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
     if(apiCode==6){return 2;}
     if(apiCode==5 || apiCode==8 || apiCode==10){return 1;}
     if(apiCode==9){return 3;}
+    if(apiCode==12 || apiCode==14 || apiCode==16){return 2;}
+    if(apiCode==13){return 10;}
+    if(apiCode==15 || apiCode==17){return 1;}
     return -1;
 }
 fn Stage8BFullWin64BuiltinReturnType(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==5 || apiCode==6){return 10005;}
     if(apiCode>=2 && apiCode<=4){return 3;}
     if(apiCode==7 || apiCode==8 || apiCode==9 || apiCode==10){return 3;}
-    if(apiCode==11){return 10005;}
+    if(apiCode==11 || apiCode==15){return 10005;}
+    if(apiCode==16){return 9;}
+    if(apiCode==12 || apiCode==13 || apiCode==14 || apiCode==17){return 3;}
     return -1;
 }
 
@@ -820,10 +837,10 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
         if(apiCode>0){
             let expectedCount: Integer=Stage8BFullWin64BuiltinArgumentCount(apiCode);
             let argNode: Integer=Stage8BFullGet(nodes,node,3);
-            let argumentRegistersStorage: Int64[]=new Int64[4];
+            let argumentRegistersStorage: Int64[]=new Int64[10];
             let argumentRegisters: Slice<Int64> =argumentRegistersStorage[0..len(argumentRegistersStorage)];
             let argumentCount: Integer=0;
-            while(argNode>=0 && argumentCount<4){
+            while(argNode>=0 && argumentCount<10){
                 let argumentReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,argNode,en,ec);
                 if(argumentReg<0){return -1;}
                 let expectedType: Integer=Stage8BFullWin64BuiltinParameterType(apiCode,argumentCount);
@@ -845,7 +862,9 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
                 oi=oi+1;
             }
             let resultType: Integer=Stage8BFullWin64BuiltinReturnType(apiCode);
-            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,35+apiCode,resultType,node,apiCode,0,true);
+            let apiOpcode: Integer=35+apiCode;
+            if(apiCode>=12){apiOpcode=38+apiCode;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,apiOpcode,resultType,node,apiCode,0,true);
             let instructionIndex: Integer=(state[2] as Integer)-1;
             if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,argumentCount)){*en=node;*ec=206;return -1;}
             return result;
@@ -1793,6 +1812,9 @@ fn Stage8BFullWriteTextPart9(index: Integer): Boolean {
     if(index==11){let ignored: Integer=sh_write("\"GetProcAddress\"");return ignored>=-2147483647;}
     if(index==12){let ignored: Integer=sh_write("\"RtlAddFunctionTable\"");return ignored>=-2147483647;}
     if(index==13){let ignored: Integer=sh_write("\"RtlDeleteFunctionTable\"");return ignored>=-2147483647;}
+    if(index==14){let ignored: Integer=sh_write("\"CreateDirectoryA\"");return ignored>=-2147483647;}
+    if(index==15){let ignored: Integer=sh_write("\"CreateProcessA\"");return ignored>=-2147483647;}
+    if(index==16){let ignored: Integer=sh_write("\"GetExitCodeProcess\"");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteTextPart10(index: Integer): Boolean {
@@ -1812,6 +1834,12 @@ fn Stage8BFullWriteTextPart11(index: Integer): Boolean {
     if(index==5){let ignored: Integer=sh_write("{\"Builtin\":\"Win64GetProcAddress\",\"Callee\":\"GetProcAddress\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<UInt8>\"],\"ReturnType\":\"Ptr<UInt8>\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetProcAddress\"]}");return ignored>=-2147483647;}
     if(index==6){let ignored: Integer=sh_write("{\"Builtin\":\"Win64RtlAddFunctionTable\",\"Callee\":\"RtlAddFunctionTable\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"UInt32\",\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"RtlAddFunctionTable\"]}");return ignored>=-2147483647;}
     if(index==7){let ignored: Integer=sh_write("{\"Builtin\":\"Win64RtlDeleteFunctionTable\",\"Callee\":\"RtlDeleteFunctionTable\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"RtlDeleteFunctionTable\"]}");return ignored>=-2147483647;}
+    if(index==8){let ignored: Integer=sh_write("{\"Builtin\":\"Win64CreateDirectoryA\",\"Callee\":\"CreateDirectoryA\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"CreateDirectoryA\"]}");return ignored>=-2147483647;}
+    if(index==9){let ignored: Integer=sh_write("{\"Builtin\":\"Win64CreateProcessA\",\"Callee\":\"CreateProcessA\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<UInt8>\",\"Ptr<UInt8>\",\"Ptr<UInt8>\",\"UInt32\",\"UInt32\",\"Ptr<UInt8>\",\"Ptr<UInt8>\",\"Ptr<UInt8>\",\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"CreateProcessA\"]}");return ignored>=-2147483647;}
+    if(index==10){let ignored: Integer=sh_write("{\"Builtin\":\"Win64GetExitCodeProcess\",\"Callee\":\"GetExitCodeProcess\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"Ptr<UInt32>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetExitCodeProcess\"]}");return ignored>=-2147483647;}
+    if(index==11){let ignored: Integer=sh_write("{\"Builtin\":\"Win64GetStdHandle\",\"Callee\":\"GetStdHandle\",\"ParameterTypes\":[\"UInt32\"],\"ReturnType\":\"Ptr<UInt8>\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"GetStdHandle\"]}");return ignored>=-2147483647;}
+    if(index==12){let ignored: Integer=sh_write("{\"Builtin\":\"Win64WaitForSingleObject\",\"Callee\":\"WaitForSingleObject\",\"ParameterTypes\":[\"Ptr<UInt8>\",\"UInt32\"],\"ReturnType\":\"UInt32\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"WaitForSingleObject\"]}");return ignored>=-2147483647;}
+    if(index==13){let ignored: Integer=sh_write("{\"Builtin\":\"Win64CloseHandle\",\"Callee\":\"CloseHandle\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"CloseHandle\"]}");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteTextPart12(index: Integer): Boolean {
@@ -2085,6 +2113,9 @@ fn Stage8BFullWriteRuntimeImports(): Boolean {
     if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(227,188,464)){return false;}
     if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(228,188,472)){return false;}
     if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(229,188,480)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(230,188,488)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(231,188,496)){return false;}
+    if(!Stage8BFullWriteText(41) || !Stage8BFullWriteImport(232,188,504)){return false;}
     return Stage8BFullWriteText(42);
 }
 
@@ -2216,7 +2247,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==33){return Stage8BFullWriteText(242);}
     if(opcode==34){return Stage8BFullWriteText(243);}
     if(opcode==35){return Stage8BFullWriteText(244);}
-    if(opcode>=36 && opcode<=46){return Stage8BFullWriteText(86);}
+    if((opcode>=36 && opcode<=46) || (opcode>=50 && opcode<=55)){return Stage8BFullWriteText(86);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2438,6 +2469,12 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==44){return Stage8BFullWriteText(288);}
     if(opcode==45){return Stage8BFullWriteText(312);}
     if(opcode==46){return Stage8BFullWriteText(336);}
+    if(opcode==50){return Stage8BFullWriteText(272);}
+    if(opcode==51){return Stage8BFullWriteText(273);}
+    if(opcode==52){return Stage8BFullWriteText(274);}
+    if(opcode==53){return Stage8BFullWriteText(275);}
+    if(opcode==54){return Stage8BFullWriteText(276);}
+    if(opcode==55){return Stage8BFullWriteText(277);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
