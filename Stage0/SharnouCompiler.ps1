@@ -50,7 +50,7 @@ function Resolve-ModuleImports {
     if($ImportSets.Count -ne 9 -or $IdataLength -lt 0x800 -or $IdataLength -gt 0x10000){throw 'Resolve-ModuleImports: import descriptor count or .idata capacity is invalid.'}
     $allowedDlls=@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')
     $allowedNames=@{
-        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA','VirtualAlloc','VirtualProtect','VirtualFree','FlushInstructionCache','LoadLibraryA','GetProcAddress','RtlAddFunctionTable','RtlDeleteFunctionTable')
+        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA','VirtualAlloc','VirtualProtect','VirtualFree','FlushInstructionCache','LoadLibraryA','GetProcAddress','RtlAddFunctionTable','RtlDeleteFunctionTable','CreateDirectoryA','CreateProcessA','GetExitCodeProcess')
         'USER32.dll'=@('wsprintfA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','IsWindow')
         'D3D11.dll'=@('D3D11CreateDeviceAndSwapChain')
         'DXGI.dll'=@('CreateDXGIFactory')
@@ -69,13 +69,13 @@ function Resolve-ModuleImports {
         if($lookup -lt 0 -or $iatStart -lt 0 -or ($lookup%8) -ne 0 -or ($iatStart%8) -ne 0){throw ('Resolve-ModuleImports: ILT/IAT alignment failure for '+$dll)}
         $names=@($set.Names)
         if($names.Count -lt 1 -or $names.Count -gt 64){throw ('Resolve-ModuleImports: named import count is invalid for '+$dll)}
-        # The 39-symbol canonical table reserves 0x280..0x53F for Hint/Name
-        # records, 0x540..0x6BF for ILTs, 0x70..0x1EF for IATs, and 0x700+
+        # The 42-symbol canonical table reserves 0x240..0x53F for Hint/Name
+        # records, 0x540..0x6D7 for ILTs, 0x70..0x207 for IATs, and 0x700+
         # for descriptors. Include each table's null terminator in every bound.
         $lookupEnd=$lookup+(($names.Count+1)*8)
         $iatEnd=$iatStart+(($names.Count+1)*8)
-        if($lookup -lt 0x540 -or $lookupEnd -gt 0x6C0){throw ('Resolve-ModuleImports: ILT range overlaps Hint/Name or descriptor storage for '+$dll)}
-        if($iatStart -lt 0x70 -or $iatEnd -gt 0x1F0){throw ('Resolve-ModuleImports: IAT range is outside the declared 0x70..0x1EF directory for '+$dll)}
+        if($lookup -lt 0x540 -or $lookupEnd -gt 0x6D8){throw ('Resolve-ModuleImports: ILT range overlaps Hint/Name or descriptor storage for '+$dll)}
+        if($iatStart -lt 0x70 -or $iatEnd -gt 0x208){throw ('Resolve-ModuleImports: IAT range is outside the declared 0x70..0x1EF directory for '+$dll)}
         for($i=0;$i -lt $names.Count;$i++){
             $name=[string]$names[$i]
             if($name.Length -lt 1 -or $name.Length -gt 240 -or $name -notmatch '^[A-Za-z_?$@][A-Za-z0-9_?$@.]*$'){throw ('Resolve-ModuleImports: malformed named import '+$dll+'!'+$name)}
@@ -99,7 +99,7 @@ function Get-SharnouDefaultImportSets {
         [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x610; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
         [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x620; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
         [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x638; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x648; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable') }
+        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x648; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess') }
     )
 }
 
@@ -1516,6 +1516,12 @@ function Get-IRBuiltinSpec {
  'Win64GetProcAddress' { return [pscustomobject]@{Name='GetProcAddress';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetProcAddress')} }
  'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlAddFunctionTable')} }
  'Win64RtlDeleteFunctionTable' { return [pscustomobject]@{Name='RtlDeleteFunctionTable';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlDeleteFunctionTable')} }
+ 'Win64CreateDirectoryA' { return [pscustomobject]@{Name='CreateDirectoryA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateDirectoryA')} }
+ 'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateProcessA')} }
+ 'Win64GetExitCodeProcess' { return [pscustomobject]@{Name='GetExitCodeProcess';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt32>');ReturnType='Integer';RuntimeImports=@('GetExitCodeProcess')} }
+ 'Win64GetStdHandle' { return [pscustomobject]@{Name='GetStdHandle';ParameterTypes=@('UInt32');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetStdHandle')} }
+ 'Win64WaitForSingleObject' { return [pscustomobject]@{Name='WaitForSingleObject';ParameterTypes=@('Ptr<UInt8>','UInt32');ReturnType='UInt32';RuntimeImports=@('WaitForSingleObject')} }
+ 'Win64CloseHandle' { return [pscustomobject]@{Name='CloseHandle';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CloseHandle')} }
  'Win64RtlMoveMemory' { return [pscustomobject]@{Name='RtlMoveMemory';ParameterTypes=@('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64');ReturnType='Integer';RuntimeImports=@('RtlMoveMemory')} }
  'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
  'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
@@ -1766,6 +1772,9 @@ function Get-IRRuntimeImportTable {
   [pscustomobject]@{Name='GetProcAddress';Dll='KERNEL32.dll';IatOffset=0x1D0},
   [pscustomobject]@{Name='RtlAddFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1D8},
   [pscustomobject]@{Name='RtlDeleteFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1E0}
+  [pscustomobject]@{Name='CreateDirectoryA';Dll='KERNEL32.dll';IatOffset=0x1E8}
+  [pscustomobject]@{Name='CreateProcessA';Dll='KERNEL32.dll';IatOffset=0x1F0}
+  [pscustomobject]@{Name='GetExitCodeProcess';Dll='KERNEL32.dll';IatOffset=0x1F8}
  )
  $result=[System.Collections.Generic.List[object]]::new()
  foreach($item in $specs){
@@ -2247,6 +2256,12 @@ function Get-Win64ExternalApiParameterTypes {
         'GetProcAddress' { return @('Ptr<UInt8>','Ptr<UInt8>') }
         'RtlAddFunctionTable' { return @('Ptr<UInt8>','UInt32','Ptr<UInt8>') }
         'RtlDeleteFunctionTable' { return @('Ptr<UInt8>') }
+        'CreateDirectoryA' { return @('Ptr<UInt8>','Ptr<UInt8>') }
+        'CreateProcessA' { return @('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>') }
+        'GetExitCodeProcess' { return @('Ptr<UInt8>','Ptr<UInt32>') }
+        'GetStdHandle' { return @('UInt32') }
+        'WaitForSingleObject' { return @('Ptr<UInt8>','UInt32') }
+        'CloseHandle' { return @('Ptr<UInt8>') }
         default { throw "External Win64 API '$Name' has no reviewed scalar/pointer signature descriptor." }
     }
 }
@@ -6061,17 +6076,17 @@ foreach ($item in $script:DataItems) { if ($item.Bytes.Length -gt 0) { Set-Bytes
 $textRawSize = Align-Up -Value $codeBytes.Length -Alignment 0x200
 $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # The canonical nine-descriptor import builder uses disjoint, 8-byte-aligned ILT/IAT ranges.
-# The expanded 39-symbol set extends the final KERNEL32 thunk table through 0x1E8;
-# the 0x180-byte IAT directory covers offsets 0x70..0x1EF without overlap.
+# The expanded 42-symbol set extends the final KERNEL32 thunk table through 0x200;
+# the 0x198-byte IAT directory covers offsets 0x70..0x207 without overlap.
 
 function Emit-PeImportTable {
     param([Parameter(Mandatory)][byte[]] $Idata,[Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataRva,[int] $DescriptorBase=0x700)
     if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer or descriptor base.'}
     $sets=Resolve-ModuleImports -ImportSets $ImportSets -IdataLength $Idata.Length
     [Array]::Clear($Idata,0,$Idata.Length)
-    $dllOffsets=@{'KERNEL32.dll'=0x250;'USER32.dll'=0x25D;'D3D11.dll'=0x268;'DXGI.dll'=0x272}
+    $dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x227;'DXGI.dll'=0x231}
     foreach($dll in $dllOffsets.Keys){Set-AsciiZ -Buffer $Idata -Offset ([int]$dllOffsets[$dll]) -Value $dll}
-    $nameRvas=@{};$nameCursor=0x280
+    $nameRvas=@{};$nameCursor=0x240
     foreach($set in $sets){
         foreach($name in @($set.Names)){
             if(-not $nameRvas.ContainsKey([string]$name)){
@@ -6120,6 +6135,7 @@ $script:StdLibIatOffsets = @{
     'GetCommandLineA' = [UInt32]0x190; 'RtlMoveMemory' = [UInt32]0x198; 'lstrlenA' = [UInt32]0x1A0
     'VirtualAlloc' = [UInt32]0x1A8; 'VirtualProtect' = [UInt32]0x1B0; 'VirtualFree' = [UInt32]0x1B8; 'FlushInstructionCache' = [UInt32]0x1C0
     'LoadLibraryA' = [UInt32]0x1C8; 'GetProcAddress' = [UInt32]0x1D0; 'RtlAddFunctionTable' = [UInt32]0x1D8; 'RtlDeleteFunctionTable' = [UInt32]0x1E0
+    'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -6160,7 +6176,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x180
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x198
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
