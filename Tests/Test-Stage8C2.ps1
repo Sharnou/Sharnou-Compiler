@@ -296,7 +296,7 @@ try {
 
     $stage1DiagnosticTraceQualified =
         $stage1SourceText.Contains('fn Stage1IsDiagnosticsMode(') -and
-        $stage1SourceText.Contains('fn Stage1Trace(enabled: Boolean, message: String): Integer') -and
+        $stage1SourceText.Contains('fn Stage1Trace(enabled: Boolean, event: Integer): Integer') -and
         $stage1SourceText.Contains('Stage1 trace: token count.') -and
         $stage1SourceText.Contains('Stage1 trace: AST node count.') -and
         $stage1SourceText.Contains('Stage1 trace: IR lowering completed; instruction count.') -and
