@@ -168,7 +168,13 @@ function ConvertTo-WindowsQuotedArgument {
 function Invoke-IRJsonCompileChild {
     param([string] $Compiler, [string] $IRPath, [string] $ExePath)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = Join-Path $PSHOME 'powershell.exe'
+    $currentHost = [Diagnostics.Process]::GetCurrentProcess()
+    try { $hostExecutable = [IO.Path]::GetFullPath([string]$currentHost.MainModule.FileName) }
+    finally { $currentHost.Dispose() }
+    if ([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)) {
+        throw 'Unable to resolve the exact executable path of the active PowerShell host for the IR-only child compiler.'
+    }
+    $psi.FileName = $hostExecutable
     $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
     $psi.Arguments = (($argv | ForEach-Object { ConvertTo-WindowsQuotedArgument -Value $_ }) -join ' ')
     $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true;$psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
