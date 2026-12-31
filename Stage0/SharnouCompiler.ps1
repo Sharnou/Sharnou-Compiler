@@ -701,7 +701,11 @@ function Parse-Primary {
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
                 $allowInlineStringFromBytes = $false
                 if($isBuiltin){$allowInlineStringFromBytes = ([string]$target.Builtin -ceq 'StringFromBytes' -and $callArguments[$argIndex].Type -ceq 'Slice<UInt8>')}
-                if($isBuiltin -and -not $isWin64ApiBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
+                # Only compiler-owned JIT memory/call intrinsics may carry raw
+                # pointer/slice values. They are emitted inline by the codegen
+                # switch below, never marshalled as external Win64 imports.
+                $allowCompilerPointerIntrinsic = $isBuiltin -and [string]$target.Builtin -cin @('JitInvoke','JitStorePointer','JitSlice')
+                if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
                     $owner=$callArguments[$argIndex].Symbol
