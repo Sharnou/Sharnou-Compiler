@@ -320,6 +320,32 @@ try {
     Record-Stage8C2 -Name 'Stage0 .rdata capacity is consistent with the 4 MiB self-hosted data buffer and PE linker bound' -Pass $readOnlyDataCapacityQualified -Detail 'The former 8 KiB guard rejected the 11-module source bundle at 8,300 bytes; the bounded capacity now matches the self-hosted 4 MiB contract.'
     if (-not $readOnlyDataCapacityQualified) { throw 'Stage0 and self-hosted .rdata capacities are inconsistent.' }
 
+    $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
+    $semaSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'Sema.sharnou'),$utf8Strict)
+    $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
+    $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
+    $jitPointerStoreQualified =
+        $stage0SourceText.Contains("'JitStorePointer'") -and
+        $stage0SourceText.Contains("Name = 'sh_jit_store_pointer'") -and
+        $stage0SourceText.Contains('Node.Builtin -ceq ''JitStorePointer''') -and
+        $semaSourceText.Contains('fn Stage8BSemaTextCode32(') -and
+        $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,32)') -and
+        $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart15(') -and
+        $irBuilderSourceText.Contains('"Builtin":"JitStorePointer"') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,47,3,node,0,0,true)') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitJitStorePointer(') -and
+        $codegenSourceText.Contains('if(op==47){return Stage8CX64EmitJitStorePointer(') -and
+        $irVerifierSourceText.Contains('if(opcode==47)') -and
+        $irVerifierSourceText.Contains('opcode>47') -and
+        $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&base[dataRva],mappedEntry)') -and
+        $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[iatSlot],procedure)') -and
+        $jitRuntimeSourceText.Contains('sh_jit_store_pointer(&idata[exitSlot],exitStub)') -and
+        -not $jitRuntimeSourceText.Contains('&mappedEntry') -and
+        -not $jitRuntimeSourceText.Contains('&procedure') -and
+        -not $jitRuntimeSourceText.Contains('&exitStub')
+    Record-Stage8C2 -Name 'Stage3 JIT pointer relocation/store uses a verifier-backed single-level Win64 intrinsic end to end' -Pass $jitPointerStoreQualified -Detail 'Stage0, Sema, typed-IR builder/verifier, x64 codegen and JitRuntime must agree on two full-width Ptr<UInt8> operands and opcode 47.'
+    if (-not $jitPointerStoreQualified) { throw 'Native JIT pointer-store intrinsic is not consistently wired through Stage0 and the self-hosted pipeline.' }
+
     $stage1Exe = Join-Path $evidenceRoot 'Stage1Compiler.exe'
     $stage2Exe = Join-Path $evidenceRoot 'Stage2Compiler.exe'
     $stage3Exe = Join-Path $evidenceRoot 'Stage3Compiler.exe'
