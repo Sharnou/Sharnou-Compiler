@@ -371,6 +371,7 @@ fn Stage8BFullFindWin64Builtin(source: Slice<Byte>, nodes: Slice<Int64>, nameNod
     if(Stage8BSemaText(source,nodes,nameNode,28)){return 8;}
     if(Stage8BSemaText(source,nodes,nameNode,29)){return 9;}
     if(Stage8BSemaText(source,nodes,nameNode,30)){return 10;}
+    if(Stage8BSemaText(source,nodes,nameNode,31)){return 11;}
     return 0;
 }
 fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer): Integer {
@@ -386,6 +387,7 @@ fn Stage8BFullWin64BuiltinParameterType(apiCode: Integer, argumentIndex: Integer
     return -1;
 }
 fn Stage8BFullWin64BuiltinArgumentCount(apiCode: Integer): Integer {
+    if(apiCode==11){return 0;}
     if(apiCode==1 || apiCode==2){return 4;}
     if(apiCode==3 || apiCode==4 || apiCode==7){return 3;}
     if(apiCode==6){return 2;}
@@ -397,6 +399,7 @@ fn Stage8BFullWin64BuiltinReturnType(apiCode: Integer): Integer {
     if(apiCode==1 || apiCode==5 || apiCode==6){return 10005;}
     if(apiCode>=2 && apiCode<=4){return 3;}
     if(apiCode==7 || apiCode==8 || apiCode==9 || apiCode==10){return 3;}
+    if(apiCode==11){return 10005;}
     return -1;
 }
 
@@ -1774,6 +1777,10 @@ fn Stage8BFullWriteTextPart13(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitInvoke\",\"Callee\":\"sh_jit_invoke\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
     return false;
 }
+fn Stage8BFullWriteTextPart14(index: Integer): Boolean {
+    if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"CurrentProcessHandle\",\"Callee\":\"sh_current_process_handle\",\"ParameterTypes\":[],\"ReturnType\":\"Ptr<UInt8>\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
+    return false;
+}
 fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<24){return Stage8BFullWriteTextPart0(index-0);}
     if(index<48){return Stage8BFullWriteTextPart1(index-24);}
@@ -1789,6 +1796,7 @@ fn Stage8BFullWriteText(index: Integer): Boolean {
     if(index<288){return Stage8BFullWriteTextPart11(index-264);}
     if(index<312){return Stage8BFullWriteTextPart12(index-288);}
     if(index<336){return Stage8BFullWriteTextPart13(index-312);}
+    if(index<360){return Stage8BFullWriteTextPart14(index-336);}
     return false;
 }
 
@@ -2148,7 +2156,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==33){return Stage8BFullWriteText(242);}
     if(opcode==34){return Stage8BFullWriteText(243);}
     if(opcode==35){return Stage8BFullWriteText(244);}
-    if(opcode>=36 && opcode<=45){return Stage8BFullWriteText(86);}
+    if(opcode>=36 && opcode<=46){return Stage8BFullWriteText(86);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2369,6 +2377,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode>=36 && opcode<=43){return Stage8BFullWriteText(264+(opcode-36));}
     if(opcode==44){return Stage8BFullWriteText(288);}
     if(opcode==45){return Stage8BFullWriteText(312);}
+    if(opcode==46){return Stage8BFullWriteText(336);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
