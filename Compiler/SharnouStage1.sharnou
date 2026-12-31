@@ -198,6 +198,13 @@ if(!Stage9AVerifyTypedIR(workspace,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: Verify-TypedIR rejected malformed ModuleIR.");
     let exitResult8: Integer=sh_process_exit(19);
 }
+if(jitMode){
+    let importPreflightError: Integer=0;
+    if(!Stage9AJitPreflightImports(&importPreflightError)){
+        let ignored: Integer=sh_log("Stage1: unresolved or invalid Win64 runtime import table.");
+        let exitResultImport: Integer=sh_process_exit(21);
+    }
+}
 let codeStorage: Byte[]=new Byte[16777216];
 let dataStorage: Byte[]=new Byte[4194304];
 let labelsStorage: Int64[]=new Int64[8197];
