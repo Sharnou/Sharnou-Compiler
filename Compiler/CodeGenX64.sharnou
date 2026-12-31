@@ -817,7 +817,7 @@ fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: S
     // The resulting allocation is always a 16-byte multiple at the CALL site.
     let outgoingBytes: Integer=32;
     if(count>4){outgoingBytes=32+(count-4)*8;}
-    let callFrame: Integer=Stage8CPeAlign(outgoingBytes,16);
+    let callFrame: Integer=((outgoingBytes+15)/16)*16;
     if(callFrame<32 || callFrame>128 || (callFrame-(callFrame/16)*16)!=0){return false;}
     if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,129) ||
        !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutI32(code,cursor,callFrame)){return false;}
