@@ -882,6 +882,19 @@ fn Stage8CX64EmitJitStorePointer(code: Slice<Byte>, cursor: Ptr<Integer>, operan
        !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
     return true;
 }
+fn Stage8CX64EmitJitSlice(code: Slice<Byte>, cursor: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
+    let regTypes: Slice<Int64> =registerContext[8192..12288];
+    if(count!=2 || start<0 || start+2>len(operands)){return false;}
+    let pointerReg: Integer=operands[start] as Integer;
+    let lengthReg: Integer=operands[start+1] as Integer;
+    if(pointerReg<0 || pointerReg>=4096 || lengthReg<0 || lengthReg>=4096 ||
+       (regTypes[pointerReg] as Integer)!=10005 || (regTypes[lengthReg] as Integer)!=11){return false;}
+    if(!Stage8CX64EmitLoadValue(code,cursor,pointerReg,registerContext,frameSize) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize) ||
+       !Stage8CX64EmitLoadValue(code,cursor,lengthReg,registerContext,frameSize) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot+8,frameSize)){return false;}
+    return true;
+}
 fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer): Boolean {
     let regSlots: Slice<Int64> =registerContext[0..4096];
     let regOps: Slice<Int64> =registerContext[4096..8192];
@@ -1222,6 +1235,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==45){return Stage8CX64EmitJitInvoke(code,cursor,fixups,fixupCount,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==46){if(count!=0){return false;}return Stage8CX64EmitCurrentProcessHandle(code,cursor,resultSlot,frameSize);}
     if(op==47){return Stage8CX64EmitJitStorePointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
+    if(op==48){return Stage8CX64EmitJitSlice(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);
