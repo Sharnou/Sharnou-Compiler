@@ -13,7 +13,8 @@ $testScripts = @(
     (Join-Path $PSScriptRoot 'Tests\Test-Stage8B.ps1'),
     (Join-Path $PSScriptRoot 'Tests\Test-Stage8C.ps1'),
     (Join-Path $PSScriptRoot 'Tests\Test-Stage8C2.ps1'),
-    (Join-Path $PSScriptRoot 'Tests\Test-Milestone9A.ps1')
+    (Join-Path $PSScriptRoot 'Tests\Test-Milestone9A.ps1'),
+    (Join-Path $PSScriptRoot 'Tools\Invoke-CompilerSkills.ps1')
 )
 try {
     foreach ($testScript in $testScripts) {

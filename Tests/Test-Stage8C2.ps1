@@ -322,6 +322,19 @@ try {
     }
     Record-Stage8C2 -Name 'Stage2Compiler.exe and Stage3Compiler.exe are bit-for-bit equal' -Pass $true -Detail ('SHA256=' + $script:Stage2SHA256)
 
+    $functionOffsetFixture = Join-Path $repoRoot 'Tests\Fixtures\Regressions\function-offset-capacity.sharnou'
+    $functionOffsetExe = Join-Path $evidenceRoot 'function-offset-capacity-257.exe'
+    if (-not (Test-Path -LiteralPath $functionOffsetFixture -PathType Leaf)) { throw 'Locked 257-function regression fixture is missing.' }
+    $functionOffsetBuild = Invoke-Stage8C2NativeCompile -Name '257-function-offset-regression' -Compiler $stage2Exe -Source $functionOffsetFixture -Output $functionOffsetExe
+    Assert-Stage8C2CompileSuccess -Name 'Stage2 compiles the 257-function offset-boundary reproducer' -Result $functionOffsetBuild -OutputPath $functionOffsetExe
+    $functionOffsetRun = Invoke-Stage8C2Process -Executable $functionOffsetExe
+    if ($functionOffsetRun.TimedOut -or $functionOffsetRun.ExitCode -ne 0 -or $functionOffsetRun.StdErr.Length -ne 0 -or $functionOffsetRun.StdOut.Trim() -cne '257') {
+        throw ('257-function offset regression fixture failed: Exit=' + $functionOffsetRun.ExitCode + '; StdOut=' + $functionOffsetRun.StdOut + '; StdErr=' + $functionOffsetRun.StdErr)
+    }
+    $functionOffsetPe = Invoke-Stage8C2PEVerifier -Name 'function-offset-capacity-257' -Path $functionOffsetExe
+    $script:Executables += [pscustomobject]@{Name='function-offset-capacity-257.exe';Bytes=$functionOffsetPe.Bytes;SHA256=$functionOffsetPe.SHA256;Machine=$functionOffsetPe.Machine;Magic=$functionOffsetPe.OptionalHeaderMagic;TimeDateStamp=$functionOffsetPe.TimeDateStamp;StackReserveBytes=$functionOffsetPe.StackReserveBytes;StackCommitBytes=$functionOffsetPe.StackCommitBytes}
+    Record-Stage8C2 -Name '257-function minimal reproducer executes beyond the former 256-function array boundary' -Pass $true -Detail ('stdout=' + $functionOffsetRun.StdOut.Trim() + '; SHA256=' + $functionOffsetPe.SHA256)
+
     $positiveControlFlow = @'
 fn twice(value: Integer): Integer { return value * 2; }
 let total: Integer = 0;

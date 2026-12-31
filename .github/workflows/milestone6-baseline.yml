@@ -126,6 +126,19 @@ jobs:
         shell: powershell
         run: .\Tests\Test-Milestone9A.ps1
 
+      - name: Enforce five compiler engineering skills (5/5)
+        if: always()
+        shell: pwsh
+        run: .\Tools\Invoke-CompilerSkills.ps1
+      - name: Upload compiler engineering skill evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiler-engineering-skills-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/CompilerSkills/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload Stage 7E ABI and PE qualification evidence
         if: always()
         uses: actions/upload-artifact@v4

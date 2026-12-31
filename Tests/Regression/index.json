@@ -1,0 +1,25 @@
+{
+  "schema": "Sharnou.CompilerRegressionRegistry.v1",
+  "cases": [
+    {
+      "id": "REG-20261231-FUNCTION-OFFSET-257",
+      "failureClass": "backend-bounds",
+      "layer": "x64-codegen",
+      "symptom": "Stage1->Stage2 exits 1 with no stdout/stderr on the 11-module compiler closure.",
+      "rootCause": "512 Int64 offset slots represent only 256 functions because each function uses two entries; backend limit is 320.",
+      "scopedPatch": [
+        "Compiler/SharnouStage1.sharnou",
+        "Compiler/CodeGenX64.sharnou",
+        "Compiler/JitRuntime.sharnou",
+        "Stage0/SharnouCompiler.ps1"
+      ],
+      "fixCommit": "5843adadc4406986176ad814c5acfebe99ccdd9b",
+      "minimalReproducer": "Tests/Fixtures/Regressions/function-offset-capacity.sharnou",
+      "declaredFunctionCount": 257,
+      "expectedStdOut": "257",
+      "expectedExitCode": 0,
+      "lockedTest": "Tests/Test-Stage8C2.ps1",
+      "fullClosureGate": "11 module bootstrap with exact Stage2/Stage3 hash equality"
+    }
+  ]
+}
