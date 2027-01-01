@@ -392,3 +392,34 @@ No compiler source, code generator, linker, JIT runtime, CLI, or test source was
 **Disposition: DEFER / NOT ACCEPTED.** Stage3 JIT/JIT-cache, the eight Win64 API integrations, 11-module Stage2/Stage3 fixed point on this candidate, 5/5 skill runtime evidence, final exact-head workflow qualification and independent artifact audit remain unqualified. PR #287 remains OPEN / DRAFT / UNMERGED. The default branch and PRs #270–#286 remain untouched.
 
 The documentation-only commit containing this audit creates a new HEAD; the four runs above apply only to `734c61594fd9e08f08fa8cf5a85076296fc78651`. The new documentation-bearing HEAD requires its own four exact-head Windows Server 2022 workflow results and artifact inspection.
+
+
+## Stage 8C-2 semantic/ABI and compiler-pass repair — 2027-01-01
+
+**Disposition: IN PROGRESS / DEFER / NOT ACCEPTED.** This section records source corrections on PR #287 only. It does not qualify the 11-module fixed point, Stage3 JIT/JIT-cache, or any milestone.
+
+### Stage1 -> Stage2 semantic rejection
+
+The exact bundle from Windows run `53004086158` was independently downloaded and inspected:
+- Bundle SHA-256: `e650c38248c27e44b1c9d664adca9e930719eefac478a05353ffca67367c1249`
+- Bundle size: 512,223 bytes; 11 modules.
+- The first relevant UInt64 cast is `VirtualFree(base,0 as UInt64,32768 as UInt32)` in `Compiler/JitRuntime.sharnou`; the cast begins at bundle byte offset `484367`.
+- `Stage8BSemaNumeric` previously accepted semantic type codes 3..11, while `UInt64` is code 12. The cast node therefore failed the Sema numeric-cast predicate (error 49 by source control flow). The original run predates failure-only semantic diagnostics, so that exact error code was inferred from the source path, not claimed as a captured CI diagnostic.
+- The Win64 Sema ABI table also used signed Int64/Int32 codes for Win64 SIZE_T/DWORD parameters. It now uses UInt64/UInt32 codes, including VirtualAlloc/VirtualProtect/VirtualFree/FlushInstructionCache/RtlMoveMemory, RtlAddFunctionTable, CreateProcessA, GetExitCodeProcess, GetStdHandle and WaitForSingleObject. Pointer parameters remain pointer-typed; no ownership or pointer invariant was weakened.
+- UInt64 semantic width/alignment and the complete primitive-width mapping were corrected: Byte/UInt8 are 1 byte, Int16/UInt16 2, Int32/UInt32 4, and Integer/Int64/UInt64 8. The IR verifier retains its separate IR type-code domain.
+
+### Additional Stage0/Stage1 integration corrections
+
+- Stage0's builtin registry now exposes the five process APIs already described by its Win64 ABI/import specifications: CreateProcessA, GetExitCodeProcess, GetStdHandle, WaitForSingleObject and CloseHandle.
+- Stage1 cache-child startup uses UInt8 buffers at Ptr<UInt8> Win64 boundaries; Byte CLI path bytes are explicitly converted. GetExitCodeProcess writes to a scalar UInt32 local because the Stage0 allocator supports Byte[], UInt8[] and Int64[] arrays, not UInt32[].
+- The Stage8C2 RtlAddFunctionTable test oracle was corrected: EntryCount is DWORD/UInt32 (Sema type code 10), not signed Int32 (code 9); BaseAddress remains Ptr<UInt8>.
+
+### Compiler pass boundaries and headless contract
+
+Stage1's enforced order is Lexer (`Stage8LexerTokenize`) -> Parser (`Stage8ParserParse`) -> Ownership/Sema (`Stage8BSemaCheck`) -> Typed-IR lowering -> `Stage9AVerifyTypedIR` -> x64 codegen -> PE/JIT linker. The pass inputs/outputs are source, tokens, AST, semantic result, verified typed IR and executable artifacts; compiler passes must not depend on editor, viewport, window, or GUI state.
+
+Stage0's host order is module loading/lexing -> `Parse-Module` -> `ConvertTo-SharnouIR` -> `Verify-SharnouIR` -> `Verify-TypedIR` -> `Resolve-ModuleImports` -> PE unwind/import emission. **Known architectural difference:** Stage0 currently performs some type/scope/ownership checks while constructing the parsed AST; its post-parse IR verifiers are explicit, but the legacy host has not yet been refactored into a wholly separate AST Sema pass. Do not describe that separation as complete. `Tools/Invoke-CompilerSkills.ps1` now guards pass ordering and rejects GUI/windowing calls or editor/view state in compiler-pass modules; this static guard is not a substitute for runtime qualification.
+
+### Qualification gate
+
+The pre-documentation candidate's four Windows Server 2022 workflows are not final-head evidence. The final documentation-bearing HEAD must independently complete all four exact-head lanes with SUCCESS and zero failed steps, and the PE/JIT/cache/bootstrap artifacts must be downloaded and independently audited. Stage3 native `--emit-mode=jit` and `--emit-mode=jit-cache --cache-dir` remain unimplemented/unqualified until positive execution, cache miss/hit and tamper-rejection evidence exists. Keep PR #287 OPEN / DRAFT / UNMERGED; do not accept or promote this milestone.
