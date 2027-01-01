@@ -2889,14 +2889,19 @@ fn Stage8BFullLowerProgram(source: Slice<Byte>, nodes: Slice<Int64>, root: Integ
 // JSON to stdout or allocate a second hidden workspace.
 fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, root: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     if(root<0 || Stage8BFullGet(nodes,root,0)!=1 || len(workspace)<3253056){*en=root;*ec=270;return false;}
+    let traceLowering: Boolean=(workspace[63] as Integer)!=0;
     let i: Integer=0;
     while(i<len(workspace)){workspace[i]=0 as Int64;i=i+1;}
+    if(traceLowering){workspace[63]=1 as Int64;let ignored: Integer=sh_log("Stage1 trace: IR workspace cleared.");}
     *en=Stage8BFullGet(nodes,root,5); *ec=272;
     if(!Stage8BFullBuildStructLayouts(source,nodes,root,workspace,en,ec)){return false;}
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: IR struct layouts built.");}
     *en=Stage8BFullGet(nodes,root,5); *ec=273;
     if(!Stage8BFullCreateFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: IR functions created.");}
     *en=Stage8BFullGet(nodes,root,5); *ec=274;
     if(!Stage8BFullPrepareAllFunctions(source,nodes,root,workspace,en,ec)){return false;}
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: IR functions prepared.");}
     // The LowerFunction call expands its slice values across the Win64
     // register/stack boundary. Re-home every incoming parameter in this
     // frame before forwarding it; do not forward incoming slice descriptors
@@ -2918,6 +2923,7 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         if(functionNode>=0){diagnosticNode=functionNode;}
         *loweringErrorNode=Stage8BFullGet(nodes,diagnosticNode,5);
         *loweringErrorCode=300+functionIndex;
+        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function index.");let indexLog: Integer=Stage1LogInteger(functionIndex);}
         if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){
             if(*loweringErrorCode==(300+functionIndex)){
                 *loweringErrorNode=loweringWorkspace[2] as Integer;
@@ -2935,18 +2941,22 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
             }
             return false;
         }
+        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function completed.");let indexLog: Integer=Stage1LogInteger(functionIndex);}
         functionIndex=functionIndex+1;
     }
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: all IR functions lowered.");}
     // en/ec arrive as stack-passed arguments in this six-parameter
     // Win64 entry point. Forward the frame-local pointer copies, not the
     // incoming stack argument locations, into subsequent calls.
     *loweringErrorNode=root; *loweringErrorCode=904;
     if(!Stage8BFullNormalizeInstructions(loweringWorkspace,loweringErrorNode,loweringErrorCode)){return false;}
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: IR instructions normalized.");}
     let verifyCode: Integer=0;
     *loweringErrorNode=root; *loweringErrorCode=905;
     if(!Stage8BFullVerifyModule(loweringWorkspace,loweringErrorNode,&verifyCode)){
         *loweringErrorCode=251+verifyCode;
         return false;
     }
+    if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: full IR verifier completed.");}
     return true;
 }
