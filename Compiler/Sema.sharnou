@@ -1302,11 +1302,11 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
 // aggregate size is rounded to the maximum field alignment.
 fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if (depth > 16) { *en=program; *ec=72; return -1; }
-    if (t == 1 || t == 4 || t == 5) { return 1; }
-    if (t == 6 || t == 7) { return 2; }
-    if (t == 8 || t == 9) { return 4; }
+    if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }
+    if (t == 7 || t == 8) { return 2; }
+    if (t == 9 || t == 10) { return 4; }
     if ((t >= 10000 && t < 40000) || (t >= 50000 && t < 80000) || (t >= 100000 && t < 1000000)) { return 8; }
-    if (t == 2 || t == 3 || t == 10 || t == 11 || t == 12) { return 8; }
+    if (t == 2 || t == 3 || t == 11 || t == 12) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
@@ -1325,10 +1325,10 @@ fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
 }
 fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if (depth > 16) { *en=program; *ec=74; return -1; }
-    if (t == 1 || t == 4 || t == 5) { return 1; }
-    if (t == 6 || t == 7) { return 2; }
-    if (t == 8 || t == 9) { return 4; }
-    if (t == 3 || t == 10 || t == 11 || t == 12) { return 8; }
+    if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }
+    if (t == 7 || t == 8) { return 2; }
+    if (t == 9 || t == 10) { return 4; }
+    if (t == 3 || t == 11 || t == 12) { return 8; }
     if (t == 2 || (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000)) { return 16; }
     if ((t >= 10000 && t < 20000) || (t >= 50000 && t < 60000) || (t >= 100000 && t < 1000000)) { return 8; }
     if (t >= 40000 && t < 50000) {
