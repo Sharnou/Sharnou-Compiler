@@ -421,7 +421,10 @@ try {
         $stage1Text -match 'CreateProcessA' -and
         $stage1Text -match 'WaitForSingleObject' -and
         $stage1Text -match 'GetExitCodeProcess' -and
-        $stage1Text -match 'startup\[61\]=1 as Byte' -and
+        $stage1Text -match 'startup\[60\]=0 as UInt8;startup\[61\]=1 as UInt8;startup\[62\]=0 as UInt8;startup\[63\]=0 as UInt8' -and
+        $stage1Text -match 'sh_jit_store_pointer\(&startup\[80\],stdinHandle\)' -and
+        $stage1Text -match 'sh_jit_store_pointer\(&startup\[88\],stdoutHandle\)' -and
+        $stage1Text -match 'sh_jit_store_pointer\(&startup\[96\],stderrHandle\)' -and
         $stage1Text -match 'Stage1RunCachedExecutable' -and
         $stage1Text -notmatch 'powershell.exe|pwsh.exe|Stage0\\SharnouCompiler'
     ) 'Native Stage1 cache hashing, fail-closed verification, process launch and stdout/stderr inheritance must be Sharnou-owned.'
