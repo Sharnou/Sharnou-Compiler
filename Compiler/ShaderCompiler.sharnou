@@ -203,7 +203,7 @@ fn ShShaderBase64Value(value: Integer): Integer {
 }
 fn ShShaderDecodeSpirvBase64(encoded: String, output: Slice<Byte>): Integer {
     let encodedLength: Integer = len(encoded);
-    if (encodedLength < 4 || (encodedLength % 4) != 0) { return -1; }
+    if (encodedLength < 4 || (encodedLength - (encodedLength / 4) * 4) != 0) { return -1; }
     let padding: Integer = 0;
     if ((encoded[encodedLength-1] as Integer) == 61) { padding = padding + 1; }
     if ((encoded[encodedLength-2] as Integer) == 61) { padding = padding + 1; }
@@ -220,11 +220,11 @@ fn ShShaderDecodeSpirvBase64(encoded: String, output: Slice<Byte>): Integer {
         output[outputCursor] = (a * 4 + b / 16) as Byte;
         outputCursor = outputCursor + 1;
         if ((encoded[inputCursor+2] as Integer) != 61) {
-            output[outputCursor] = ((b % 16) * 16 + c / 4) as Byte;
+            output[outputCursor] = ((b - (b / 16) * 16) * 16 + c / 4) as Byte;
             outputCursor = outputCursor + 1;
         }
         if ((encoded[inputCursor+3] as Integer) != 61) {
-            output[outputCursor] = ((c % 4) * 64 + d) as Byte;
+            output[outputCursor] = ((c - (c / 4) * 4) * 64 + d) as Byte;
             outputCursor = outputCursor + 1;
         }
         inputCursor = inputCursor + 4;
@@ -250,7 +250,7 @@ fn ShShaderEmitSpirv(stage: Integer, output: Slice<Byte>): Integer {
     return ShShaderDecodeSpirvBase64(encoded,output);
 }
 fn ShShaderValidateSpirvHeader(binary: Slice<Byte>): Boolean {
-    if (len(binary) < 20 || (len(binary) % 4) != 0) { return false; }
+    if (len(binary) < 20 || (len(binary) - (len(binary) / 4) * 4) != 0) { return false; }
     if ((binary[0] as Integer) != 3 || (binary[1] as Integer) != 2 || (binary[2] as Integer) != 35 || (binary[3] as Integer) != 7) { return false; }
     if ((binary[4] as Integer) != 0 || (binary[5] as Integer) != 3 || (binary[6] as Integer) != 1 || (binary[7] as Integer) != 0) { return false; }
     return true;
