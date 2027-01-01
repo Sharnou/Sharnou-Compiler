@@ -42,6 +42,6 @@ let kernel: Ptr<UInt8> = LoadLibraryA(&kernelName[0]);
 let entry: Ptr<UInt8> = GetProcAddress(kernel, &functionName[0]);
 let processId: Integer = sh_jit_invoke(entry);
 if (processId <= 0) {
-    sh_process_exit(77);
+    let ignoredExit: Integer = sh_process_exit(77);
 }
 print(processId);
