@@ -5707,6 +5707,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_window_pump_once'; Builtin = 'WindowPump'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'CreateDirectoryA'; Builtin = 'Win64CreateDirectoryA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'CreateProcessA'; Builtin = 'Win64CreateProcessA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'GetExitCodeProcess'; Builtin = 'Win64GetExitCodeProcess'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt32>'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'GetStdHandle'; Builtin = 'Win64GetStdHandle'; ParameterTypes = @('UInt32'); ReturnType = 'Ptr<UInt8>' },
