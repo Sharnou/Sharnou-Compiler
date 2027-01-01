@@ -31,7 +31,7 @@ function Get-SharnouShaderNativeApi {
     $getSize = $blobBuilder.DefineMethod('GetBufferSize',$methodAttrs,[UIntPtr],[type[]]@())
     $getSize.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
     $blobType = $blobBuilder.CreateType()
-    $script:SharnouShaderNativeApi = [pscustomobject]@{ Module=$module;NativeType=$nativeType;Compile=$nativeType.GetMethod('D3DCompile');CreateDevice=$nativeType.GetMethod('D3D11CreateDevice');BlobType=$blobType }
+    $script:SharnouShaderNativeApi = [pscustomobject]@{ Module=$module;NativeType=$nativeType;Compile=$nativeType.GetMethod('D3DCompile');CreateDevice=$nativeType.GetMethod('D3D11CreateDevice');BlobType=$blobType;DeviceInterface=$null }
     return $script:SharnouShaderNativeApi
 }
 
