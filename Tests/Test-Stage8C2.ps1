@@ -398,6 +398,17 @@ try {
         $stage1SourceText.Contains('CreateDirectoryA(&directoryBytes[0],null)')
     Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
     if (-not $win64ProcessApiQualified) { throw 'Native Win64 process API contracts are not consistently wired.' }
+    $jitCacheShaWorkspaceQualified =
+        $stage1SourceText.Contains('let xorTableStorage: Byte[]=new Byte[65536];') -and
+        $stage1SourceText.Contains('let andTableStorage: Byte[]=new Byte[65536];') -and
+        $stage1SourceText.Contains('let sourceShaStorage: Byte[]=new Byte[65];') -and
+        $stage1SourceText.IndexOf('let xorTableStorage: Byte[]=new Byte[65536];',[StringComparison]::Ordinal) -lt $stage1SourceText.IndexOf('if(jitCacheMode){',[StringComparison]::Ordinal) -and
+        -not $stage1SourceText.Contains('    let xorTableStorage: Byte[]=new Byte[65536];') -and
+        -not $stage1SourceText.Contains('    let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];') -and
+        $stage1SourceText.Contains('Stage1Sha256Hex(image,executableShaBuffer,xorTable,andTable)') -and
+        $stage1SourceText.Contains('let missManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];')
+    Record-Stage8C2 -Name 'JIT-cache SHA-256 tables and source digest remain in entry scope across cache miss phases' -Pass $jitCacheShaWorkspaceQualified -Detail 'The same validated tables and source digest survive the initial cache-identity branch and are available to hash and manifest the newly linked PE.'
+    if (-not $jitCacheShaWorkspaceQualified) { throw 'JIT-cache SHA-256 workspace is not visible across the cache miss lifecycle.' }
 
     $readOnlyDataCapacityQualified =
         $stage0SourceText.Contains('if ($script:DataLength -gt 0x400000)') -and
