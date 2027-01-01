@@ -59,6 +59,18 @@ fn Stage1IsJitMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
            (argument[12] as Integer)==106 && (argument[13] as Integer)==105 &&
            (argument[14] as Integer)==116 && (argument[15] as Integer)==0;
 }
+fn Stage1IsShaderMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    // --emit-shader executes a self-hosted Shader IR driver via the verified
+    // native JIT. The driver emits HLSL, SPIR-V and CBuffer reflection.
+    if(argumentLength!=14 || len(argument)<14){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==115 &&
+           (argument[8] as Integer)==104 && (argument[9] as Integer)==97 &&
+           (argument[10] as Integer)==100 && (argument[11] as Integer)==101 &&
+           (argument[12] as Integer)==114 && (argument[13] as Integer)==0;
+}
 fn Stage1IsDiagnosticsMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
     if(argumentLength!=14 || len(argument)<14){return false;}
     return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
@@ -562,7 +574,7 @@ let diagnosticsMode: Boolean=Stage1IsDiagnosticsMode(argumentD,extraLength);
 let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
 let traceStart: Integer=Stage1Trace(diagnosticsMode,2);
 if(executableArgument<0 || inputLength<0){
-    let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-mode=aot|--emit-mode=jit|--emit-mode=jit-cache --cache-dir <dir>] <source> [output.exe]");
+    let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-shader <driver.sharnou>|--emit-mode=aot|--emit-mode=jit|--emit-mode=jit-cache --cache-dir <dir>] <source> [output.exe]");
     let exitResult1: Integer=sh_process_exit(11);
 }
 let jitMode: Boolean=false;
@@ -585,16 +597,26 @@ if(Stage1IsJitCacheMode(argumentB,inputLength)){
     sourceArgumentLength=fifthLength;
     jitCacheMode=true;
 }else{
-    if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
-        if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
+    if(Stage1IsShaderMode(argumentB,inputLength)){
+        if(outputLength<=0 || extraLength>=0){
+            let ignored: Integer=sh_log("Stage1: shader syntax is --emit-shader <self-hosted-shader-driver.sharnou>.");
+            let exitShaderUsage: Integer=sh_process_exit(11);
+        }
         sourceArgument=argumentC[0..outputLength];
         sourceArgumentLength=outputLength;
-        if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
-        if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
+        jitMode=true;
+    }else{
+        if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
+            if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
+            sourceArgument=argumentC[0..outputLength];
+            sourceArgumentLength=outputLength;
+            if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
+            if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
+        }
     }
 }
 if(sourceArgumentLength<=0 || (!jitMode && !jitCacheMode && outputArgumentLength<=0)){
-    let ignored: Integer=sh_log("Stage1: AOT mode requires an output path; JIT mode requires only a source path; JIT-cache requires --cache-dir.");
+    let ignored: Integer=sh_log("Stage1: AOT requires an output path; JIT/--emit-shader requires only a source path; JIT-cache requires --cache-dir.");
     let exitResultMode2: Integer=sh_process_exit(11);
 }
 let inputPath: String=sh_string_from_bytes(sourceArgument[0..sourceArgumentLength]);

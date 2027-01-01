@@ -88,7 +88,7 @@ try{
 # 3. Eleven-module Stage0 self-host fixed-point proof.
 try{
  if(!(Test-Path $manifest)){throw 'Missing Stage8C2 manifest'};$m=Get-Content $manifest -Raw|ConvertFrom-Json
- if($m.Result -cne 'PASS' -or $m.Failed -ne 0 -or $m.Bootstrap.SourceBundle.ModuleCount -ne 11){throw 'Eleven-module bootstrap manifest is not PASS'}
+ if($m.Result -cne 'PASS' -or $m.Failed -ne 0 -or $m.Bootstrap.SourceBundle.ModuleCount -ne 12){throw 'Twelve-module bootstrap manifest is not PASS'}
  $p2=Join-Path $boot 'Stage2Compiler.exe';$p3=Join-Path $boot 'Stage3Compiler.exe';$h2=HashFile $p2;$h3=HashFile $p3
  if($h2 -cne $h3 -or !$m.Bootstrap.FixedPointSHA256Equal -or ([string]$m.Bootstrap.Stage2SHA256) -ine $h2 -or ([string]$m.Bootstrap.Stage3SHA256) -ine $h3){throw "Hash mismatch/stale manifest $h2 / $h3"}
  $b2=[IO.File]::ReadAllBytes($p2);$b3=[IO.File]::ReadAllBytes($p3)
@@ -110,7 +110,7 @@ try{
  $editorState='(?i)\b(EditorState|ActiveDocument|SelectedPanel|ViewportState|DockingLayout|ImGuiContext|ImGui::)'
  foreach($relative in $passFiles){$passText=Get-Content (Join-Path $root $relative) -Raw;if($passText -match $uiCall){throw "GUI/windowing call leaked into compiler pass: $relative"};if($passText -match $editorState){throw "Editor/UI state leaked into compiler pass: $relative"}}
  if($stage0Source -match $editorState){throw 'Editor/UI state leaked into Stage0 compiler host'}
- Record 'stage0-selfhost-gate' $true "11-module exact byte/hash fixed point; Stage1/Stage0 pass order and headless compiler-pass boundaries verified: $h2"
+ Record 'stage0-selfhost-gate' $true "12-module exact byte/hash fixed point; Stage1/Stage0 pass order and headless compiler-pass boundaries verified: $h2"
 }catch{Record 'stage0-selfhost-gate' $false $_.Exception.Message}
 # 4. Minimal reproducer, fault classification, scoped patch, and test lock.
 try{
