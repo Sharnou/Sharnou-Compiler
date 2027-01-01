@@ -370,7 +370,7 @@ try {
     if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the fixed builtin contract.' }
 
     $win64UnsignedScalarTypesQualified =
-        $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 12; }') -and
+        $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }') -and
         $semaSourceText.Contains('if (t == 1 || t == 4 || t == 5) { return 1; }') -and
         $semaSourceText.Contains('if (t == 6 || t == 7) { return 2; }') -and
         $semaSourceText.Contains('if (t == 8 || t == 9) { return 4; }') -and

@@ -317,8 +317,8 @@ try {
         $stage1Text -match 'new Int64\[3253056\]' -and
         $stage1Text -match 'new Int64\[768\]' -and
         $stage1Text -match 'new Int64\[1536\]' -and
-        $jitText -match 'len\(workspace\)<3253056' -and
-        $jitText -match 'len\(functionOffsets\)<768'
+        $jitModuleText -match 'len\(workspace\)<3253056' -and
+        $jitModuleText -match 'len\(functionOffsets\)<768'
     ) 'Function-table capacity, IR workspace, offset, runtime-function and JIT buffer bounds are not consistently expanded.'
 
     Assert-M9A 'Self-hosted import resolver checks exact Win64 symbols, descriptor flags and canonical name-table offsets' (

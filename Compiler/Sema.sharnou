@@ -709,7 +709,7 @@ fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCo
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
     *en = n; *ec = code; return false;
 }
-fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 12; }
+fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }
 fn Stage8BSemaIsPointerType(typeCode: Integer): Boolean {
     return (typeCode>=10000 && typeCode<20000) || (typeCode>=50000 && typeCode<60000) ||
         (typeCode>=100000 && typeCode<1000000);
