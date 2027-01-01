@@ -1445,3 +1445,12 @@ The intermediate Windows artifact for candidate `0abd16708d7c1973e900ff1f236b9d7
 Compiler-pass guardrails were added to `Tools/Invoke-CompilerSkills.ps1`: Stage1 and Stage0 ordering checks plus static rejection of GUI/windowing calls and editor/view-state coupling in compiler-pass modules. Stage0's legacy host still performs some type/scope/ownership checks during AST construction; a fully separate AST semantic pass remains a known architectural limitation and is not represented as complete.
 
 **Remaining qualification gates:** all four Windows Server 2022 workflows must succeed with zero failed steps on the final documentation-bearing HEAD; verify Stage2/Stage3 bit-for-bit fixed point; prove positive/negative Stage3 JIT and JIT-cache execution, CACHE_MISS/CACHE_HIT and tamper rejection; verify standalone Game AOT; run five skills 5/5 and all inherited suites; download and independently audit raw PE/JIT/cache/bootstrap artifacts. Stage3 JIT/JIT-cache and final exact-head qualification remain unverified. Keep PR #287 OPEN / DRAFT / UNMERGED.
+
+
+## Correction — Stage3 JIT/JIT-cache source implementation on PR #287 (2027-01-01)
+
+Historical 2026-12-31 audit entries refer to earlier source heads. The current PR #287 source does contain a native Stage3 JIT implementation: `Stage9AJitExecuteNative` performs in-memory PE section mapping, DIR64 relocation, Win64 import resolution/binding, `RtlAddFunctionTable` registration, executable/read-only protection changes, instruction-cache flushing, entry invocation through `sh_jit_invoke`, and cleanup. Stage1 wires `--emit-mode=jit` to this function.
+
+Stage1 also parses and implements `--emit-mode=jit-cache --cache-dir`: source/compiler/target identity hashing, PE and manifest validation, native CACHE_MISS/CACHE_HIT markers, cache-miss PE/manifest generation and read-back verification, cached executable launch with inherited standard handles, and fail-closed tamper rejection. `Tests/Test-Milestone9A.ps1` contains positive/negative runtime coverage for these paths plus standalone Stage3 Game AOT.
+
+**Current distinction:** implementation and test code are present; Windows runtime qualification and independent artifact audit are still pending. Do not describe the current source as lacking the JIT/JIT-cache implementation, but do not claim those features PASS until the exact documentation-bearing HEAD completes all four Windows Server 2022 workflows and the raw PE/JIT/cache/bootstrap artifacts are inspected. Disposition remains DEFER / NOT ACCEPTED.
