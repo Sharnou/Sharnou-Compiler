@@ -265,21 +265,21 @@ let pixelSpirvBytes: Integer = ShaderWriteSpirv("pixel.spv",2);
 let computeSpirvBytes: Integer = ShaderWriteSpirv("compute.spv",3);
 if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { failed = true; }
 
-let fieldTypesStorage: Integer[] = new Integer[5];
-let arrayCountsStorage: Integer[] = new Integer[5];
-let offsetsStorage: Integer[] = new Integer[5];
-let sizesStorage: Integer[] = new Integer[5];
-let paddingStartsStorage: Integer[] = new Integer[6];
-let paddingSizesStorage: Integer[] = new Integer[6];
-let fieldTypes: Slice<Integer> = fieldTypesStorage[0..len(fieldTypesStorage)];
-let arrayCounts: Slice<Integer> = arrayCountsStorage[0..len(arrayCountsStorage)];
-let offsets: Slice<Integer> = offsetsStorage[0..len(offsetsStorage)];
-let sizes: Slice<Integer> = sizesStorage[0..len(sizesStorage)];
-let paddingStarts: Slice<Integer> = paddingStartsStorage[0..len(paddingStartsStorage)];
-let paddingSizes: Slice<Integer> = paddingSizesStorage[0..len(paddingSizesStorage)];
+let fieldTypesStorage: Int64[] = new Integer[5];
+let arrayCountsStorage: Int64[] = new Integer[5];
+let offsetsStorage: Int64[] = new Integer[5];
+let sizesStorage: Int64[] = new Integer[5];
+let paddingStartsStorage: Int64[] = new Integer[6];
+let paddingSizesStorage: Int64[] = new Integer[6];
+let fieldTypes: Slice<Int64> = fieldTypesStorage[0..len(fieldTypesStorage)];
+let arrayCounts: Slice<Int64> = arrayCountsStorage[0..len(arrayCountsStorage)];
+let offsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
+let sizes: Slice<Int64> = sizesStorage[0..len(sizesStorage)];
+let paddingStarts: Slice<Int64> = paddingStartsStorage[0..len(paddingStartsStorage)];
+let paddingSizes: Slice<Int64> = paddingSizesStorage[0..len(paddingSizesStorage)];
 fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4]=1;
 arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
-let totalAlignedSizeBytes: Integer = 0;
+let totalAlignedSizeBytes: Int64 = 0;
 if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { failed = true; }
 if (totalAlignedSizeBytes != 144 || offsets[0] != 0 || offsets[1] != 12 || offsets[2] != 16 || offsets[3] != 32 || offsets[4] != 96 ||
     sizes[0] != 12 || sizes[1] != 4 || sizes[2] != 8 || sizes[3] != 64 || sizes[4] != 48 ||
@@ -307,20 +307,20 @@ if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1)
     !ShShaderSemanticIsValid(1,0,false) || !ShShaderSemanticIsValid(2,5,true) || !ShShaderSemanticIsValid(3,6,false)) {
     failed = true;
 }
-let badTypesStorage: Integer[] = new Integer[1];
-let badCountsStorage: Integer[] = new Integer[1];
-let badOffsetsStorage: Integer[] = new Integer[1];
-let badSizesStorage: Integer[] = new Integer[1];
-let badPaddingStartsStorage: Integer[] = new Integer[2];
-let badPaddingSizesStorage: Integer[] = new Integer[2];
-let badTypes: Slice<Integer> = badTypesStorage[0..len(badTypesStorage)];
-let badCounts: Slice<Integer> = badCountsStorage[0..len(badCountsStorage)];
-let badOffsets: Slice<Integer> = badOffsetsStorage[0..len(badOffsetsStorage)];
-let badSizes: Slice<Integer> = badSizesStorage[0..len(badSizesStorage)];
-let badPaddingStarts: Slice<Integer> = badPaddingStartsStorage[0..len(badPaddingStartsStorage)];
-let badPaddingSizes: Slice<Integer> = badPaddingSizesStorage[0..len(badPaddingSizesStorage)];
+let badTypesStorage: Int64[] = new Integer[1];
+let badCountsStorage: Int64[] = new Integer[1];
+let badOffsetsStorage: Int64[] = new Integer[1];
+let badSizesStorage: Int64[] = new Integer[1];
+let badPaddingStartsStorage: Int64[] = new Integer[2];
+let badPaddingSizesStorage: Int64[] = new Integer[2];
+let badTypes: Slice<Int64> = badTypesStorage[0..len(badTypesStorage)];
+let badCounts: Slice<Int64> = badCountsStorage[0..len(badCountsStorage)];
+let badOffsets: Slice<Int64> = badOffsetsStorage[0..len(badOffsetsStorage)];
+let badSizes: Slice<Int64> = badSizesStorage[0..len(badSizesStorage)];
+let badPaddingStarts: Slice<Int64> = badPaddingStartsStorage[0..len(badPaddingStartsStorage)];
+let badPaddingSizes: Slice<Int64> = badPaddingSizesStorage[0..len(badPaddingSizesStorage)];
 badTypes[0]=99; badCounts[0]=0;
-let badTotal: Integer=0;
+let badTotal: Int64=0;
 if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStarts,badPaddingSizes,1,&badTotal)) { failed = true; }
 if (failed) { let ignoredFail: Integer = sh_log("SHADER_IR_CORE_FAIL"); }
 else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }

@@ -54,7 +54,7 @@ struct ShaderResourceBinding {
 fn ShShaderIsValidStage(stage: Integer): Boolean {
     return stage == 1 || stage == 2 || stage == 3;
 }
-fn ShShaderTypeSize(typeCode: Integer): Integer {
+fn ShShaderTypeSize(typeCode: Integer): Int64 {
     if (typeCode == 1 || typeCode == 2 || typeCode == 3 || typeCode == 4) { return 4; }
     if (typeCode == 5) { return 8; }
     if (typeCode == 6) { return 12; }
@@ -63,12 +63,12 @@ fn ShShaderTypeSize(typeCode: Integer): Integer {
     if (typeCode == 9) { return 64; }
     return -1;
 }
-fn ShShaderAlign16(value: Integer): Integer {
+fn ShShaderAlign16(value: Int64): Int64 {
     if (value < 0 || value > 2147483632) { return -1; }
     return ((value + 15) / 16) * 16;
 }
-fn ShShaderArrayStride(typeCode: Integer): Integer {
-    let size: Integer = ShShaderTypeSize(typeCode);
+fn ShShaderArrayStride(typeCode: Integer): Int64 {
+    let size: Int64 = ShShaderTypeSize(typeCode);
     if (size <= 0) { return -1; }
     return ShShaderAlign16(size);
 }
@@ -112,7 +112,7 @@ fn ShShaderValidateModule(stage: Integer, inputCount: Integer, outputCount: Inte
 
 // ----- HLSL constant-buffer layout -----
 
-fn ShShaderPlaceCBufferField(cursor: Integer, fieldSize: Integer, aggregate: Boolean, fieldOffset: Ptr<Integer>, paddingStart: Ptr<Integer>, paddingSize: Ptr<Integer>): Integer {
+fn ShShaderPlaceCBufferField(cursor: Int64, fieldSize: Int64, aggregate: Boolean, fieldOffset: Ptr<Int64>, paddingStart: Ptr<Int64>, paddingSize: Ptr<Int64>): Int64 {
     if (cursor < 0 || fieldSize <= 0 || cursor > 2147483632) { return -1; }
     let placed: Integer = cursor;
     let registerOffset: Integer = cursor - (cursor / 16) * 16;
@@ -126,28 +126,28 @@ fn ShShaderPlaceCBufferField(cursor: Integer, fieldSize: Integer, aggregate: Boo
     if (placed > 2147483632 - fieldSize) { return -1; }
     return placed + fieldSize;
 }
-fn ShShaderReflectCBuffer(typeCodes: Slice<Integer>, arrayCounts: Slice<Integer>, offsets: Slice<Integer>, sizes: Slice<Integer>, paddingStarts: Slice<Integer>, paddingSizes: Slice<Integer>, fieldCount: Integer, totalAlignedSizeBytes: Ptr<Integer>): Boolean {
+fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, offsets: Slice<Int64>, sizes: Slice<Int64>, paddingStarts: Slice<Int64>, paddingSizes: Slice<Int64>, fieldCount: Integer, totalAlignedSizeBytes: Ptr<Int64>): Boolean {
     if (fieldCount < 0 || fieldCount > 256) { return false; }
     if (len(typeCodes) < fieldCount || len(arrayCounts) < fieldCount || len(offsets) < fieldCount || len(sizes) < fieldCount) { return false; }
     if (len(paddingStarts) < fieldCount + 1 || len(paddingSizes) < fieldCount + 1) { return false; }
-    let cursor: Integer = 0;
+    let cursor: Int64 = 0;
     let i: Integer = 0;
     while (i < fieldCount) {
-        let typeCode: Integer = typeCodes[i];
-        let arrayCount: Integer = arrayCounts[i];
-        let baseSize: Integer = ShShaderTypeSize(typeCode);
+        let typeCode: Integer = typeCodes[i] as Integer;
+        let arrayCount: Integer = arrayCounts[i] as Integer;
+        let baseSize: Int64 = ShShaderTypeSize(typeCode);
         if (baseSize <= 0 || arrayCount < 0 || arrayCount > 65535) { return false; }
         let aggregate: Boolean = typeCode == 8 || typeCode == 9;
-        let fieldSize: Integer = baseSize;
+        let fieldSize: Int64 = baseSize;
         if (arrayCount > 0) {
-            let stride: Integer = ShShaderArrayStride(typeCode);
+            let stride: Int64 = ShShaderArrayStride(typeCode);
             if (stride <= 0 || arrayCount > 2147483632 / stride) { return false; }
             fieldSize = stride * arrayCount;
             aggregate = true;
         }
-        let fieldOffset: Integer = 0;
-        let paddingStart: Integer = 0;
-        let paddingSize: Integer = 0;
+        let fieldOffset: Int64 = 0;
+        let paddingStart: Int64 = 0;
+        let paddingSize: Int64 = 0;
         cursor = ShShaderPlaceCBufferField(cursor,fieldSize,aggregate,&fieldOffset,&paddingStart,&paddingSize);
         if (cursor < 0) { return false; }
         offsets[i] = fieldOffset;
@@ -156,7 +156,7 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Integer>, arrayCounts: Slice<Integer>
         paddingSizes[i] = paddingSize;
         i = i + 1;
     }
-    let total: Integer = ShShaderAlign16(cursor);
+    let total: Int64 = ShShaderAlign16(cursor);
     if (total < 0) { return false; }
     paddingStarts[fieldCount] = cursor;
     paddingSizes[fieldCount] = total - cursor;
