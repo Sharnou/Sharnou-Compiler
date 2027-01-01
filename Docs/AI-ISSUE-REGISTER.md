@@ -1430,3 +1430,18 @@ No compiler source, code generator, linker, JIT runtime, CLI, or test source was
 **Disposition: DEFER / NOT ACCEPTED.** Stage3 JIT/JIT-cache, the eight Win64 API integrations, 11-module Stage2/Stage3 fixed point on this candidate, 5/5 skill runtime evidence, final exact-head workflow qualification and independent artifact audit remain unqualified. PR #287 remains OPEN / DRAFT / UNMERGED. The default branch and PRs #270–#286 remain untouched.
 
 The documentation-only commit containing this audit creates a new HEAD; the four runs above apply only to `734c61594fd9e08f08fa8cf5a85076296fc78651`. The new documentation-bearing HEAD requires its own four exact-head Windows Server 2022 workflow results and artifact inspection.
+
+
+## 2027-01-01 — Issue #8 / PR #287 Stage8C2 semantic rejection and ABI correction
+
+**Disposition: OPEN / DEFER / NOT ACCEPTED.** Work is confined to the existing PR #287 branch `stage8c2-selfhost-bootstrap-20261229`; no new PR was created and no default-branch or PR #270–#286 changes were made.
+
+The 11-module bundle from run `53004086158` (512,223 bytes; SHA-256 `e650c38248c27e44b1c9d664adca9e930719eefac478a05353ffca67367c1249`) exposed a Sema type-domain defect. `Compiler/JitRuntime.sharnou` first uses `VirtualFree(base,0 as UInt64,32768 as UInt32)` at byte offset `484350` (the `0 as UInt64` cast begins at `484367`). `Stage8BSemaNumeric` previously excluded UInt64 semantic type code 12, causing the cast check to reject it (error 49 inferred from source; original run did not contain failure-only diagnostics). The Win64 Sema API map additionally treated SIZE_T/DWORD parameters as signed Int64/Int32. The source now includes UInt64 in numeric and 8-byte layout semantics, uses correct primitive widths/alignments, and maps the Win64 APIs to their declared unsigned types while preserving pointer types and strict argument checks.
+
+The same branch also corrects the subsequent Stage0 blockers found by CI: process API builtin registry entries were missing; Stage1 passed Byte pointers where Win64 APIs require Ptr<UInt8>; and Stage1 allocated an unsupported UInt32[] buffer. These were fixed by registering the five existing process API specs, using UInt8 buffers with explicit byte conversion, and passing a scalar UInt32 address to GetExitCodeProcess. The Stage8C2 test oracle had a stale signed-Int32 expectation for RtlAddFunctionTable EntryCount; it now expects DWORD/UInt32.
+
+The intermediate Windows artifact for candidate `0abd16708d7c1973e900ff1f236b9d7af24a748f` recorded 5/7 Stage8C2 checks PASS and two failures: unsupported UInt32[] allocation and the stale RtlAddFunctionTable test expectation. Both were corrected in later commits. This artifact is diagnostic, not qualification.
+
+Compiler-pass guardrails were added to `Tools/Invoke-CompilerSkills.ps1`: Stage1 and Stage0 ordering checks plus static rejection of GUI/windowing calls and editor/view-state coupling in compiler-pass modules. Stage0's legacy host still performs some type/scope/ownership checks during AST construction; a fully separate AST semantic pass remains a known architectural limitation and is not represented as complete.
+
+**Remaining qualification gates:** all four Windows Server 2022 workflows must succeed with zero failed steps on the final documentation-bearing HEAD; verify Stage2/Stage3 bit-for-bit fixed point; prove positive/negative Stage3 JIT and JIT-cache execution, CACHE_MISS/CACHE_HIT and tamper rejection; verify standalone Game AOT; run five skills 5/5 and all inherited suites; download and independently audit raw PE/JIT/cache/bootstrap artifacts. Stage3 JIT/JIT-cache and final exact-head qualification remain unverified. Keep PR #287 OPEN / DRAFT / UNMERGED.
