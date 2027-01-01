@@ -1454,3 +1454,10 @@ Historical 2026-12-31 audit entries refer to earlier source heads. The current P
 Stage1 also parses and implements `--emit-mode=jit-cache --cache-dir`: source/compiler/target identity hashing, PE and manifest validation, native CACHE_MISS/CACHE_HIT markers, cache-miss PE/manifest generation and read-back verification, cached executable launch with inherited standard handles, and fail-closed tamper rejection. `Tests/Test-Milestone9A.ps1` contains positive/negative runtime coverage for these paths plus standalone Stage3 Game AOT.
 
 **Current distinction:** implementation and test code are present; Windows runtime qualification and independent artifact audit are still pending. Do not describe the current source as lacking the JIT/JIT-cache implementation, but do not claim those features PASS until the exact documentation-bearing HEAD completes all four Windows Server 2022 workflows and the raw PE/JIT/cache/bootstrap artifacts are inspected. Disposition remains DEFER / NOT ACCEPTED.
+
+
+### Final source delta before documentation snapshot — 2027-01-01
+
+The Stage1 `CreateDirectoryA` call now uses a null-terminated UInt8 buffer copied from the Byte CLI slice, preserving the exact Ptr<UInt8> Win64 ABI. The compiler-skills guard now checks Stage0's last execution-site occurrences for the verifier/import/PE emitters; static review confirms monotonic Stage0/Stage1 pass order and no GUI/windowing call or editor-state token in the 11 compiler pass modules. Stage0's emitted game-window APIs remain target-program backend code generation, not editor coupling.
+
+Source candidate before this documentation snapshot: `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. Four pre-documentation exact-head workflows are pending and cannot qualify the final documentation-bearing HEAD. Fresh 4-of-4 Windows Server 2022 SUCCESS with zero failed steps, followed by independent raw artifact audit, is still required. DEFER / NOT ACCEPTED.
