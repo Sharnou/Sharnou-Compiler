@@ -223,6 +223,7 @@ fn Stage8CX64EmitFramePrologue(code: Slice<Byte>, cursor: Ptr<Integer>, frameSiz
     return true;
 }
 fn Stage8CX64EmitStackProbe(code: Slice<Byte>, cursor: Ptr<Integer>, labels: Slice<Int64>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>): Boolean {
+    // Block labels occupy 0..16383; reserve the following five IDs for runtime helpers.
     labels[16384]=(*cursor) as Int64;
     // The helper is entered by CALL, so [RSP] is its return address.
     // Reconstruct the caller's pre-CALL RSP and use RAX (requested frame
