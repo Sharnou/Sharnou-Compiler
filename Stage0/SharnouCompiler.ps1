@@ -16,7 +16,6 @@ param(
     [string] $JitEvidencePath = '',
     [string] $CacheDir = '',
     [switch] $EmitShader,
-    [ValidateSet('vertex','pixel','compute')]
     [string] $ShaderStage = '',
     [switch] $ReflectCBufferLayout,
     [switch] $ValidateCBufferOnWarp

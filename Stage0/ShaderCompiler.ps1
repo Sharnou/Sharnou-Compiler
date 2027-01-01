@@ -372,7 +372,11 @@ function Test-SharnouD3D11WarpCBuffer {
         [BitConverter]::GetBytes([UInt32]0).CopyTo($desc,16)
         [BitConverter]::GetBytes([UInt32]0).CopyTo($desc,20)
         [Runtime.InteropServices.Marshal]::Copy($desc,0,$descriptionPtr,$desc.Length)
-        $deviceInterface = Get-SharnouD3D11DeviceInterface -Module $module
+        $deviceInterface = $api.DeviceInterface
+        if ($null -eq $deviceInterface) {
+            $deviceInterface = Get-SharnouD3D11DeviceInterface -Module $module
+            $api.DeviceInterface = $deviceInterface
+        }
         $device = [Runtime.InteropServices.Marshal]::GetTypedObjectForIUnknown($devicePtr,$deviceInterface)
         try {
             $args = [object[]]@($descriptionPtr,[IntPtr]::Zero,[IntPtr]::Zero)
