@@ -341,7 +341,10 @@ try {
         $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3777344];') -and
         $irBuilderSourceText.Contains('workspace[2154048..3726912]') -and
         $irVerifierSourceText.Contains('workspace[2154048..3726912]') -and
-        $codegenSourceText.Contains('workspace[2154048+(fnIndex*4096+valueReg)]') -and
+        $codegenSourceText.Contains('fn Stage8CX64BuildRegisterMap(workspace: Slice<Int64>, fnIndex: Integer, registerContext: Slice<Int64>): Boolean') -and
+        $codegenSourceText.Contains('let instructions: Slice<Int64> =workspace[106048..1941056];') -and
+        $codegenSourceText.Contains('let registerContextStorage: Int64[]=new Int64[12288];') -and
+        $codegenSourceText.Contains('regTypes[reg]=instructions[x+4];') -and
         $irBuilderSourceText.Contains('workspace[3726912..3727424]') -and
         $irBuilderSourceText.Contains('workspace[3727424..3733568]') -and
         $irBuilderSourceText.Contains('workspace[3733568..3758144]') -and
