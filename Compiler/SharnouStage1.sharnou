@@ -847,7 +847,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 }
 
 let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,12);
-let workspaceStorage: Int64[]=new Int64[3251776];
+let workspaceStorage: Int64[]=new Int64[3253056];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,13);
 let traceLowerStart: Integer=Stage1Trace(diagnosticsMode,14);
@@ -878,8 +878,8 @@ let traceBackendBuffers: Integer=Stage1Trace(diagnosticsMode,17);
 let codeStorage: Byte[]=new Byte[16777216];
 let dataStorage: Byte[]=new Byte[4194304];
 let labelsStorage: Int64[]=new Int64[8197];
-let functionOffsetsStorage: Int64[]=new Int64[640];
-let runtimeFunctionsStorage: Int64[]=new Int64[1280];
+let functionOffsetsStorage: Int64[]=new Int64[768];
+let runtimeFunctionsStorage: Int64[]=new Int64[1536];
 let fixupsStorage: Int64[]=new Int64[131072];
 let code: Slice<Byte> =codeStorage[0..len(codeStorage)];
 let data: Slice<Byte> =dataStorage[0..len(dataStorage)];

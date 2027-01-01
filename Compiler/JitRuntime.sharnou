@@ -60,7 +60,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     *errorCode=0;
     *jitExitCode=0;
     if(len(workspace)<3251776 || codeLength<=0 || codeLength>len(code) ||
-       dataLength<8 || dataLength>len(data) || runtimeCount<1 || runtimeCount>320 ||
+       dataLength<8 || dataLength>len(data) || runtimeCount<1 || runtimeCount>384 ||
        runtimeCount*4>len(runtimeFunctions) || fixupCount<0 || fixupCount*4>len(fixups) ||
        len(labels)<8197 || len(functionOffsets)<640){
         *errorCode=900;return false;

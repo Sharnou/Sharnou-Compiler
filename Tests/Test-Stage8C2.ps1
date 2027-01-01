@@ -296,6 +296,7 @@ try {
     $irBuilderSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrBuilderFull.sharnou'),$utf8Strict)
     $jitRuntimeSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'JitRuntime.sharnou'),$utf8Strict)
     $irVerifierSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'IrVerifierFull.sharnou'),$utf8Strict)
+    $peLinkerSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'PeLinker.sharnou'),$utf8Strict)
     $stage8c2HarnessText = [IO.File]::ReadAllText($PSCommandPath,$utf8Strict)
 
     $stage1DiagnosticTraceQualified =
@@ -308,12 +309,21 @@ try {
         $stage8c2HarnessText.Contains('$nativeArguments.Add(''--diagnostics'')')
     Record-Stage8C2 -Name 'Stage1 exposes opt-in native phase diagnostics and Stage8C2 enables them only for fixed-point builds' -Pass $stage1DiagnosticTraceQualified -Detail 'The AOT bootstrap test requests --diagnostics; ordinary CLI output remains unchanged.'
     if (-not $stage1DiagnosticTraceQualified) { throw 'Stage1 diagnostic option or bootstrap trace harness is incomplete.' }
-    $offsetCapacityQualified = $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[640];') -and
-        $codegenSourceText.Contains('len(functionOffsets)<640') -and
+    $offsetCapacityQualified = $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3253056];') -and
+        $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[768];') -and
+        $stage1SourceText.Contains('let runtimeFunctionsStorage: Int64[]=new Int64[1536];') -and
+        $codegenSourceText.Contains('len(functionOffsets)<768') -and
+        $codegenSourceText.Contains('len(runtimeFunctions)<1536') -and
         $codegenSourceText.Contains('functionCount*2>len(functionOffsets)') -and
+        $codegenSourceText.Contains('functionCount>384') -and
+        $irBuilderSourceText.Contains('workspace[64..7744]') -and
+        $irBuilderSourceText.Contains('if(index>=384)') -and
+        $irVerifierSourceText.Contains('functionCount>384') -and
+        $peLinkerSourceText.Contains('functionCount>384') -and
+        $jitRuntimeSourceText.Contains('runtimeCount>384') -and
         $stage0SourceText.Contains('$runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()') -and
-        $stage0SourceText.Contains('$orderedFunctions.Count -gt 319')
-    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 320 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail '640 Int64 offsets = 2 offsets/function; Stage0 uses growable runtime-function records and enforces the shared 320-row PE bound.'
+        $stage0SourceText.Contains('$orderedFunctions.Count -gt 383')
+    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 384 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail '768 Int64 offsets and 1536 runtime-function slots cover 384 functions; the 384-row bound is shared by Stage0, IR builder/verifier, x64 codegen, PE linker and JIT runtime.'
     if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }
 
     $peLinkerSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'PeLinker.sharnou'),$utf8Strict)
