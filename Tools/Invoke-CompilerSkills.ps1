@@ -27,8 +27,12 @@ function Q([string]$s){
  }
  for($i=0;$i -lt 2*$n;$i++){[void]$b.Append('\')};[void]$b.Append('"');$b.ToString()
 }
-function Run([string]$Exe,[string[]]$Args=@(),[int]$Limit=300000){
- $pi=[Diagnostics.ProcessStartInfo]::new();$pi.FileName=$Exe;$pi.Arguments=(($Args|%{Q ([string]$_)}) -join ' ');$pi.WorkingDirectory=$root;$pi.UseShellExecute=$false;$pi.CreateNoWindow=$true;$pi.RedirectStandardOutput=$true;$pi.RedirectStandardError=$true
+function Run([string]$Exe,[string[]]$ArgumentVector=@(),[int]$Limit=300000){
+ # ArgumentList keeps each argv token distinct and delegates Windows quoting to
+ # ProcessStartInfo. Avoid the automatic PowerShell $Args variable name.
+ $pi=[Diagnostics.ProcessStartInfo]::new();$pi.FileName=$Exe
+ foreach($argument in $ArgumentVector){$pi.ArgumentList.Add([string]$argument)}
+ $pi.WorkingDirectory=$root;$pi.UseShellExecute=$false;$pi.CreateNoWindow=$true;$pi.RedirectStandardOutput=$true;$pi.RedirectStandardError=$true
  $p=[Diagnostics.Process]::new();$p.StartInfo=$pi;$sw=[Diagnostics.Stopwatch]::StartNew()
  try{
   if(-not $p.Start()){throw "Could not start $Exe"}
@@ -152,8 +156,8 @@ try{
  )
  foreach($item in $pairList){
   for($i=0;$i -lt 3;$i++){
-   $r=Run $item.Exe @('--emit-mode=aot',$src,$item.Out) 180000
-   if($r.Timeout -or $r.Exit -ne 0 -or $r.Err.Length -gt 0){throw "Compile sample failed: exe=$($item.Exe); output=$($item.Out); timeout=$($r.Timeout); exit=$($r.Exit); stdout=[$($r.Out)]; stderr=[$($r.Err)]"}
+   $r=Run -Exe $item.Exe -ArgumentVector ([string[]]@('--emit-mode=aot',$src,$item.Out)) -Limit 180000
+   if($r.Timeout -or $r.Exit -ne 0 -or $r.Err.Length -gt 0){throw "Compile sample failed: exe=$($item.Exe); arguments=[$($ArgumentVector -join ' | ')]; output=$($item.Out); timeout=$($r.Timeout); exit=$($r.Exit); stdout=[$($r.Out)]; stderr=[$($r.Err)]"}
    $item.Times.Add($r.Ms)|Out-Null
   }
   $v=Run $pwsh @('-NoProfile','-NonInteractive','-File',$verifier,'-Path',$item.Out) 60000
