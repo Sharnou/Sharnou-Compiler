@@ -125,6 +125,10 @@ jobs:
         if: always()
         shell: powershell
         run: .\Tests\Test-Milestone9A.ps1
+      - name: Verify Milestone 9B shader compilation, SPIR-V and CBuffer/WARP pipeline
+        if: always()
+        shell: pwsh
+        run: .\Tests\Test-Milestone9B.ps1
 
       - name: Enforce five compiler engineering skills (5/5)
         if: always()
@@ -222,5 +226,13 @@ jobs:
         with:
           name: milestone9a-jit-aot-pe-modules-${{ github.event.pull_request.head.sha || github.sha }}
           path: Build/Milestone9AEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Milestone 9B shader, SPIR-V and GPU-pipeline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone9b-shader-gpu-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Milestone9BEvidence/
           if-no-files-found: ignore
           retention-days: 14
