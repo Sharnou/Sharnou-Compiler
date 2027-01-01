@@ -357,6 +357,15 @@ try {
     Record-Stage8C2 -Name 'Only fixed compiler-owned JIT intrinsics may cross the typed pointer/slice boundary; external imports remain strict' -Pass $compilerOwnedPointerIntrinsicsQualified -Detail 'JitInvoke, JitStorePointer, JitSlice, JitPointerIsNull and JitLoadPointer are compiler-owned, fully typed operations; they do not marshal unchecked pointers to external APIs.'
     if (-not $compilerOwnedPointerIntrinsicsQualified) { throw 'Compiler-owned pointer intrinsic allowlist is missing or broader than the fixed builtin contract.' }
 
+    $win64UnsignedScalarTypesQualified =
+        $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 12; }') -and
+        $semaSourceText.Contains('if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2){return 10;}}') -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
+        $semaSourceText.Contains('if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}}') -and
+        $semaSourceText.Contains('if(apiCode==16){return 10;}')
+    Record-Stage8C2 -Name 'Sema accepts UInt64 casts and preserves unsigned Win64 scalar ABI types' -Pass $win64UnsignedScalarTypesQualified -Detail 'UInt64 is numeric in the semantic type domain; VirtualFree SIZE_T, RtlAddFunctionTable DWORD, and WaitForSingleObject DWORD match exact Win64 declarations.'
+    if (-not $win64UnsignedScalarTypesQualified) { throw 'Unsigned Win64 scalar semantic types are inconsistent.' }
+
     $win64JitApiAbiQualified =
         $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>')") -and
         $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
