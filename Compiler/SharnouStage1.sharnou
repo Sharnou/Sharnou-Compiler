@@ -480,7 +480,7 @@ fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
     }
     let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
     let exitCodeValue: UInt32=0;
-    if(waitResult!=0 || GetExitCodeProcess(processHandle,&exitCodeValue)==0){
+    if(waitResult!=(0 as UInt32) || GetExitCodeProcess(processHandle,&exitCodeValue)==0){
         let closeThread2: Integer=CloseHandle(threadHandle);
         let closeProcess2: Integer=CloseHandle(processHandle);
         return 23;
