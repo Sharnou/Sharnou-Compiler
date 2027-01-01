@@ -636,8 +636,12 @@ let cacheSourceSha: String="";
 let cacheKeySha: String="";
 let cacheExpectedManifest: String="";
 if(jitCacheMode){
-    let directoryPath: String=sh_string_from_bytes(cacheDirectoryArgument[0..cacheDirectoryLength-1]);
-    let createDirectoryResult: Integer=CreateDirectoryA(&cacheDirectoryArgument[0],null);
+    let directoryStorage: UInt8[]=new UInt8[cacheDirectoryLength+1];
+    let directoryBytes: Slice<UInt8> =directoryStorage[0..len(directoryStorage)];
+    let directoryIndex: Integer=0;
+    while(directoryIndex<cacheDirectoryLength){directoryBytes[directoryIndex]=cacheDirectoryArgument[directoryIndex] as UInt8;directoryIndex=directoryIndex+1;}
+    directoryBytes[cacheDirectoryLength]=0 as UInt8;
+    let createDirectoryResult: Integer=CreateDirectoryA(&directoryBytes[0],null);
     let normalizedStorage: Byte[]=new Byte[sourceLength];
     let normalized: Slice<Byte> =normalizedStorage[0..len(normalizedStorage)];
     let normalizedLength: Integer=0;
