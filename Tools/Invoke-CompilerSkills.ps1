@@ -89,6 +89,24 @@ try{
  if($h2 -cne $h3 -or !$m.Bootstrap.FixedPointSHA256Equal -or $m.Bootstrap.Stage2SHA256 -cne $h2 -or $m.Bootstrap.Stage3SHA256 -cne $h3){throw "Hash mismatch/stale manifest $h2 / $h3"}
  $b2=[IO.File]::ReadAllBytes($p2);$b3=[IO.File]::ReadAllBytes($p3)
  if($b2.Length -ne $b3.Length -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$b2,[byte[]]$b3)){throw 'Raw Stage2/Stage3 bytes differ'}
+ # Native Stage1 pass order is a hard contract: lexer -> parser -> Sema/ownership
+ # -> typed-IR lowering -> Verify-TypedIR -> codegen -> PE/JIT linker.
+ $stage1=Get-Content (Join-Path $root 'Compiler\SharnouStage1.sharnou') -Raw
+ $stage1Passes=@('Stage8LexerTokenize(','Stage8ParserParse(','Stage8BSemaCheck(','Stage8BFullLowerProgramToWorkspace(','Stage9AVerifyTypedIR(','Stage8CCodeGenX64(','Stage8CPeLinkAndWrite(')
+ $lastPass=-1
+ foreach($pass in $stage1Passes){$at=$stage1.IndexOf($pass,[StringComparison]::Ordinal);if($at -le $lastPass){throw "Stage1 pass boundary/order violation at $pass"};$lastPass=$at}
+ $stage0Source=Get-Content (Join-Path $root 'Stage0\SharnouCompiler.ps1') -Raw
+ $stage0Passes=@('Initialize-Tokens -Text $sourceText','Parse-Module -Module $module','$script:SharnouIR=ConvertTo-SharnouIR','$null=Verify-SharnouIR -Module $script:SharnouIR','$null=Verify-TypedIR -Module $script:SharnouIR','$resolvedImportSets = Resolve-ModuleImports','Emit-PeUnwindInfo -Context $runtimeFunction.Context','Emit-PeImportTable -Idata $idata')
+ $lastPass=-1
+ foreach($pass in $stage0Passes){$at=$stage0Source.IndexOf($pass,[StringComparison]::Ordinal);if($at -le $lastPass){throw "Stage0 pass boundary/order violation at $pass"};$lastPass=$at}
+ # Compiler passes are headless. Import-table strings for generated game
+ # executables are permitted; actual GUI calls or editor/view state are not.
+ $passFiles=@('Compiler\Token.sharnou','Compiler\Lexer.sharnou','Compiler\Ast.sharnou','Compiler\Parser.sharnou','Compiler\Sema.sharnou','Compiler\IrBuilderFull.sharnou','Compiler\IrVerifierFull.sharnou','Compiler\CodeGenX64.sharnou','Compiler\PeLinker.sharnou','Compiler\JitRuntime.sharnou','Compiler\SharnouStage1.sharnou')
+ $uiCall='(?im)\b(CreateWindowExA|ShowWindow|UpdateWindow|PeekMessageA|TranslateMessage|DispatchMessageA|DestroyWindow|IsWindow|D3D11CreateDeviceAndSwapChain|CreateDXGIFactory)\s*\('
+ $editorState='(?i)\b(EditorState|ActiveDocument|SelectedPanel|ViewportState|DockingLayout|ImGuiContext|ImGui::)'
+ foreach($relative in $passFiles){$passText=Get-Content (Join-Path $root $relative) -Raw;if($passText -match $uiCall){throw "GUI/windowing call leaked into compiler pass: $relative"};if($passText -match $editorState){throw "Editor/UI state leaked into compiler pass: $relative"}}
+ if($stage0Source -match $editorState){throw 'Editor/UI state leaked into Stage0 compiler host'}
+ Record 'stage0-selfhost-gate' $true "11-module exact byte/hash fixed point; Stage1/Stage0 pass order and headless compiler-pass boundaries verified: $h2"
  Record 'stage0-selfhost-gate' $true "11-module exact byte/hash fixed point: $h2"
 }catch{Record 'stage0-selfhost-gate' $false $_.Exception.Message}
 # 4. Minimal reproducer, fault classification, scoped patch, and test lock.
