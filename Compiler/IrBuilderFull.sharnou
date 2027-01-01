@@ -1416,6 +1416,12 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let functions: Slice<Int64> =workspace[64..7744];
     let fnBase: Integer=fnIndex*20;
     let body: Integer=functions[fnBase+4] as Integer;
+    if(fnIndex==256 && (workspace[63] as Integer)!=0){
+        let phase: Integer=sh_log("Stage1 trace: function 256 enter LowerFunction.");
+        let bodyLog: Integer=Stage8BFullTraceInteger(body);
+        let bodyKind: Integer=Stage8BFullTraceInteger(Stage8BFullGet(nodes,body,0));
+        let localLog: Integer=Stage8BFullTraceInteger(functions[fnBase+8] as Integer);
+    }
     let entryBlock: Integer=Stage8BFullAddBlock(workspace,fnIndex,0,0);
     if(entryBlock<0){*en=body;*ec=230;return false;}
         if(!Stage8BFullSetCurrent(workspace,fnIndex,entryBlock)){*en=body;*ec=250;return false;}
@@ -1434,6 +1440,10 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if(fnIndex==256 && (workspace[63] as Integer)!=0){
+        let phase: Integer=sh_log("Stage1 trace: function 256 local allocas complete.");
+        let localLog: Integer=Stage8BFullTraceInteger(functions[fnBase+8] as Integer);
+    }
     li=0;
     while(li<totalLocals){
         let lb: Integer=li*10;
@@ -1451,6 +1461,10 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         }
         li=li+1;
     }
+    if(fnIndex==256 && (workspace[63] as Integer)!=0){
+        let phase: Integer=sh_log("Stage1 trace: function 256 parameter setup complete.");
+        let paramLog: Integer=Stage8BFullTraceInteger(functions[fnBase+7] as Integer);
+    }
     if((functions[fnBase+5] as Integer)==1){
         let item: Integer=Stage8BFullGet(nodes,program,2);
         while(item>=0){
@@ -1461,7 +1475,16 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
             item=Stage8BFullGet(nodes,item,4);
         }
     }else{
-                if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+        if(fnIndex==256 && (workspace[63] as Integer)!=0){
+            let phase: Integer=sh_log("Stage1 trace: function 256 begin body lowering.");
+            let bodyLog: Integer=Stage8BFullTraceInteger(body);
+        }
+        if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,body,en,ec)){return false;}
+    }
+    if(fnIndex==256 && (workspace[63] as Integer)!=0){
+        let phase: Integer=sh_log("Stage1 trace: function 256 body lowering complete.");
+        let blockLog: Integer=Stage8BFullTraceInteger(workspace[1] as Integer);
+        let instructionLog: Integer=Stage8BFullTraceInteger(workspace[2] as Integer);
     }
     let current: Integer=functions[fnBase+15] as Integer;
     let returnType: Integer=functions[fnBase+3] as Integer;
@@ -1548,6 +1571,9 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
     let frame: Integer=4240+((slotUnits+spillCount+selectorTemps)*16);
     frame=((frame+15)/16)*16;
     functions[fnBase+12]=frame as Int64;
+    if(fnIndex==256 && (workspace[63] as Integer)!=0){
+        let phase: Integer=sh_log("Stage1 trace: function 256 full lowering complete.");
+    }
     return true;
 }
 fn Stage8BFullCreateFunctions(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
