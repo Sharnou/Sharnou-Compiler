@@ -400,7 +400,7 @@ try {
         $irBuilderText -match 'opcode==46' -and
         $irVerifierText -match 'opcode==45' -and
         $irVerifierText -match 'opcode==46' -and
-        $irVerifierText -match 'opcode>46' -and
+        $irVerifierText -match 'opcode>57' -and
         $codegenText -match 'fn Stage8CX64EmitJitInvoke\(' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\)' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,208\)' -and
