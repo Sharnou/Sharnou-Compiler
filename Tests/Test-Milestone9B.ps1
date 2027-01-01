@@ -1,0 +1,470 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$stage0Path = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$shaderHostPath = Join-Path $repoRoot 'Stage0\ShaderCompiler.ps1'
+$stage3Path = Join-Path $repoRoot 'Build\Stage8C2Evidence\Stage3Compiler.exe'
+$stage2Path = Join-Path $repoRoot 'Build\Stage8C2Evidence\Stage2Compiler.exe'
+$bootstrapManifestPath = Join-Path $repoRoot 'Build\Stage8C2Evidence\stage8c2-selfhost-bootstrap-evidence.json'
+$evidenceRoot = Join-Path $repoRoot 'Build\Milestone9BEvidence'
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+$utf8Strict = [Text.UTF8Encoding]::new($false,$true)
+$pwshCommand = Get-Command pwsh -ErrorAction SilentlyContinue
+if ($null -eq $pwshCommand -or [string]::IsNullOrWhiteSpace([string]$pwshCommand.Source)) {
+    throw 'Milestone 9B requires the PowerShell 7 pwsh host used by the Windows Server 2022 qualification runner.'
+}
+$pwsh = [string]$pwshCommand.Source
+$script:Passed = 0
+$script:Failed = 0
+$script:Records = [Collections.Generic.List[object]]::new()
+
+function Record-M9B {
+    param([Parameter(Mandatory)][string] $Name,[Parameter(Mandatory)][bool] $Pass,[string] $Detail = '')
+    $script:Records.Add([pscustomobject]@{Name=$Name;Result=$(if($Pass){'PASS'}else{'FAIL'});Detail=$Detail}) | Out-Null
+    if ($Pass) { $script:Passed++; Write-Host ('PASS: ' + $Name) -ForegroundColor Green }
+    else { $script:Failed++; Write-Host ('FAIL: ' + $Name + ' - ' + $Detail) -ForegroundColor Red }
+}
+function Assert-M9B {
+    param([Parameter(Mandatory)][string] $Name,[Parameter(Mandatory)][bool] $Condition,[string] $Detail = '')
+    Record-M9B -Name $Name -Pass $Condition -Detail $Detail
+    if (-not $Condition) { throw ('Milestone 9B assertion failed: ' + $Name + '; ' + $Detail) }
+}
+function Quote-M9BArgument {
+    param([AllowEmptyString()][string] $Value)
+    if ($null -eq $Value) { $Value = '' }
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
+    $builder = [Text.StringBuilder]::new()
+    [void]$builder.Append('"')
+    $slashes = 0
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq '\') { $slashes++; continue }
+        if ($character -eq '"') {
+            for ($i=0; $i -lt ($slashes * 2 + 1); $i++) { [void]$builder.Append('\') }
+            [void]$builder.Append('"')
+            $slashes = 0
+            continue
+        }
+        for ($i=0; $i -lt $slashes; $i++) { [void]$builder.Append('\') }
+        $slashes = 0
+        [void]$builder.Append($character)
+    }
+    for ($i=0; $i -lt ($slashes * 2); $i++) { [void]$builder.Append('\') }
+    [void]$builder.Append('"')
+    return $builder.ToString()
+}
+function Invoke-M9BProcess {
+    param(
+        [Parameter(Mandatory)][string] $Executable,
+        [string[]] $Arguments = @(),
+        [Parameter(Mandatory)][string] $WorkingDirectory,
+        [int] $TimeoutMilliseconds = 300000
+    )
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $Executable
+    $psi.Arguments = (($Arguments | ForEach-Object { Quote-M9BArgument -Value ([string]$_) }) -join ' ')
+    $psi.WorkingDirectory = $WorkingDirectory
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        if (-not $process.Start()) { throw ('Unable to start process: ' + $Executable) }
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        $timedOut = -not $process.WaitForExit($TimeoutMilliseconds)
+        if ($timedOut) {
+            try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
+            if (-not $process.WaitForExit(5000)) { throw 'Timed-out child process did not terminate within five seconds after Kill().' }
+        }
+        $clock.Stop()
+        return [pscustomobject]@{
+            ExitCode=$(if($timedOut){-2}else{[int]$process.ExitCode})
+            TimedOut=[bool]$timedOut
+            StdOut=$stdoutTask.GetAwaiter().GetResult()
+            StdErr=$stderrTask.GetAwaiter().GetResult()
+            ElapsedMilliseconds=[Math]::Round($clock.Elapsed.TotalMilliseconds,3)
+        }
+    } finally { $process.Dispose() }
+}
+function Get-M9BU32 {
+    param([Parameter(Mandatory)][byte[]] $Bytes,[Parameter(Mandatory)][int] $Offset)
+    if ($Offset -lt 0 -or $Offset + 4 -gt $Bytes.Length) { throw 'SPIR-V/DXBC parser: U32 read exceeds file bounds.' }
+    return [BitConverter]::ToUInt32($Bytes,$Offset)
+}
+function Get-M9BSpirvInfo {
+    param([Parameter(Mandatory)][string] $Path,[Parameter(Mandatory)][int] $ExpectedExecutionModel,[string[]] $RequiredOpcodes=@())
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 20 -or ($bytes.Length % 4) -ne 0) { throw 'SPIR-V module is truncated or not a 32-bit word stream.' }
+    if ((Get-M9BU32 -Bytes $bytes -Offset 0) -ne 0x07230203) { throw 'SPIR-V magic is not 0x07230203.' }
+    if ((Get-M9BU32 -Bytes $bytes -Offset 4) -ne 0x00010300) { throw 'SPIR-V version is not 1.3 (0x00010300).' }
+    $generator = Get-M9BU32 -Bytes $bytes -Offset 8
+    $bound = Get-M9BU32 -Bytes $bytes -Offset 12
+    $schema = Get-M9BU32 -Bytes $bytes -Offset 16
+    if ($bound -lt 2 -or $schema -ne 0) { throw 'SPIR-V id bound or reserved schema word is invalid.' }
+    $totalWords = [int]($bytes.Length / 4)
+    $cursor = 5
+    $instructionCount = 0
+    $opcodes = [Collections.Generic.HashSet[int]]::new()
+    $entryModels = [Collections.Generic.List[int]]::new()
+    $entryPointCount = 0
+    while ($cursor -lt $totalWords) {
+        $first = Get-M9BU32 -Bytes $bytes -Offset ($cursor * 4)
+        $wordCount = [int](($first -shr 16) -band 0xFFFF)
+        $opcode = [int]($first -band 0xFFFF)
+        if ($wordCount -lt 1 -or $cursor + $wordCount -gt $totalWords -or $opcode -eq 0) {
+            throw ('SPIR-V instruction stream has an invalid word count/opcode at word ' + $cursor)
+        }
+        [void]$opcodes.Add($opcode)
+        if ($opcode -eq 15) {
+            if ($wordCount -lt 4) { throw 'OpEntryPoint has fewer than four words.' }
+            $entryModels.Add([int](Get-M9BU32 -Bytes $bytes -Offset (($cursor + 1) * 4))) | Out-Null
+            $entryPointCount++
+        }
+        $cursor += $wordCount
+        $instructionCount++
+    }
+    if ($cursor -ne $totalWords -or $instructionCount -lt 10 -or $entryPointCount -lt 1) { throw 'SPIR-V instruction stream did not terminate on a valid entry point boundary.' }
+    if (-not ($opcodes.Contains(17) -and $opcodes.Contains(14) -and $opcodes.Contains(15) -and $opcodes.Contains(5) -and $opcodes.Contains(71) -and $opcodes.Contains(54) -and $opcodes.Contains(56))) {
+        throw 'SPIR-V module is missing Shader capability, Logical GLSL450 memory model, naming/decorations, or function structure.'
+    }
+    if (-not ($entryModels -contains $ExpectedExecutionModel)) { throw ('SPIR-V execution model mismatch; expected=' + $ExpectedExecutionModel + '; actual=' + ($entryModels -join ',')) }
+    foreach ($required in $RequiredOpcodes) {
+        if (-not $opcodes.Contains([int]$required)) { throw ('SPIR-V stage is missing required opcode ' + $required) }
+    }
+    return [pscustomobject]@{
+        Path=$Path;Bytes=$bytes.Length;SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+        Magic='0x07230203';Version='0x00010300';Generator=$generator;Bound=$bound;Schema=$schema
+        WordCount=$totalWords;InstructionCount=$instructionCount;EntryPointExecutionModels=@($entryModels.ToArray())
+        Opcodes=@($opcodes | Sort-Object)
+    }
+}
+function Get-M9BDxbcInfo {
+    param([Parameter(Mandatory)][string] $Path,[Parameter(Mandatory)][string] $ExpectedProfile,[switch] $RequireDxil)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 36 -or [Text.Encoding]::ASCII.GetString($bytes,0,4) -cne 'DXBC') { throw 'DXBC container lacks its fourCC/header.' }
+    $version = Get-M9BU32 -Bytes $bytes -Offset 20
+    $declaredSize = Get-M9BU32 -Bytes $bytes -Offset 24
+    $chunkCount = Get-M9BU32 -Bytes $bytes -Offset 28
+    if ($version -ne 1 -or $declaredSize -ne $bytes.Length -or $chunkCount -lt 1 -or $chunkCount -gt 64 -or (32 + 4*$chunkCount) -gt $bytes.Length) {
+        throw 'DXBC container version, total-size field, or chunk table is invalid.'
+    }
+    $checksum = [Convert]::ToHexString($bytes[4..19])
+    if ($checksum -match '^0+$') { throw 'DXBC checksum field is all zero.' }
+    $chunks = [Collections.Generic.List[object]]::new()
+    $ranges = [Collections.Generic.List[object]]::new()
+    for ($i=0; $i -lt $chunkCount; $i++) {
+        $offset = [int](Get-M9BU32 -Bytes $bytes -Offset (32 + 4*$i))
+        if ($offset -lt (32 + 4*$chunkCount) -or $offset + 8 -gt $bytes.Length) { throw 'DXBC chunk offset points outside the chunk-data region.' }
+        $fourCC = [Text.Encoding]::ASCII.GetString($bytes,$offset,4)
+        $size = [int](Get-M9BU32 -Bytes $bytes -Offset ($offset+4))
+        if ($size -le 0 -or [long]$offset + 8 + $size -gt $bytes.Length) { throw ('DXBC chunk size exceeds container bounds: ' + $fourCC) }
+        $chunks.Add([pscustomobject]@{FourCC=$fourCC;Offset=$offset;Size=$size}) | Out-Null
+        $ranges.Add([pscustomobject]@{Start=$offset;End=($offset+8+$size);FourCC=$fourCC}) | Out-Null
+    }
+    $ordered = @($ranges | Sort-Object Start)
+    for ($i=1; $i -lt $ordered.Count; $i++) { if ($ordered[$i].Start -lt $ordered[$i-1].End) { throw 'DXBC chunk payloads overlap.' } }
+    $names = @($chunks | ForEach-Object { $_.FourCC })
+    if ($RequireDxil) {
+        if ($names -cnotcontains 'DXIL') { throw 'DXC artifact does not contain a DXIL chunk.' }
+    } else {
+        if (($names -cnotcontains 'SHEX' -and $names -cnotcontains 'SHDR') -or $names -cnotcontains 'RDEF') {
+            throw ('D3DCompile DXBC is missing executable shader code or resource reflection chunks: ' + ($names -join ','))
+        }
+        if ($ExpectedProfile -ne 'cs_5_0') {
+            if (($names -cnotcontains 'ISGN' -and $names -cnotcontains 'ISG1') -or ($names -cnotcontains 'OSGN' -and $names -cnotcontains 'OSG1')) {
+                throw ('D3DCompile DXBC is missing input/output signature chunks for ' + $ExpectedProfile)
+            }
+        }
+    }
+    return [pscustomobject]@{Path=$Path;Bytes=$bytes.Length;SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash;FourCC='DXBC';ChecksumHex=$checksum;Version=$version;TotalSizeBytes=$declaredSize;ChunkCount=$chunkCount;ChunkFourCCs=$names;Profile=$ExpectedProfile}
+}
+function Read-M9BLayoutMetadata {
+    param([Parameter(Mandatory)][string] $Path)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -ne 100) { throw ('Self-hosted CBuffer metadata must be exactly 100 bytes; found ' + $bytes.Length) }
+    $read = { param([int]$offset) if($offset -lt 0 -or $offset+4 -gt $bytes.Length){throw 'CBuffer metadata read is out of range.'}; [BitConverter]::ToInt32($bytes,$offset) }
+    $register = & $read 0
+    $count = & $read 4
+    $total = & $read 8
+    $fields = [Collections.Generic.List[object]]::new()
+    $expectedNames = @('normal','roughness','uvScale','viewProjection','samples')
+    for ($i=0; $i -lt 5; $i++) {
+        $base = 12 + 16*$i
+        $fields.Add([pscustomobject]@{
+            Name=$expectedNames[$i]
+            ByteOffset=(& $read $base)
+            ByteSize=(& $read ($base+4))
+            PaddingStart=(& $read ($base+8))
+            PaddingSize=(& $read ($base+12))
+        }) | Out-Null
+    }
+    return [pscustomobject]@{RegisterSlot=$register;FieldCount=$count;TotalAlignedSizeBytes=$total;Fields=@($fields.ToArray());TrailingPaddingStart=(& $read 92);TrailingPaddingSize=(& $read 96);SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
+}
+
+New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
+try {
+    if (-not (Test-Path -LiteralPath $stage0Path -PathType Leaf) -or -not (Test-Path -LiteralPath $shaderHostPath -PathType Leaf)) { throw 'Stage0 shader compiler host files are missing.' }
+    if (-not (Test-Path -LiteralPath $stage3Path -PathType Leaf) -or -not (Test-Path -LiteralPath $stage2Path -PathType Leaf)) { throw 'Stage8C-2 did not produce Stage2Compiler.exe and Stage3Compiler.exe.' }
+    if (-not (Test-Path -LiteralPath $bootstrapManifestPath -PathType Leaf)) { throw 'Stage8C-2 bootstrap manifest is missing.' }
+    $bootstrap = Get-Content -LiteralPath $bootstrapManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $stage2Hash = (Get-FileHash -LiteralPath $stage2Path -Algorithm SHA256).Hash
+    $stage3Hash = (Get-FileHash -LiteralPath $stage3Path -Algorithm SHA256).Hash
+    Assert-M9B -Name 'Twelve-module Stage0 -> Stage1 -> Stage2 -> Stage3 bootstrap fixed point' -Condition (
+        [string]$bootstrap.Result -ceq 'PASS' -and [int]$bootstrap.Bootstrap.SourceBundle.ModuleCount -eq 12 -and
+        [string]$bootstrap.Bootstrap.Stage2SHA256 -ceq $stage2Hash -and
+        [string]$bootstrap.Bootstrap.Stage3SHA256 -ceq $stage3Hash -and
+        $stage2Hash -ceq $stage3Hash -and [bool]$bootstrap.Bootstrap.FixedPointSHA256Equal
+    ) ('Stage2=' + $stage2Hash + '; Stage3=' + $stage3Hash)
+
+    $shaderModulePath = Join-Path $repoRoot 'Compiler\ShaderCompiler.sharnou'
+    $shaderModuleText = [IO.File]::ReadAllText($shaderModulePath,$utf8Strict)
+    if ($shaderModuleText -match '(?m)^\s*import\s+') { throw 'ShaderCompiler.sharnou must remain a dependency-free import leaf.' }
+    $driver = @'
+fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): Boolean {
+    if (value < 0 || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
+    output[*cursor] = (value % 256) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / 256) % 256) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / 65536) % 256) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / 16777216) % 256) as Byte; *cursor = *cursor + 1;
+    return true;
+}
+fn ShaderWriteText(path: String, stage: Integer): Integer {
+    let buffer: Byte[] = new Byte[4096];
+    let target: Slice<Byte> = buffer[0..len(buffer)];
+    let cursor: Integer = 0;
+    let written: Integer = ShShaderEmitHlsl(stage,target,&cursor);
+    if (written <= 0 || cursor <= 0) { return -1; }
+    let text: String = sh_string_from_bytes(target[0..cursor]);
+    let ignored: Integer = write_file(path,text);
+    return cursor;
+}
+fn ShaderWriteSpirv(path: String, stage: Integer): Integer {
+    let buffer: Byte[] = new Byte[4096];
+    let target: Slice<Byte> = buffer[0..len(buffer)];
+    let written: Integer = ShShaderEmitSpirv(stage,target);
+    if (written <= 0 || !ShShaderValidateSpirvHeader(target[0..written])) { return -1; }
+    let binary: String = sh_string_from_bytes(target[0..written]);
+    let ignored: Integer = write_file(path,binary);
+    return written;
+}
+let vertexHlslBytes: Integer = ShaderWriteText("vertex.hlsl",1);
+let pixelHlslBytes: Integer = ShaderWriteText("pixel.hlsl",2);
+let computeHlslBytes: Integer = ShaderWriteText("compute.hlsl",3);
+if (vertexHlslBytes <= 0 || pixelHlslBytes <= 0 || computeHlslBytes <= 0) { let exitHlsl: Integer = sh_process_exit(51); }
+let vertexSpirvBytes: Integer = ShaderWriteSpirv("vertex.spv",1);
+let pixelSpirvBytes: Integer = ShaderWriteSpirv("pixel.spv",2);
+let computeSpirvBytes: Integer = ShaderWriteSpirv("compute.spv",3);
+if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { let exitSpirv: Integer = sh_process_exit(52); }
+
+let fieldTypesStorage: Integer[] = new Integer[5];
+let arrayCountsStorage: Integer[] = new Integer[5];
+let offsetsStorage: Integer[] = new Integer[5];
+let sizesStorage: Integer[] = new Integer[5];
+let paddingStartsStorage: Integer[] = new Integer[6];
+let paddingSizesStorage: Integer[] = new Integer[6];
+let fieldTypes: Slice<Integer> = fieldTypesStorage[0..len(fieldTypesStorage)];
+let arrayCounts: Slice<Integer> = arrayCountsStorage[0..len(arrayCountsStorage)];
+let offsets: Slice<Integer> = offsetsStorage[0..len(offsetsStorage)];
+let sizes: Slice<Integer> = sizesStorage[0..len(sizesStorage)];
+let paddingStarts: Slice<Integer> = paddingStartsStorage[0..len(paddingStartsStorage)];
+let paddingSizes: Slice<Integer> = paddingSizesStorage[0..len(paddingSizesStorage)];
+fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4]=1;
+arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
+let totalAlignedSizeBytes: Integer = 0;
+if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { let exitLayout: Integer = sh_process_exit(61); }
+if (totalAlignedSizeBytes != 144 || offsets[0] != 0 || offsets[1] != 12 || offsets[2] != 16 || offsets[3] != 32 || offsets[4] != 96 ||
+    sizes[0] != 12 || sizes[1] != 4 || sizes[2] != 8 || sizes[3] != 64 || sizes[4] != 48 ||
+    paddingStarts[3] != 24 || paddingSizes[3] != 8 || paddingSizes[5] != 0) { let exitLayoutValues: Integer = sh_process_exit(62); }
+
+let metadataStorage: Byte[] = new Byte[100];
+let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
+let metadataCursor: Integer = 0;
+if (!ShaderWriteI32(metadata,&metadataCursor,2) || !ShaderWriteI32(metadata,&metadataCursor,5) || !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { let exitMetadata: Integer = sh_process_exit(63); }
+let index: Integer = 0;
+while (index < 5) {
+    if (!ShaderWriteI32(metadata,&metadataCursor,offsets[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,sizes[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,paddingStarts[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[index])) { let exitMetadataField: Integer = sh_process_exit(63); }
+    index = index + 1;
+}
+if (!ShaderWriteI32(metadata,&metadataCursor,paddingStarts[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[5]) || metadataCursor != 100) { let exitMetadataTail: Integer = sh_process_exit(63); }
+let layoutText: String = sh_string_from_bytes(metadata[0..metadataCursor]);
+let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
+
+// Semantic negative guards must reject invalid stage/op/type declarations.
+if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1) ||
+    ShShaderTypeSize(99) != -1 || !ShShaderCBufferRegisterIsValid(13) || ShShaderCBufferRegisterIsValid(14) ||
+    !ShShaderSemanticIsValid(1,0,false) || !ShShaderSemanticIsValid(2,5,true) || !ShShaderSemanticIsValid(3,6,false)) {
+    let exitValidation: Integer = sh_process_exit(71);
+}
+let badTypesStorage: Integer[] = new Integer[1];
+let badCountsStorage: Integer[] = new Integer[1];
+let badOffsetsStorage: Integer[] = new Integer[1];
+let badSizesStorage: Integer[] = new Integer[1];
+let badPaddingStartsStorage: Integer[] = new Integer[2];
+let badPaddingSizesStorage: Integer[] = new Integer[2];
+let badTypes: Slice<Integer> = badTypesStorage[0..len(badTypesStorage)];
+let badCounts: Slice<Integer> = badCountsStorage[0..len(badCountsStorage)];
+let badOffsets: Slice<Integer> = badOffsetsStorage[0..len(badOffsetsStorage)];
+let badSizes: Slice<Integer> = badSizesStorage[0..len(badSizesStorage)];
+let badPaddingStarts: Slice<Integer> = badPaddingStartsStorage[0..len(badPaddingStartsStorage)];
+let badPaddingSizes: Slice<Integer> = badPaddingSizesStorage[0..len(badPaddingSizesStorage)];
+badTypes[0]=99; badCounts[0]=0;
+let badTotal: Integer=0;
+if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStarts,badPaddingSizes,1,&badTotal)) { let exitInvalidType: Integer = sh_process_exit(72); }
+let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS");
+'@
+    $driverPath = Join-Path $evidenceRoot 'shader-ir-driver.sharnou'
+    [IO.File]::WriteAllText($driverPath,($shaderModuleText + [Environment]::NewLine + $driver),$utf8NoBom)
+    $stage0Work = Join-Path $evidenceRoot 'Stage0'
+    $stage3Work = Join-Path $evidenceRoot 'Stage3'
+    New-Item -ItemType Directory -Path $stage0Work,$stage3Work -Force | Out-Null
+    $stage0DriverExe = Join-Path $evidenceRoot 'ShaderDriver.Stage0.exe'
+    $stage0Compile = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-Source',$driverPath,'-Output',$stage0DriverExe) -WorkingDirectory $repoRoot -TimeoutMilliseconds 600000
+    Assert-M9B -Name 'Stage0 AOT compiles the unified Shader IR driver' -Condition (-not $stage0Compile.TimedOut -and $stage0Compile.ExitCode -eq 0 -and (Test-Path -LiteralPath $stage0DriverExe -PathType Leaf)) ('Exit=' + $stage0Compile.ExitCode + '; stdout=' + $stage0Compile.StdOut + '; stderr=' + $stage0Compile.StdErr)
+    $stage0Run = Invoke-M9BProcess -Executable $stage0DriverExe -WorkingDirectory $stage0Work -TimeoutMilliseconds 120000
+    Assert-M9B -Name 'Stage0 Shader IR emits HLSL, three SPIR-V modules and CBuffer metadata' -Condition ($stage0Run.ExitCode -eq 0 -and $stage0Run.StdOut -match 'SHADER_IR_CORE_PASS') ('Exit=' + $stage0Run.ExitCode + '; stdout=' + $stage0Run.StdOut + '; stderr=' + $stage0Run.StdErr)
+
+    $stage3ShaderRun = Invoke-M9BProcess -Executable $stage3Path -Arguments @('--emit-shader',$driverPath) -WorkingDirectory $stage3Work -TimeoutMilliseconds 900000
+    Assert-M9B -Name 'Stage3Compiler.exe --emit-shader executes the self-hosted shader module via native JIT' -Condition (-not $stage3ShaderRun.TimedOut -and $stage3ShaderRun.ExitCode -eq 0 -and $stage3ShaderRun.StdOut -match 'SHADER_IR_CORE_PASS') ('Exit=' + $stage3ShaderRun.ExitCode + '; stdout=' + $stage3ShaderRun.StdOut + '; stderr=' + $stage3ShaderRun.StdErr)
+
+    $generatedFiles = @('vertex.hlsl','pixel.hlsl','compute.hlsl','vertex.spv','pixel.spv','compute.spv','cbuffer-layout.bin')
+    foreach ($name in $generatedFiles) {
+        $left = Join-Path $stage0Work $name
+        $right = Join-Path $stage3Work $name
+        Assert-M9B -Name ('Stage0 and Stage3 shader emitter parity: ' + $name) -Condition (
+            (Test-Path -LiteralPath $left -PathType Leaf) -and (Test-Path -LiteralPath $right -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $left -Algorithm SHA256).Hash -ceq (Get-FileHash -LiteralPath $right -Algorithm SHA256).Hash
+        ) ('Stage0=' + $left + '; Stage3=' + $right)
+    }
+
+    $spirvEvidence = [Collections.Generic.List[object]]::new()
+    $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'vertex.spv') -ExpectedExecutionModel 0 -RequiredOpcodes @('62'))) | Out-Null
+    $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'pixel.spv') -ExpectedExecutionModel 4 -RequiredOpcodes @('87'))) | Out-Null
+    $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'compute.spv') -ExpectedExecutionModel 5 -RequiredOpcodes @('99'))) | Out-Null
+    Assert-M9B -Name 'SPIR-V 1.3 vertex/pixel/compute word streams and stage-specific operations validate' -Condition ($spirvEvidence.Count -eq 3) ('VertexBytes=' + $spirvEvidence[0].Bytes + '; PixelBytes=' + $spirvEvidence[1].Bytes + '; ComputeBytes=' + $spirvEvidence[2].Bytes)
+
+    $layoutInput = [ordered]@{
+        Schema='Sharnou.CBufferLayoutInput.v1'
+        RegisterSlot=2
+        Fields=@(
+            [ordered]@{Name='normal';Type='Vec3';ArrayCount=0},
+            [ordered]@{Name='roughness';Type='Float32';ArrayCount=0},
+            [ordered]@{Name='uvScale';Type='Vec2';ArrayCount=0},
+            [ordered]@{Name='viewProjection';Type='Mat4';ArrayCount=0},
+            [ordered]@{Name='samples';Type='Float32';ArrayCount=3}
+        )
+    }
+    $layoutInputPath = Join-Path $evidenceRoot 'cbuffer-layout-input.json'
+    $stage0LayoutPath = Join-Path $evidenceRoot 'cbuffer-layout-stage0.json'
+    $invalidLayoutPath = Join-Path $evidenceRoot 'cbuffer-layout-invalid.json'
+    $invalidLayoutOutput = Join-Path $evidenceRoot 'cbuffer-layout-invalid-output.json'
+    [IO.File]::WriteAllText($layoutInputPath,($layoutInput | ConvertTo-Json -Depth 8),$utf8NoBom)
+    $layoutStage0 = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-ReflectCBufferLayout','-ValidateCBufferOnWarp','-Source',$layoutInputPath,'-Output',$stage0LayoutPath) -WorkingDirectory $repoRoot -TimeoutMilliseconds 120000
+    Assert-M9B -Name 'Stage0 Reflect-CBufferLayout computes and WARP-creates a 144-byte constant buffer' -Condition (-not $layoutStage0.TimedOut -and $layoutStage0.ExitCode -eq 0 -and $layoutStage0.StdOut -match 'CBUFFER_REFLECTION_PASS' -and $layoutStage0.StdOut -match 'D3D11_WARP_CBUFFER_PASS' -and (Test-Path -LiteralPath $stage0LayoutPath -PathType Leaf)) ('Exit=' + $layoutStage0.ExitCode + '; stdout=' + $layoutStage0.StdOut + '; stderr=' + $layoutStage0.StdErr)
+    $layout0 = Get-Content -LiteralPath $stage0LayoutPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $expectedOffsets = @(0,12,16,32,96)
+    $expectedSizes = @(12,4,8,64,48)
+    Assert-M9B -Name 'Stage0 CBuffer exact HLSL packing: Vec3/Float32/Vec2/Mat4/Float32[3]' -Condition (
+        $layout0.RegisterSlot -eq 2 -and $layout0.Fields.Count -eq 5 -and $layout0.TotalAlignedSizeBytes -eq 144 -and
+        $layout0.D3D11ByteWidth -eq 144 -and $layout0.D3D11ConstantBufferCompatible -and
+        (@($layout0.Fields | ForEach-Object { [int]$_.ByteOffset }) -join ',') -ceq ($expectedOffsets -join ',') -and
+        (@($layout0.Fields | ForEach-Object { [int]$_.ByteSize }) -join ',') -ceq ($expectedSizes -join ',') -and
+        $layout0.InsertedPadding.Count -eq 1 -and [int]$layout0.InsertedPadding[0].Offset -eq 24 -and [int]$layout0.InsertedPadding[0].Size -eq 8
+    ) ('Offsets=' + (@($layout0.Fields | ForEach-Object { $_.ByteOffset }) -join ',') + '; Sizes=' + (@($layout0.Fields | ForEach-Object { $_.ByteSize }) -join ',') + '; Padding=' + ($layout0.InsertedPadding | ConvertTo-Json -Compress))
+    $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
+    Assert-M9B -Name 'Self-hosted Stage3 CBuffer reflection exactly matches Stage0 offsets, sizes and padding' -Condition (
+        $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.FieldCount -eq 5 -and $stage3Layout.TotalAlignedSizeBytes -eq 144 -and
+        (@($stage3Layout.Fields | ForEach-Object { $_.ByteOffset }) -join ',') -ceq ($expectedOffsets -join ',') -and
+        (@($stage3Layout.Fields | ForEach-Object { $_.ByteSize }) -join ',') -ceq ($expectedSizes -join ',') -and
+        [int]$stage3Layout.Fields[3].PaddingStart -eq 24 -and [int]$stage3Layout.Fields[3].PaddingSize -eq 8 -and
+        [int]$stage3Layout.TrailingPaddingSize -eq 0
+    ) ('Stage3 metadata=' + ($stage3Layout | ConvertTo-Json -Depth 8 -Compress))
+    . $shaderHostPath
+    $warpStage3 = Test-SharnouD3D11WarpCBuffer -ByteWidth ([int]$stage3Layout.TotalAlignedSizeBytes)
+    Assert-M9B -Name 'Stage3-reflected 144-byte layout creates a real ID3D11Buffer on WARP' -Condition ($warpStage3.CreatedRealID3D11Buffer -and $warpStage3.ByteWidth -eq 144) ($warpStage3 | ConvertTo-Json -Compress)
+
+    [IO.File]::WriteAllText($invalidLayoutPath,(@{
+        Schema='Sharnou.CBufferLayoutInput.v1';RegisterSlot=0;Fields=@(@{Name='invalidHalf';Type='Float16';ArrayCount=0})
+    } | ConvertTo-Json -Depth 6),$utf8NoBom)
+    $invalidLayout = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-ReflectCBufferLayout','-Source',$invalidLayoutPath,'-Output',$invalidLayoutOutput) -WorkingDirectory $repoRoot -TimeoutMilliseconds 60000
+    Assert-M9B -Name 'Stage0 CBuffer reflection rejects unsupported scalar types before writing metadata' -Condition ($invalidLayout.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $invalidLayoutOutput -PathType Leaf)) ('Exit=' + $invalidLayout.ExitCode + '; stderr=' + $invalidLayout.StdErr)
+
+    $shaderRows = @(
+        [pscustomobject]@{Stage='vertex';Profile='vs_5_0';Hlsl='vertex.hlsl'},
+        [pscustomobject]@{Stage='pixel';Profile='ps_5_0';Hlsl='pixel.hlsl'},
+        [pscustomobject]@{Stage='compute';Profile='cs_5_0';Hlsl='compute.hlsl'}
+    )
+    $shaderEvidence = [Collections.Generic.List[object]]::new()
+    foreach ($row in $shaderRows) {
+        $stageReports = [Collections.Generic.List[object]]::new()
+        foreach ($origin in @(@{Name='Stage0';Directory=$stage0Work},@{Name='Stage3';Directory=$stage3Work})) {
+            $hlslPath = Join-Path $origin.Directory $row.Hlsl
+            $dxbcPath = Join-Path $origin.Directory ($row.Stage + '.dxbc')
+            $compiled = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-EmitShader','-ShaderStage',$row.Stage,'-Source',$hlslPath,'-Output',$dxbcPath) -WorkingDirectory $repoRoot -TimeoutMilliseconds 120000
+            if ($compiled.TimedOut -or $compiled.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $dxbcPath -PathType Leaf)) {
+                throw ($origin.Name + ' D3DCompile failed for ' + $row.Stage + '; exit=' + $compiled.ExitCode + '; stdout=' + $compiled.StdOut + '; stderr=' + $compiled.StdErr)
+            }
+            $dxbcInfo = Get-M9BDxbcInfo -Path $dxbcPath -ExpectedProfile $row.Profile
+            $report = Get-Content -LiteralPath ($dxbcPath + '.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($report.Result -cne 'PASS' -or -not $report.DXBC.AuthenticD3DCompileOutput -or [string]$report.DXIL.Status -notin @('DXIL_PASS','DXC_UNAVAILABLE')) {
+                throw ('Shader report is missing authentic compiler provenance for ' + $row.Stage)
+            }
+            if ([string]$report.DXIL.Status -ceq 'DXC_UNAVAILABLE' -and [string]$report.DXIL.Detail -notmatch 'DXC_UNAVAILABLE') {
+                throw 'DXC absence must be reported explicitly as DXC_UNAVAILABLE.'
+            }
+            if ([string]$report.DXIL.Status -ceq 'DXIL_PASS') {
+                $dxilPath = [string]$report.DXIL.Path
+                $null = Get-M9BDxbcInfo -Path $dxilPath -ExpectedProfile ($row.Profile.Replace('_5_0','_6_0')) -RequireDxil
+            }
+            $stageReports.Add([pscustomobject]@{Origin=$origin.Name;D3DCompile=$report;IndependentDXBCAudit=$dxbcInfo;ExitCode=$compiled.ExitCode;StdOut=$compiled.StdOut}) | Out-Null
+        }
+        Assert-M9B -Name ('Authentic Windows D3DCompile DXBC emission: ' + $row.Stage + ' / ' + $row.Profile) -Condition ($stageReports.Count -eq 2 -and $stageReports[0].IndependentDXBCAudit.ChunkFourCCs -contains 'RDEF') ('Stage0Bytes=' + $stageReports[0].IndependentDXBCAudit.Bytes + '; Stage3Bytes=' + $stageReports[1].IndependentDXBCAudit.Bytes)
+        $shaderEvidence.Add([pscustomobject]@{Stage=$row.Stage;Profile=$row.Profile;Origins=@($stageReports.ToArray())}) | Out-Null
+    }
+
+    $invalidHlslPath = Join-Path $evidenceRoot 'invalid-shader.hlsl'
+    $invalidDxbcPath = Join-Path $evidenceRoot 'invalid-shader.dxbc'
+    [IO.File]::WriteAllText($invalidHlslPath,'float4 main( : SV_Target0 { return ; }',$utf8NoBom)
+    $invalidShader = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-EmitShader','-ShaderStage','pixel','-Source',$invalidHlslPath,'-Output',$invalidDxbcPath) -WorkingDirectory $repoRoot -TimeoutMilliseconds 60000
+    Assert-M9B -Name 'D3DCompile fails closed on malformed HLSL and does not emit a DXBC artifact' -Condition ($invalidShader.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $invalidDxbcPath -PathType Leaf)) ('Exit=' + $invalidShader.ExitCode + '; stdout=' + $invalidShader.StdOut + '; stderr=' + $invalidShader.StdErr)
+
+    $skillsEvidencePath = Join-Path $repoRoot 'Build\CompilerSkills\compiler-skills-evidence.json'
+    $skillsSummary = $null
+    if (Test-Path -LiteralPath $skillsEvidencePath -PathType Leaf) { $skillsSummary = Get-Content -LiteralPath $skillsEvidencePath -Raw -Encoding UTF8 | ConvertFrom-Json }
+    Assert-M9B -Name 'Inherited compiler engineering skills remain 5/5 after shader integration' -Condition ($null -ne $skillsSummary -and $skillsSummary.Result -ceq 'PASS' -and [int]$skillsSummary.Passed -eq 5 -and [int]$skillsSummary.Failed -eq 0 -and [int]$skillsSummary.Total -eq 5) 'The skills harness must emit a 5/5 PASS manifest on this exact head.'
+
+    $summary = [ordered]@{
+        Schema='Sharnou.Milestone9B.Evidence.v1'
+        Result=$(if($script:Failed -eq 0){'PASS'}else{'FAIL'})
+        Passed=$script:Passed;Failed=$script:Failed
+        Bootstrap=[pscustomobject]@{ModuleCount=12;Stage2SHA256=$stage2Hash;Stage3SHA256=$stage3Hash;FixedPointSHA256Equal=($stage2Hash -ceq $stage3Hash)}
+        Stage0=[pscustomobject]@{DriverCompileSHA256=(Get-FileHash -LiteralPath $stage0DriverExe -Algorithm SHA256).Hash;RunExit=$stage0Run.ExitCode;RunStdOut=$stage0Run.StdOut;CompileMilliseconds=$stage0Compile.ElapsedMilliseconds}
+        Stage3=[pscustomobject]@{CompilerSHA256=$stage3Hash;ShaderRunExit=$stage3ShaderRun.ExitCode;ShaderRunStdOut=$stage3ShaderRun.StdOut;ShaderRunMilliseconds=$stage3ShaderRun.ElapsedMilliseconds}
+        SPIRV=@($spirvEvidence.ToArray())
+        CBuffer=[pscustomobject]@{Stage0=$layout0;Stage3=$stage3Layout;WarpStage0=$layout0.WarpValidation;WarpStage3=$warpStage3}
+        DXBC=@($shaderEvidence.ToArray())
+        InvalidShader=[pscustomobject]@{Exit=$invalidShader.ExitCode;Rejected=$true}
+        InvalidCBuffer=[pscustomobject]@{Exit=$invalidLayout.ExitCode;Rejected=$true}
+        Skills=[pscustomobject]@{Passed=[int]$skillsSummary.Passed;Failed=[int]$skillsSummary.Failed;Total=[int]$skillsSummary.Total;Result=[string]$skillsSummary.Result}
+        Checks=@($script:Records.ToArray())
+    }
+    [IO.File]::WriteAllText((Join-Path $evidenceRoot 'milestone9b-evidence.json'),($summary | ConvertTo-Json -Depth 32),$utf8NoBom)
+    Write-Host ('Milestone 9B: ' + $script:Passed + ' passed, ' + $script:Failed + ' failed.') -ForegroundColor Green
+    Write-Host 'Milestone 9B shader and GPU pipeline evidence: PASS' -ForegroundColor Green
+} catch {
+    $script:Failed++
+    try {
+        [IO.File]::WriteAllText((Join-Path $evidenceRoot 'milestone9b-failure.txt'),($_ | Out-String),$utf8NoBom)
+    } catch {}
+    Write-Host ('Milestone 9B: ' + $script:Passed + ' passed, ' + $script:Failed + ' failed.') -ForegroundColor Red
+    throw
+}
