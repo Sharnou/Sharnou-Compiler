@@ -208,6 +208,7 @@ function Read-M9BLayoutMetadata {
     return [pscustomobject]@{RegisterSlot=$register;FieldCount=$count;TotalAlignedSizeBytes=$total;Fields=@($fields.ToArray());TrailingPaddingStart=(& $read 92);TrailingPaddingSize=(& $read 96);SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
 }
 
+if (Test-Path -LiteralPath $evidenceRoot) { Remove-Item -LiteralPath $evidenceRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
 try {
     if (-not (Test-Path -LiteralPath $stage0Path -PathType Leaf) -or -not (Test-Path -LiteralPath $shaderHostPath -PathType Leaf)) { throw 'Stage0 shader compiler host files are missing.' }
