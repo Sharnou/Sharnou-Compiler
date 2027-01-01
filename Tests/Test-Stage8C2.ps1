@@ -392,6 +392,7 @@ try {
         $irVerifierSourceText.Contains('opcode>56') -and
         $jitRuntimeSourceText.Contains('Stage9AResolveModuleImports') -and
         $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')")
+        $stage1SourceText.Contains('if(waitResult!=(0 as UInt32) || GetExitCodeProcess(processHandle,&exitCodeValue)==0){')
     Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
     if (-not $win64ProcessApiQualified) { throw 'Native Win64 process API contracts are not consistently wired.' }
 
