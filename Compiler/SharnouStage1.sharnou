@@ -456,33 +456,33 @@ fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
     startup[60]=0 as Byte;startup[61]=1 as Byte;startup[62]=0 as Byte;startup[63]=0 as Byte;
     let processStorage: Byte[]=new Byte[24];
     let processInfo: Slice<Byte> =processStorage[0..len(processStorage)];
-    let stdinHandle: Ptr<UInt8> =Win64GetStdHandle((-10) as UInt32);
-    let stdoutHandle: Ptr<UInt8> =Win64GetStdHandle((-11) as UInt32);
-    let stderrHandle: Ptr<UInt8> =Win64GetStdHandle((-12) as UInt32);
+    let stdinHandle: Ptr<UInt8> =GetStdHandle((-10) as UInt32);
+    let stdoutHandle: Ptr<UInt8> =GetStdHandle((-11) as UInt32);
+    let stderrHandle: Ptr<UInt8> =GetStdHandle((-12) as UInt32);
     if(sh_jit_pointer_is_null(stdinHandle)!=0 || sh_jit_pointer_is_null(stdoutHandle)!=0 || sh_jit_pointer_is_null(stderrHandle)!=0){return 23;}
     if(sh_jit_store_pointer(&startup[80],stdinHandle)==0 ||
        sh_jit_store_pointer(&startup[88],stdoutHandle)==0 ||
        sh_jit_store_pointer(&startup[96],stderrHandle)==0){return 23;}
-    let created: Integer=Win64CreateProcessA(&pathBuffer[0],&commandBuffer[0],null,null,1 as UInt32,0 as UInt32,null,null,&startup[0],&processInfo[0]);
+    let created: Integer=CreateProcessA(&pathBuffer[0],&commandBuffer[0],null,null,1 as UInt32,0 as UInt32,null,null,&startup[0],&processInfo[0]);
     if(created==0){return 23;}
     let processHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[0]);
     let threadHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[8]);
     if(sh_jit_pointer_is_null(processHandle)!=0 || sh_jit_pointer_is_null(threadHandle)!=0){
-        if(sh_jit_pointer_is_null(threadHandle)==0){let closeThread: Integer=Win64CloseHandle(threadHandle);}
-        if(sh_jit_pointer_is_null(processHandle)==0){let closeProcess: Integer=Win64CloseHandle(processHandle);}
+        if(sh_jit_pointer_is_null(threadHandle)==0){let closeThread: Integer=CloseHandle(threadHandle);}
+        if(sh_jit_pointer_is_null(processHandle)==0){let closeProcess: Integer=CloseHandle(processHandle);}
         return 23;
     }
-    let waitResult: UInt32=Win64WaitForSingleObject(processHandle,4294967295 as UInt32);
+    let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
     let exitCodeStorage: UInt32[]=new UInt32[1];
     let exitCodeBytes: Slice<UInt32> =exitCodeStorage[0..len(exitCodeStorage)];
-    if(waitResult!=0 || Win64GetExitCodeProcess(processHandle,&exitCodeBytes[0])==0){
-        let closeThread2: Integer=Win64CloseHandle(threadHandle);
-        let closeProcess2: Integer=Win64CloseHandle(processHandle);
+    if(waitResult!=0 || GetExitCodeProcess(processHandle,&exitCodeBytes[0])==0){
+        let closeThread2: Integer=CloseHandle(threadHandle);
+        let closeProcess2: Integer=CloseHandle(processHandle);
         return 23;
     }
     let childExit: Integer=exitCodeBytes[0] as Integer;
-    let closeThread3: Integer=Win64CloseHandle(threadHandle);
-    let closeProcess3: Integer=Win64CloseHandle(processHandle);
+    let closeThread3: Integer=CloseHandle(threadHandle);
+    let closeProcess3: Integer=CloseHandle(processHandle);
     if(closeThread3==0 || closeProcess3==0){return 23;}
     return childExit;
 }
@@ -632,7 +632,7 @@ let cacheKeySha: String="";
 let cacheExpectedManifest: String="";
 if(jitCacheMode){
     let directoryPath: String=sh_string_from_bytes(cacheDirectoryArgument[0..cacheDirectoryLength-1]);
-    let createDirectoryResult: Integer=Win64CreateDirectoryA(&cacheDirectoryArgument[0],null);
+    let createDirectoryResult: Integer=CreateDirectoryA(&cacheDirectoryArgument[0],null);
     let normalizedStorage: Byte[]=new Byte[sourceLength];
     let normalized: Slice<Byte> =normalizedStorage[0..len(normalizedStorage)];
     let normalizedLength: Integer=0;
