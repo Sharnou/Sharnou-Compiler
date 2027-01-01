@@ -31,7 +31,7 @@ function Get-SharnouShaderNativeApi {
     $getSize = $blobBuilder.DefineMethod('GetBufferSize',$methodAttrs,[UIntPtr],[type[]]@())
     $getSize.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
     $blobType = $blobBuilder.CreateType()
-    $script:SharnouShaderNativeApi = [pscustomobject]@{ NativeType=$nativeType;Compile=$nativeType.GetMethod('D3DCompile');CreateDevice=$nativeType.GetMethod('D3D11CreateDevice');BlobType=$blobType }
+    $script:SharnouShaderNativeApi = [pscustomobject]@{ Module=$module;NativeType=$nativeType;Compile=$nativeType.GetMethod('D3DCompile');CreateDevice=$nativeType.GetMethod('D3D11CreateDevice');BlobType=$blobType }
     return $script:SharnouShaderNativeApi
 }
 
@@ -345,7 +345,7 @@ function Test-SharnouD3D11WarpCBuffer {
     if (($ByteWidth % 16) -ne 0) { throw 'D3D11 constant-buffer ByteWidth must be a multiple of 16.' }
     if (-not [Environment]::Is64BitProcess) { throw 'WARP constant-buffer validation requires a 64-bit process.' }
     $api = Get-SharnouShaderNativeApi
-    $module = $api.NativeType.Module
+    $module = $api.Module
     $devicePtrOut = [Runtime.InteropServices.Marshal]::AllocHGlobal([IntPtr]::Size)
     $contextPtrOut = [Runtime.InteropServices.Marshal]::AllocHGlobal([IntPtr]::Size)
     $featurePtr = [Runtime.InteropServices.Marshal]::AllocHGlobal(4)
