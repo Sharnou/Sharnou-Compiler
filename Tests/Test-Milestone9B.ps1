@@ -255,14 +255,15 @@ fn ShaderWriteSpirv(path: String, stage: Integer): Integer {
     let ignored: Integer = write_file(path,binary);
     return written;
 }
+let failed: Boolean = false;
 let vertexHlslBytes: Integer = ShaderWriteText("vertex.hlsl",1);
 let pixelHlslBytes: Integer = ShaderWriteText("pixel.hlsl",2);
 let computeHlslBytes: Integer = ShaderWriteText("compute.hlsl",3);
-if (vertexHlslBytes <= 0 || pixelHlslBytes <= 0 || computeHlslBytes <= 0) { let exitHlsl: Integer = sh_process_exit(51); }
+if (vertexHlslBytes <= 0 || pixelHlslBytes <= 0 || computeHlslBytes <= 0) { failed = true; }
 let vertexSpirvBytes: Integer = ShaderWriteSpirv("vertex.spv",1);
 let pixelSpirvBytes: Integer = ShaderWriteSpirv("pixel.spv",2);
 let computeSpirvBytes: Integer = ShaderWriteSpirv("compute.spv",3);
-if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { let exitSpirv: Integer = sh_process_exit(52); }
+if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { failed = true; }
 
 let fieldTypesStorage: Integer[] = new Integer[5];
 let arrayCountsStorage: Integer[] = new Integer[5];
@@ -279,24 +280,24 @@ let paddingSizes: Slice<Integer> = paddingSizesStorage[0..len(paddingSizesStorag
 fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4]=1;
 arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
 let totalAlignedSizeBytes: Integer = 0;
-if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { let exitLayout: Integer = sh_process_exit(61); }
+if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { failed = true; }
 if (totalAlignedSizeBytes != 144 || offsets[0] != 0 || offsets[1] != 12 || offsets[2] != 16 || offsets[3] != 32 || offsets[4] != 96 ||
     sizes[0] != 12 || sizes[1] != 4 || sizes[2] != 8 || sizes[3] != 64 || sizes[4] != 48 ||
-    paddingStarts[3] != 24 || paddingSizes[3] != 8 || paddingSizes[5] != 0) { let exitLayoutValues: Integer = sh_process_exit(62); }
+    paddingStarts[3] != 24 || paddingSizes[3] != 8 || paddingSizes[5] != 0) { failed = true; }
 
 let metadataStorage: Byte[] = new Byte[100];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
 let metadataCursor: Integer = 0;
-if (!ShaderWriteI32(metadata,&metadataCursor,2) || !ShaderWriteI32(metadata,&metadataCursor,5) || !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { let exitMetadata: Integer = sh_process_exit(63); }
+if (!ShaderWriteI32(metadata,&metadataCursor,2) || !ShaderWriteI32(metadata,&metadataCursor,5) || !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
 let index: Integer = 0;
 while (index < 5) {
     if (!ShaderWriteI32(metadata,&metadataCursor,offsets[index]) ||
         !ShaderWriteI32(metadata,&metadataCursor,sizes[index]) ||
         !ShaderWriteI32(metadata,&metadataCursor,paddingStarts[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[index])) { let exitMetadataField: Integer = sh_process_exit(63); }
+        !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[index])) { failed = true; }
     index = index + 1;
 }
-if (!ShaderWriteI32(metadata,&metadataCursor,paddingStarts[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[5]) || metadataCursor != 100) { let exitMetadataTail: Integer = sh_process_exit(63); }
+if (!ShaderWriteI32(metadata,&metadataCursor,paddingStarts[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[5]) || metadataCursor != 100) { failed = true; }
 let layoutText: String = sh_string_from_bytes(metadata[0..metadataCursor]);
 let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
 
@@ -304,7 +305,7 @@ let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
 if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1) ||
     ShShaderTypeSize(99) != -1 || !ShShaderCBufferRegisterIsValid(13) || ShShaderCBufferRegisterIsValid(14) ||
     !ShShaderSemanticIsValid(1,0,false) || !ShShaderSemanticIsValid(2,5,true) || !ShShaderSemanticIsValid(3,6,false)) {
-    let exitValidation: Integer = sh_process_exit(71);
+    failed = true;
 }
 let badTypesStorage: Integer[] = new Integer[1];
 let badCountsStorage: Integer[] = new Integer[1];
@@ -320,8 +321,9 @@ let badPaddingStarts: Slice<Integer> = badPaddingStartsStorage[0..len(badPadding
 let badPaddingSizes: Slice<Integer> = badPaddingSizesStorage[0..len(badPaddingSizesStorage)];
 badTypes[0]=99; badCounts[0]=0;
 let badTotal: Integer=0;
-if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStarts,badPaddingSizes,1,&badTotal)) { let exitInvalidType: Integer = sh_process_exit(72); }
-let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS");
+if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStarts,badPaddingSizes,1,&badTotal)) { failed = true; }
+if (failed) { let ignoredFail: Integer = sh_log("SHADER_IR_CORE_FAIL"); }
+else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
 '@
     $driverPath = Join-Path $evidenceRoot 'shader-ir-driver.sharnou'
     [IO.File]::WriteAllText($driverPath,($shaderModuleText + [Environment]::NewLine + $driver),$utf8NoBom)
