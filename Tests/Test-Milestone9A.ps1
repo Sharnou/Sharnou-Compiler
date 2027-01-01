@@ -312,12 +312,12 @@ try {
     Assert-M9A 'Self-hosted ModuleIR workspace supports the 384-function Milestone 9A compiler module set' (
         $irBuilderText -match 'workspace\[64\.\.7744\]' -and
         $irBuilderText -match 'index>=384' -and
-        $irBuilderText -match 'new Int64\[3777344\]' -and
+        $irBuilderText -match 'new Int64\[3875648\]' -and
         $irVerifierText -match 'functionCount<1 \|\| functionCount>384' -and
-        $stage1Text -match 'new Int64\[3777344\]' -and
+        $stage1Text -match 'new Int64\[3875648\]' -and
         $stage1Text -match 'new Int64\[768\]' -and
         $stage1Text -match 'new Int64\[1536\]' -and
-        $jitModuleText -match 'len\(workspace\)<3777344' -and
+        $jitModuleText -match 'len\(workspace\)<3875648' -and
         $jitModuleText -match 'len\(functionOffsets\)<768'
     ) 'Function-table capacity, IR workspace, offset, runtime-function and JIT buffer bounds are not consistently expanded.'
 
