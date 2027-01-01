@@ -3282,3 +3282,27 @@ No compiler source, code generator, linker, JIT runtime, CLI, or test source was
 **Disposition: DEFER / NOT ACCEPTED.** Stage3 JIT/JIT-cache, the eight Win64 API integrations, 11-module Stage2/Stage3 fixed point on this candidate, 5/5 skill runtime evidence, final exact-head workflow qualification and independent artifact audit remain unqualified. PR #287 remains OPEN / DRAFT / UNMERGED. The default branch and PRs #270–#286 remain untouched.
 
 The documentation-only commit containing this audit creates a new HEAD; the four runs above apply only to `734c61594fd9e08f08fa8cf5a85076296fc78651`. The new documentation-bearing HEAD requires its own four exact-head Windows Server 2022 workflow results and artifact inspection.
+
+
+## 2027-01-01 — PR #287 Stage8C2 semantic/ABI and pass-isolation repair
+
+Scope remained strictly `Sharnou/Sharnou-Compiler` branch `stage8c2-selfhost-bootstrap-20261229`, PR #287, based on `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. No new PR was created; the default branch and PRs #270–#286 were not modified. PR #287 remains OPEN / DRAFT / UNMERGED.
+
+### Source-level diagnosis and changes
+
+The exact Stage8C2 bundle from run `53004086158` was downloaded and hashed: 512,223 bytes, SHA-256 `e650c38248c27e44b1c9d664adca9e930719eefac478a05353ffca67367c1249`. In `Compiler/JitRuntime.sharnou`, the `VirtualFree(base,0 as UInt64,32768 as UInt32)` cast starts at bundle byte offset `484367`. Stage1 Sema's old numeric predicate stopped at semantic type code 11, excluding UInt64 code 12; the cast verifier consequently rejected this valid Win64 SIZE_T expression (error 49 inferred from the source branch; the original run did not emit the later failure-only diagnostic). The Sema Win64 API table also used signed Int64/Int32 codes where the declared Win64 APIs require UInt64/UInt32. Both the numeric/type-layout predicates and exact unsigned API parameter/return mappings were corrected. The separate IR type-code domain was not changed.
+
+Additional source corrections:
+- Stage0 builtin registry now exposes CreateProcessA, GetExitCodeProcess, GetStdHandle, WaitForSingleObject and CloseHandle, matching existing Win64 ABI/import specifications.
+- `Stage1RunCachedExecutable` now uses UInt8 storage for Ptr<UInt8> API boundaries, explicitly converts Byte path bytes, and uses a scalar UInt32 for GetExitCodeProcess output; this avoids the unsupported UInt32[] array allocation.
+- The Stage8C2 RtlAddFunctionTable test oracle now expects DWORD/UInt32 (Sema code 10), not signed Int32 (code 9), for EntryCount while retaining Ptr<UInt8> BaseAddress.
+- Stage8C2 tests now lock UInt64 numeric/layout semantics and exact unsigned Win64 signatures.
+- `Tools/Invoke-CompilerSkills.ps1` now statically checks Stage1 and Stage0 pass order and rejects GUI/windowing calls or editor/view-state references in compiler-pass modules.
+
+### Evidence and current disposition
+
+The earlier exact-head run `53063457677` on intermediate candidate `0abd16708d7c1973e900ff1f236b9d7af24a748f` produced Stage8C2 evidence FAIL (5/7 checks): Stage0 rejected the unsupported UInt32[] array in `Stage1RunCachedExecutable`, and the test oracle still expected signed Int32 for RtlAddFunctionTable EntryCount. Both defects were subsequently corrected on the same PR #287 branch. That intermediate evidence is diagnostic only and is not qualification.
+
+Stage0's legacy host still performs some type/scope/ownership checks during AST construction; its post-parse IR verification is explicit, but a wholly separate Stage0 AST Sema pass remains an architectural limitation. Stage1 has the explicit Lexer -> Parser -> Sema/ownership -> typed-IR lower -> Verify-TypedIR -> codegen -> PE/JIT linker order. The new static pass-isolation guard does not itself prove runtime correctness.
+
+The final documentation-bearing HEAD still requires four exact-head Windows Server 2022 workflows to complete SUCCESS with zero failed steps, followed by download and independent inspection of all PE/JIT/cache/bootstrap artifacts. Do not treat intermediate green/pending runs as final qualification. Stage3 native JIT and JIT-cache positive execution, CACHE_MISS/CACHE_HIT and tamper rejection remain unqualified; standalone AOT and inherited suites must be verified from final-head artifacts. **Disposition: DEFER / NOT ACCEPTED.** Do not merge, promote or release.
