@@ -317,7 +317,7 @@ try {
         $stage1SourceText.Contains('let scale: Int64=16777216 as Int64;') -and
         $stage1SourceText.Contains('let lengthDivisor: Int64=72057594037927936 as Int64;') -and
         $stage1SourceText.Contains('let exitCodeValue: UInt32=0 as UInt32;')
-    Record-Stage8C2 -Name 'Stage1 uses explicit integer-literal casts for Int64 and UInt32 locals, including SHA-256's 64-bit length divisor' -Pass $stage1NarrowLiteralCastsQualified -Detail 'Strict Sema rejects implicit cross-width numeric initialization; Stage1 explicitly types both narrow literals and the large SHA-256 UInt64-domain literal before assigning to Int64.'
+    Record-Stage8C2 -Name 'Stage1 uses explicit integer-literal casts for Int64 and UInt32 locals, including the SHA-256 64-bit length divisor' -Pass $stage1NarrowLiteralCastsQualified -Detail 'Strict Sema rejects implicit cross-width numeric initialization; Stage1 explicitly types both narrow literals and the large SHA-256 UInt64-domain literal before assigning to Int64.'
     if (-not $stage1NarrowLiteralCastsQualified) { throw 'Stage1 contains an implicit cross-width literal initializer.' }
     $offsetCapacityQualified = $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3253056];') -and
         $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[768];') -and
