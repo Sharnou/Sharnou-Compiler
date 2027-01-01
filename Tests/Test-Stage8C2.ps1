@@ -359,9 +359,9 @@ try {
 
     $win64JitApiAbiQualified =
         $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>')") -and
-        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}') -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
         $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base)')
-    Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'BaseAddress is represented as Ptr<UInt8> throughout the native call path; no lossy pointer-to-Integer conversion is permitted.'
+    Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'RtlAddFunctionTable uses Ptr<UInt8>, UInt32 (DWORD), Ptr<UInt8>; BaseAddress remains a full-width pointer and EntryCount remains unsigned.'
     if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }
     $win64ProcessApiQualified =
         $semaSourceText.Contains('fn Stage8BSemaTextCode35(') -and
