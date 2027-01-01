@@ -236,7 +236,10 @@ fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Bool
     output[*cursor] = ((value / 16777216) % 256) as Byte; *cursor = *cursor + 1;
     return true;
 }
-fn ShaderWriteText(path: String, stage: Integer): Integer {
+fn ShaderWriteText(stage: Integer): Integer {
+    let path: String = "";
+    if (stage == 1) { path = "vertex.hlsl"; }
+    else { if (stage == 2) { path = "pixel.hlsl"; } else { if (stage == 3) { path = "compute.hlsl"; } else { return -1; } } }
     let buffer: Byte[] = new Byte[4096];
     let target: Slice<Byte> = buffer[0..len(buffer)];
     let cursor: Integer = 0;
@@ -246,7 +249,10 @@ fn ShaderWriteText(path: String, stage: Integer): Integer {
     let ignored: Integer = write_file(path,text);
     return cursor;
 }
-fn ShaderWriteSpirv(path: String, stage: Integer): Integer {
+fn ShaderWriteSpirv(stage: Integer): Integer {
+    let path: String = "";
+    if (stage == 1) { path = "vertex.spv"; }
+    else { if (stage == 2) { path = "pixel.spv"; } else { if (stage == 3) { path = "compute.spv"; } else { return -1; } } }
     let buffer: Byte[] = new Byte[4096];
     let target: Slice<Byte> = buffer[0..len(buffer)];
     let written: Integer = ShShaderEmitSpirv(stage,target);
@@ -256,13 +262,13 @@ fn ShaderWriteSpirv(path: String, stage: Integer): Integer {
     return written;
 }
 let failed: Boolean = false;
-let vertexHlslBytes: Integer = ShaderWriteText("vertex.hlsl",1);
-let pixelHlslBytes: Integer = ShaderWriteText("pixel.hlsl",2);
-let computeHlslBytes: Integer = ShaderWriteText("compute.hlsl",3);
+let vertexHlslBytes: Integer = ShaderWriteText(1);
+let pixelHlslBytes: Integer = ShaderWriteText(2);
+let computeHlslBytes: Integer = ShaderWriteText(3);
 if (vertexHlslBytes <= 0 || pixelHlslBytes <= 0 || computeHlslBytes <= 0) { failed = true; }
-let vertexSpirvBytes: Integer = ShaderWriteSpirv("vertex.spv",1);
-let pixelSpirvBytes: Integer = ShaderWriteSpirv("pixel.spv",2);
-let computeSpirvBytes: Integer = ShaderWriteSpirv("compute.spv",3);
+let vertexSpirvBytes: Integer = ShaderWriteSpirv(1);
+let pixelSpirvBytes: Integer = ShaderWriteSpirv(2);
+let computeSpirvBytes: Integer = ShaderWriteSpirv(3);
 if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { failed = true; }
 
 let fieldTypesStorage: Int64[] = new Int64[5];
