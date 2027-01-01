@@ -98,7 +98,7 @@ try{
  $stage0Source=Get-Content (Join-Path $root 'Stage0\SharnouCompiler.ps1') -Raw
  $stage0Passes=@('Initialize-Tokens -Text $sourceText','Parse-Module -Module $module','$script:SharnouIR=ConvertTo-SharnouIR','$null=Verify-SharnouIR -Module $script:SharnouIR','$null=Verify-TypedIR -Module $script:SharnouIR','$resolvedImportSets = Resolve-ModuleImports','Emit-PeUnwindInfo -Context $runtimeFunction.Context','Emit-PeImportTable -Idata $idata')
  $lastPass=-1
- foreach($pass in $stage0Passes){$at=$stage0Source.IndexOf($pass,[StringComparison]::Ordinal);if($at -le $lastPass){throw "Stage0 pass boundary/order violation at $pass"};$lastPass=$at}
+ foreach($pass in $stage0Passes){$at=$stage0Source.LastIndexOf($pass,[StringComparison]::Ordinal);if($at -le $lastPass){throw "Stage0 pass boundary/order violation at $pass"};$lastPass=$at}
  # Compiler passes are headless. Import-table strings for generated game
  # executables are permitted; actual GUI calls or editor/view state are not.
  $passFiles=@('Compiler\Token.sharnou','Compiler\Lexer.sharnou','Compiler\Ast.sharnou','Compiler\Parser.sharnou','Compiler\Sema.sharnou','Compiler\IrBuilderFull.sharnou','Compiler\IrVerifierFull.sharnou','Compiler\CodeGenX64.sharnou','Compiler\PeLinker.sharnou','Compiler\JitRuntime.sharnou','Compiler\SharnouStage1.sharnou')
