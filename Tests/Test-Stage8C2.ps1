@@ -361,8 +361,13 @@ try {
         $irVerifierSourceText.Contains('blockCount>16384') -and
         $codegenSourceText.Contains('blockCount>16384') -and
         $irBuilderSourceText.Contains('workspace[7744..204352]') -and
-        $stage1SourceText.Contains('new Int64[3875648]')
-    Record-Stage8C2 -Name 'Global CFG workspace supports 16,384 blocks with disjoint relocated tables' -Pass $blockCapacityQualified -Detail 'The block interval is [7,744, 204,352), and the complete 3,875,648-cell workspace includes every dependent IR, local, register-type, metadata, PHI and string-pool region.'
+        $stage1SourceText.Contains('new Int64[3875648]') -and
+        $stage1SourceText.Contains('new Int64[16389]') -and
+        $codegenSourceText.Contains('len(labels)<16389') -and
+        $jitRuntimeSourceText.Contains('len(labels)<16389') -and
+        $codegenSourceText.Contains('labels[16384]=(*cursor) as Int64;') -and
+        $codegenSourceText.Contains('labels[16388]=(*codeLength) as Int64;')
+    Record-Stage8C2 -Name 'Global CFG workspace supports 16,384 blocks with disjoint relocated tables' -Pass $blockCapacityQualified -Detail 'The block interval is [7,744, 204,352); compiler/runtime label tables reserve 16,384–16,388 for native helpers, and the complete 3,875,648-cell workspace includes every dependent IR and metadata region.'
     if (-not $blockCapacityQualified) { throw 'Global CFG block capacity and relocated workspace layout are inconsistent.' }
     if (-not $registerTypeStorageQualified) { throw '384-function register-type capacity or relocated workspace table boundaries are inconsistent.' }
     if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }

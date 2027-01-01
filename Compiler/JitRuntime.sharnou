@@ -62,7 +62,7 @@ fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Sli
     if(len(workspace)<3875648 || codeLength<=0 || codeLength>len(code) ||
        dataLength<8 || dataLength>len(data) || runtimeCount<1 || runtimeCount>384 ||
        runtimeCount*4>len(runtimeFunctions) || fixupCount<0 || fixupCount*4>len(fixups) ||
-       len(labels)<8197 || len(functionOffsets)<768){
+       len(labels)<16389 || len(functionOffsets)<768){
         *errorCode=900;return false;
     }
     let verifyNode: Integer=-1;
