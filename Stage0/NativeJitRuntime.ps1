@@ -25,7 +25,9 @@ function Get-SharnouJitNativeMethods {
         @('RtlDeleteFunctionTable','kernel32.dll','RtlDeleteFunctionTable',$u8,@($ip),$ansi)
     )
     foreach($spec in $specs){
-        $builder=$typeBuilder.DefinePInvokeMethod([string]$spec[0],[string]$spec[1],$attrs,[System.Reflection.CallingConventions]::Standard,$spec[3],[type[]]$spec[4],$cc,$spec[5])
+        # $spec[0] is the managed method name; $spec[2] is the real native export.
+        # Keep aliases such as GetProcAddressByName/ByOrdinal bound to kernel32!GetProcAddress.
+        $builder=$typeBuilder.DefinePInvokeMethod([string]$spec[0],[string]$spec[1],[string]$spec[2],$attrs,[System.Reflection.CallingConventions]::Standard,$spec[3],[type[]]$spec[4],$cc,$spec[5])
         $builder.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
     }
     $nativeType=$typeBuilder.CreateType()
