@@ -195,7 +195,7 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     while(copyIndex<len(input)){padded[copyIndex]=input[copyIndex];copyIndex=copyIndex+1;}
     padded[len(input)]=128 as Byte;
     let bitLength: Int64=(len(input) as Int64)*(8 as Int64);
-    let lengthDivisor: Int64=72057594037927936;
+    let lengthDivisor: Int64=72057594037927936 as Int64;
     let lengthIndex: Integer=0;
     while(lengthIndex<8){
         let part: Int64=bitLength/lengthDivisor;
