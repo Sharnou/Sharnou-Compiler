@@ -114,8 +114,8 @@ fn ShShaderValidateModule(stage: Integer, inputCount: Integer, outputCount: Inte
 
 fn ShShaderPlaceCBufferField(cursor: Int64, fieldSize: Int64, aggregate: Boolean, fieldOffset: Ptr<Int64>, paddingStart: Ptr<Int64>, paddingSize: Ptr<Int64>): Int64 {
     if (cursor < 0 || fieldSize <= 0 || cursor > 2147483632) { return -1; }
-    let placed: Integer = cursor;
-    let registerOffset: Integer = cursor - (cursor / 16) * 16;
+    let placed: Int64 = cursor;
+    let registerOffset: Int64 = cursor - (cursor / 16) * 16;
     if (aggregate || fieldSize > 16 || registerOffset + fieldSize > 16) {
         placed = ShShaderAlign16(cursor);
         if (placed < 0) { return -1; }
@@ -134,7 +134,7 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
     let i: Integer = 0;
     while (i < fieldCount) {
         let typeCode: Integer = typeCodes[i] as Integer;
-        let arrayCount: Integer = arrayCounts[i] as Integer;
+        let arrayCount: Int64 = arrayCounts[i];
         let baseSize: Int64 = ShShaderTypeSize(typeCode);
         if (baseSize <= 0 || arrayCount < 0 || arrayCount > 65535) { return false; }
         let aggregate: Boolean = typeCode == 8 || typeCode == 9;

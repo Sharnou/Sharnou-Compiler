@@ -228,7 +228,7 @@ try {
     $shaderModuleText = [IO.File]::ReadAllText($shaderModulePath,$utf8Strict)
     if ($shaderModuleText -match '(?m)^\s*import\s+') { throw 'ShaderCompiler.sharnou must remain a dependency-free import leaf.' }
     $driver = @'
-fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): Boolean {
+fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Boolean {
     if (value < 0 || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
     output[*cursor] = (value % 256) as Byte; *cursor = *cursor + 1;
     output[*cursor] = ((value / 256) % 256) as Byte; *cursor = *cursor + 1;
@@ -265,12 +265,12 @@ let pixelSpirvBytes: Integer = ShaderWriteSpirv("pixel.spv",2);
 let computeSpirvBytes: Integer = ShaderWriteSpirv("compute.spv",3);
 if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { failed = true; }
 
-let fieldTypesStorage: Int64[] = new Integer[5];
-let arrayCountsStorage: Int64[] = new Integer[5];
-let offsetsStorage: Int64[] = new Integer[5];
-let sizesStorage: Int64[] = new Integer[5];
-let paddingStartsStorage: Int64[] = new Integer[6];
-let paddingSizesStorage: Int64[] = new Integer[6];
+let fieldTypesStorage: Int64[] = new Int64[5];
+let arrayCountsStorage: Int64[] = new Int64[5];
+let offsetsStorage: Int64[] = new Int64[5];
+let sizesStorage: Int64[] = new Int64[5];
+let paddingStartsStorage: Int64[] = new Int64[6];
+let paddingSizesStorage: Int64[] = new Int64[6];
 let fieldTypes: Slice<Int64> = fieldTypesStorage[0..len(fieldTypesStorage)];
 let arrayCounts: Slice<Int64> = arrayCountsStorage[0..len(arrayCountsStorage)];
 let offsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
@@ -307,12 +307,12 @@ if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1)
     !ShShaderSemanticIsValid(1,0,false) || !ShShaderSemanticIsValid(2,5,true) || !ShShaderSemanticIsValid(3,6,false)) {
     failed = true;
 }
-let badTypesStorage: Int64[] = new Integer[1];
-let badCountsStorage: Int64[] = new Integer[1];
-let badOffsetsStorage: Int64[] = new Integer[1];
-let badSizesStorage: Int64[] = new Integer[1];
-let badPaddingStartsStorage: Int64[] = new Integer[2];
-let badPaddingSizesStorage: Int64[] = new Integer[2];
+let badTypesStorage: Int64[] = new Int64[1];
+let badCountsStorage: Int64[] = new Int64[1];
+let badOffsetsStorage: Int64[] = new Int64[1];
+let badSizesStorage: Int64[] = new Int64[1];
+let badPaddingStartsStorage: Int64[] = new Int64[2];
+let badPaddingSizesStorage: Int64[] = new Int64[2];
 let badTypes: Slice<Int64> = badTypesStorage[0..len(badTypesStorage)];
 let badCounts: Slice<Int64> = badCountsStorage[0..len(badCountsStorage)];
 let badOffsets: Slice<Int64> = badOffsetsStorage[0..len(badOffsetsStorage)];
