@@ -446,7 +446,7 @@ try {
     $stage2Hash = [string]$bundleManifest.Bootstrap.Stage2SHA256
     $stage3Hash = [string]$bundleManifest.Bootstrap.Stage3SHA256
     Assert-M9A 'Stage1 -> Stage2 -> Stage3 fixed point remains valid with Milestone 9A module included' (
-        $bundleManifest.Bootstrap.SourceBundle.ModuleCount -eq 11 -and
+        $bundleManifest.Bootstrap.SourceBundle.ModuleCount -eq 12 -and
         -not [string]::IsNullOrWhiteSpace($stage2Hash) -and
         $stage2Hash -ceq $stage3Hash -and
         [bool]$bundleManifest.Bootstrap.FixedPointSHA256Equal

@@ -6,6 +6,7 @@ import "IrVerifierFull.sharnou";
 import "CodeGenX64.sharnou";
 import "PeLinker.sharnou";
 import "JitRuntime.sharnou";
+import "ShaderCompiler.sharnou";
 
 // Stage1 diagnostics are classified: 11 CLI usage, 12 source read, 13 owned source copy,
 // 14 lexer capacity, 15 lexical token, 16 parser, 17 semantic, 18 IR lowering,

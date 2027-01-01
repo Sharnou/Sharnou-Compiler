@@ -136,7 +136,7 @@ function Build-Stage8C2SourceBundle {
 
     # DFS postorder guarantees dependency-first order from the executable root.
     Visit-CompilerModule -RelativePath 'SharnouStage1.sharnou'
-    $expected = @('Ast.sharnou','CodeGenX64.sharnou','IrBuilderFull.sharnou','IrVerifierFull.sharnou','JitRuntime.sharnou','Lexer.sharnou','Parser.sharnou','PeLinker.sharnou','Sema.sharnou','SharnouStage1.sharnou','Token.sharnou')
+    $expected = @('Ast.sharnou','CodeGenX64.sharnou','IrBuilderFull.sharnou','IrVerifierFull.sharnou','JitRuntime.sharnou','Lexer.sharnou','Parser.sharnou','PeLinker.sharnou','Sema.sharnou','ShaderCompiler.sharnou','SharnouStage1.sharnou','Token.sharnou')
     $actual = @($ordered | ForEach-Object { [IO.Path]::GetFileName($_.Path) } | Sort-Object -CaseSensitive)
     $expectedSorted = @($expected | Sort-Object -CaseSensitive)
     if (Compare-Object -ReferenceObject $expectedSorted -DifferenceObject $actual) {
@@ -279,7 +279,7 @@ try {
     $bundleB = Join-Path $evidenceRoot 'SharnouCompiler.bundle.b.sharnou'
     $bundleEvidenceA = Build-Stage8C2SourceBundle -OutputPath $bundleA
     $bundleEvidenceB = Build-Stage8C2SourceBundle -OutputPath $bundleB
-    if ($bundleEvidenceA.ModuleCount -ne 11 -or $bundleEvidenceA.BundleSHA256 -cne $bundleEvidenceB.BundleSHA256) {
+    if ($bundleEvidenceA.ModuleCount -ne 12 -or $bundleEvidenceA.BundleSHA256 -cne $bundleEvidenceB.BundleSHA256) {
         throw 'Repeated compiler bundle generation was incomplete or non-deterministic.'
     }
     Move-Item -LiteralPath $bundleA -Destination (Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou') -Force
@@ -287,7 +287,7 @@ try {
     $bundlePath = Join-Path $evidenceRoot 'SharnouCompiler.bundle.sharnou'
     $bundleEvidenceA.BundlePath = $bundlePath
     $script:BundleEvidence = $bundleEvidenceA
-    Record-Stage8C2 -Name 'Resolve all eleven compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
+    Record-Stage8C2 -Name 'Resolve all twelve compiler modules into a deterministic, import-free source bundle' -Pass $true -Detail ('Bytes=' + $bundleEvidenceA.BundleBytes + '; SHA256=' + $bundleEvidenceA.BundleSHA256)
 
     $stage1SourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'SharnouStage1.sharnou'),$utf8Strict)
     $codegenSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'CodeGenX64.sharnou'),$utf8Strict)
