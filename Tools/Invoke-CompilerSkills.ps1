@@ -107,7 +107,6 @@ try{
  foreach($relative in $passFiles){$passText=Get-Content (Join-Path $root $relative) -Raw;if($passText -match $uiCall){throw "GUI/windowing call leaked into compiler pass: $relative"};if($passText -match $editorState){throw "Editor/UI state leaked into compiler pass: $relative"}}
  if($stage0Source -match $editorState){throw 'Editor/UI state leaked into Stage0 compiler host'}
  Record 'stage0-selfhost-gate' $true "11-module exact byte/hash fixed point; Stage1/Stage0 pass order and headless compiler-pass boundaries verified: $h2"
- Record 'stage0-selfhost-gate' $true "11-module exact byte/hash fixed point: $h2"
 }catch{Record 'stage0-selfhost-gate' $false $_.Exception.Message}
 # 4. Minimal reproducer, fault classification, scoped patch, and test lock.
 try{
@@ -153,7 +152,7 @@ try{
  )
  foreach($item in $pairList){
   for($i=0;$i -lt 3;$i++){
-   $r=Run $item.Exe @($src,$item.Out) 180000
+   $r=Run $item.Exe @('--emit-mode=aot',$src,$item.Out) 180000
    if($r.Timeout -or $r.Exit -ne 0 -or $r.Err.Length -gt 0){throw "Compile sample failed: exe=$($item.Exe); output=$($item.Out); timeout=$($r.Timeout); exit=$($r.Exit); stdout=[$($r.Out)]; stderr=[$($r.Err)]"}
    $item.Times.Add($r.Ms)|Out-Null
   }
