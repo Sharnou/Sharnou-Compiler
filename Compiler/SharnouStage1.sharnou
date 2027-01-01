@@ -149,8 +149,8 @@ fn Stage1ShaInitTables(xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
     return true;
 }
 fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
-    let result: Int64=0;
-    let divisor: Int64=1;
+    let result: Int64=0 as Int64;
+    let divisor: Int64=1 as Int64;
     let i: Integer=0;
     while(i<4){
         let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
@@ -161,8 +161,8 @@ fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     return result;
 }
 fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
-    let result: Int64=0;
-    let divisor: Int64=1;
+    let result: Int64=0 as Int64;
+    let divisor: Int64=1 as Int64;
     let i: Integer=0;
     while(i<4){
         let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
@@ -173,10 +173,10 @@ fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
     return result;
 }
 fn Stage1ShaRotR(value: Int64, amount: Integer): Int64 {
-    let lower: Int64=1;
+    let lower: Int64=1 as Int64;
     let i: Integer=0;
     while(i<amount){lower=lower*(2 as Int64);i=i+1;}
-    let upper: Int64=1;
+    let upper: Int64=1 as Int64;
     i=0;
     while(i<32-amount){upper=upper*(2 as Int64);i=i+1;}
     let lowPart: Int64=value-((value/lower)*lower);
@@ -313,7 +313,7 @@ fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, 
     let outWord: Integer=0;
     while(outWord<8){
         let value: Int64=h[outWord];
-        let scale: Int64=16777216;
+        let scale: Int64=16777216 as Int64;
         let byteIndex: Integer=0;
         while(byteIndex<4){
             let q: Int64=value/scale;
@@ -479,7 +479,7 @@ fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
         return 23;
     }
     let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
-    let exitCodeValue: UInt32=0;
+    let exitCodeValue: UInt32=0 as UInt32;
     if(waitResult!=(0 as UInt32) || GetExitCodeProcess(processHandle,&exitCodeValue)==0){
         let closeThread2: Integer=CloseHandle(threadHandle);
         let closeProcess2: Integer=CloseHandle(processHandle);

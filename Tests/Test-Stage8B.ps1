@@ -219,6 +219,10 @@ print(counter.value);
         [pscustomobject]@{
             Name='full-03-arrays-slices-strings.sharnou'
             Source=@'
+let explicitWide: Int64 = 1 as Int64;
+let explicitUnsigned: UInt32 = 2 as UInt32;
+print(explicitWide);
+print(explicitUnsigned);
 let values: Int64[] = new Int64[4];
 values[0] = 11 as Int64;
 values[1] = 22 as Int64;
@@ -352,6 +356,7 @@ print("slice-ok");
         [pscustomobject]@{Name='unresolved identifier';Source='print(missing);';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='non-Boolean branch condition';Source='if (1) { print(2); }';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='incompatible declared type';Source='let value: Boolean = 2; print(value);';ExpectedCode='REJECT_SEMA'},
+        [pscustomobject]@{Name='implicit Integer-to-Int64 initializer conversion';Source='let value: Int64 = 1; print(value);';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='wrong function arity';Source='fn one(value: Integer): Integer { return value; } print(one());';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='mutation while pointer borrow is live';Source='let value: Integer = 1; let borrow: Ptr<Integer> = &value; value = 2; print(*borrow);';ExpectedCode='REJECT_SEMA'},
         [pscustomobject]@{Name='borrowed local escapes function';Source='fn leak(): Ptr<Integer> { let value: Integer = 1; return &value; } print(1);';ExpectedCode='REJECT_SEMA'},

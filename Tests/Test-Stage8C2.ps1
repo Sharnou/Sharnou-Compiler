@@ -309,6 +309,15 @@ try {
         $stage8c2HarnessText.Contains('$nativeArguments.Add(''--diagnostics'')')
     Record-Stage8C2 -Name 'Stage1 exposes opt-in native phase diagnostics and Stage8C2 enables them only for fixed-point builds' -Pass $stage1DiagnosticTraceQualified -Detail 'The AOT bootstrap test requests --diagnostics; ordinary CLI output remains unchanged.'
     if (-not $stage1DiagnosticTraceQualified) { throw 'Stage1 diagnostic option or bootstrap trace harness is incomplete.' }
+    $stage1NarrowLiteralCastsQualified =
+        $stage1SourceText.Contains('let result: Int64=0 as Int64;') -and
+        $stage1SourceText.Contains('let divisor: Int64=1 as Int64;') -and
+        $stage1SourceText.Contains('let lower: Int64=1 as Int64;') -and
+        $stage1SourceText.Contains('let upper: Int64=1 as Int64;') -and
+        $stage1SourceText.Contains('let scale: Int64=16777216 as Int64;') -and
+        $stage1SourceText.Contains('let exitCodeValue: UInt32=0 as UInt32;')
+    Record-Stage8C2 -Name 'Stage1 uses explicit casts for narrow integer literals assigned to Int64 and UInt32 locals' -Pass $stage1NarrowLiteralCastsQualified -Detail 'Strict Sema rejects implicit cross-width numeric initialization; Stage1 now declares the intended destination width explicitly.'
+    if (-not $stage1NarrowLiteralCastsQualified) { throw 'Stage1 contains an implicit cross-width literal initializer.' }
     $offsetCapacityQualified = $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3253056];') -and
         $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[768];') -and
         $stage1SourceText.Contains('let runtimeFunctionsStorage: Int64[]=new Int64[1536];') -and
@@ -371,11 +380,14 @@ try {
 
     $win64UnsignedScalarTypesQualified =
         $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 11; }') -and
-        $semaSourceText.Contains('if (t == 1 || t == 4 || t == 5) { return 1; }') -and
+        $semaSourceText.Contains('if (t == 4 || t == 5) { return 1; }') -and
         $semaSourceText.Contains('if (t == 6 || t == 7) { return 2; }') -and
-        $semaSourceText.Contains('if (t == 8 || t == 9) { return 4; }') -and
-        $semaSourceText.Contains('if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }') -and
-        $semaSourceText.Contains('if (t == 3 || t == 10 || t == 11) { return 8; }') -and
+        $semaSourceText.Contains('if (t == 1 || t == 3 || t == 8 || t == 9) { return 4; }') -and
+        $semaSourceText.Contains('if (t == 2 || t == 10 || t == 11) { return 8; }') -and
+        $semaSourceText.Contains('if (t == 4 || t == 5) { return 1; }') -and
+        $semaSourceText.Contains('if (t == 6 || t == 7) { return 2; }') -and
+        $semaSourceText.Contains('if (t == 1 || t == 3 || t == 8 || t == 9) { return 4; }') -and
+        $semaSourceText.Contains('if (t == 10 || t == 11) { return 8; }') -and
         $semaSourceText.Contains('if(apiCode==1){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2 || argumentIndex==3){return 9;}}') -and
         $semaSourceText.Contains('if(apiCode==2){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}if(argumentIndex==3){return 10009;}}') -and
         $semaSourceText.Contains('if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}}') -and
@@ -387,7 +399,7 @@ try {
         $semaSourceText.Contains('if(apiCode==15){if(argumentIndex==0){return 9;}}') -and
         $semaSourceText.Contains('if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}}') -and
         $semaSourceText.Contains('if(apiCode==16){return 9;}')
-    Record-Stage8C2 -Name 'Sema accepts UInt64 casts and preserves unsigned Win64 scalar ABI types' -Pass $win64UnsignedScalarTypesQualified -Detail 'UInt64 is numeric in the semantic type domain; VirtualFree SIZE_T, RtlAddFunctionTable DWORD, and WaitForSingleObject DWORD match exact Win64 declarations.'
+    Record-Stage8C2 -Name 'Sema matches Stage0 primitive widths, alignments, and unsigned Win64 scalar ABI types' -Pass $win64UnsignedScalarTypesQualified -Detail 'Boolean/Integer/Int32/UInt32 are 4 bytes; Int64/UInt64 are 8 bytes; narrow integer widths and unsigned Win64 declarations are exact.'
     if (-not $win64UnsignedScalarTypesQualified) { throw 'Unsigned Win64 scalar semantic types are inconsistent.' }
 
     $win64JitApiAbiQualified =
