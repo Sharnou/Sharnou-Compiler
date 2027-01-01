@@ -635,6 +635,14 @@ let cacheManifestPathLength: Integer=0;
 let cacheSourceSha: String="";
 let cacheKeySha: String="";
 let cacheExpectedManifest: String="";
+// These buffers outlive the initial cache-identity block: the linked-PE
+// integrity check below also hashes the newly generated executable.
+let xorTableStorage: Byte[]=new Byte[65536];
+let andTableStorage: Byte[]=new Byte[65536];
+let xorTable: Slice<Byte> =xorTableStorage[0..len(xorTableStorage)];
+let andTable: Slice<Byte> =andTableStorage[0..len(andTableStorage)];
+let sourceShaStorage: Byte[]=new Byte[65];
+let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];
 if(jitCacheMode){
     let directoryStorage: UInt8[]=new UInt8[cacheDirectoryLength+1];
     let directoryBytes: Slice<UInt8> =directoryStorage[0..len(directoryStorage)];
@@ -649,16 +657,10 @@ if(jitCacheMode){
         let ignored: Integer=sh_log("Stage1: failed to normalize cache source identity.");
         let exitNormalize: Integer=sh_process_exit(23);
     }
-    let xorTableStorage: Byte[]=new Byte[65536];
-    let andTableStorage: Byte[]=new Byte[65536];
-    let xorTable: Slice<Byte> =xorTableStorage[0..len(xorTableStorage)];
-    let andTable: Slice<Byte> =andTableStorage[0..len(andTableStorage)];
     if(!Stage1ShaInitTables(xorTable,andTable)){
         let ignored: Integer=sh_log("Stage1: native SHA-256 table initialization failed.");
         let exitShaInit: Integer=sh_process_exit(23);
     }
-    let sourceShaStorage: Byte[]=new Byte[65];
-    let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];
     let normalizedDigestInput: Slice<Byte> =normalized[0..normalizedLength];
     if(!Stage1Sha256Hex(normalizedDigestInput,sourceShaBuffer,xorTable,andTable)){
         let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
