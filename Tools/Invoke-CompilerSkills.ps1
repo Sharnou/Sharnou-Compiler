@@ -127,12 +127,12 @@ try{
  }
  $cg=Get-Content (Join-Path $root 'Compiler\CodeGenX64.sharnou') -Raw
  $jit=Get-Content (Join-Path $root 'Compiler\JitRuntime.sharnou') -Raw
- if($stage1 -notmatch 'workspaceStorage: Int64\[\]=new Int64\[3777344\]' -or
+ if($stage1 -notmatch 'workspaceStorage: Int64\[\]=new Int64\[3875648\]' -or
     $stage1 -notmatch 'functionOffsetsStorage: Int64\[\]=new Int64\[768\]' -or
     $cg -notmatch 'len\(functionOffsets\)<768' -or
     $cg -notmatch 'functionCount\*2>len\(functionOffsets\)' -or
     $cg -notmatch 'functionCount>384' -or
-    $jit -notmatch 'len\(workspace\)<3777344' -or
+    $jit -notmatch 'len\(workspace\)<3875648' -or
     $jit -notmatch 'len\(functionOffsets\)<768' -or
     $jit -notmatch 'runtimeCount>384'){throw '384-function workspace/offset guard was removed or is inconsistent'}
  Record 'ir-codegen-regression' $true "$($registry.cases.Count) classified/scoped regression fixture(s) locked; verifier precedes codegen"
