@@ -86,7 +86,7 @@ try{
  if(!(Test-Path $manifest)){throw 'Missing Stage8C2 manifest'};$m=Get-Content $manifest -Raw|ConvertFrom-Json
  if($m.Result -cne 'PASS' -or $m.Failed -ne 0 -or $m.Bootstrap.SourceBundle.ModuleCount -ne 11){throw 'Eleven-module bootstrap manifest is not PASS'}
  $p2=Join-Path $boot 'Stage2Compiler.exe';$p3=Join-Path $boot 'Stage3Compiler.exe';$h2=HashFile $p2;$h3=HashFile $p3
- if($h2 -cne $h3 -or !$m.Bootstrap.FixedPointSHA256Equal -or $m.Bootstrap.Stage2SHA256 -cne $h2 -or $m.Bootstrap.Stage3SHA256 -cne $h3){throw "Hash mismatch/stale manifest $h2 / $h3"}
+ if($h2 -cne $h3 -or !$m.Bootstrap.FixedPointSHA256Equal -or ([string]$m.Bootstrap.Stage2SHA256) -ine $h2 -or ([string]$m.Bootstrap.Stage3SHA256) -ine $h3){throw "Hash mismatch/stale manifest $h2 / $h3"}
  $b2=[IO.File]::ReadAllBytes($p2);$b3=[IO.File]::ReadAllBytes($p3)
  if($b2.Length -ne $b3.Length -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$b2,[byte[]]$b3)){throw 'Raw Stage2/Stage3 bytes differ'}
  # Native Stage1 pass order is a hard contract: lexer -> parser -> Sema/ownership
@@ -154,7 +154,7 @@ try{
  foreach($item in $pairList){
   for($i=0;$i -lt 3;$i++){
    $r=Run $item.Exe @($src,$item.Out) 180000
-   if($r.Timeout -or $r.Exit -ne 0 -or $r.Err.Length -gt 0){throw "Compile sample failed: $($r.Err)"}
+   if($r.Timeout -or $r.Exit -ne 0 -or $r.Err.Length -gt 0){throw "Compile sample failed: exe=$($item.Exe); output=$($item.Out); timeout=$($r.Timeout); exit=$($r.Exit); stdout=[$($r.Out)]; stderr=[$($r.Err)]"}
    $item.Times.Add($r.Ms)|Out-Null
   }
   $v=Run $pwsh @('-NoProfile','-NonInteractive','-File',$verifier,'-Path',$item.Out) 60000
