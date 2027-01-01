@@ -141,3 +141,8 @@ These are source corrections, not acceptance evidence. The final documentation-b
 ### Stage3 JIT implementation clarification — 2027-01-01
 
 The current PR #287 source does include the native Stage3 JIT path (`Stage9AJitExecuteNative`, Win64 memory/protection/import/unwind operations and `sh_jit_invoke`) and Stage1's content-addressed `--emit-mode=jit-cache --cache-dir` path (source/compiler/target identity, PE+manifest verification, CACHE_MISS/CACHE_HIT, cached child execution and tamper rejection). `Tests/Test-Milestone9A.ps1` includes positive/negative runtime and standalone Game AOT checks. These implementations are present but remain **unqualified** until all four exact-head Windows Server 2022 workflows pass and the produced PE/JIT/cache/bootstrap artifacts are independently audited. Do not confuse historical pre-implementation status entries above with the current source, and do not treat source presence as acceptance.
+
+
+### Final source delta before documentation snapshot — 2027-01-01
+
+The Stage1 cache-directory path now passes a null-terminated UInt8 buffer to CreateDirectoryA, matching the Win64 pointer ABI. The five-skill gate checks Stage0/Stage1 pass order and headless compiler-pass boundaries; Stage0's game-window API emitters generate target-game code and are not editor/UI state. The source candidate before this documentation snapshot was `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. The final documentation-bearing HEAD must receive four fresh Windows Server 2022 SUCCESS runs with zero failed steps and independent PE/JIT/cache/bootstrap artifact audit. Disposition remains DEFER / NOT ACCEPTED.
