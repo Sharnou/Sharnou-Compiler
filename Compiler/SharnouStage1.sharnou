@@ -441,21 +441,27 @@ fn Stage1VerifyCachedPe(image: Slice<Byte>): Boolean {
 }
 fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
     if(pathLength<=0 || len(path)<pathLength+1 || (path[pathLength] as Integer)!=0){return 23;}
-    let pathBuffer: Slice<Byte> =path[0..pathLength+1];
-    let commandStorage: Byte[]=new Byte[pathLength+3];
-    let commandBuffer: Slice<Byte> =commandStorage[0..len(commandStorage)];
-    commandBuffer[0]=34 as Byte;
+    // Win64 process APIs and the pointer-store intrinsic use Ptr<UInt8>.
+    // Convert the byte-oriented CLI path into explicitly typed UInt8 storage
+    // rather than passing Ptr<Byte> across the reviewed ABI boundary.
+    let pathStorage: UInt8[]=new UInt8[pathLength+1];
+    let pathBuffer: Slice<UInt8> =pathStorage[0..len(pathStorage)];
+    let pathIndex: Integer=0;
+    while(pathIndex<pathLength+1){pathBuffer[pathIndex]=path[pathIndex] as UInt8;pathIndex=pathIndex+1;}
+    let commandStorage: UInt8[]=new UInt8[pathLength+3];
+    let commandBuffer: Slice<UInt8> =commandStorage[0..len(commandStorage)];
+    commandBuffer[0]=34 as UInt8;
     let i: Integer=0;
-    while(i<pathLength){commandBuffer[i+1]=path[i];i=i+1;}
-    commandBuffer[i+1]=34 as Byte;commandBuffer[i+2]=0 as Byte;
-    let startupStorage: Byte[]=new Byte[104];
-    let startup: Slice<Byte> =startupStorage[0..len(startupStorage)];
-    startup[0]=104 as Byte;
+    while(i<pathLength){commandBuffer[i+1]=pathBuffer[i];i=i+1;}
+    commandBuffer[i+1]=34 as UInt8;commandBuffer[i+2]=0 as UInt8;
+    let startupStorage: UInt8[]=new UInt8[104];
+    let startup: Slice<UInt8> =startupStorage[0..len(startupStorage)];
+    startup[0]=104 as UInt8;
     // STARTF_USESTDHANDLES is 0x00000100; inherit the compiler's redirected
     // stdout/stderr so cache-child output is byte-identical to direct execution.
-    startup[60]=0 as Byte;startup[61]=1 as Byte;startup[62]=0 as Byte;startup[63]=0 as Byte;
-    let processStorage: Byte[]=new Byte[24];
-    let processInfo: Slice<Byte> =processStorage[0..len(processStorage)];
+    startup[60]=0 as UInt8;startup[61]=1 as UInt8;startup[62]=0 as UInt8;startup[63]=0 as UInt8;
+    let processStorage: UInt8[]=new UInt8[24];
+    let processInfo: Slice<UInt8> =processStorage[0..len(processStorage)];
     let stdinHandle: Ptr<UInt8> =GetStdHandle((-10) as UInt32);
     let stdoutHandle: Ptr<UInt8> =GetStdHandle((-11) as UInt32);
     let stderrHandle: Ptr<UInt8> =GetStdHandle((-12) as UInt32);
