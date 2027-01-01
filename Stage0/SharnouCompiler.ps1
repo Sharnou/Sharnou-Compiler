@@ -14,11 +14,19 @@ param(
     [ValidateSet('AOT','JIT','JIT-CACHE')]
     [string] $EmitMode = 'AOT',
     [string] $JitEvidencePath = '',
-    [string] $CacheDir = ''
+    [string] $CacheDir = '',
+    [switch] $EmitShader,
+    [ValidateSet('vertex','pixel','compute')]
+    [string] $ShaderStage = '',
+    [switch] $ReflectCBufferLayout,
+    [switch] $ValidateCBufferOnWarp
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($EmitShader -or $ReflectCBufferLayout -or $ValidateCBufferOnWarp) {
+    . (Join-Path $PSScriptRoot 'ShaderCompiler.ps1')
+}
 if ($EmitMode -in @('JIT','JIT-CACHE')) { . (Join-Path $PSScriptRoot 'NativeJitRuntime.ps1') }
 
 # Registries exist before -VerifyIRJsonPath is dispatched.
@@ -5626,6 +5634,36 @@ function Emit-IRModuleFromInstructions {
   Emit-IRFunctionFromInstructions -Function $function -Prefix ("__ir_fn_{0}" -f $function.Index) -Entry $false
  }
 }
+if ($EmitShader) {
+    if ($ReflectCBufferLayout -or $ValidateCBufferOnWarp) { throw '-EmitShader cannot be combined with CBuffer reflection/validation modes.' }
+    if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output) -or [string]::IsNullOrWhiteSpace($ShaderStage)) {
+        throw 'Shader mode requires -Source <hlsl-file> -Output <dxbc-file> -ShaderStage vertex|pixel|compute.'
+    }
+    $null = Invoke-SharnouStage0ShaderCommand -SourcePath $Source -OutputPath $Output -Stage $ShaderStage
+    return
+}
+if ($ReflectCBufferLayout) {
+    if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)) {
+        throw 'CBuffer reflection mode requires -Source <layout-json> -Output <reflection-json>.'
+    }
+    if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) { throw ('CBuffer layout JSON not found: ' + $Source) }
+    $layoutInput = Get-Content -LiteralPath $Source -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([string]$layoutInput.Schema -cne 'Sharnou.CBufferLayoutInput.v1' -or $null -eq $layoutInput.Fields) {
+        throw 'CBuffer reflection input schema must be Sharnou.CBufferLayoutInput.v1 with Fields.'
+    }
+    $layout = Reflect-CBufferLayout -Fields @($layoutInput.Fields) -RegisterSlot ([int]$layoutInput.RegisterSlot)
+    if ($ValidateCBufferOnWarp) { $layout | Add-Member -NotePropertyName WarpValidation -NotePropertyValue (Test-SharnouD3D11WarpCBuffer -ByteWidth ([int]$layout.TotalAlignedSizeBytes)) }
+    $outputFull = [IO.Path]::GetFullPath($Output)
+    if ([string]::Equals([IO.Path]::GetFullPath($Source),$outputFull,[StringComparison]::OrdinalIgnoreCase)) { throw 'CBuffer reflection output must not overwrite its input JSON.' }
+    if (Test-Path -LiteralPath $outputFull) { throw ('Refusing to overwrite existing CBuffer reflection output: ' + $outputFull) }
+    $outputDirectory = [IO.Path]::GetDirectoryName($outputFull)
+    if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) { [IO.Directory]::CreateDirectory($outputDirectory) | Out-Null }
+    [IO.File]::WriteAllText($outputFull,($layout | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+    Write-Host ('CBUFFER_REFLECTION_PASS slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
+    if ($ValidateCBufferOnWarp) { Write-Host ('D3D11_WARP_CBUFFER_PASS byteWidth=' + $layout.TotalAlignedSizeBytes) }
+    return
+}
+
 if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath)){
  if([string]::IsNullOrWhiteSpace($Output)){throw '-Output is required with -VerifyIRJsonPath.'};$injectOut=[System.IO.Path]::GetFullPath($Output)
  if(Test-Path -LiteralPath $injectOut){throw "IR injection requires a fresh output path; refusing to overwrite $injectOut."}

@@ -1,5 +1,6 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$script:SharnouShaderNativeApi = $null
 
 function Get-SharnouShaderNativeApi {
     if ($null -ne $script:SharnouShaderNativeApi) { return $script:SharnouShaderNativeApi }
@@ -172,7 +173,8 @@ function Invoke-SharnouDxc {
     if (Test-Path -LiteralPath $OutputPath) { throw ('Refusing to overwrite existing DXIL output: ' + $OutputPath) }
     $psi = [Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $DxcPath
-    $psi.Arguments = @('-T',$Target,'-E','main','-Fo',$OutputPath,$SourcePath | ForEach-Object { Quote-SharnouWindowsArgument -Value ([string]$_) }) -join ' '
+    $argumentVector = @('-T',$Target,'-E','main','-Fo',$OutputPath,$SourcePath)
+    $psi.Arguments = ($argumentVector | ForEach-Object { Quote-SharnouWindowsArgument -Value ([string]$_) }) -join ' '
     $psi.WorkingDirectory = [IO.Path]::GetDirectoryName($SourcePath)
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
