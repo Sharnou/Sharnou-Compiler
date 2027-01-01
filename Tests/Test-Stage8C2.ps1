@@ -359,8 +359,11 @@ try {
 
     $win64UnsignedScalarTypesQualified =
         $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 12; }') -and
-        $semaSourceText.Contains('if (t == 2 || t == 3 || t == 10 || t == 11 || t == 12) { return 8; }') -and
-        $semaSourceText.Contains('if (t == 3 || t == 10 || t == 11 || t == 12) { return 8; }') -and
+        $semaSourceText.Contains('if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }') -and
+        $semaSourceText.Contains('if (t == 7 || t == 8) { return 2; }') -and
+        $semaSourceText.Contains('if (t == 9 || t == 10) { return 4; }') -and
+        $semaSourceText.Contains('if (t == 2 || t == 3 || t == 11 || t == 12) { return 8; }') -and
+        $semaSourceText.Contains('if (t == 3 || t == 11 || t == 12) { return 8; }') -and
         $semaSourceText.Contains('if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2){return 10;}}') -and
         $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
         $semaSourceText.Contains('if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}}') -and
