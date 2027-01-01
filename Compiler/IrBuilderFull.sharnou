@@ -9,6 +9,28 @@ fn Stage8BFullGet(nodes: Slice<Int64>, node: Integer, field: Integer): Integer {
     if (node < 0) { return -1; }
     return nodes[node*10+field] as Integer;
 }
+fn Stage8BFullTraceInteger(value: Integer): Integer {
+    let digitStorage: Byte[]=new Byte[12];
+    let digits: Slice<Byte> =digitStorage[0..len(digitStorage)];
+    let remaining: Integer=value;
+    let negative: Boolean=false;
+    if(remaining<0){negative=true;remaining=0-remaining;}
+    let count: Integer=0;
+    if(remaining==0){digits[0]=48 as Byte;count=1;}
+    while(remaining>0 && count<11){
+        let digit: Integer=remaining-(remaining/10)*10;
+        digits[count]=(48+digit) as Byte;
+        remaining=remaining/10;
+        count=count+1;
+    }
+    let outputStorage: Byte[]=new Byte[count+1];
+    let output: Slice<Byte> =outputStorage[0..len(outputStorage)];
+    let target: Integer=0;
+    if(negative){output[target]=45 as Byte;target=target+1;}
+    let i: Integer=0;
+    while(i<count){output[target+i]=digits[count-1-i];i=i+1;}
+    return sh_log(sh_string_from_bytes(output[0..target+count]));
+}
 fn Stage8BFullAppendOperand(workspace: Slice<Int64>, register: Integer): Integer {
     let state: Slice<Int64> = workspace[0..64];
     let operands: Slice<Int64> = workspace[1941056..2072128];
@@ -2923,7 +2945,7 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         if(functionNode>=0){diagnosticNode=functionNode;}
         *loweringErrorNode=Stage8BFullGet(nodes,diagnosticNode,5);
         *loweringErrorCode=300+functionIndex;
-        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function index.");let indexLog: Integer=Stage1LogInteger(functionIndex);}
+        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function index.");let indexLog: Integer=Stage8BFullTraceInteger(functionIndex);}
         if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){
             if(*loweringErrorCode==(300+functionIndex)){
                 *loweringErrorNode=loweringWorkspace[2] as Integer;
@@ -2941,7 +2963,7 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
             }
             return false;
         }
-        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function completed.");let indexLog: Integer=Stage1LogInteger(functionIndex);}
+        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function completed.");let indexLog: Integer=Stage8BFullTraceInteger(functionIndex);}
         functionIndex=functionIndex+1;
     }
     if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: all IR functions lowered.");}
