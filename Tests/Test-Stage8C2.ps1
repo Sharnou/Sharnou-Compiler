@@ -367,6 +367,19 @@ try {
     Record-Stage8C2 -Name 'Expanded 42-symbol ILT/IAT layout remains disjoint from relocated DLL names and Hint/Name table' -Pass $importLayoutQualified -Detail 'Hint/Name records occupy 0x240–0x53F; ILTs 0x540–0x6D7; IATs 0x70–0x207; descriptors remain at 0x700.'
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
+    $fileExistsBuiltinQualified =
+        $semaSourceText.Contains('fn Stage8BSemaTextCode42(') -and
+        $semaSourceText.Contains('if(valueCode==42){return Stage8BSemaTextCode42(source,start,length);}') -and
+        $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,42)') -and
+        $irBuilderSourceText.Contains('fn Stage8BFullFindFileExistsBuiltin(') -and
+        $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,57,3,node,0,0,true)') -and
+        $codegenSourceText.Contains('fn Stage8CX64EmitFileExists(') -and
+        $codegenSourceText.Contains('if(op==57){if(count!=1){return false;}return Stage8CX64EmitFileExists(') -and
+        $irVerifierSourceText.Contains('if(opcode==57){') -and
+        $irVerifierSourceText.Contains('if(opcode<1 || opcode>57){')
+    Record-Stage8C2 -Name 'sh_file_exists is a typed self-hosted intrinsic from Sema through IR verification and Win64 code generation' -Pass $fileExistsBuiltinQualified -Detail 'The String argument is checked; the verifier requires opcode 57 with one String operand and Integer result; x64 calls CreateFileA and closes only a successfully opened handle.'
+    if (-not $fileExistsBuiltinQualified) { throw 'The self-hosted sh_file_exists contract is incomplete across Sema, IR, verifier and code generation.' }
+
     $compilerOwnedPointerIntrinsicsQualified =
         $stage0SourceText.Contains('([string]$target.Name -in @(''sh_jit_invoke'',''sh_jit_store_pointer'',''sh_jit_slice'',''sh_jit_pointer_is_null'',''sh_jit_load_pointer''))') -and
         $stage0SourceText.Contains('([string]$target.Builtin -in @(''JitInvoke'',''JitStorePointer'',''JitSlice'',''JitPointerIsNull'',''JitLoadPointer''))') -and
@@ -421,7 +434,7 @@ try {
         $codegenSourceText.Contains('if(apiCode==13){return 10;}') -and
         $codegenSourceText.Contains('let stackOffset: Integer=32+(index-4)*8;') -and
         $irVerifierSourceText.Contains('opcode>=50 && opcode<=55') -and
-        $irVerifierSourceText.Contains('opcode>56') -and
+        $irVerifierSourceText.Contains('opcode>57') -and
         $jitRuntimeSourceText.Contains('Stage9AResolveModuleImports') -and
         $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')") -and
         $stage0SourceText.Contains("[pscustomobject]@{ Name = 'CreateDirectoryA'; Builtin = 'Win64CreateDirectoryA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },") -and
@@ -485,7 +498,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
         $irVerifierSourceText.Contains('if(opcode==48)') -and
-        $irVerifierSourceText.Contains('opcode>56') -and
+        $irVerifierSourceText.Contains('opcode>57') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
@@ -504,7 +517,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitLoadPointer(') -and
         $codegenSourceText.Contains('if(op==56){return Stage8CX64EmitJitLoadPointer(') -and
         $irVerifierSourceText.Contains('opcode==56') -and
-        $irVerifierSourceText.Contains('opcode>56') -and
+        $irVerifierSourceText.Contains('opcode>57') -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode34(') -and
         $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,34)') -and
         $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart17(') -and
@@ -512,7 +525,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitPointerIsNull(') -and
         $codegenSourceText.Contains('if(op==49){return Stage8CX64EmitJitPointerIsNull(') -and
         $irVerifierSourceText.Contains('if(opcode==49)') -and
-        $irVerifierSourceText.Contains('opcode>56') -and
+        $irVerifierSourceText.Contains('opcode>57') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(allocation)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(library)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(procedure)!=0')
@@ -615,6 +628,7 @@ print(isWhitespace(11));
         [pscustomobject]@{Name='bootstrap-02-struct-pointer';Source=$positiveStructPointer}
         [pscustomobject]@{Name='bootstrap-03-arrays-slices-strings';Source=$positiveSlices}
         [pscustomobject]@{Name='bootstrap-04-logical-return-values';Source=$positiveLogicalReturns}
+        [pscustomobject]@{Name='bootstrap-05-file-exists';Source='print(sh_file_exists("README.md")); print(sh_file_exists("stage8c2-known-missing-9043.bin"));'}
     )
 
     foreach ($case in $positive) {
@@ -643,6 +657,12 @@ print(isWhitespace(11));
         Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage0/Stage1 runtime') -Reference $run0 -Candidate $run1
         Assert-Stage8C2ProcessParity -Name ($case.Name + ' Stage0/Stage3 runtime') -Reference $run0 -Candidate $run3
         if ($run0.ExitCode -ne 0 -or $run0.StdErr.Length -ne 0) { throw ($case.Name + ' Stage0 reference runtime did not exit cleanly.') }
+        if ($case.Name -ceq 'bootstrap-05-file-exists') {
+            $fileExistsLines = @($run0.StdOut.Trim() -split '\r?\n')
+            if ($fileExistsLines.Count -ne 2 -or $fileExistsLines[0] -cne '1' -or $fileExistsLines[1] -cne '0') {
+                throw ('Stage0 sh_file_exists expected README.md=1 and a missing path=0; got [' + $run0.StdOut + ']')
+            }
+        }
 
         $script:PositiveEvidence.Add([pscustomobject]@{
             Name=$case.Name

@@ -635,6 +635,41 @@ fn Stage8CX64EmitReadFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice
        !Stage8CX64EmitStoreRdx(code,cursor,resultSlot+8,frameSize)){return false;}
     return true;
 }
+fn Stage8CX64EmitFileExists(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, registerContext: Slice<Int64>, pathReg: Integer, resultSlot: Integer, frameSize: Integer): Boolean {
+    if(!Stage8CX64EmitLoadPair(code,cursor,pathReg,registerContext,frameSize) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,236) || !Stage8CX64PutByte(code,cursor,64) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64PutByte(code,cursor,186) || !Stage8CX64PutI32(code,cursor,-2147483647-1) ||
+       !Stage8CX64PutByte(code,cursor,65) || !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1) ||
+       !Stage8CX64PutByte(code,cursor,69) || !Stage8CX64PutByte(code,cursor,49) || !Stage8CX64PutByte(code,cursor,201) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,32) || !Stage8CX64PutI32(code,cursor,3) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,40) || !Stage8CX64PutI32(code,cursor,128) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,199) || !Stage8CX64PutByte(code,cursor,68) || !Stage8CX64PutByte(code,cursor,36) || !Stage8CX64PutByte(code,cursor,48) || !Stage8CX64PutI32(code,cursor,0) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,160)){return false;}
+    if(!Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,248) || !Stage8CX64PutByte(code,cursor,255)){return false;}
+    let invalidBranchA: Integer=*cursor;
+    if(!Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,132) || !Stage8CX64PutI32(code,cursor,0) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,133) || !Stage8CX64PutByte(code,cursor,192)){return false;}
+    let invalidBranchB: Integer=*cursor;
+    if(!Stage8CX64PutByte(code,cursor,15) || !Stage8CX64PutByte(code,cursor,132) || !Stage8CX64PutI32(code,cursor,0) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,137) || !Stage8CX64PutByte(code,cursor,193) ||
+       !Stage8CX64EmitIatCall(code,cursor,fixups,fixupCount,184) ||
+       !Stage8CX64PutByte(code,cursor,184) || !Stage8CX64PutI32(code,cursor,1)){return false;}
+    let doneJump: Integer=*cursor;
+    if(!Stage8CX64PutByte(code,cursor,233) || !Stage8CX64PutI32(code,cursor,0)){return false;}
+    let invalidLabel: Integer=*cursor;
+    if(!Stage8CX64PutByte(code,cursor,49) || !Stage8CX64PutByte(code,cursor,192)){return false;}
+    let doneLabel: Integer=*cursor;
+    let patchA: Integer=invalidBranchA+2;
+    let patchB: Integer=invalidBranchB+2;
+    let patchDone: Integer=doneJump+1;
+    if(!Stage8CX64PutI32(code,&patchA,invalidLabel-(invalidBranchA+6)) ||
+       !Stage8CX64PutI32(code,&patchB,invalidLabel-(invalidBranchB+6)) ||
+       !Stage8CX64PutI32(code,&patchDone,doneLabel-(doneJump+5)) ||
+       !Stage8CX64PutByte(code,cursor,72) || !Stage8CX64PutByte(code,cursor,131) || !Stage8CX64PutByte(code,cursor,196) || !Stage8CX64PutByte(code,cursor,64) ||
+       !Stage8CX64EmitStoreRax(code,cursor,resultSlot,frameSize)){return false;}
+    return true;
+}
 fn Stage8CX64EmitWriteFile(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, pathReg: Integer, contentReg: Integer, resultSlot: Integer, frameSize: Integer): Boolean {
     let regSlots: Slice<Int64> =registerContext[0..4096];
     let regOps: Slice<Int64> =registerContext[4096..8192];
@@ -1285,6 +1320,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==48){return Stage8CX64EmitJitSlice(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==49){return Stage8CX64EmitJitPointerIsNull(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==56){return Stage8CX64EmitJitLoadPointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
+    if(op==57){if(count!=1){return false;}return Stage8CX64EmitFileExists(code,cursor,fixups,fixupCount,registerContext,a,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);

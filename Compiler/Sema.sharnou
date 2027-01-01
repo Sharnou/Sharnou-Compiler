@@ -657,6 +657,23 @@ fn Stage8BSemaTextCode41(source: Slice<Byte>, start: Integer, length: Integer): 
         (source[start+17] as Integer) == 101 &&
         (source[start+18] as Integer) == 114;
 }
+fn Stage8BSemaTextCode42(source: Slice<Byte>, start: Integer, length: Integer): Boolean {
+    return length == 14 &&
+        (source[start+0] as Integer) == 115 &&
+        (source[start+1] as Integer) == 104 &&
+        (source[start+2] as Integer) == 95 &&
+        (source[start+3] as Integer) == 102 &&
+        (source[start+4] as Integer) == 105 &&
+        (source[start+5] as Integer) == 108 &&
+        (source[start+6] as Integer) == 101 &&
+        (source[start+7] as Integer) == 95 &&
+        (source[start+8] as Integer) == 101 &&
+        (source[start+9] as Integer) == 120 &&
+        (source[start+10] as Integer) == 105 &&
+        (source[start+11] as Integer) == 115 &&
+        (source[start+12] as Integer) == 116 &&
+        (source[start+13] as Integer) == 115;
+}
 fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCode: Integer): Boolean {
     let nodeKind: Integer = Stage8BSemaGet(nodes,n,0);
     if (n < 0 || (nodeKind != 6 && nodeKind != 20)) { return false; }
@@ -704,6 +721,7 @@ fn Stage8BSemaText(source: Slice<Byte>, nodes: Slice<Int64>, n: Integer, valueCo
     if(valueCode==39){return Stage8BSemaTextCode39(source,start,length);}
     if(valueCode==40){return Stage8BSemaTextCode40(source,start,length);}
     if(valueCode==41){return Stage8BSemaTextCode41(source,start,length);}
+    if(valueCode==42){return Stage8BSemaTextCode42(source,start,length);}
     return false;
 }
 fn Stage8BSemaFail(en: Ptr<Integer>, ec: Ptr<Integer>, n: Integer, code: Integer): Boolean {
@@ -950,6 +968,13 @@ fn Stage8BSemaExpression(source: Slice<Byte>, nodes: Slice<Int64>, program: Inte
             let pointerType: Integer=Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&pointerOwner,en,ec);
             if(pointerType!=10005){*en=arg;*ec=65;return -1;}
             return 10005;
+        }
+        if(Stage8BSemaText(source,nodes,callee,42)){
+            if(argc!=1 || arg<0 || Stage8BSemaGet(nodes,arg,4)>=0){*en=n;*ec=66;return -1;}
+            let filePathOwner: Integer=-1;
+            let filePathType: Integer=Stage8BSemaExpression(source,nodes,program,arg,symbols,count,depth,&filePathOwner,en,ec);
+            if(filePathType!=2){*en=arg;*ec=67;return -1;}
+            return 3;
         }
         let apiCode: Integer=0;
         if(Stage8BSemaText(source,nodes,callee,21)){apiCode=1;}

@@ -471,7 +471,12 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,391);
                     }
                 }
-                if(opcode<1 || opcode>56){
+                if(opcode==57){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=1 || ta!=2 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,392);
+                    }
+                }
+                if(opcode<1 || opcode>57){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 

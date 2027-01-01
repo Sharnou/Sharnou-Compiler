@@ -353,6 +353,9 @@ fn Stage8BFullFnForName(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Sli
 fn Stage8BFullFindLenBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
     return Stage8BSemaText(source,nodes,nameNode,13);
 }
+fn Stage8BFullFindFileExistsBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
+    return Stage8BSemaText(source,nodes,nameNode,42);
+}
 fn Stage8BFullFindStringFromBytesBuiltin(source: Slice<Byte>, nodes: Slice<Int64>, nameNode: Integer): Boolean {
     return Stage8BSemaText(source,nodes,nameNode,14);
 }
@@ -720,6 +723,19 @@ fn Stage8BFullLowerExpr(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
             let value: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,arg,en,ec);
             if(value<0){return -1;}
             return Stage8BFullEmitUnary(workspace,fnIndex,24,3,node,value);
+        }
+        if(Stage8BFullFindFileExistsBuiltin(source,nodes,calleeNode)){
+            let pathNode: Integer=Stage8BFullGet(nodes,node,3);
+            if(Stage8BFullGet(nodes,node,9)!=1 || pathNode<0 || Stage8BFullGet(nodes,pathNode,4)>=0){*en=node;*ec=223;return -1;}
+            let pathReg: Integer=Stage8BFullLowerExpr(source,nodes,program,workspace,fnIndex,pathNode,en,ec);
+            if(pathReg<0){return -1;}
+            let state: Slice<Int64> =workspace[0..64];
+            let operandStart: Integer=state[3] as Integer;
+            if(Stage8BFullAppendOperand(workspace,pathReg)<0){*en=node;*ec=224;return -1;}
+            let result: Integer=Stage8BFullAddInstruction(workspace,fnIndex,57,3,node,0,0,true);
+            let instructionIndex: Integer=(state[2] as Integer)-1;
+            if(result<0 || !Stage8BFullSetInstructionOperands(workspace,instructionIndex,operandStart,1)){*en=node;*ec=225;return -1;}
+            return result;
         }
         if(Stage8BFullFindStringFromBytesBuiltin(source,nodes,calleeNode)){
             let arg: Integer=Stage8BFullGet(nodes,node,3);
@@ -1878,6 +1894,7 @@ fn Stage8BFullWriteTextPart16(index: Integer): Boolean {
 fn Stage8BFullWriteTextPart17(index: Integer): Boolean {
     if(index==0){let ignored: Integer=sh_write("{\"Builtin\":\"JitPointerIsNull\",\"Callee\":\"sh_jit_pointer_is_null\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
     if(index==1){let ignored: Integer=sh_write("{\"Builtin\":\"JitLoadPointer\",\"Callee\":\"sh_jit_load_pointer\",\"ParameterTypes\":[\"Ptr<UInt8>\"],\"ReturnType\":\"Ptr<UInt8>\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[]}");return ignored>=-2147483647;}
+    if(index==2){let ignored: Integer=sh_write("{\"Builtin\":\"FileExists\",\"Callee\":\"sh_file_exists\",\"ParameterTypes\":[\"String\"],\"ReturnType\":\"Integer\",\"Intrinsic\":true,\"CallingConvention\":\"Win64RuntimeBuiltin\",\"RuntimeImports\":[\"CreateFileA\",\"CloseHandle\"]}");return ignored>=-2147483647;}
     return false;
 }
 fn Stage8BFullWriteText(index: Integer): Boolean {
@@ -2263,6 +2280,7 @@ fn Stage8BFullWriteOpcode(opcode: Integer): Boolean {
     if(opcode==35){return Stage8BFullWriteText(244);}
     if((opcode>=36 && opcode<=46) || (opcode>=50 && opcode<=55)){return Stage8BFullWriteText(86);}
     if(opcode==56){return Stage8BFullWriteText(409);}
+    if(opcode==57){return Stage8BFullWriteText(410);}
     return false;
 }
 fn Stage8BFullWriteComparePredicate(operator: Integer): Boolean {
@@ -2490,7 +2508,7 @@ fn Stage8BFullWriteInstructionMetadata(source: Slice<Byte>, nodes: Slice<Int64>,
     if(opcode==53){return Stage8BFullWriteText(275);}
     if(opcode==54){return Stage8BFullWriteText(276);}
     if(opcode==55){return Stage8BFullWriteText(277);}
-    if(opcode==56){return Stage8BFullWriteText(23);}
+    if(opcode==56 || opcode==57){return Stage8BFullWriteText(23);}
     if(opcode>=31 && opcode<=35){return Stage8BFullWriteText(23);}
     return Stage8BFullWriteText(130);
 }
