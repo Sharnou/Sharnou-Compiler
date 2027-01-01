@@ -810,23 +810,24 @@ fn Stage8BSemaFindFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: In
     return -1;
 }
 fn Stage8BSemaWin64ApiParameter(apiCode: Integer, argumentIndex: Integer): Integer {
-    // Match the exact Win64 declarations: DWORD/ULONG and SIZE_T/DWORD64 are unsigned.
-    // Strict semantic equality is intentional; signed/unsigned substitutions are not implicit.
-    if(apiCode==1){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2 || argumentIndex==3){return 10;}}
-    if(apiCode==2){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2){return 10;}if(argumentIndex==3){return 10010;}}
-    if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2){return 10;}}
-    if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 12;}}
+    // Exact Win64 declarations expressed in the self-hosted Sema type domain:
+    // UInt32=9, Int64=10, UInt64=11; Ptr<UInt32>=10009.
+    // Strict equality is intentional; no signed/unsigned coercion is permitted.
+    if(apiCode==1){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2 || argumentIndex==3){return 9;}}
+    if(apiCode==2){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}if(argumentIndex==3){return 10009;}}
+    if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}}
+    if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 11;}}
     if(apiCode==5){if(argumentIndex==0){return 10005;}}
     if(apiCode==6){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
-    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}
+    if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}
     if(apiCode==8){if(argumentIndex==0){return 10005;}}
-    if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 12;}}
-    if(apiCode==10){if(argumentIndex==0){return 10005;}}
+    if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}
+    if(apiCode==10){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
     if(apiCode==12){if(argumentIndex==0 || argumentIndex==1){return 10005;}}
-    if(apiCode==13){if(argumentIndex==0 || argumentIndex==1 || argumentIndex==2 || argumentIndex==3 || argumentIndex==6 || argumentIndex==7 || argumentIndex==8 || argumentIndex==9){return 10005;}if(argumentIndex==4 || argumentIndex==5){return 10;}}
-    if(apiCode==14){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10010;}}
-    if(apiCode==15){if(argumentIndex==0){return 10;}}
-    if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}}
+    if(apiCode==13){if(argumentIndex==0 || argumentIndex==1 || argumentIndex==2 || argumentIndex==3 || argumentIndex==6 || argumentIndex==7 || argumentIndex==8 || argumentIndex==9){return 10005;}if(argumentIndex==4 || argumentIndex==5){return 9;}}
+    if(apiCode==14){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10009;}}
+    if(apiCode==15){if(argumentIndex==0){return 9;}}
+    if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}}
     if(apiCode==17){if(argumentIndex==0){return 10005;}}
     return -1;
 }
@@ -845,7 +846,7 @@ fn Stage8BSemaWin64ApiReturnType(apiCode: Integer): Integer {
     if(apiCode>=2 && apiCode<=4){return 3;}
     if(apiCode==7 || apiCode==8 || apiCode==9 || apiCode==10){return 3;}
     if(apiCode==11 || apiCode==15){return 10005;}
-    if(apiCode==16){return 10;}
+    if(apiCode==16){return 9;}
     if(apiCode==12 || apiCode==13 || apiCode==14 || apiCode==17){return 3;}
     return -1;
 }
@@ -1302,11 +1303,11 @@ fn Stage8BSemaStatement(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
 // aggregate size is rounded to the maximum field alignment.
 fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if (depth > 16) { *en=program; *ec=72; return -1; }
-    if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }
-    if (t == 7 || t == 8) { return 2; }
-    if (t == 9 || t == 10) { return 4; }
+    if (t == 1 || t == 4 || t == 5) { return 1; }
+    if (t == 6 || t == 7) { return 2; }
+    if (t == 8 || t == 9) { return 4; }
     if ((t >= 10000 && t < 40000) || (t >= 50000 && t < 80000) || (t >= 100000 && t < 1000000)) { return 8; }
-    if (t == 2 || t == 3 || t == 11 || t == 12) { return 8; }
+    if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }
     if (t >= 40000 && t < 50000) {
         let structure: Integer = t-40000;
         let field: Integer = Stage8BSemaGet(nodes,structure,3);
@@ -1325,10 +1326,10 @@ fn Stage8BSemaTypeAlign(source: Slice<Byte>, nodes: Slice<Int64>, program: Integ
 }
 fn Stage8BSemaTypeWidth(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, t: Integer, depth: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Integer {
     if (depth > 16) { *en=program; *ec=74; return -1; }
-    if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }
-    if (t == 7 || t == 8) { return 2; }
-    if (t == 9 || t == 10) { return 4; }
-    if (t == 3 || t == 11 || t == 12) { return 8; }
+    if (t == 1 || t == 4 || t == 5) { return 1; }
+    if (t == 6 || t == 7) { return 2; }
+    if (t == 8 || t == 9) { return 4; }
+    if (t == 3 || t == 10 || t == 11) { return 8; }
     if (t == 2 || (t >= 20000 && t < 40000) || (t >= 60000 && t < 80000)) { return 16; }
     if ((t >= 10000 && t < 20000) || (t >= 50000 && t < 60000) || (t >= 100000 && t < 1000000)) { return 8; }
     if (t >= 40000 && t < 50000) {

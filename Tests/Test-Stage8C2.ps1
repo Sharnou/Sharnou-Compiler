@@ -321,9 +321,11 @@ try {
         $irVerifierSourceText.Contains('functionCount>384') -and
         $peLinkerSourceText.Contains('functionCount>384') -and
         $jitRuntimeSourceText.Contains('runtimeCount>384') -and
+        $jitRuntimeSourceText.Contains('len(workspace)<3253056') -and
+        $jitRuntimeSourceText.Contains('len(functionOffsets)<768') -and
         $stage0SourceText.Contains('$runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()') -and
         $stage0SourceText.Contains('$orderedFunctions.Count -gt 383')
-    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 384 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail '768 Int64 offsets and 1536 runtime-function slots cover 384 functions; the 384-row bound is shared by Stage0, IR builder/verifier, x64 codegen, PE linker and JIT runtime.'
+    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 384 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail 'The 3,253,056-word workspace, 768 offsets and 1,536 runtime-function slots cover 384 functions; Stage0, IR builder/verifier, x64 codegen, PE linker and JIT runtime share these bounds.'
     if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }
 
     $peLinkerSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'PeLinker.sharnou'),$utf8Strict)
@@ -369,21 +371,28 @@ try {
 
     $win64UnsignedScalarTypesQualified =
         $semaSourceText.Contains('fn Stage8BSemaNumeric(t: Integer): Boolean { return t >= 3 && t <= 12; }') -and
-        $semaSourceText.Contains('if (t == 1 || t == 4 || t == 5 || t == 6) { return 1; }') -and
-        $semaSourceText.Contains('if (t == 7 || t == 8) { return 2; }') -and
-        $semaSourceText.Contains('if (t == 9 || t == 10) { return 4; }') -and
-        $semaSourceText.Contains('if (t == 2 || t == 3 || t == 11 || t == 12) { return 8; }') -and
-        $semaSourceText.Contains('if (t == 3 || t == 11 || t == 12) { return 8; }') -and
-        $semaSourceText.Contains('if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 12;}if(argumentIndex==2){return 10;}}') -and
-        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
-        $semaSourceText.Contains('if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}}') -and
-        $semaSourceText.Contains('if(apiCode==16){return 10;}')
+        $semaSourceText.Contains('if (t == 1 || t == 4 || t == 5) { return 1; }') -and
+        $semaSourceText.Contains('if (t == 6 || t == 7) { return 2; }') -and
+        $semaSourceText.Contains('if (t == 8 || t == 9) { return 4; }') -and
+        $semaSourceText.Contains('if (t == 2 || t == 3 || t == 10 || t == 11) { return 8; }') -and
+        $semaSourceText.Contains('if (t == 3 || t == 10 || t == 11) { return 8; }') -and
+        $semaSourceText.Contains('if(apiCode==1){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2 || argumentIndex==3){return 9;}}') -and
+        $semaSourceText.Contains('if(apiCode==2){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}if(argumentIndex==3){return 10009;}}') -and
+        $semaSourceText.Contains('if(apiCode==3){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 11;}if(argumentIndex==2){return 9;}}') -and
+        $semaSourceText.Contains('if(apiCode==4){if(argumentIndex==0 || argumentIndex==1){return 10005;}if(argumentIndex==2){return 11;}}') -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}') -and
+        $semaSourceText.Contains('if(apiCode==9){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 110005;}if(argumentIndex==2){return 11;}}') -and
+        $semaSourceText.Contains('if(apiCode==13){if(argumentIndex==0 || argumentIndex==1 || argumentIndex==2 || argumentIndex==3 || argumentIndex==6 || argumentIndex==7 || argumentIndex==8 || argumentIndex==9){return 10005;}if(argumentIndex==4 || argumentIndex==5){return 9;}}') -and
+        $semaSourceText.Contains('if(apiCode==14){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10009;}}') -and
+        $semaSourceText.Contains('if(apiCode==15){if(argumentIndex==0){return 9;}}') -and
+        $semaSourceText.Contains('if(apiCode==16){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}}') -and
+        $semaSourceText.Contains('if(apiCode==16){return 9;}')
     Record-Stage8C2 -Name 'Sema accepts UInt64 casts and preserves unsigned Win64 scalar ABI types' -Pass $win64UnsignedScalarTypesQualified -Detail 'UInt64 is numeric in the semantic type domain; VirtualFree SIZE_T, RtlAddFunctionTable DWORD, and WaitForSingleObject DWORD match exact Win64 declarations.'
     if (-not $win64UnsignedScalarTypesQualified) { throw 'Unsigned Win64 scalar semantic types are inconsistent.' }
 
     $win64JitApiAbiQualified =
         $stage0SourceText.Contains("'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>')") -and
-        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 10;}if(argumentIndex==2){return 10005;}}') -and
+        $semaSourceText.Contains('if(apiCode==7){if(argumentIndex==0){return 10005;}if(argumentIndex==1){return 9;}if(argumentIndex==2){return 10005;}}') -and
         $jitRuntimeSourceText.Contains('RtlAddFunctionTable(functionTable,runtimeCount as UInt32,base)')
     Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'RtlAddFunctionTable uses Ptr<UInt8>, UInt32 (DWORD), Ptr<UInt8>; BaseAddress remains a full-width pointer and EntryCount remains unsigned.'
     if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }

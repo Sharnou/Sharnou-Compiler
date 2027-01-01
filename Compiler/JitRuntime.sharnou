@@ -59,10 +59,10 @@ fn Stage9AJitPreflightImports(errorCode: Ptr<Integer>): Boolean {
 fn Stage9AJitExecuteNative(workspace: Slice<Int64>, code: Slice<Byte>, data: Slice<Byte>, codeLength: Integer, dataLength: Integer, runtimeFunctions: Slice<Int64>, runtimeCount: Integer, fixups: Slice<Int64>, fixupCount: Integer, labels: Slice<Int64>, functionOffsets: Slice<Int64>, jitExitCode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
     *errorCode=0;
     *jitExitCode=0;
-    if(len(workspace)<3251776 || codeLength<=0 || codeLength>len(code) ||
+    if(len(workspace)<3253056 || codeLength<=0 || codeLength>len(code) ||
        dataLength<8 || dataLength>len(data) || runtimeCount<1 || runtimeCount>384 ||
        runtimeCount*4>len(runtimeFunctions) || fixupCount<0 || fixupCount*4>len(fixups) ||
-       len(labels)<8197 || len(functionOffsets)<640){
+       len(labels)<8197 || len(functionOffsets)<768){
         *errorCode=900;return false;
     }
     let verifyNode: Integer=-1;

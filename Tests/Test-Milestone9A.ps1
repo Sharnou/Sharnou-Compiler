@@ -309,13 +309,17 @@ try {
         $stage1Text -match 'Stage9AVerifyTypedIR\(workspace'
     ) 'Typed IR verifier is not wired before code generation.'
 
-    Assert-M9A 'Self-hosted ModuleIR workspace supports the 320-function Milestone 9A compiler module set' (
-        $irBuilderText -match 'workspace\[64\.\.6464\]' -and
-        $irBuilderText -match 'index>=320' -and
-        $irVerifierText -match 'functionCount<1 \|\| functionCount>320' -and
-        $stage1Text -match 'new Int64\[3251776\]' -and
-        $stage1Text -match 'new Int64\[1280\]'
-    ) 'Function-table capacity and all dependent workspace/buffer bounds are not consistently expanded.'
+    Assert-M9A 'Self-hosted ModuleIR workspace supports the 384-function Milestone 9A compiler module set' (
+        $irBuilderText -match 'workspace\[64\.\.7744\]' -and
+        $irBuilderText -match 'index>=384' -and
+        $irBuilderText -match 'new Int64\[3253056\]' -and
+        $irVerifierText -match 'functionCount<1 \|\| functionCount>384' -and
+        $stage1Text -match 'new Int64\[3253056\]' -and
+        $stage1Text -match 'new Int64\[768\]' -and
+        $stage1Text -match 'new Int64\[1536\]' -and
+        $jitText -match 'len\(workspace\)<3253056' -and
+        $jitText -match 'len\(functionOffsets\)<768'
+    ) 'Function-table capacity, IR workspace, offset, runtime-function and JIT buffer bounds are not consistently expanded.'
 
     Assert-M9A 'Self-hosted import resolver checks exact Win64 symbols, descriptor flags and canonical name-table offsets' (
         $peLinkerText -match 'fn Stage9APeImportNameEquals\(' -and

@@ -6,12 +6,15 @@
       "failureClass": "backend-bounds",
       "layer": "x64-codegen",
       "symptom": "Stage1->Stage2 exits 1 with no stdout/stderr on the 11-module compiler closure.",
-      "rootCause": "512 Int64 offset slots represent only 256 functions because each function uses two entries; backend limit is 320.",
+      "rootCause": "The original 512 Int64 offset table represented only 256 functions; the first correction raised the checked limit to 320, but the complete Stage 8C-2 compiler closure reached 336 functions. The final shared contract is 384 functions with 768 Int64 offsets, 1,536 runtime-function slots and a 3,253,056-Int64 IR workspace.",
       "scopedPatch": [
+        "Stage0/SharnouCompiler.ps1",
         "Compiler/SharnouStage1.sharnou",
+        "Compiler/IrBuilderFull.sharnou",
+        "Compiler/IrVerifierFull.sharnou",
         "Compiler/CodeGenX64.sharnou",
-        "Compiler/JitRuntime.sharnou",
-        "Stage0/SharnouCompiler.ps1"
+        "Compiler/PeLinker.sharnou",
+        "Compiler/JitRuntime.sharnou"
       ],
       "fixCommit": "5843adadc4406986176ad814c5acfebe99ccdd9b",
       "minimalReproducer": "Tests/Fixtures/Regressions/function-offset-capacity.sharnou",

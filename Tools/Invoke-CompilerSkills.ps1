@@ -126,7 +126,15 @@ try{
   if($tt -notmatch 'function-offset-capacity\.sharnou' -or $tt -notmatch '257-function'){throw 'Owning suite does not lock the reproducer'}
  }
  $cg=Get-Content (Join-Path $root 'Compiler\CodeGenX64.sharnou') -Raw
- if($stage1 -notmatch 'functionOffsetsStorage: Int64\[\]=new Int64\[640\]' -or $cg -notmatch 'functionCount\*2>len\(functionOffsets\)'){throw 'Function-offset guard was removed'}
+ $jit=Get-Content (Join-Path $root 'Compiler\JitRuntime.sharnou') -Raw
+ if($stage1 -notmatch 'workspaceStorage: Int64\[\]=new Int64\[3253056\]' -or
+    $stage1 -notmatch 'functionOffsetsStorage: Int64\[\]=new Int64\[768\]' -or
+    $cg -notmatch 'len\(functionOffsets\)<768' -or
+    $cg -notmatch 'functionCount\*2>len\(functionOffsets\)' -or
+    $cg -notmatch 'functionCount>384' -or
+    $jit -notmatch 'len\(workspace\)<3253056' -or
+    $jit -notmatch 'len\(functionOffsets\)<768' -or
+    $jit -notmatch 'runtimeCount>384'){throw '384-function workspace/offset guard was removed or is inconsistent'}
  Record 'ir-codegen-regression' $true "$($registry.cases.Count) classified/scoped regression fixture(s) locked; verifier precedes codegen"
 }catch{Record 'ir-codegen-regression' $false $_.Exception.Message}
 # 5. Compile latency, PE size/determinism, hot-loop output/runtime and readability.
