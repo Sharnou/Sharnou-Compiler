@@ -2945,7 +2945,18 @@ fn Stage8BFullLowerProgramToWorkspace(source: Slice<Byte>, nodes: Slice<Int64>, 
         if(functionNode>=0){diagnosticNode=functionNode;}
         *loweringErrorNode=Stage8BFullGet(nodes,diagnosticNode,5);
         *loweringErrorCode=300+functionIndex;
-        if(traceLowering){let ignored: Integer=sh_log("Stage1 trace: lowering function index.");let indexLog: Integer=Stage8BFullTraceInteger(functionIndex);}
+        if(traceLowering){
+            let ignored: Integer=sh_log("Stage1 trace: lowering function index.");
+            let indexLog: Integer=Stage8BFullTraceInteger(functionIndex);
+            let blockLabel: Integer=sh_log("Stage1 trace: cumulative basic block count.");
+            let blockCountLog: Integer=Stage8BFullTraceInteger(loweringWorkspace[1] as Integer);
+            let instructionLabel: Integer=sh_log("Stage1 trace: cumulative instruction count.");
+            let instructionCountLog: Integer=Stage8BFullTraceInteger(loweringWorkspace[2] as Integer);
+            let localLabel: Integer=sh_log("Stage1 trace: cumulative local count.");
+            let localCountLog: Integer=Stage8BFullTraceInteger(loweringWorkspace[4] as Integer);
+            let operandLabel: Integer=sh_log("Stage1 trace: cumulative operand count.");
+            let operandCountLog: Integer=Stage8BFullTraceInteger(loweringWorkspace[3] as Integer);
+        }
         if(!Stage8BFullLowerFunction(loweringSource,loweringNodes,loweringRoot,loweringWorkspace,functionIndex,loweringErrorNode,loweringErrorCode)){
             if(*loweringErrorCode==(300+functionIndex)){
                 *loweringErrorNode=loweringWorkspace[2] as Integer;
