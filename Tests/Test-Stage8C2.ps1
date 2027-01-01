@@ -475,7 +475,7 @@ try {
         $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')") -and
         $stage0SourceText.Contains("[pscustomobject]@{ Name = 'CreateDirectoryA'; Builtin = 'Win64CreateDirectoryA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },") -and
         $stage0SourceText.Contains("'Win64CreateDirectoryA' { return [pscustomobject]@{Name='CreateDirectoryA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateDirectoryA')} }") -and
-        $stage1SourceText.Contains('if(waitResult!=(0 as UInt32) || GetExitCodeProcess(processHandle,&exitCodeValue)==0){') -and
+        $stage1SourceText.Contains('if((waitResult as Integer)!=0 || (GetExitCodeProcess(processHandle,&exitCodeValue) as Integer)==0){') -and
         $stage1SourceText.Contains('CreateDirectoryA(&directoryBytes[0],null)')
     Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
     if (-not $win64ProcessApiQualified) { throw 'Native Win64 process API contracts are not consistently wired.' }
