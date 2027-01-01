@@ -847,7 +847,7 @@ if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
 }
 
 let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,12);
-let workspaceStorage: Int64[]=new Int64[3253056];
+let workspaceStorage: Int64[]=new Int64[3777344];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
 let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,13);
 workspace[63]=0 as Int64;

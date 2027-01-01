@@ -319,7 +319,7 @@ try {
         $stage1SourceText.Contains('let exitCodeValue: UInt32=0 as UInt32;')
     Record-Stage8C2 -Name 'Stage1 uses explicit integer-literal casts for Int64 and UInt32 locals, including the SHA-256 64-bit length divisor' -Pass $stage1NarrowLiteralCastsQualified -Detail 'Strict Sema rejects implicit cross-width numeric initialization; Stage1 explicitly types both narrow literals and the large SHA-256 UInt64-domain literal before assigning to Int64.'
     if (-not $stage1NarrowLiteralCastsQualified) { throw 'Stage1 contains an implicit cross-width literal initializer.' }
-    $offsetCapacityQualified = $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3253056];') -and
+    $offsetCapacityQualified = $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3777344];') -and
         $stage1SourceText.Contains('let functionOffsetsStorage: Int64[]=new Int64[768];') -and
         $stage1SourceText.Contains('let runtimeFunctionsStorage: Int64[]=new Int64[1536];') -and
         $codegenSourceText.Contains('len(functionOffsets)<768') -and
@@ -331,11 +331,28 @@ try {
         $irVerifierSourceText.Contains('functionCount>384') -and
         $peLinkerSourceText.Contains('functionCount>384') -and
         $jitRuntimeSourceText.Contains('runtimeCount>384') -and
-        $jitRuntimeSourceText.Contains('len(workspace)<3253056') -and
+        $jitRuntimeSourceText.Contains('len(workspace)<3777344') -and
         $jitRuntimeSourceText.Contains('len(functionOffsets)<768') -and
         $stage0SourceText.Contains('$runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()') -and
         $stage0SourceText.Contains('$orderedFunctions.Count -gt 383')
-    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 384 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail 'The 3,253,056-word workspace, 768 offsets and 1,536 runtime-function slots cover 384 functions; Stage0, IR builder/verifier, x64 codegen, PE linker and JIT runtime share these bounds.'
+    Record-Stage8C2 -Name 'Stage0 and Stage1 function-offset capacities cover all 384 supported functions with checked 2-slot indexing' -Pass $offsetCapacityQualified -Detail 'The 3,777,344-word workspace, 768 offsets and 1,536 runtime-function slots cover 384 functions; Stage0, IR builder/verifier, x64 codegen, PE linker and JIT runtime share these bounds.'
+
+    $registerTypeStorageQualified =
+        $stage1SourceText.Contains('let workspaceStorage: Int64[]=new Int64[3777344];') -and
+        $irBuilderSourceText.Contains('workspace[2154048..3726912]') -and
+        $irVerifierSourceText.Contains('workspace[2154048..3726912]') -and
+        $codegenSourceText.Contains('workspace[2154048+(fnIndex*4096+valueReg)]') -and
+        $irBuilderSourceText.Contains('workspace[3726912..3727424]') -and
+        $irBuilderSourceText.Contains('workspace[3727424..3733568]') -and
+        $irBuilderSourceText.Contains('workspace[3733568..3758144]') -and
+        $irBuilderSourceText.Contains('workspace[3758144..3758912]') -and
+        $irBuilderSourceText.Contains('workspace[3758912..3775296]') -and
+        $irBuilderSourceText.Contains('workspace[3775296..3777344]') -and
+        $codegenSourceText.Contains('len(workspace)<3777344') -and
+        $irVerifierSourceText.Contains('len(workspace)<3777344') -and
+        $jitRuntimeSourceText.Contains('len(workspace)<3777344')
+    Record-Stage8C2 -Name 'Register-type table is sized for 384 functions × 4,096 virtual registers with non-overlapping relocated IR tables' -Pass $registerTypeStorageQualified -Detail 'The register-type interval is [2,154,048, 3,726,912), exactly 1,572,864 slots; all later structs, fields, returns, loops, PHI and string-pool intervals are relocated without overlap.'
+    if (-not $registerTypeStorageQualified) { throw '384-function register-type capacity or relocated workspace table boundaries are inconsistent.' }
     if (-not $offsetCapacityQualified) { throw 'Function-offset capacity contract is inconsistent between Stage0 and self-hosted CodeGenX64.' }
 
     $peLinkerSourceText = [IO.File]::ReadAllText((Join-Path $compilerDir 'PeLinker.sharnou'),$utf8Strict)
