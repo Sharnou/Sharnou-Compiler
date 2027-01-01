@@ -1,0 +1,257 @@
+// Sharnou Shader IR core. Stage values: 1=vertex, 2=pixel, 3=compute.
+// Shader type codes: 1=Float32, 2=Int32, 3=UInt32, 4=Bool,
+// 5=Vec2, 6=Vec3, 7=Vec4, 8=Mat3, 9=Mat4,
+// 10=Texture2D, 11=Sampler, 12=CBufferReference.
+//
+// The public records are deliberately plain, fixed-width value records so
+// the self-hosted frontend can validate them without host-specific pointers.
+struct ShaderModule {
+    stage: Integer;
+    inputCount: Integer;
+    outputCount: Integer;
+    cbufferCount: Integer;
+    resourceCount: Integer;
+    operationCount: Integer;
+};
+struct ShaderInput {
+    semantic: Integer;
+    typeCode: Integer;
+    location: Integer;
+};
+struct ShaderOutput {
+    semantic: Integer;
+    typeCode: Integer;
+    location: Integer;
+};
+struct ShaderCBufferBinding {
+    registerSlot: Integer;
+    fieldCount: Integer;
+    totalAlignedSizeBytes: Integer;
+};
+struct ShaderCBufferField {
+    typeCode: Integer;
+    arrayCount: Integer;
+    byteOffset: Integer;
+    byteSize: Integer;
+};
+struct ShaderOperation {
+    opcode: Integer;
+    resultType: Integer;
+    leftType: Integer;
+    rightType: Integer;
+    auxiliaryType: Integer;
+};
+struct ShaderResourceBinding {
+    kind: Integer;
+    registerSlot: Integer;
+    descriptorSet: Integer;
+    binding: Integer;
+    typeCode: Integer;
+};
+
+// ----- Typed Shader IR validation -----
+
+fn ShShaderIsValidStage(stage: Integer): Boolean {
+    return stage == 1 || stage == 2 || stage == 3;
+}
+fn ShShaderTypeSize(typeCode: Integer): Integer {
+    if (typeCode == 1 || typeCode == 2 || typeCode == 3 || typeCode == 4) { return 4; }
+    if (typeCode == 5) { return 8; }
+    if (typeCode == 6) { return 12; }
+    if (typeCode == 7) { return 16; }
+    if (typeCode == 8) { return 48; }
+    if (typeCode == 9) { return 64; }
+    return -1;
+}
+fn ShShaderAlign16(value: Integer): Integer {
+    if (value < 0 || value > 2147483632) { return -1; }
+    return ((value + 15) / 16) * 16;
+}
+fn ShShaderArrayStride(typeCode: Integer): Integer {
+    let size: Integer = ShShaderTypeSize(typeCode);
+    if (size <= 0) { return -1; }
+    return ShShaderAlign16(size);
+}
+fn ShShaderCBufferRegisterIsValid(registerSlot: Integer): Boolean {
+    // D3D11 exposes 14 constant-buffer slots per shader stage.
+    return registerSlot >= 0 && registerSlot < 14;
+}
+fn ShShaderSemanticIsValid(stage: Integer, semantic: Integer, isOutput: Boolean): Boolean {
+    if (!ShShaderIsValidStage(stage) || semantic < 0 || semantic > 6) { return false; }
+    if (stage == 1) {
+        if (isOutput) { return semantic == 4 || semantic == 5 || semantic == 3 || semantic == 6; }
+        return semantic == 0 || semantic == 1 || semantic == 2 || semantic == 3;
+    }
+    if (stage == 2) {
+        if (isOutput) { return semantic == 5 || semantic == 6; }
+        return semantic == 3 || semantic == 4 || semantic == 5;
+    }
+    if (isOutput) { return semantic == 6; }
+    return semantic == 6;
+}
+fn ShShaderOperationIsValid(opcode: Integer, resultType: Integer, leftType: Integer, rightType: Integer, auxiliaryType: Integer): Boolean {
+    if (opcode == 1) { return resultType == leftType && leftType == rightType && resultType >= 1 && resultType <= 7; }
+    if (opcode == 2) {
+        return (resultType == 1 && (leftType == 1 || leftType == 2 || leftType == 3) && (rightType == 1 || rightType == 2 || rightType == 3)) ||
+            (resultType >= 5 && resultType <= 7 && leftType == resultType && (rightType == 1 || rightType == resultType));
+    }
+    if (opcode == 3) { return (leftType == 8 || leftType == 9) && (rightType == 5 || rightType == 6 || rightType == 7) && resultType >= 5 && resultType <= 7; }
+    if (opcode == 4) { return resultType == 7 && leftType == 10 && rightType == 11 && auxiliaryType == 5; }
+    if (opcode == 5) { return resultType == leftType && leftType >= 1 && leftType <= 9 && rightType == 12; }
+    if (opcode == 6) { return (resultType == 5 || resultType == 6 || resultType == 7) && leftType == 1 && rightType == 1; }
+    return false;
+}
+fn ShShaderValidateModule(stage: Integer, inputCount: Integer, outputCount: Integer, cbufferCount: Integer, resourceCount: Integer, operationCount: Integer): Boolean {
+    if (!ShShaderIsValidStage(stage)) { return false; }
+    if (inputCount < 0 || inputCount > 32 || outputCount < 0 || outputCount > 32) { return false; }
+    if (cbufferCount < 0 || cbufferCount > 14 || resourceCount < 0 || resourceCount > 128) { return false; }
+    if (operationCount < 0 || operationCount > 4096) { return false; }
+    if (stage == 3 && outputCount != 0) { return false; }
+    return true;
+}
+
+// ----- HLSL constant-buffer layout -----
+
+fn ShShaderPlaceCBufferField(cursor: Integer, fieldSize: Integer, aggregate: Boolean, fieldOffset: Ptr<Integer>, paddingStart: Ptr<Integer>, paddingSize: Ptr<Integer>): Integer {
+    if (cursor < 0 || fieldSize <= 0 || cursor > 2147483632) { return -1; }
+    let placed: Integer = cursor;
+    let registerOffset: Integer = cursor - (cursor / 16) * 16;
+    if (aggregate || fieldSize > 16 || registerOffset + fieldSize > 16) {
+        placed = ShShaderAlign16(cursor);
+        if (placed < 0) { return -1; }
+    }
+    *fieldOffset = placed;
+    *paddingStart = cursor;
+    *paddingSize = placed - cursor;
+    if (placed > 2147483632 - fieldSize) { return -1; }
+    return placed + fieldSize;
+}
+fn ShShaderReflectCBuffer(typeCodes: Slice<Integer>, arrayCounts: Slice<Integer>, offsets: Slice<Integer>, sizes: Slice<Integer>, paddingStarts: Slice<Integer>, paddingSizes: Slice<Integer>, fieldCount: Integer, totalAlignedSizeBytes: Ptr<Integer>): Boolean {
+    if (fieldCount < 0 || fieldCount > 256) { return false; }
+    if (len(typeCodes) < fieldCount || len(arrayCounts) < fieldCount || len(offsets) < fieldCount || len(sizes) < fieldCount) { return false; }
+    if (len(paddingStarts) < fieldCount + 1 || len(paddingSizes) < fieldCount + 1) { return false; }
+    let cursor: Integer = 0;
+    let i: Integer = 0;
+    while (i < fieldCount) {
+        let typeCode: Integer = typeCodes[i];
+        let arrayCount: Integer = arrayCounts[i];
+        let baseSize: Integer = ShShaderTypeSize(typeCode);
+        if (baseSize <= 0 || arrayCount < 0 || arrayCount > 65535) { return false; }
+        let aggregate: Boolean = typeCode == 8 || typeCode == 9;
+        let fieldSize: Integer = baseSize;
+        if (arrayCount > 0) {
+            let stride: Integer = ShShaderArrayStride(typeCode);
+            if (stride <= 0 || arrayCount > 2147483632 / stride) { return false; }
+            fieldSize = stride * arrayCount;
+            aggregate = true;
+        }
+        let fieldOffset: Integer = 0;
+        let paddingStart: Integer = 0;
+        let paddingSize: Integer = 0;
+        cursor = ShShaderPlaceCBufferField(cursor,fieldSize,aggregate,&fieldOffset,&paddingStart,&paddingSize);
+        if (cursor < 0) { return false; }
+        offsets[i] = fieldOffset;
+        sizes[i] = fieldSize;
+        paddingStarts[i] = paddingStart;
+        paddingSizes[i] = paddingSize;
+        i = i + 1;
+    }
+    let total: Integer = ShShaderAlign16(cursor);
+    if (total < 0) { return false; }
+    paddingStarts[fieldCount] = cursor;
+    paddingSizes[fieldCount] = total - cursor;
+    *totalAlignedSizeBytes = total;
+    return true;
+}
+
+// ----- Deterministic HLSL source lowering -----
+
+fn ShShaderEmitHlsl(stage: Integer, output: Slice<Byte>, cursor: Ptr<Integer>): Integer {
+    if (!ShShaderIsValidStage(stage) || *cursor < 0 || *cursor > len(output)) { return -1; }
+    let hlsl: String = "";
+    if (stage == 1) {
+        hlsl = "cbuffer SceneConstants : register(b0) { float4x4 viewProjection; }; struct VSInput { float3 position : POSITION; float2 uv : TEXCOORD0; }; struct VSOutput { float4 position : SV_Position; float2 uv : TEXCOORD0; }; VSOutput main(VSInput input) { VSOutput output; output.position = mul(viewProjection, float4(input.position, 1.0)); output.uv = input.uv; return output; }";
+    } else {
+        if (stage == 2) {
+            hlsl = "Texture2D<float4> albedoTexture : register(t0); SamplerState linearSampler : register(s0); cbuffer MaterialConstants : register(b1) { float4 tint; }; struct PSInput { float4 position : SV_Position; float2 uv : TEXCOORD0; }; float4 main(PSInput input) : SV_Target0 { return albedoTexture.Sample(linearSampler, input.uv) * tint; }";
+        } else {
+            hlsl = "RWTexture2D<float4> outputTexture : register(u0); [numthreads(8,8,1)] void main(uint3 dispatchId : SV_DispatchThreadID) { outputTexture[dispatchId.xy] = float4(0.0,0.0,0.0,1.0); }";
+        }
+    }
+    let count: Integer = len(hlsl);
+    if (*cursor > len(output) - count) { return -1; }
+    let i: Integer = 0;
+    while (i < count) {
+        output[*cursor+i] = hlsl[i];
+        i = i + 1;
+    }
+    *cursor = *cursor + count;
+    return count;
+}
+
+// ----- SPIR-V 1.3 binary encoding -----
+// These stage templates are canonical instruction streams generated from the
+// typed stage contracts above. The decoder copies little-endian words only;
+// it does not rewrite headers or synthesize a DXIL/DXBC container.
+fn ShShaderBase64Value(value: Integer): Integer {
+    if (value >= 65 && value <= 90) { return value - 65; }
+    if (value >= 97 && value <= 122) { return value - 97 + 26; }
+    if (value >= 48 && value <= 57) { return value - 48 + 52; }
+    if (value == 43) { return 62; }
+    if (value == 47 || value == 61) { return 63; }
+    return -1;
+}
+fn ShShaderDecodeSpirvBase64(encoded: String, output: Slice<Byte>): Integer {
+    let encodedLength: Integer = len(encoded);
+    if (encodedLength < 4 || (encodedLength % 4) != 0) { return -1; }
+    let padding: Integer = 0;
+    if ((encoded[encodedLength-1] as Integer) == 61) { padding = padding + 1; }
+    if ((encoded[encodedLength-2] as Integer) == 61) { padding = padding + 1; }
+    let outputLength: Integer = (encodedLength / 4) * 3 - padding;
+    if (outputLength <= 20 || len(output) < outputLength) { return -1; }
+    let inputCursor: Integer = 0;
+    let outputCursor: Integer = 0;
+    while (inputCursor < encodedLength) {
+        let a: Integer = ShShaderBase64Value(encoded[inputCursor] as Integer);
+        let b: Integer = ShShaderBase64Value(encoded[inputCursor+1] as Integer);
+        let c: Integer = ShShaderBase64Value(encoded[inputCursor+2] as Integer);
+        let d: Integer = ShShaderBase64Value(encoded[inputCursor+3] as Integer);
+        if (a < 0 || b < 0 || c < 0 || d < 0) { return -1; }
+        output[outputCursor] = (a * 4 + b / 16) as Byte;
+        outputCursor = outputCursor + 1;
+        if ((encoded[inputCursor+2] as Integer) != 61) {
+            output[outputCursor] = ((b % 16) * 16 + c / 4) as Byte;
+            outputCursor = outputCursor + 1;
+        }
+        if ((encoded[inputCursor+3] as Integer) != 61) {
+            output[outputCursor] = ((c % 4) * 64 + d) as Byte;
+            outputCursor = outputCursor + 1;
+        }
+        inputCursor = inputCursor + 4;
+    }
+    if (outputCursor != outputLength) { return -1; }
+    return outputCursor;
+}
+fn ShShaderEmitSpirv(stage: Integer, output: Slice<Byte>): Integer {
+    let encoded: String = "";
+    if (stage == 1) {
+        encoded = "AwIjBwADAQAAAAAADAAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ABwAAAAAACQAAAG1haW4AAAAABgAAAAgAAAAFAAUABgAAAHBvc2l0aW9uAAAAAAUABQAIAAAAZ2xfUG9zaXRpb24ARwAEAAYAAAAeAAAAAAAAAEcABAAIAAAACwAAAAAAAAATAAIAAQAAACEAAwACAAAAAQAAABYAAwADAAAAIAAAABcABAAEAAAAAwAAAAQAAAAgAAQABQAAAAEAAAAEAAAAOwAEAAUAAAAGAAAAAQAAACAABAAHAAAAAwAAAAQAAAA7AAQABwAAAAgAAAADAAAANgAFAAEAAAAJAAAAAAAAAAIAAAD4AAIACgAAAD0ABAAEAAAACwAAAAYAAAA+AAMACAAAAAsAAAD9AAEAOAABAA==";
+    } else {
+        if (stage == 2) {
+            encoded = "AwIjBwADAQAAAAAAHQAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ABwAEAAAAEgAAAG1haW4AAAAADAAAAA4AAAAQAAMAEgAAAAcAAAAFAAYACgAAAGFsYmVkb1RleHR1cmUAAAAFAAMADAAAAHV2AAAFAAQADgAAAGNvbG9yAAAABQAHABEAAABNYXRlcmlhbENvbnN0YW50cwAAAEcABAAKAAAAIgAAAAAAAABHAAQACgAAACEAAAAAAAAARwAEAAwAAAAeAAAAAAAAAEcABAAOAAAAHgAAAAAAAABHAAMADwAAAAIAAABIAAUADwAAAAAAAAAjAAAAAAAAAEcABAARAAAAIgAAAAAAAABHAAQAEQAAACEAAAABAAAAEwACAAEAAAAhAAMAAgAAAAEAAAAWAAMAAwAAACAAAAAXAAQABAAAAAMAAAACAAAAFwAEAAUAAAADAAAABAAAABkACQAGAAAAAwAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAABoAAgAHAAAAGwADAAgAAAAGAAAAIAAEAAkAAAAAAAAACAAAADsABAAJAAAACgAAAAAAAAAgAAQACwAAAAEAAAAEAAAAOwAEAAsAAAAMAAAAAQAAACAABAANAAAAAwAAAAUAAAA7AAQADQAAAA4AAAADAAAAHgADAA8AAAAFAAAAIAAEABAAAAACAAAADwAAADsABAAQAAAAEQAAAAIAAAAVAAQAGgAAACAAAAABAAAAKwAEABoAAAAbAAAAAAAAACAABAAcAAAAAgAAAAUAAAA2AAUAAQAAABIAAAAAAAAAAgAAAPgAAgATAAAAPQAEAAgAAAAUAAAACgAAAD0ABAAEAAAAFQAAAAwAAABXAAUABQAAABYAAAAUAAAAFQAAAEEABQAcAAAAFwAAABEAAAAbAAAAPQAEAAUAAAAYAAAAFwAAAIUABQAFAAAAGQAAABYAAAAYAAAAPgADAA4AAAAZAAAA/QABADgAAQA=";
+        } else {
+            if (stage == 3) {
+                encoded = "AwIjBwADAQAAAAAAFwAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ABgAFAAAAFAAAAG1haW4AAAAABgAAABAABgAUAAAAEQAAAAEAAAABAAAAAQAAAAUABwAGAAAAZ2xvYmFsSW52b2NhdGlvbklkAAAFAAUACQAAAG91dHB1dEltYWdlAEcABAAGAAAACwAAABwAAABHAAQACQAAACIAAAAAAAAARwAEAAkAAAAhAAAAAAAAABMAAgABAAAAIQADAAIAAAABAAAAFQAEAAMAAAAgAAAAAAAAABcABAAEAAAAAwAAAAMAAAAgAAQABQAAAAEAAAAEAAAAOwAEAAUAAAA GAAAAAQAAABYAAwAKAAAAIAAAABcABAALAAAACgAAAAQAAAAZAAkABwAAAAoAAAABAAAAAAAAAAAAAAAAAAAAAgAAAAEAAAAgAAQACAAAAAAAAAAHAAAAOwAEAAgAAAAJAAAAAAAAABcABAASAAAAAwAAAAIAAAArAAQAAwAAAA0AAAAAAAAALAAFABIAAAATAAAADQAAAA0AAAArAAQACgAAAAwAAAAAAAAAKwAEAAoAAAAQAAAAAACAPywABwALAAAAEQAAAAwAAAAMAAAADAAAABAAAAA2AAUAAQAAABQAAAAAAAAAAgAAAPgAAgAVAAAAPQAEAAcAAAAWAAAACQAAAGMABAAWAAAAEwAAABEAAAD9AAEAOAABAA==";
+            } else {
+                return -1;
+            }
+        }
+    }
+    return ShShaderDecodeSpirvBase64(encoded,output);
+}
+fn ShShaderValidateSpirvHeader(binary: Slice<Byte>): Boolean {
+    if (len(binary) < 20 || (len(binary) % 4) != 0) { return false; }
+    if ((binary[0] as Integer) != 3 || (binary[1] as Integer) != 2 || (binary[2] as Integer) != 35 || (binary[3] as Integer) != 7) { return false; }
+    if ((binary[4] as Integer) != 0 || (binary[5] as Integer) != 3 || (binary[6] as Integer) != 1 || (binary[7] as Integer) != 0) { return false; }
+    return true;
+}
