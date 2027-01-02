@@ -70,12 +70,12 @@ fn ShShaderSourceWriteSourceSpan(output: Slice<Byte>, cursor: Ptr<Integer>, sour
     return true;
 }
 fn ShShaderSourceWriteHlslType(output: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
-    if (typeCode==3 || typeCode==8) {
+    if (typeCode==3 || typeCode==9) {
         if (!ShShaderSourceWriteU32(output,cursor,3) || *cursor+3>len(output)) { return false; }
         output[*cursor]=105 as Byte; output[*cursor+1]=110 as Byte; output[*cursor+2]=116 as Byte; *cursor=*cursor+3;
         return true;
     }
-    if (typeCode==9) {
+    if (typeCode==10) {
         if (!ShShaderSourceWriteU32(output,cursor,4) || *cursor+4>len(output)) { return false; }
         output[*cursor]=117 as Byte; output[*cursor+1]=105 as Byte; output[*cursor+2]=110 as Byte; output[*cursor+3]=116 as Byte; *cursor=*cursor+4;
         return true;
