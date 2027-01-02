@@ -206,24 +206,47 @@ function Get-M9BDxbcInfo {
 function Read-M9BLayoutMetadata {
     param([Parameter(Mandatory)][string] $Path)
     $bytes = [IO.File]::ReadAllBytes($Path)
-    if ($bytes.Length -ne 100) { throw ('Self-hosted CBuffer metadata must be exactly 100 bytes; found ' + $bytes.Length) }
+    if ($bytes.Length -lt 28) { throw ('Self-hosted CBuffer metadata is truncated; found ' + $bytes.Length + ' bytes.') }
+    if ([Text.Encoding]::ASCII.GetString($bytes,0,4) -cne 'SHCB') { throw 'Self-hosted CBuffer metadata magic is invalid.' }
     $read = { param([int]$offset) if($offset -lt 0 -or $offset+4 -gt $bytes.Length){throw 'CBuffer metadata read is out of range.'}; [BitConverter]::ToInt32($bytes,$offset) }
-    $register = & $read 0
-    $count = & $read 4
-    $total = & $read 8
+    $version = & $read 4
+    if ($version -ne 1) { throw ('Unsupported CBuffer metadata version: ' + $version) }
+    $register = & $read 8
+    $count = & $read 12
+    $total = & $read 16
+    if ($count -lt 0 -or $count -gt 256 -or $register -lt 0 -or $total -lt 0) { throw 'Self-hosted CBuffer metadata header contains invalid bounds.' }
+    $cursor = 20
+    $typeNames = @{1='Float32';2='Int32';3='UInt32';4='Bool';5='Vec2';6='Vec3';7='Vec4';8='Mat3';9='Mat4'}
     $fields = [Collections.Generic.List[object]]::new()
-    $expectedNames = @('normal','roughness','uvScale','viewProjection','samples')
-    for ($i=0; $i -lt 5; $i++) {
-        $base = 12 + 16*$i
+    for ($i=0; $i -lt $count; $i++) {
+        $nameLength = & $read $cursor
+        $cursor += 4
+        if ($nameLength -lt 1 -or $nameLength -gt 128 -or $cursor + $nameLength -gt $bytes.Length) { throw ('CBuffer field name length is invalid at index ' + $i) }
+        $name = [Text.Encoding]::ASCII.GetString($bytes,$cursor,$nameLength)
+        if ($name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { throw ('CBuffer field name is not a canonical ASCII identifier: ' + $name) }
+        $cursor += $nameLength
+        $typeCode = & $read $cursor; $cursor += 4
+        $arrayCount = & $read $cursor; $cursor += 4
+        $offset = & $read $cursor; $cursor += 4
+        $size = & $read $cursor; $cursor += 4
+        $paddingStart = & $read $cursor; $cursor += 4
+        $paddingSize = & $read $cursor; $cursor += 4
+        if (-not $typeNames.ContainsKey($typeCode) -or $arrayCount -lt 0 -or $offset -lt 0 -or $size -le 0 -or $paddingStart -lt 0 -or $paddingSize -lt 0) {
+            throw ('CBuffer field metadata is invalid at index ' + $i)
+        }
         $fields.Add([pscustomobject]@{
-            Name=$expectedNames[$i]
-            ByteOffset=(& $read $base)
-            ByteSize=(& $read ($base+4))
-            PaddingStart=(& $read ($base+8))
-            PaddingSize=(& $read ($base+12))
+            Name=$name;Type=$typeNames[$typeCode];TypeCode=$typeCode;ArrayCount=$arrayCount
+            ByteOffset=$offset;ByteSize=$size;PaddingStart=$paddingStart;PaddingSize=$paddingSize
         }) | Out-Null
     }
-    return [pscustomobject]@{RegisterSlot=$register;FieldCount=$count;TotalAlignedSizeBytes=$total;Fields=@($fields.ToArray());TrailingPaddingStart=(& $read 92);TrailingPaddingSize=(& $read 96);SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
+    $trailingStart = & $read $cursor; $cursor += 4
+    $trailingSize = & $read $cursor; $cursor += 4
+    if ($cursor -ne $bytes.Length) { throw ('CBuffer metadata has trailing or truncated bytes: cursor=' + $cursor + '; length=' + $bytes.Length) }
+    return [pscustomobject]@{
+        Version=$version;RegisterSlot=$register;FieldCount=$count;TotalAlignedSizeBytes=$total
+        Fields=@($fields.ToArray());TrailingPaddingStart=$trailingStart;TrailingPaddingSize=$trailingSize
+        SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+    }
 }
 
 if (Test-Path -LiteralPath $evidenceRoot) { Remove-Item -LiteralPath $evidenceRoot -Recurse -Force }
@@ -260,6 +283,18 @@ fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Bool
     output[*cursor] = b1 as Byte; *cursor = *cursor + 1;
     output[*cursor] = b2 as Byte; *cursor = *cursor + 1;
     output[*cursor] = b3 as Byte; *cursor = *cursor + 1;
+    return true;
+}
+fn ShaderWriteName(output: Slice<Byte>, cursor: Ptr<Integer>, value: String): Boolean {
+    let count: Integer = len(value);
+    if (count <= 0 || count > 128 || *cursor < 0 || *cursor + 4 + count > len(output)) { return false; }
+    if (!ShaderWriteI32(output,cursor,count as Int64)) { return false; }
+    let index: Integer = 0;
+    while (index < count) {
+        output[*cursor] = value[index] as Byte;
+        *cursor = *cursor + 1;
+        index = index + 1;
+    }
     return true;
 }
 fn ShaderWriteText(stage: Integer): Integer {
@@ -319,19 +354,41 @@ if (totalAlignedSizeBytes != (144 as Int64) || fieldOffsets[0] != (0 as Int64) |
     fieldSizes[0] != (12 as Int64) || fieldSizes[1] != (4 as Int64) || fieldSizes[2] != (8 as Int64) || fieldSizes[3] != (64 as Int64) || fieldSizes[4] != (48 as Int64) ||
     paddingStartBytes[3] != (24 as Int64) || paddingSizeBytes[3] != (8 as Int64) || paddingSizeBytes[5] != (0 as Int64)) { failed = true; }
 
-let metadataStorage: Byte[] = new Byte[100];
+let metadataStorage: Byte[] = new Byte[512];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
 let metadataCursor: Integer = 0;
-if (!ShaderWriteI32(metadata,&metadataCursor,2) || !ShaderWriteI32(metadata,&metadataCursor,5) || !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
-let index: Integer = 0;
-while (index < 5) {
-    if (!ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[index])) { failed = true; }
-    index = index + 1;
-}
-if (!ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[5]) || metadataCursor != 100) { failed = true; }
+metadata[0]=83; metadata[1]=72; metadata[2]=67; metadata[3]=66;
+metadataCursor=4;
+if (!ShaderWriteI32(metadata,&metadataCursor,1) ||
+    !ShaderWriteI32(metadata,&metadataCursor,2) ||
+    !ShaderWriteI32(metadata,&metadataCursor,5) ||
+    !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
+let fieldName0: String = "normal";
+let fieldName1: String = "roughness";
+let fieldName2: String = "uvScale";
+let fieldName3: String = "viewProjection";
+let fieldName4: String = "samples";
+if (!ShaderWriteName(metadata,&metadataCursor,fieldName0) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[0]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[0]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[0]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[0]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[0]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[0]) ||
+    !ShaderWriteName(metadata,&metadataCursor,fieldName1) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[1]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[1]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[1]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[1]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[1]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[1]) ||
+    !ShaderWriteName(metadata,&metadataCursor,fieldName2) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[2]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[2]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[2]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[2]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[2]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[2]) ||
+    !ShaderWriteName(metadata,&metadataCursor,fieldName3) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[3]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[3]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[3]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[3]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[3]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[3]) ||
+    !ShaderWriteName(metadata,&metadataCursor,fieldName4) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[4]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[4]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[4]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[4]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[4]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[4]) ||
+    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[5])) { failed = true; }
 let layoutBytes: Slice<Byte> = metadata[0..metadataCursor];
 let layoutText: String = sh_string_from_bytes(layoutBytes);
 let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
@@ -457,7 +514,10 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     ) ('Offsets=' + (@($layout0.Fields | ForEach-Object { $_.ByteOffset }) -join ',') + '; Sizes=' + (@($layout0.Fields | ForEach-Object { $_.ByteSize }) -join ',') + '; Padding=' + ($layout0.InsertedPadding | ConvertTo-Json -Compress))
     $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
     Assert-M9B -Name 'Self-hosted Stage3 CBuffer reflection exactly matches Stage0 offsets, sizes and padding' -Condition (
-        $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.FieldCount -eq 5 -and $stage3Layout.TotalAlignedSizeBytes -eq 144 -and
+        $stage3Layout.Version -eq 1 -and $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.FieldCount -eq 5 -and $stage3Layout.TotalAlignedSizeBytes -eq 144 -and
+        (@($stage3Layout.Fields | ForEach-Object { $_.Name }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.Name }) -join ',') -and
+        (@($stage3Layout.Fields | ForEach-Object { $_.Type }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.Type }) -join ',') -and
+        (@($stage3Layout.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -and
         (@($stage3Layout.Fields | ForEach-Object { $_.ByteOffset }) -join ',') -ceq ($expectedOffsets -join ',') -and
         (@($stage3Layout.Fields | ForEach-Object { $_.ByteSize }) -join ',') -ceq ($expectedSizes -join ',') -and
         [int]$stage3Layout.Fields[3].PaddingStart -eq 24 -and [int]$stage3Layout.Fields[3].PaddingSize -eq 8 -and
