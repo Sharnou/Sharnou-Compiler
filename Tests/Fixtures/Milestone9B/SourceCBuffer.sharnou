@@ -1,0 +1,6 @@
+struct MaterialConstants {
+    roughness: Integer;
+    roughnessBias: Int32;
+    lightMask: UInt32;
+    useNormalMap: Boolean;
+}
