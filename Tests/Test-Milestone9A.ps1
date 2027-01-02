@@ -210,7 +210,9 @@ function Get-M9AUnwindFingerprint {
     }
     $pdataOffset = Get-M9ARvaOffset -Image $Image -Rva $Image.ExceptionRva -Length $Image.ExceptionSize
     $records = [Collections.Generic.List[object]]::new()
+    $semanticRecords = [Collections.Generic.List[object]]::new()
     $previousEnd = 0
+    $registerNames = @('RAX','RCX','RDX','RBX','RSP','RBP','RSI','RDI','R8','R9','R10','R11','R12','R13','R14','R15')
     for ($i=0; $i -lt ($Image.ExceptionSize / 12); $i++) {
         $o = $pdataOffset + 12*$i
         $begin = [int](Get-M9AU32 -Bytes $Image.Bytes -Offset $o)
@@ -224,28 +226,147 @@ function Get-M9AUnwindFingerprint {
         $prologue = [int]$Image.Bytes[$unwindOffset+1]
         $codeCount = [int]$Image.Bytes[$unwindOffset+2]
         $frameInfo = [int]$Image.Bytes[$unwindOffset+3]
+        $frameRegister = $frameInfo -band 0x0F
+        $frameOffset = ($frameInfo -shr 4) * 16
         if ($version -ne 1 -or $flags -ne 0 -or $codeCount -lt 1 -or $prologue -gt ($end-$begin)) { throw 'PE parser: .xdata is not a supported Version 1 UNWIND_INFO record.' }
         $recordLength = 4 + [int]([Math]::Ceiling($codeCount/2.0)*4)
         $recordOffset = Get-M9ARvaOffset -Image $Image -Rva $unwindRva -Length $recordLength
         $recordBytes = [byte[]]::new($recordLength)
         [Buffer]::BlockCopy($Image.Bytes,$recordOffset,$recordBytes,0,$recordLength)
+
+        # Decode each UNWIND_CODE slot, including the operand slots consumed by
+        # ALLOC_LARGE. Keep both the raw record and a normalized operation shape.
+        $operations = [Collections.Generic.List[string]]::new()
+        $allocationBytes = 0
+        $allocationCodeOffset = -1
+        $slot = 0
+        while ($slot -lt $codeCount) {
+            $slotOffset = $unwindOffset + 4 + 2*$slot
+            $codeOffset = [int]$Image.Bytes[$slotOffset]
+            $operationByte = [int]$Image.Bytes[$slotOffset+1]
+            $operation = $operationByte -band 0x0F
+            $operationInfo = $operationByte -shr 4
+            $extraSlots = 0
+            switch ($operation) {
+                0 {
+                    if ($operationInfo -ge $registerNames.Count -or $operationInfo -eq 4) { throw 'PE parser: UWOP_PUSH_NONVOL names an invalid nonvolatile register.' }
+                    $register = $registerNames[$operationInfo]
+                    $operations.Add('PUSH_NONVOL:' + $register) | Out-Null
+                    if ($register -eq 'RBP' -and ($codeOffset -ne 1 -or $prologue -lt 4)) { throw 'PE parser: RBP push unwind code does not match the prologue boundary.' }
+                }
+                1 {
+                    if ($operationInfo -eq 0) {
+                        if ($slot + 1 -ge $codeCount) { throw 'PE parser: UWOP_ALLOC_LARGE operand slot is truncated.' }
+                        $scaled = Get-M9AU16 -Bytes $Image.Bytes -Offset ($slotOffset+2)
+                        $allocationBytes = [int]$scaled * 8
+                        $extraSlots = 1
+                    } elseif ($operationInfo -eq 1) {
+                        if ($slot + 2 -ge $codeCount) { throw 'PE parser: UWOP_ALLOC_LARGE 32-bit operand is truncated.' }
+                        $allocationBytes = [int](Get-M9AU32 -Bytes $Image.Bytes -Offset ($slotOffset+2))
+                        $extraSlots = 2
+                    } else {
+                        throw 'PE parser: UWOP_ALLOC_LARGE has an unsupported OpInfo value.'
+                    }
+                    $allocationCodeOffset = $codeOffset
+                    $operations.Add('ALLOC_LARGE') | Out-Null
+                }
+                2 {
+                    $allocationBytes = ($operationInfo * 8) + 8
+                    $allocationCodeOffset = $codeOffset
+                    $operations.Add('ALLOC_SMALL') | Out-Null
+                }
+                3 {
+                    if ($operationInfo -ne 0 -or $frameRegister -eq 0 -or $frameRegister -eq 4) { throw 'PE parser: UWOP_SET_FPREG has invalid OpInfo or frame register.' }
+                    $operations.Add('SET_FPREG:' + $registerNames[$frameRegister] + ':' + $frameOffset) | Out-Null
+                }
+                default { throw ('PE parser: unsupported or reserved unwind opcode ' + $operation) }
+            }
+            $slot += 1 + $extraSlots
+        }
+        if ($allocationBytes -le 0 -or $allocationCodeOffset -le 0) { throw 'PE parser: unwind record has no valid stack-allocation operation.' }
+        if (-not ($operations -contains 'PUSH_NONVOL:RBP') -or -not ($operations -contains ('SET_FPREG:RBP:' + $frameOffset))) {
+            throw 'PE parser: this compiler ABI requires an RBP push and matching frame-register unwind operation.'
+        }
+
+        # Verify this record against its actual machine-code prologue. Different
+        # compilers may reserve different local-frame sizes, so sizes are checked
+        # against each image's own SUB RSP immediate, not compared across images.
+        $prologueOffset = Get-M9ARvaOffset -Image $Image -Rva $begin -Length $prologue
+        $prologueBytes = [byte[]]::new($prologue)
+        [Buffer]::BlockCopy($Image.Bytes,$prologueOffset,$prologueBytes,0,$prologue)
+        if ($prologueBytes.Length -lt 4 -or $prologueBytes[0] -ne 0x55 -or
+            $prologueBytes[1] -ne 0x48 -or $prologueBytes[2] -ne 0x89 -or $prologueBytes[3] -ne 0xE5) {
+            throw 'PE parser: emitted prologue does not push RBP and establish RBP from RSP.'
+        }
+        $allocationInstructionOffset = -1
+        $actualAllocationBytes = 0
+        $allocationInstructionLength = 0
+        for ($j=0; $j -lt ($prologueBytes.Length-3); $j++) {
+            if ($j + 7 -le $prologueBytes.Length -and $prologueBytes[$j] -eq 0x48 -and $prologueBytes[$j+1] -eq 0x81 -and $prologueBytes[$j+2] -eq 0xEC) {
+                $allocationInstructionOffset = $j
+                $actualAllocationBytes = [int](Get-M9AU32 -Bytes $prologueBytes -Offset ($j+3))
+                $allocationInstructionLength = 7
+                break
+            }
+            if ($j + 4 -le $prologueBytes.Length -and $prologueBytes[$j] -eq 0x48 -and $prologueBytes[$j+1] -eq 0x83 -and $prologueBytes[$j+2] -eq 0xEC) {
+                $allocationInstructionOffset = $j
+                $actualAllocationBytes = [int]$prologueBytes[$j+3]
+                $allocationInstructionLength = 4
+                break
+            }
+        }
+        if ($allocationInstructionOffset -lt 0 -or $actualAllocationBytes -ne $allocationBytes -or
+            $allocationCodeOffset -ne ($allocationInstructionOffset + $allocationInstructionLength)) {
+            throw ('PE parser: .xdata stack allocation does not match SUB RSP prologue bytes. Unwind=' + $allocationBytes + '; code=' + $actualAllocationBytes)
+        }
+        if ($allocationBytes -gt 4096) {
+            $probeFound = $false
+            for ($j=0; $j -lt ($allocationInstructionOffset-9); $j++) {
+                if ($prologueBytes[$j] -eq 0xB8 -and
+                    (Get-M9AU32 -Bytes $prologueBytes -Offset ($j+1)) -eq $allocationBytes -and
+                    $prologueBytes[$j+5] -eq 0xE8 -and ($j+10) -eq $allocationInstructionOffset) {
+                    $probeFound = $true
+                    break
+                }
+            }
+            if (-not $probeFound) { throw 'PE parser: large stack allocation is missing its matching pre-allocation stack-probe call.' }
+        }
+
         $records.Add([pscustomobject]@{
             Version=$version
             Flags=$flags
             PrologueSize=$prologue
             CodeCount=$codeCount
-            FrameRegister=$frameInfo -band 0x0F
-            FrameOffset=($frameInfo -shr 4)
+            FrameRegister=$frameRegister
+            FrameOffset=$frameOffset
+            AllocationSizeBytes=$allocationBytes
             UnwindBytes=([Convert]::ToBase64String($recordBytes))
-        })
+        }) | Out-Null
+        $semanticRecords.Add([pscustomobject]@{
+            Version=$version
+            Flags=$flags
+            PrologueSize=$prologue
+            FrameRegister=$frameRegister
+            FrameOffset=$frameOffset
+            OperationShape=@($operations.ToArray())
+        }) | Out-Null
         $previousEnd=$end
     }
     $serialized = ConvertTo-Json -InputObject @($records.ToArray()) -Depth 8 -Compress
+    $semanticSerialized = ConvertTo-Json -InputObject @($semanticRecords.ToArray()) -Depth 8 -Compress
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
         $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($serialized)))).Replace('-','')
+        $semanticHash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($semanticSerialized)))).Replace('-','')
     } finally { $sha.Dispose() }
-    return [pscustomobject]@{Count=$records.Count;Fingerprint=$hash;Records=@($records.ToArray())}
+    return [pscustomobject]@{
+        Count=$records.Count
+        Fingerprint=$hash
+        SemanticFingerprint=$semanticHash
+        AllocationSizes=@($records.ToArray() | ForEach-Object { $_.AllocationSizeBytes })
+        Records=@($records.ToArray())
+        SemanticRecords=@($semanticRecords.ToArray())
+    }
 }
 function Assert-M9A {
     param([string] $Name,[bool] $Condition,[string] $Detail='')
@@ -532,10 +653,12 @@ print(answer);
         $stage0Run.StdOut -ceq $stage3Run.StdOut -and
         $stage0Run.StdErr -ceq $stage3Run.StdErr
     ) ('Stage0=[' + $stage0Run.StdOut + '] Stage3=[' + $stage3Run.StdOut + ']')
-    Assert-M9A 'Stage0/Stage3 AOT .pdata/.xdata unwind semantics match' (
-        $stage0Unwind.Fingerprint -ceq $stage3Unwind.Fingerprint -and
-        $stage0Unwind.Count -eq $stage3Unwind.Count
-    ) ('Stage0=' + $stage0Unwind.Fingerprint + '; Stage3=' + $stage3Unwind.Fingerprint)
+    Assert-M9A 'Stage0/Stage3 AOT unwind operation semantics match; each frame allocation is validated against its own machine-code prologue' (
+        $stage0Unwind.SemanticFingerprint -ceq $stage3Unwind.SemanticFingerprint -and
+        $stage0Unwind.Count -eq $stage3Unwind.Count -and
+        $stage0Unwind.AllocationSizes.Count -eq $stage3Unwind.AllocationSizes.Count
+    ) ('SemanticStage0=' + $stage0Unwind.SemanticFingerprint + '; SemanticStage3=' + $stage3Unwind.SemanticFingerprint +
+       '; Stage0Allocations=' + ($stage0Unwind.AllocationSizes -join ',') + '; Stage3Allocations=' + ($stage3Unwind.AllocationSizes -join ','))
 
 
     $cacheDirectory = Join-Path $evidenceRoot 'JitCache'
