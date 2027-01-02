@@ -430,3 +430,25 @@ The pre-documentation candidate's four Windows Server 2022 workflows are not fin
 The Stage1 cache-directory creation path was also brought onto the exact Win64 ABI: it copies the CLI Byte slice into a null-terminated UInt8 buffer before calling CreateDirectoryA, matching Ptr<UInt8>. The compiler-skills guard now uses the last execution-site occurrence for Stage0 verifier/import/emitter calls (rather than matching earlier helper declarations); static inspection confirms monotonic Stage0/Stage1 pass positions and no GUI/windowing call or editor-state token in the 11 compiler pass modules. Stage0 contains target-game UI code emitters, which are backend code generation for game executables, not compiler editor/UI state.
 
 The final source candidate before this documentation snapshot is `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. Four pre-documentation exact-head workflows for that candidate are pending; they do not qualify the final documentation-bearing HEAD. After this snapshot commit, run all four Windows Server 2022 workflows again on the resulting exact HEAD and audit their raw artifacts. Keep disposition DEFER / NOT ACCEPTED until that final evidence is complete.
+ 
+## Milestone 9B — Shader compilation and GPU pipeline integration (2027-01-02)
+
+Target branch: stage8c2-selfhost-bootstrap-20261229 (PR #287, OPEN / DRAFT). The candidate adds Compiler/ShaderCompiler.sharnou as the twelfth module and Stage0 host support for D3DCompile/DXBC, DXC availability probing, SPIR-V 1.3 proof streams, HLSL cbuffer layout reflection and D3D11 WARP constant-buffer allocation. Tests/Test-Milestone9B.ps1 is wired through Test.ps1 and the push/pull_request Windows Server 2022 workflows. The HLSL vertex, pixel and compute proof templates were aligned with their corresponding SPIR-V example semantics and strengthened SPIR-V checks now inspect stage execution models, selected instructions and key interface/resource/block/offset decorations. PowerShell 7 Reflection.Emit assembly creation was corrected to use AssemblyBuilder.DefineDynamicAssembly.
+
+### Current delivery boundary
+
+The current HLSL and SPIR-V emitters are still canonical stage templates, not general record-driven lowerers. ShaderModule and related typed records and validation routines exist, but arbitrary shader input/output semantics, operations, CBuffer declarations and resource bindings are not yet consumed by the emitters. Inline shader syntax is not yet part of the Sharnou language frontend. Stage3 CBuffer binary metadata still lacks actual field-name/type strings; the test reader supplies fixed names, so Stage0/Stage3 full metadata parity is incomplete. Stage0 reflection is driven by a JSON layout description and has not yet been tied to arbitrary compiler struct declarations. WARP testing covers constant-buffer allocation, not a complete vertex/pixel/compute execution pipeline.
+
+### Remaining implementation and qualification sequence
+
+1. Connect parsed ShaderModule, ShaderStage, input/output semantics, CBuffer declarations, resource bindings and typed operations to a shared validated IR consumed by both HLSL and SPIR-V emitters. Reject unsupported operations with structured diagnostics.
+2. Replace fixed SPIR-V templates with an instruction builder that allocates IDs, tracks bounds, writes OpName/OpMemberName, type/constant/function instructions and valid stage execution modes, then validates module structure and semantic bindings. Keep the output deterministic and dependency-free.
+3. Make CBuffer reflection source-driven from Sharnou struct/type declarations and emit the same field names, type names, array counts, offsets, sizes, explicit padding ranges and aligned total from Stage0 and Stage3.
+4. Keep D3DCompile as the authentic DXBC producer and audit its container/chunk outputs. Use Microsoft DXC only when both dxc.exe and dxcompiler.dll are discoverable; otherwise record explicit DXC_UNAVAILABLE. Never synthesize DXIL.
+5. Extend D3D11 WARP coverage beyond constant-buffer creation when pipeline execution is introduced; keep resource/device ownership and cleanup checks explicit.
+6. Requalify the final documentation-bearing HEAD through push M6, push Stage7A, PR M6 and PR Stage7A Windows Server 2022 workflows. Require 4/4 success, zero failed steps and no stale-head substitution. Download every relevant artifact and audit raw logs, PE/import/module closure, Stage2/Stage3 SHA equality, JIT/JIT-cache miss/hit/tamper rejection, standalone AOT, shader containers, SPIR-V and WARP records.
+7. Keep PR #287 open/draft for owner review. Do not close the milestone until the actual outputs satisfy these gates.
+
+### Qualification disposition
+
+DEFER / NOT ACCEPTED. Source implementation presence, a twelve-module declaration, pending Actions runs or a green aggregate alone do not establish milestone acceptance. The earlier 1a552dfe logs exposed a Stage0 fixture grammar error for a bare sh_process_exit statement and a PowerShell automatic $Args parameter collision; both were repaired on the PR branch. Final-head Windows evidence remains mandatory.
