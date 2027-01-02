@@ -388,17 +388,17 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     $pixelHlslText = [IO.File]::ReadAllText((Join-Path $stage0Work 'pixel.hlsl'),$utf8Strict)
     $computeHlslText = [IO.File]::ReadAllText((Join-Path $stage0Work 'compute.hlsl'),$utf8Strict)
     Assert-M9B -Name 'Vertex HLSL semantics agree with SPIR-V float4 position pass-through' -Condition (
-        $vertexHlslText -match '(?s)struct\\s+VSInput\\s*\\{\\s*float4\\s+position\\s*:\\s*POSITION\\s*;\\s*\\}\\s*;\\s*float4\\s+main\\s*\\(VSInput input\\)\\s*:\\s*SV_Position\\s*\\{\\s*return\\s+input\\.position\\s*;'
+        $vertexHlslText -match '(?s)struct\s+VSInput\s*\{\s*float4\s+position\s*:\s*POSITION\s*;\s*\}\s*;\s*float4\s+main\s*\(VSInput input\)\s*:\s*SV_Position\s*\{\s*return\s+input\.position\s*;'
     ) ('HLSL=' + $vertexHlslText)
     Assert-M9B -Name 'Pixel HLSL retains sampled texture, sampler and tint cbuffer operations' -Condition (
-        $pixelHlslText -match 'Texture2D<float4>\\s+albedoTexture\\s*:\\s*register\\(t0\\)' -and
-        $pixelHlslText -match 'SamplerState\\s+linearSampler\\s*:\\s*register\\(s0\\)' -and
-        $pixelHlslText -match 'cbuffer\\s+MaterialConstants\\s*:\\s*register\\(b1\\)' -and
-        $pixelHlslText -match 'albedoTexture\\.Sample\\(linearSampler,\\s*input\\.uv\\)\\s*\\*\\s*tint'
+        $pixelHlslText -match 'Texture2D<float4>\s+albedoTexture\s*:\s*register\(t0\)' -and
+        $pixelHlslText -match 'SamplerState\s+linearSampler\s*:\s*register\(s0\)' -and
+        $pixelHlslText -match 'cbuffer\s+MaterialConstants\s*:\s*register\(b1\)' -and
+        $pixelHlslText -match 'albedoTexture\.Sample\(linearSampler,\s*input\.uv\)\s*\*\s*tint'
     ) ('HLSL=' + $pixelHlslText)
     Assert-M9B -Name 'Compute HLSL storage-image constant operation agrees with SPIR-V OpImageWrite' -Condition (
-        $computeHlslText -match 'RWTexture2D<float4>\\s+outputImage\\s*:\\s*register\\(u0\\)' -and
-        $computeHlslText -match '\\[numthreads\\(8,8,1\\)\\]' -and
+        $computeHlslText -match 'RWTexture2D<float4>\s+outputImage\s*:\s*register\(u0\)' -and
+        $computeHlslText -match '\[numthreads\(8,8,1\)\]' -and
         $computeHlslText -match 'outputImage\\[dispatchId\\.xy\\]\\s*=\\s*float4\\(1\\.0,1\\.0,1\\.0,1\\.0\\)'
     ) ('HLSL=' + $computeHlslText)
 
