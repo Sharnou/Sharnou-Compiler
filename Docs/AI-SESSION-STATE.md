@@ -1,6 +1,6 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-31 Africa/Cairo
+**Last updated:** 2027-01-02 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Candidate branch:** `stage8c2-selfhost-bootstrap-20261229` (PR #287), originally stacked on `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`; **default branch:** `Sharnou-Compiler` (unchanged)  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Milestone 9A Stage3 native Win64 JIT/JIT-cache and API integration. The candidate is still DEFER / NOT ACCEPTED; see the dated audit entry at the end of this file.
+- **Current development focus:** Milestone 9B shader compiler integration on PR #287. The candidate is DEFER / NOT ACCEPTED; record-driven lowering, source-derived CBuffer metadata parity, full WARP shader execution, exact-head Windows qualification, and raw artifact audit remain blocking.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -3357,3 +3357,54 @@ No exact-head 4/4 result, no artifact download/independent PE/JIT/cache/shader a
 ### Disposition
 
 Milestone 9B: DEFER / NOT ACCEPTED. PR #287 remains open and draft. Keep the general record-driven HLSL/SPIR-V lowering, true field-name/type metadata parity, exact-head 4/4 Windows qualification and raw artifact audit as blocking acceptance gates.
+
+
+## 2027-01-02 — PR #287 Milestone 9B prepared-commit integration and test repair
+
+### Repository identity and changes
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `stage8c2-selfhost-bootstrap-20261229`  
+PR: [#287](https://github.com/Sharnou/Sharnou-Compiler/pull/287), OPEN / DRAFT / UNMERGED  
+Base: `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`  
+Starting branch HEAD inspected: `af3478af3d1770826a1c695322c6b673baf86b52`
+
+The existing branch was fast-forwarded (no new PR or branch) to prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696`. That commit:
+
+- Repairs Milestone 9A Stage0/Stage3 unwind semantic fingerprint comparison while retaining per-image prologue/allocation validation.
+- Adds the `@` lexer token, AST node kind 41, parser support for `@shader(stage = vertex|pixel|compute, entry = "...")`, and semantic checks for allowed stage and matching annotated function name.
+- Excludes annotation AST declarations from the normal top-level Sema/full-IR statement pass.
+- Adds `ShShaderSSAResultType`, `ShShaderSSAValidTypes`, `ShShaderSSAAppend`, and `ShShaderSSAValidateGraph` over fixed-width 8-word operation records; tests manually append example operations.
+- Fixes explicit Byte casts in the Milestone 9B test driver.
+
+The prepared commit did not lower annotated function bodies to ShaderOperation. The normal self-hosted AOT tests establish annotation acceptance and function execution only; they do not establish shader AST lowering.
+
+### CI defect found and repaired
+
+On exact prepared head `5119c9760f276e334296f1b9eb69b12ceb1b8696`, the push and PR Stage7A workflow combined `Test.ps1` steps failed, and independent Stage8A checks failed. The PR M6 lane also reported Stage8A failure after its earlier Stage7A–Stage7E checks passed. Stage7D and Stage7E independent steps passed in the Stage7A lanes. The Stage8A fixture still called `@` an invalid character and expected `REJECT_LEXER`, even though `@` had become a token to support annotations.
+
+The regression oracle was updated in commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1`: the Stage0 reference token map now includes `'@'=128`, and the fixture now expects parser rejection for `let x = @;`. This preserves a negative test for an invalid annotation marker in expression context rather than weakening the test. That fix still requires exact-head Windows confirmation.
+
+The four Actions runs on `5119c9760f276e334296f1b9eb69b12ceb1b8696` were still active when the source-repair commit superseded them:
+
+- Push Stage7A: run [53310796599](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310796599), job `165097305356` — combined suite failed; Stage7D and Stage7E independent steps passed; Stage8A independent step failed; later Stage8B step was still running at last detailed poll.
+- Push M6 baseline: run [53310796649](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310796649), job `165097305736` — M1–M6 baseline passed; later stages were still executing/skipping as the workflow progressed.
+- PR Stage7A: run [53310803081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310803081), job `165097322011` — combined suite failed; independent Stage7D and Stage7E passed; Stage8A independent step failed; later Stage8B step was still running at last detailed poll.
+- PR M6 baseline: run [53310803093](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310803093), job `165097322021` — M1–M6, stack probe, ABI planner, Stage7A–Stage7E checks passed; Stage8A failed and Stage8B was skipped before Stage8C-1 continued under `if: always()`.
+
+The four runs triggered for the Stage8A test-repair head `4bfdf60f26a71d075e8d02740ed8c540d474efd1` were push Stage7A [53311547597](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311547597), push M6 [53311547623](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311547623), PR M6 [53311552470](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311552470), and PR Stage7A [53311552437](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311552437). All four were pending without assigned jobs at the last poll. They are pre-documentation runs and cannot qualify the final documentation-bearing HEAD.
+
+### Milestone 9B implementation boundary — still blocking
+
+1. **AST -> SSA:** no traversal of annotated function bodies exists in either Stage0 or Stage3 to derive typed `ShaderOperation` instructions. Current operation test records are constructed manually.
+2. **Record-driven HLSL/DXBC and SPIR-V:** `ShShaderEmitHlsl` still emits fixed canonical stage strings. `ShShaderDecodeSpirvBase64` still chooses fixed embedded Base64 modules. The validated ShaderModule/interface/cbuffer/resource/SSA record contracts are not fed to a general lowering/serialization backend. Stage0 D3DCompile is authentic for supplied HLSL, but that is separate from record-driven generation. Genuine DXC DXIL remains optional only when both DXC executable and DLL are present; otherwise record `DXC_UNAVAILABLE`.
+3. **Source-derived CBuffer reflection:** Stage0 `Reflect-CBufferLayout` accepts JSON field descriptions; self-hosted reflection accepts primitive type-code and array-count slices. The test injects fixed names and expected offsets/sizes/padding. Actual Sharnou struct AST/IR field names and types are not serialized identically by Stage0 and Stage3.
+4. **Full WARP execution:** current WARP coverage creates an ID3D11Buffer constant buffer. It does not bind/execute VS+PS shaders with input layout/vertex buffer/render target/staging readback or dispatch CS through a UAV and assert GPU-written values.
+
+### Documentation and final qualification
+
+The development plan, issue register, and README were updated to record this boundary and keep the four implementation gates open. This session-state update is the final documentation file in the sequential docs update. Its commit is the documentation-bearing HEAD; only Actions runs whose `head_sha` equals that exact final commit can qualify. Require four of four exact-head Windows Server 2022 workflows to complete SUCCESS with zero failed steps. Then inspect raw logs and steps, download every applicable artifact, independently audit PE/JIT/cache/bootstrap/shader/WARP outputs, verify Stage2Compiler.exe SHA-256 equals Stage3Compiler.exe SHA-256, verify compiler skills 5/5, and compare uncompressed push/PR ZIP payloads. No artifact audit or 4/4 final-head result is claimed here.
+
+### Disposition
+
+Milestone 9B: **DEFER / NOT ACCEPTED**. The AST->SSA, record-driven HLSL/SPIR-V, source-derived Stage0/Stage3 reflection, and full WARP graphics/compute execution requirements are not complete. Keep PR #287 OPEN / DRAFT / UNMERGED. Do not merge, release, promote to default, accept Milestone 9B, or create another PR. Continue on this branch only.
