@@ -514,8 +514,10 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
         (Test-Path -LiteralPath $stage0LayoutPath -PathType Leaf)
     ) ('Exit=' + $stage0LayoutProcess.ExitCode + '; stdout=' + $stage0LayoutProcess.StdOut + '; stderr=' + $stage0LayoutProcess.StdErr)
     $layout0 = Get-Content -LiteralPath $stage0LayoutPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage0Work 'cbuffer-layout.bin')
-    Assert-M9B -Name 'Stage3 source-AST CBuffer metadata is emitted by the self-hosted compiler' -Condition (
+    $stage0Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage0Work 'cbuffer-layout.bin')
+    $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
+    Assert-M9B -Name 'Stage0 and Stage3 each emit source-AST CBuffer metadata' -Condition (
+        $stage0Layout.Version -eq 2 -and $stage0Layout.FieldCount -gt 0 -and $stage0Layout.RegisterSlot -eq 2 -and ($stage0Layout.TotalAlignedSizeBytes % 16) -eq 0 -and
         $stage3Layout.Version -eq 2 -and $stage3Layout.FieldCount -gt 0 -and
         $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.TotalAlignedSizeBytes -gt 0 -and
         ($stage3Layout.TotalAlignedSizeBytes % 16) -eq 0
