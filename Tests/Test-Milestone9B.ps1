@@ -425,7 +425,7 @@ let badOffsets: Slice<Int64> = badOffsetsStorage[0..len(badOffsetsStorage)];
 let badSizes: Slice<Int64> = badSizesStorage[0..len(badSizesStorage)];
 let badPaddingStarts: Slice<Int64> = badPaddingStartsStorage[0..len(badPaddingStartsStorage)];
 let badPaddingSizes: Slice<Int64> = badPaddingSizesStorage[0..len(badPaddingSizesStorage)];
-badTypes[0]=99; badCounts[0]=0;
+badTypes[0]=(99 as Int64); badCounts[0]=(0 as Int64);
 let badTotal: Int64=(0 as Int64);
 if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStarts,badPaddingSizes,1,&badTotal)) { failed = true; }
 if (failed) { let ignoredFail: Integer = sh_log("SHADER_IR_CORE_FAIL"); }
