@@ -146,3 +146,11 @@ The current PR #287 source does include the native Stage3 JIT path (`Stage9AJitE
 ### Final source delta before documentation snapshot — 2027-01-01
 
 The Stage1 cache-directory path now passes a null-terminated UInt8 buffer to CreateDirectoryA, matching the Win64 pointer ABI. The five-skill gate checks Stage0/Stage1 pass order and headless compiler-pass boundaries; Stage0's game-window API emitters generate target-game code and are not editor/UI state. The source candidate before this documentation snapshot was `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. The final documentation-bearing HEAD must receive four fresh Windows Server 2022 SUCCESS runs with zero failed steps and independent PE/JIT/cache/bootstrap artifact audit. Disposition remains DEFER / NOT ACCEPTED.
+ 
+## Milestone 9B shader compiler candidate — 2027-01-02
+
+PR #287 on stage8c2-selfhost-bootstrap-20261229 adds the twelfth self-hosted ShaderCompiler module, Stage0 D3DCompile/DXBC and DXC host integration, SPIR-V 1.3 stage proof modules, HLSL constant-buffer layout calculation, a D3D11 WARP constant-buffer allocation test, and Windows CI coverage. The vertex, pixel and compute HLSL examples are aligned with the corresponding SPIR-V proof-module behavior. The Stage0 Reflection.Emit host was updated for the PowerShell 7/.NET assembly API.
+
+This is a candidate implementation, not an accepted general-purpose shader compiler. HLSL/SPIR-V output currently selects canonical vertex/pixel/compute templates; arbitrary ShaderModule operations, interface declarations, CBuffer records and resource graphs are not yet lowered dynamically. Stage3 CBuffer test metadata does not yet carry actual field/type names, and the WARP test does not execute a complete shader pipeline. DXIL and all generated native artifacts require final Windows runner evidence.
+
+Milestone 9B disposition: DEFER / NOT ACCEPTED pending general typed-IR lowering, full Stage0/Stage3 reflection parity, final documentation-bearing 4/4 Windows Server 2022 workflow success and independent raw-artifact audit. PR #287 remains open/draft for owner review.
