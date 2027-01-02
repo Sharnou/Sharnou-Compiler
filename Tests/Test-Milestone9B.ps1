@@ -425,14 +425,14 @@ if (failed) { let ignoredFail: Integer = sh_log("SHADER_IR_CORE_FAIL"); }
 else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
 '@
     if (-not (Test-Path -LiteralPath $cbufferFixturePath -PathType Leaf)) { throw 'Source-derived CBuffer fixture is missing.' }
-    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage0Work 'SourceCBuffer.sharnou') -Force
-    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage3Work 'SourceCBuffer.sharnou') -Force
     $driverPath = Join-Path $evidenceRoot 'shader-ir-driver.sharnou'
     $driverImports = 'import "../../Compiler/ShaderSourceReflection.sharnou";' + [Environment]::NewLine
     [IO.File]::WriteAllText($driverPath,($driverImports + $shaderModuleText + [Environment]::NewLine + $driver),$utf8NoBom)
     $stage0Work = Join-Path $evidenceRoot 'Stage0'
     $stage3Work = Join-Path $evidenceRoot 'Stage3'
     New-Item -ItemType Directory -Path $stage0Work,$stage3Work -Force | Out-Null
+    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage0Work 'SourceCBuffer.sharnou') -Force
+    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage3Work 'SourceCBuffer.sharnou') -Force
     $stage0DriverExe = Join-Path $evidenceRoot 'ShaderDriver.Stage0.exe'
     $stage0Compile = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-Source',$driverPath,'-Output',$stage0DriverExe) -WorkingDirectory $repoRoot -TimeoutMilliseconds 600000
     Assert-M9B -Name 'Stage0 AOT compiles the unified Shader IR driver' -Condition (-not $stage0Compile.TimedOut -and $stage0Compile.ExitCode -eq 0 -and (Test-Path -LiteralPath $stage0DriverExe -PathType Leaf)) ('Exit=' + $stage0Compile.ExitCode + '; stdout=' + $stage0Compile.StdOut + '; stderr=' + $stage0Compile.StdErr)
@@ -509,7 +509,6 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     ) ('Exit=' + $stage0LayoutProcess.ExitCode + '; stdout=' + $stage0LayoutProcess.StdOut + '; stderr=' + $stage0LayoutProcess.StdErr)
     $layout0 = Get-Content -LiteralPath $stage0LayoutPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage0Work 'cbuffer-layout.bin')
-    $stage3LayoutPr = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
     Assert-M9B -Name 'Stage3 source-AST CBuffer metadata is emitted by the native self-hosted driver' -Condition (
         $stage3Layout.Version -eq 2 -and $stage3Layout.FieldCount -gt 0 -and
         $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.TotalAlignedSizeBytes -gt 0 -and
