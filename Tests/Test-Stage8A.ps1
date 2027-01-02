@@ -101,7 +101,7 @@ function Get-Stage0TokenKind {
         '{'=100; '}'=101; '('=102; ')'=103; '['=104; ']'=105; ';'=106; ','=107; ':'=108;
         '='=109; '+'=110; '-'=111; '*'=112; '/'=113; '!'=114; '<'=115; '>'=116;
         '&&'=117; '||'=118; '=='=119; '!='=120; '<='=121; '>='=122; '->'=123;
-        '..'=124; '.'=125; '&'=126
+        '..'=124; '.'=125; '&'=126; '@'=128
     }
     if ([string]$Token.Kind -ceq 'Symbol' -and $symbolKinds.ContainsKey([string]$Token.Text)) { return [int]$symbolKinds[[string]$Token.Text] }
     throw ("Unsupported Stage0 reference token Kind={0} Text=[{1}]." -f $Token.Kind,$Token.Text)
@@ -445,7 +445,7 @@ foreach ($fixtureName in $positiveCases) {
 }
 
 $negativeCases = @(
-    [pscustomobject]@{ Name='invalid character'; Source='let x = @;'; Stage1='REJECT_LEXER'; Line=1; Column=9 },
+    [pscustomobject]@{ Name='invalid annotation marker in expression'; Source='let x = @;'; Stage1='REJECT_PARSE'; Line=1; Column=9 },
     [pscustomobject]@{ Name='unterminated string'; Source='let text: String = "open'; Stage1='REJECT_LEXER'; Line=1; Column=20 },
     [pscustomobject]@{ Name='unterminated block comment'; Source='/* never closed'; Stage1='REJECT_LEXER'; Line=1; Column=1 },
     [pscustomobject]@{ Name='missing print closing parenthesis'; Source='print(1;'; Stage1='REJECT_PARSE'; Line=1; Column=8 },
