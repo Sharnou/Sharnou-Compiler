@@ -230,10 +230,18 @@ try {
     $driver = @'
 fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Boolean {
     if (value < (0 as Int64) || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
-    output[*cursor] = (value % (256 as Int64)) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / (256 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / (65536 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / (16777216 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
+    let q0: Int64 = value;
+    let q1: Int64 = value / (256 as Int64);
+    let q2: Int64 = value / (65536 as Int64);
+    let q3: Int64 = value / (16777216 as Int64);
+    let b0: Int64 = q0 - ((q0 / (256 as Int64)) * (256 as Int64));
+    let b1: Int64 = q1 - ((q1 / (256 as Int64)) * (256 as Int64));
+    let b2: Int64 = q2 - ((q2 / (256 as Int64)) * (256 as Int64));
+    let b3: Int64 = q3 - ((q3 / (256 as Int64)) * (256 as Int64));
+    output[*cursor] = b0 as Byte; *cursor = *cursor + 1;
+    output[*cursor] = b1 as Byte; *cursor = *cursor + 1;
+    output[*cursor] = b2 as Byte; *cursor = *cursor + 1;
+    output[*cursor] = b3 as Byte; *cursor = *cursor + 1;
     return true;
 }
 fn ShaderWriteText(stage: Integer): Integer {
