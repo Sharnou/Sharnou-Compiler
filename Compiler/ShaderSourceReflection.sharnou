@@ -1,0 +1,200 @@
+import "Lexer.sharnou";
+import "Parser.sharnou";
+import "Sema.sharnou";
+
+// SHCB v2 is a self-describing reflection stream generated from parsed
+// Sharnou Struct/StructField AST nodes. This initial backend intentionally
+// supports scalar 32-bit cbuffer fields only; unsupported source types fail
+// closed rather than borrowing native-ABI struct offsets.
+fn ShShaderSourceAstGet(nodes: Slice<Int64>, node: Integer, field: Integer): Integer {
+    if (node < 0) { return -1; }
+    return nodes[node*10+field] as Integer;
+}
+fn ShShaderSourceNameEquals(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, expected: Slice<Byte>): Boolean {
+    if (node < 0) { return false; }
+    let start: Integer = ShShaderSourceAstGet(nodes,node,5);
+    let end: Integer = ShShaderSourceAstGet(nodes,node,6);
+    if (start < 0 || end < start || end > len(source) || end-start != len(expected)) { return false; }
+    let i: Integer = 0;
+    while (i < len(expected)) {
+        if (source[start+i] != expected[i]) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+fn ShShaderSourceFindNaturalFieldLayout(layouts: Slice<Int64>, structNode: Integer, fieldNode: Integer, byteOffset: Ptr<Integer>, byteSize: Ptr<Integer>): Boolean {
+    let i: Integer=0;
+    while (i*5+4<len(layouts)) {
+        let base: Integer=i*5;
+        if ((layouts[base] as Integer)==structNode && (layouts[base+1] as Integer)==fieldNode) {
+            *byteOffset=layouts[base+2] as Integer;
+            *byteSize=layouts[base+3] as Integer;
+            return true;
+        }
+        i=i+1;
+    }
+    return false;
+}
+fn ShShaderSourceFindNaturalStructLayout(layouts: Slice<Int64>, structNode: Integer, byteSize: Ptr<Integer>, alignment: Ptr<Integer>): Boolean {
+    let i: Integer=0;
+    while (i*5+4<len(layouts)) {
+        let base: Integer=i*5;
+        if ((layouts[base] as Integer)==structNode && (layouts[base+1] as Integer)==-1) {
+            *byteSize=layouts[base+2] as Integer;
+            *alignment=layouts[base+3] as Integer;
+            return *byteSize>0 && *alignment>0;
+        }
+        i=i+1;
+    }
+    return false;
+}
+fn ShShaderSourceWriteU32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Integer): Boolean {
+    if (value < 0 || value > 2147483647 || *cursor < 0 || *cursor+4 > len(output)) { return false; }
+    output[*cursor]=(value-(value/256)*256) as Byte; *cursor=*cursor+1;
+    output[*cursor]=((value/256)-((value/65536)*256)) as Byte; *cursor=*cursor+1;
+    output[*cursor]=((value/65536)-((value/16777216)*256)) as Byte; *cursor=*cursor+1;
+    output[*cursor]=(value/16777216) as Byte; *cursor=*cursor+1;
+    return true;
+}
+fn ShShaderSourceWriteSourceSpan(output: Slice<Byte>, cursor: Ptr<Integer>, source: Slice<Byte>, start: Integer, end: Integer): Boolean {
+    if (start < 0 || end <= start || end > len(source)) { return false; }
+    let count: Integer=end-start;
+    if (count > 128 || !ShShaderSourceWriteU32(output,cursor,count)) { return false; }
+    let i: Integer=0;
+    while (i<count) {
+        if (*cursor<0 || *cursor>=len(output)) { return false; }
+        output[*cursor]=source[start+i];
+        *cursor=*cursor+1;
+        i=i+1;
+    }
+    return true;
+}
+fn ShShaderSourceWriteHlslType(output: Slice<Byte>, cursor: Ptr<Integer>, typeCode: Integer): Boolean {
+    if (typeCode==3 || typeCode==9) {
+        if (!ShShaderSourceWriteU32(output,cursor,3) || *cursor+3>len(output)) { return false; }
+        output[*cursor]=105 as Byte; output[*cursor+1]=110 as Byte; output[*cursor+2]=116 as Byte; *cursor=*cursor+3;
+        return true;
+    }
+    if (typeCode==10) {
+        if (!ShShaderSourceWriteU32(output,cursor,4) || *cursor+4>len(output)) { return false; }
+        output[*cursor]=117 as Byte; output[*cursor+1]=105 as Byte; output[*cursor+2]=110 as Byte; output[*cursor+3]=116 as Byte; *cursor=*cursor+4;
+        return true;
+    }
+    if (typeCode==1) {
+        if (!ShShaderSourceWriteU32(output,cursor,4) || *cursor+4>len(output)) { return false; }
+        output[*cursor]=98 as Byte; output[*cursor+1]=111 as Byte; output[*cursor+2]=111 as Byte; output[*cursor+3]=108 as Byte; *cursor=*cursor+4;
+        return true;
+    }
+    return false;
+}
+
+// Output format:
+// "SHCB", u32 version=2, u32 registerSlot, u32 fieldCount, u32 totalAlignedBytes,
+// repeated {name, sourceType, hlslType strings; arrayCount, byteOffset, byteSize,
+// arrayElementStride, paddingStart, paddingSize}, then final paddingStart,paddingSize.
+fn ShShaderSourceReflectCBuffer(source: Slice<Byte>, structName: Slice<Byte>, registerSlot: Integer, output: Slice<Byte>, outputCursor: Ptr<Integer>): Boolean {
+    if (len(source)<=0 || len(source)>65536 || len(structName)<=0 || len(structName)>128 ||
+        registerSlot<0 || registerSlot>=14 || len(output)<64) { return false; }
+    let tokenStorage: Int64[]=new Int64[len(source)*5+16];
+    let tokens: Slice<Int64>=tokenStorage[0..len(tokenStorage)];
+    let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
+    if (tokenCount<=0 || tokenCount*5+1>len(tokens)) { return false; }
+    let nodeStorage: Int64[]=new Int64[len(source)*20+64];
+    let nodes: Slice<Int64>=nodeStorage[0..len(nodeStorage)];
+    let nodeCount: Integer=0;
+    let program: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
+    if (program<0 || nodeCount<=0 || nodeCount*10>len(nodes)) { return false; }
+    let errorNode: Integer=-1;
+    let errorCode: Integer=0;
+    if (!Stage8BSemaCheck(source,nodes,program,&errorNode,&errorCode)) { return false; }
+    let naturalLayoutStorage: Int64[]=new Int64[len(source)*5+64];
+    let naturalLayouts: Slice<Int64>=naturalLayoutStorage[0..len(naturalLayoutStorage)];
+    if (!Stage8BSemaBuildStructLayouts(source,nodes,program,naturalLayouts,&errorNode,&errorCode)) { return false; }
+
+    let structNode: Integer=-1;
+    let item: Integer=ShShaderSourceAstGet(nodes,program,2);
+    while (item>=0) {
+        if (ShShaderSourceAstGet(nodes,item,0)==2 &&
+            ShShaderSourceNameEquals(source,nodes,ShShaderSourceAstGet(nodes,item,2),structName)) {
+            if (structNode>=0) { return false; }
+            structNode=item;
+        }
+        item=ShShaderSourceAstGet(nodes,item,4);
+    }
+    if (structNode<0) { return false; }
+
+    let fieldCount: Integer=0;
+    let field: Integer=ShShaderSourceAstGet(nodes,structNode,3);
+    while (field>=0) {
+        fieldCount=fieldCount+1;
+        if (fieldCount>256) { return false; }
+        field=ShShaderSourceAstGet(nodes,field,4);
+    }
+    if (fieldCount<=0) { return false; }
+    let structCount: Integer=0;
+    item=ShShaderSourceAstGet(nodes,program,2);
+    while (item>=0) { if (ShShaderSourceAstGet(nodes,item,0)==2) { structCount=structCount+1; } item=ShShaderSourceAstGet(nodes,item,4); }
+    if (structCount!=1) { return false; }
+    let sourceStructByteSize: Integer=0;
+    let sourceStructAlignment: Integer=0;
+    if (!ShShaderSourceFindNaturalStructLayout(naturalLayouts,structNode,&sourceStructByteSize,&sourceStructAlignment)) { return false; }
+
+    output[0]=83 as Byte; output[1]=72 as Byte; output[2]=67 as Byte; output[3]=66 as Byte;
+    *outputCursor=4;
+    if (!ShShaderSourceWriteU32(output,outputCursor,2) ||
+        !ShShaderSourceWriteU32(output,outputCursor,registerSlot) ||
+        !ShShaderSourceWriteU32(output,outputCursor,fieldCount) ||
+        !ShShaderSourceWriteU32(output,outputCursor,0)) { return false; }
+
+    let cursor: Integer=0;
+    field=ShShaderSourceAstGet(nodes,structNode,3);
+    while (field>=0) {
+        let nameNode: Integer=ShShaderSourceAstGet(nodes,field,2);
+        let typeNode: Integer=ShShaderSourceAstGet(nodes,field,3);
+        let typeCode: Integer=Stage8BSemaType(source,nodes,program,typeNode,&errorNode,&errorCode);
+        let sourceByteOffset: Integer=-1;
+        let sourceByteSize: Integer=0;
+        if (!ShShaderSourceFindNaturalFieldLayout(naturalLayouts,structNode,field,&sourceByteOffset,&sourceByteSize)) { return false; }
+        let fieldSize: Integer=4;
+        let serializedTypeCode: Integer=0;
+        if (typeCode==3 || typeCode==9) { serializedTypeCode=2; }
+        else { if (typeCode==10) { serializedTypeCode=3; }
+        else { if (typeCode==1) { serializedTypeCode=4; }
+        else { return false; } } }
+
+        let placed: Integer=cursor;
+        let registerOffset: Integer=cursor-(cursor/16)*16;
+        let paddingStart: Integer=cursor;
+        let paddingSize: Integer=0;
+        if (registerOffset+fieldSize>16) {
+            placed=((cursor+15)/16)*16;
+            paddingSize=placed-cursor;
+        }
+        if (placed>65532-fieldSize ||
+            !ShShaderSourceWriteSourceSpan(output,outputCursor,source,ShShaderSourceAstGet(nodes,nameNode,5),ShShaderSourceAstGet(nodes,nameNode,6)) ||
+            !ShShaderSourceWriteSourceSpan(output,outputCursor,source,ShShaderSourceAstGet(nodes,typeNode,5),ShShaderSourceAstGet(nodes,typeNode,6)) ||
+            !ShShaderSourceWriteHlslType(output,outputCursor,typeCode) ||
+            !ShShaderSourceWriteU32(output,outputCursor,serializedTypeCode) ||
+            !ShShaderSourceWriteU32(output,outputCursor,0) ||
+            !ShShaderSourceWriteU32(output,outputCursor,placed) ||
+            !ShShaderSourceWriteU32(output,outputCursor,fieldSize) ||
+            !ShShaderSourceWriteU32(output,outputCursor,fieldSize) ||
+            !ShShaderSourceWriteU32(output,outputCursor,paddingStart) ||
+            !ShShaderSourceWriteU32(output,outputCursor,paddingSize) ||
+            !ShShaderSourceWriteU32(output,outputCursor,sourceByteOffset) ||
+            !ShShaderSourceWriteU32(output,outputCursor,sourceByteSize)) { return false; }
+        cursor=placed+fieldSize;
+        field=ShShaderSourceAstGet(nodes,field,4);
+    }
+    let total: Integer=((cursor+15)/16)*16;
+    if (total<=0 || total>65536 || *outputCursor+8>len(output)) { return false; }
+    output[16]=(total-(total/256)*256) as Byte;
+    output[17]=((total/256)-((total/65536)*256)) as Byte;
+    output[18]=(total/65536) as Byte;
+    output[19]=0 as Byte;
+    if (!ShShaderSourceWriteU32(output,outputCursor,sourceStructByteSize) ||
+        !ShShaderSourceWriteU32(output,outputCursor,sourceStructAlignment) ||
+        !ShShaderSourceWriteU32(output,outputCursor,cursor) ||
+        !ShShaderSourceWriteU32(output,outputCursor,total-cursor)) { return false; }
+    return true;
+}

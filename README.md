@@ -114,3 +114,56 @@ These checks do not claim Windows RtlLookupFunctionEntry/RtlVirtualUnwind qualif
 ## Milestone 7B candidate status
 
 The isolated branch `milestone-7b-boolean-control-flow-20261223` is stacked on the B2 candidate at `b7838c649e867f8580b5b11f63af9d3828651be6`. Its 39-case suite is integrated into the cumulative Windows workflow with M1-M6 (83), stack-probe/unwind (6), runtime Win64 ABI (24), typed ABI planner (61), and Stage 7A (23), for a requested same-head total of 236 functional checks. This is candidate branch documentation only; do not infer owner acceptance, merge, promotion, or default-branch integration from the presence of the implementation or a workflow trigger.
+
+
+## Current self-hosting compiler qualification status — 2026-12-31
+
+The Stage 1 → Stage 2 11-module failure has a source-level bounded-buffer diagnosis: 269 functions exceeded the old 512-Int64 (256-function) x64 function-offset array. The branch fix expands this to 640 slots and adds an explicit two-slot bounds check. A 257-function reproducer is included in Stage8C2 tests. Five compiler engineering skills and an executable PowerShell harness are present in `Skills/` and `Tools/Invoke-CompilerSkills.ps1`.
+
+These changes are not yet Windows-qualified. The latest four exact-head Windows Server 2022 runs were pending without assigned jobs. The self-hosted Stage3 native JIT and JIT-CACHE are still not implemented; `Compiler/JitRuntime.sharnou` remains fail-closed. Milestone 9A is **DEFER / NOT ACCEPTED**; PR #287 remains OPEN / DRAFT / UNMERGED. See `Docs/AI-SESSION-STATE.md` and `Docs/AI-ISSUE-REGISTER.md` for exact commit/run evidence and outstanding gates.
+
+The Milestone 9A suite now explicitly checks that unsupported self-hosted Stage3 `--emit-mode=jit-cache --cache-dir` fails closed without writing a cache artifact. Positive Stage3 JIT/JIT-cache is still not implemented; overall status remains DEFER / NOT ACCEPTED.
+
+
+## Current Milestone 9A / Stage3 JIT status — 2026-12-31
+
+The current PR #287 candidate still does not implement self-hosted Stage3 native JIT or JIT-cache. `Compiler/JitRuntime.sharnou` remains error-901 fail-closed; `Stage1Compiler.exe`'s self-hosted CLI accepts AOT/JIT but not JIT-cache, and JIT exits 22 when it reaches the placeholder. The eight Win64 memory/protection/symbol/unwind APIs are not wired through the compiler's builtin, IR, codegen and import layers. The Milestone 9A tests still contain negative placeholder expectations. Stage0's PowerShell native JIT is not Stage3 native execution.
+
+The four exact-head Windows runs on `734c61594fd9e08f08fa8cf5a85076296fc78651` are documented in `Docs/AI-SESSION-STATE.md`; all were still IN_PROGRESS at last inspection, and the two Stage 7A lane combined-suite steps had failed while their independent Stage 8B tests continued. These runs are not 4-of-4 SUCCESS and do not qualify a later documentation-bearing HEAD. Milestone 9A remains **DEFER / NOT ACCEPTED**; PR #287 remains OPEN / DRAFT / UNMERGED.
+
+## Stage 8C-2 semantic/ABI repair status — 2027-01-01
+
+PR #287 remains OPEN / DRAFT / UNMERGED. The 11-module Stage1 -> Stage2 rejection was traced to UInt64 being excluded from the self-hosted Sema numeric/type-layout domain and to signed Win64 API parameter mappings for unsigned SIZE_T/DWORD declarations. The same branch now corrects those mappings, adds the missing Stage0 process-API builtin registrations, uses ABI-exact UInt8 buffers/scalar UInt32 output in the cache-child launcher, and updates the RtlAddFunctionTable ABI test oracle. Compiler-pass order and headless/no-editor coupling checks are now part of the five-skill gate.
+
+These are source corrections, not acceptance evidence. The final documentation-bearing HEAD still requires all four exact-head Windows Server 2022 workflows to succeed with zero failed steps and independent PE/JIT/cache/bootstrap artifact review. Stage0's legacy host still performs some semantic/ownership checks during AST construction; a fully separate Stage0 AST Sema pass remains a documented limitation. Stage3 native JIT/JIT-cache positive execution, CACHE_MISS/CACHE_HIT and tamper rejection remain unqualified. Overall disposition: **DEFER / NOT ACCEPTED**. See `Docs/AI-DEVELOPMENT-PLAN.md`, `Docs/AI-SESSION-STATE.md`, `Docs/AI-ISSUE-REGISTER.md` and Issue #8 for the evidence and remaining gates.
+
+
+### Stage3 JIT implementation clarification — 2027-01-01
+
+The current PR #287 source does include the native Stage3 JIT path (`Stage9AJitExecuteNative`, Win64 memory/protection/import/unwind operations and `sh_jit_invoke`) and Stage1's content-addressed `--emit-mode=jit-cache --cache-dir` path (source/compiler/target identity, PE+manifest verification, CACHE_MISS/CACHE_HIT, cached child execution and tamper rejection). `Tests/Test-Milestone9A.ps1` includes positive/negative runtime and standalone Game AOT checks. These implementations are present but remain **unqualified** until all four exact-head Windows Server 2022 workflows pass and the produced PE/JIT/cache/bootstrap artifacts are independently audited. Do not confuse historical pre-implementation status entries above with the current source, and do not treat source presence as acceptance.
+
+
+### Final source delta before documentation snapshot — 2027-01-01
+
+The Stage1 cache-directory path now passes a null-terminated UInt8 buffer to CreateDirectoryA, matching the Win64 pointer ABI. The five-skill gate checks Stage0/Stage1 pass order and headless compiler-pass boundaries; Stage0's game-window API emitters generate target-game code and are not editor/UI state. The source candidate before this documentation snapshot was `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. The final documentation-bearing HEAD must receive four fresh Windows Server 2022 SUCCESS runs with zero failed steps and independent PE/JIT/cache/bootstrap artifact audit. Disposition remains DEFER / NOT ACCEPTED.
+ 
+## Milestone 9B shader compiler candidate — 2027-01-02
+
+PR #287 on stage8c2-selfhost-bootstrap-20261229 adds the twelfth self-hosted ShaderCompiler module, Stage0 D3DCompile/DXBC and DXC host integration, SPIR-V 1.3 stage proof modules, HLSL constant-buffer layout calculation, a D3D11 WARP constant-buffer allocation test, and Windows CI coverage. The vertex, pixel and compute HLSL examples are aligned with the corresponding SPIR-V proof-module behavior. The Stage0 Reflection.Emit host was updated for the PowerShell 7/.NET assembly API.
+
+This is a candidate implementation, not an accepted general-purpose shader compiler. HLSL/SPIR-V output currently selects canonical vertex/pixel/compute templates; arbitrary ShaderModule operations, interface declarations, CBuffer records and resource graphs are not yet lowered dynamically. Stage3 CBuffer test metadata does not yet carry actual field/type names, and the WARP test does not execute a complete shader pipeline. DXIL and all generated native artifacts require final Windows runner evidence.
+
+Milestone 9B disposition: DEFER / NOT ACCEPTED pending general typed-IR lowering, full Stage0/Stage3 reflection parity, final documentation-bearing 4/4 Windows Server 2022 workflow success and independent raw-artifact audit. PR #287 remains open/draft for owner review.
+
+
+## Milestone 9B current engineering boundary — 2027-01-02
+
+PR #287 on `stage8c2-selfhost-bootstrap-20261229` now contains the `@shader(stage = ..., entry = "...")` lexer/parser/Sema path, typed SSA append/validation helpers, a source-AST CBuffer reflection path, and the corrected Stage8C2 annotation-position negative test. No new branch or PR was created.
+
+Stage0 and Stage3 source-derived CBuffer metadata is **partially implemented** through `Compiler/ShaderSourceReflection.sharnou`: it parses the source, runs Sema/layout, and serializes names, source and HLSL type strings, offsets, sizes, source-layout data, padding and aligned size. The self-hosted mapping now maps `Integer`/`Int32` to HLSL `int` and `UInt32` to `uint`. The current reflection backend remains restricted to one struct per file and scalar 32-bit `Integer`, `Int32`, `UInt32`, and `Boolean` fields. Fixed arrays with 16-byte strides, vectors, matrices and broader layout parity are not yet proven; this work is not complete.
+
+Three major shader requirements remain unimplemented: annotated function bodies are not lowered from AST to typed `ShaderOperation` records; `ShShaderEmitHlsl` still uses fixed stage templates and `ShShaderDecodeSpirvBase64` still selects fixed proof modules; and the WARP test still creates only a constant-buffer object rather than executing a VS+PS render/readback and CS UAV dispatch/readback. Stage0's real `d3dcompiler_47.dll!D3DCompile` host compiles supplied HLSL to authentic DXBC; this is not general ShaderModule record lowering. DXC output requires both `dxc.exe` and `dxcompiler.dll`; otherwise report `DXC_UNAVAILABLE`. Never synthesize DXBC or DXIL.
+
+The latest pre-documentation source checkpoint is `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22`. Its four Windows Server 2022 push/PR workflows were pending without assigned jobs at last poll: push Stage7A `53322486630`, push M6 `53322486720`, PR Stage7A `53322493261`, PR M6 `53322493258`. Earlier raw logs from a different source checkpoint exposed the Stage8C2 exit-code mismatch and a Stage3 JIT-cache child that exited 1 despite a cache PE byte-identical to Stage3 AOT; the test oracle was repaired, while the JIT-cache child runtime failure remains unresolved. None of the previous runs qualifies a later final documentation-bearing HEAD.
+
+Milestone 9B remains **DEFER / NOT ACCEPTED**. The four final-head Windows workflows must pass with zero failed steps, and PE/JIT/cache/bootstrap/shader/WARP artifacts must be independently audited. PR #287 remains OPEN / DRAFT / UNMERGED; no default-branch promotion is implied.

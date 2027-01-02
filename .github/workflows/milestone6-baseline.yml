@@ -19,6 +19,8 @@ on:
       - stage8b-selfhost-ir-verifier-20261224
       - stage8b2-full-ir-lowering-20261224
       - stage8c1-selfhost-codegen-pe-20261225
+      - stage8c2-selfhost-bootstrap-20261229
+      - milestone-9a-jit-aot-pe-modules-20261231
   push:
     branches:
       - fix/m6-83case-baseline-reconcile-20261222
@@ -35,6 +37,8 @@ on:
       - stage8b-selfhost-ir-verifier-20261224
       - stage8b2-full-ir-lowering-20261224
       - stage8c1-selfhost-codegen-pe-20261225
+      - stage8c2-selfhost-bootstrap-20261229
+      - milestone-9a-jit-aot-pe-modules-20261231
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ concurrency:
 jobs:
   windows-m6-83:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - name: Checkout exact PR head / pushed commit
         uses: actions/checkout@v4
@@ -113,6 +117,31 @@ jobs:
         if: always()
         shell: powershell
         run: .\Tests\Test-Stage8C.ps1
+      - name: Verify Stage 8C-2 full self-hosting bootstrap fixed point
+        if: always()
+        shell: powershell
+        run: .\Tests\Test-Stage8C2.ps1
+      - name: Verify Milestone 9A named PE/IR architecture and AOT/JIT modes
+        if: always()
+        shell: powershell
+        run: .\Tests\Test-Milestone9A.ps1
+      - name: Verify Milestone 9B shader compilation, SPIR-V and CBuffer/WARP pipeline
+        if: always()
+        shell: pwsh
+        run: .\Tests\Test-Milestone9B.ps1
+
+      - name: Enforce five compiler engineering skills (5/5)
+        if: always()
+        shell: pwsh
+        run: .\Tools\Invoke-CompilerSkills.ps1
+      - name: Upload compiler engineering skill evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiler-engineering-skills-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/CompilerSkills/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Stage 7E ABI and PE qualification evidence
         if: always()
@@ -181,5 +210,29 @@ jobs:
         with:
           name: stage8c1-selfhost-codegen-pe-${{ github.event.pull_request.head.sha || github.sha }}
           path: Build/Stage8CEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Stage 8C-2 self-hosting bootstrap evidence and compiler binaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage8c2-selfhost-bootstrap-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Stage8C2Evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Milestone 9A JIT/AOT and PE/IR evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone9a-jit-aot-pe-modules-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Milestone9AEvidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload Milestone 9B shader, SPIR-V and GPU-pipeline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone9b-shader-gpu-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/Milestone9BEvidence/
           if-no-files-found: ignore
           retention-days: 14

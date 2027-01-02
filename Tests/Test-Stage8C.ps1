@@ -44,7 +44,9 @@ function Invoke-Stage8CProcess {
     $timedOut = -not $process.WaitForExit(60000)
     if ($timedOut) {
         try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
-        $process.WaitForExit()
+        if (-not $process.WaitForExit(5000)) {
+            throw 'Timed-out native codegen process did not terminate within 5 seconds after Kill().'
+        }
     }
     return [pscustomobject]@{
         ExitCode=$(if ($timedOut) { -2 } else { [int]$process.ExitCode })
@@ -76,10 +78,38 @@ try {
     $stage0SourceText = Get-Content -LiteralPath (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1') -Raw
     if ($codegenSource -notmatch 'fn Stage8CX64EmitInstruction\(source: Slice<Byte>, nodes: Slice<Int64>, workspace: Slice<Int64>, code: Slice<Byte>, cursor: Ptr<Integer>, data: Slice<Byte>, dataLength: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, labels: Slice<Int64>, registerContext: Slice<Int64>, instructionIndex: Integer, frameSize: Integer, program: Integer\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitInstruction\(source,nodes,workspace,code,codeLength,data,dataLength,fixups,fixupCount,labels,registerContext,insStart\+ii,frameSize,root\)' -or
-        $codegenSource -notmatch 'let registerContextStorage: Int64\[\]=new Int64\[3072\]' -or
-        $codegenSource -notmatch 'let regSlots: Slice<Int64> =registerContext\[0\.\.1024\]' -or
-        $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[1024\.\.2048\]' -or
-        $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[2048\.\.3072\]' -or
+        $codegenSource -notmatch 'let registerContextStorage: Int64\[\]=new Int64\[12288\]' -or
+        $codegenSource -notmatch 'let regSlots: Slice<Int64> =registerContext\[0\.\.4096\]' -or
+        $codegenSource -notmatch 'let regOps: Slice<Int64> =registerContext\[4096\.\.8192\]' -or
+        $codegenSource -notmatch 'let regTypes: Slice<Int64> =registerContext\[8192\.\.12288\]' -or
+        $codegenSource -notmatch 'if\(reg>=4096\)\{return false;\}' -or
+        $codegenSource -notmatch 'len\(workspace\)<3875648' -or
+        $codegenSource -notmatch 'blockCount>16384' -or
+        $codegenSource -notmatch 'len\(labels\)<16389' -or
+        $codegenSource -notmatch 'labels\[16384\]=\(\*cursor\) as Int64;' -or
+        $stage1SourceText -notmatch 'let labelsStorage: Int64\[\]=new Int64\[16389\]' -or
+        $codegenSource -notmatch 'len\(functionOffsets\)<768' -or
+        $codegenSource -notmatch 'len\(runtimeFunctions\)<1536' -or
+        $codegenSource -notmatch 'functionCount<1 \|\| functionCount>384 \|\| functionCount\*2>len\(functionOffsets\)' -or
+        $irBuilderSource -notmatch 'if\(index>=384\)' -or
+        $irBuilderSource -notmatch 'let regTypes: Slice<Int64> =workspace\[2252352\.\.3825216\]' -or
+        $irBuilderSource -notmatch 'let structs: Slice<Int64> =workspace\[3825216\.\.3825728\]' -or
+        $irBuilderSource -notmatch 'let fields: Slice<Int64> =workspace\[3825728\.\.3831872\]' -or
+        $irBuilderSource -notmatch 'let workspaceStorage: Int64\[\]=new Int64\[3875648\]' -or
+        $irBuilderSource -notmatch 'let instructions: Slice<Int64> =workspace\[204352\.\.2039360\]' -or
+        $irBuilderSource -notmatch 'if \(ins<0 \|\| ins>=131072\)' -or
+        $irBuilderSource -notmatch 'oldCount<0 \|\| oldCount>131072' -or
+        $irBuilderSource -notmatch 'new Int64\[131072\]' -or
+        $irVerifierSource -notmatch 'instructionCount<0 \|\| instructionCount>131072' -or
+        $irBuilderSource -notmatch 'len\(workspace\)<3875648' -or
+        $irBuilderSource -notmatch '\*ec=272;\s*if\(!Stage8BFullBuildStructLayouts' -or
+        $irBuilderSource -notmatch '\*ec=273;\s*if\(!Stage8BFullCreateFunctions' -or
+        $irBuilderSource -notmatch '\*ec=274;\s*if\(!Stage8BFullPrepareAllFunctions' -or
+        $irBuilderSource -notmatch 'valueReg<0 \|\| valueReg>=4096' -or
+        $irBuilderSource -notmatch '\(activeFunctions\[fnIndex\*20\+11\] as Integer\)>=4096' -or
+        $irVerifierSource -notmatch 'registerCount<0 \|\| registerCount>4096' -or
+        $irVerifierSource -notmatch 'let regTypes: Slice<Int64> =workspace\[2252352\.\.3825216\]' -or
+        $stage1SourceText -notmatch 'new Int64\[3875648\]' -or
         $codegenSource -notmatch 'if\(op==18\)\{\s*// A NullCheck operand can be either a loaded pointer value or a\s*// virtual register that directly denotes a stack-local address\s*// \(for example, the base of a local struct field\)\. LoadValue rejects\s*// the latter; LoadValueOrAddress emits LEA for it before TEST\.\s*if\(!Stage8CX64EmitLoadValueOrAddress\(code,cursor,a,registerContext,frameSize\)' -or
         $codegenSource -notmatch 'if\(op==23\)\{[\s\S]*?let elementType: Integer=Stage8BFullElementType\(typeCode\);[\s\S]*?Stage8BSemaTypeWidth\(source,nodes,program,elementType,0,&widthErrorNode,&widthErrorCode\)' -or
         $codegenSource -match 'fn [^\r\n]*(regSlots|regOps|regTypes): Slice<Int64>' -or
@@ -87,8 +117,9 @@ try {
         $codegenSource -notmatch 'Stage8CX64EmitCopyDescriptorArgument\(code,cursor,slot,frameSize\)' -or
         $codegenSource -notmatch 'Stage8CX64EmitStoreRax\(code,cursor,96,frameSize\)' -or
         $codegenSource -match 'Stage8CX64EmitStoreEax\(code,cursor,96,frameSize\)' -or
-        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,72\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,61\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,1048576\)' -or
+        $codegenSource -notmatch 'Stage8CX64PutByte\(code,cursor,129\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,124\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,36\)\s*\|\|\s*!Stage8CX64PutByte\(code,cursor,64\)\s*\|\|\s*!Stage8CX64PutI32\(code,cursor,4194304\)' -or
         $codegenSource -notmatch 'fn Stage8CX64IsDescriptorType\(typeCode: Integer\): Boolean' -or
+        $codegenSource -notmatch 'if\(targetFunction<0 \|\| targetFunction>=functionCount \|\| count<0 \|\| count>1024\)\{return false;\}' -or
         $irBuilderSource -notmatch 'fn Stage8BFullPointeeType\(pointerType: Integer\): Integer' -or
         $stage1SourceText -notmatch 'Stage8BFullLowerProgramToWorkspace' -or
         $semaSourceText -notmatch 'fn Stage8BSemaPointeeType\(pointerType: Integer\): Integer' -or
@@ -103,6 +134,7 @@ try {
         $semaSourceText -notmatch 't >= 100000 && t < 1000000' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(typeCode\)\)\{[\s\S]*?Stage8CX64EmitLoadRdx\(code,cursor,localSlot\+8,frameSize\)[\s\S]*?Stage8CX64EmitStorePair\(code,cursor,resultSlot,frameSize\)' -or
         $codegenSource -notmatch 'if\(Stage8CX64IsDescriptorType\(valueType\)\)\{[\s\S]*?Stage8CX64EmitLoadPair\(code,cursor,b,registerContext,frameSize\)' -or
+        $stage0SourceText -notmatch 'Emit-I32 -Value 0x01000000;\s*Emit-JumpConditional -ConditionCode 0x87 -Label ''__runtime_fail''' -or
         $stage0SourceText -notmatch 'function Emit-IRFatValueAddressRax' -or
         $stage0SourceText -notmatch 'Emit-IRFatValueAddressRax -Value \$arg' -or
         $irBuilderSource -notmatch 'fn Stage8BFullRetypeNullConstant\(' -or
@@ -141,6 +173,7 @@ try {
             Source=@'
 fn twice(value: Integer): Integer { return value * 2; }
 fn sumFive(a: Integer, b: Integer, c: Integer, d: Integer, e: Integer): Integer { return a + b + c + d + e; }
+fn sumFifteen(a: Integer, b: Integer, c: Integer, d: Integer, e: Integer, f: Integer, g: Integer, h: Integer, i: Integer, j: Integer, k: Integer, l: Integer, m: Integer, n: Integer, o: Integer): Integer { return a + b + c + d + e + f + g + h + i + j + k + l + m + n + o; }
 fn narrowRoundTrip(value: Int8): Int8 { return value + (1 as Int8); }
 let narrowArgument: Int8 = 127 as Int8;
 let narrowResult: Int8 = narrowRoundTrip(narrowArgument);
@@ -174,6 +207,7 @@ let narrowUnsigned: UInt8 = (255 as UInt8) + (1 as UInt8);
 let narrowNegative: Int8 = -(1 as Int8);
 print(total);
 print(sumFive(1, 2, 3, 4, 5));
+print(sumFifteen(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
 print(extended);
 print(narrowSigned);
 print(narrowUnsigned);
@@ -272,6 +306,11 @@ print("slice-ok");
         if ($stage1Run.TimedOut -or $stage1Run.ExitCode -ne $referenceRun.ExitCode -or $stage1Run.StdOut -cne $referenceRun.StdOut -or $stage1Run.StdErr.Length -ne 0) {
             throw ("Stage1/native runtime mismatch for " + $case.Name + ". Stage0Exit=" + $referenceRun.ExitCode + " Stage0=[" + $referenceRun.StdOut + "] Stage1Exit=" + $stage1Run.ExitCode + " Stage1=[" + $stage1Run.StdOut + "]")
         }
+        if ($case.Name -eq 'full-01-control-flow-calls') {
+            $referenceOutputLines = ([string]$referenceRun.StdOut).Split([char[]]@([char]13,[char]10),[StringSplitOptions]::RemoveEmptyEntries)
+            if ($referenceOutputLines -notcontains '120') { throw 'The 15-argument Win64 direct-call fixture did not return the expected value 120.' }
+            Record-Stage8C -Name 'Win64 direct calls marshal 15 arguments across register and caller-stack positions' -Pass $true
+        }
         Record-Stage8C -Name ("Self-hosted codegen/PE runtime matches Stage0: " + $case.Name) -Pass $true
         $script:Positive.Add([pscustomobject]@{
             Fixture=$case.Name
@@ -323,8 +362,8 @@ print("slice-ok");
         }
         & $peVerifierPath -Path $exePath
         $guardRun = Invoke-Stage8CProcess -Executable $exePath
-        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 21 -or $guardRun.StdOut.Length -ne 0 -or $guardRun.StdErr.Length -ne 0) {
-            throw ("Runtime guard did not terminate safely with classified exit code 21 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
+        if ($guardRun.TimedOut -or $guardRun.ExitCode -ne 1 -or $guardRun.StdOut.Length -ne 0 -or $guardRun.StdErr.Length -ne 0) {
+            throw ("Runtime guard did not terminate safely with the Stage0-compatible exit code 1 for " + $case.Name + "; Exit=" + $guardRun.ExitCode + "; stdout=[" + $guardRun.StdOut + "]")
         }
         Record-Stage8C -Name ("Native runtime guard terminates safely: " + $case.Name) -Pass $true
         $script:RuntimeGuards.Add([pscustomobject]@{Name=$case.Name;ExitCode=$guardRun.ExitCode;PEVerified=$true;ExeSHA256=(Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash})

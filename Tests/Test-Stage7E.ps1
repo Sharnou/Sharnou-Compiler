@@ -168,7 +168,19 @@ function ConvertTo-WindowsQuotedArgument {
 function Invoke-IRJsonCompileChild {
     param([string] $Compiler, [string] $IRPath, [string] $ExePath)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = Join-Path $PSHOME 'powershell.exe'
+    # Resolve the host executable from the active PowerShell edition. The
+    # PE MainModule.FileName path can identify the compatibility launcher
+    # ("powershell.exe") even when pwsh.exe is the executing runtime; that
+    # sibling does not exist on every Windows Server 2022 image.
+    $hostExecutable = if ([int]$PSVersionTable.PSVersion.Major -ge 6) {
+        Join-Path $PSHOME 'pwsh.exe'
+    } else {
+        Join-Path $PSHOME 'powershell.exe'
+    }
+    if ([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)) {
+        throw ('Unable to resolve the active PowerShell executable for the IR-only child compiler. Expected: ' + $hostExecutable)
+    }
+    $psi.FileName = $hostExecutable
     $argv = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
     $psi.Arguments = (($argv | ForEach-Object { ConvertTo-WindowsQuotedArgument -Value $_ }) -join ' ')
     $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true;$psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
@@ -176,7 +188,12 @@ function Invoke-IRJsonCompileChild {
     try {
         if (-not $process.Start()) { throw 'Unable to launch IR-only compiler process.' }
         $outTask=$process.StandardOutput.ReadToEndAsync();$errTask=$process.StandardError.ReadToEndAsync()
-        $process.WaitForExit()
+        $timeoutMs = 300000
+        if (-not $process.WaitForExit($timeoutMs)) {
+            try { $process.Kill() } catch {}
+            if (-not $process.WaitForExit(5000)) { throw 'IR-only compiler child did not terminate after timeout.' }
+            throw ("IR-only compiler child exceeded the " + $timeoutMs + " ms deadline.")
+        }
         return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$outTask.GetAwaiter().GetResult();StdErr=$errTask.GetAwaiter().GetResult()}
     } finally { $process.Dispose() }
 }

@@ -10,11 +10,25 @@ param(
     [string] $VerifyIRJsonPath = '',
     [string] $CompileIRJsonPath = '',
     [string] $OutputExe = '',
-    [string] $EmitFrontendDumpPath = ''
+    [string] $EmitFrontendDumpPath = '',
+    [ValidateSet('AOT','JIT','JIT-CACHE')]
+    [string] $EmitMode = 'AOT',
+    [string] $JitEvidencePath = '',
+    [string] $CacheDir = '',
+    [switch] $EmitShader,
+    [string] $ShaderStage = '',
+    [switch] $ReflectCBufferLayout,
+    [switch] $ValidateCBufferOnWarp,
+    [string] $StructName = '',
+    [ValidateRange(0,13)][int] $CBufferRegisterSlot = 0
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($EmitShader -or $ReflectCBufferLayout -or $ValidateCBufferOnWarp) {
+    . (Join-Path $PSScriptRoot 'ShaderCompiler.ps1')
+}
+if ($EmitMode -in @('JIT','JIT-CACHE')) { . (Join-Path $PSScriptRoot 'NativeJitRuntime.ps1') }
 
 # Registries exist before -VerifyIRJsonPath is dispatched.
 $script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
@@ -38,6 +52,139 @@ function Set-AsciiZ {
     if ($Offset -lt 0 -or ($Offset + $bytes.Length) -ge $Buffer.Length) { throw 'Null-terminated ASCII string would exceed the output image.' }
     Set-Bytes -Buffer $Buffer -Offset $Offset -Bytes $bytes
     $Buffer[$Offset + $bytes.Length] = 0
+}
+
+function Resolve-ModuleImports {
+    param([Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataLength=0x800)
+    if($ImportSets.Count -ne 9 -or $IdataLength -lt 0x800 -or $IdataLength -gt 0x10000){throw 'Resolve-ModuleImports: import descriptor count or .idata capacity is invalid.'}
+    $allowedDlls=@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')
+    $allowedNames=@{
+        'KERNEL32.dll'=@('GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle','GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex','QueryPerformanceCounter','QueryPerformanceFrequency','GetProcessHeap','HeapAlloc','HeapFree','GetCommandLineA','RtlMoveMemory','lstrlenA','VirtualAlloc','VirtualProtect','VirtualFree','FlushInstructionCache','LoadLibraryA','GetProcAddress','RtlAddFunctionTable','RtlDeleteFunctionTable','CreateDirectoryA','CreateProcessA','GetExitCodeProcess','SetHandleInformation')
+        'USER32.dll'=@('wsprintfA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','IsWindow')
+        'D3D11.dll'=@('D3D11CreateDeviceAndSwapChain')
+        'DXGI.dll'=@('CreateDXGIFactory')
+    }
+    $descriptors=[Collections.Generic.HashSet[int]]::new()
+    $lookupSlots=[Collections.Generic.HashSet[int]]::new()
+    $iatSlots=[Collections.Generic.HashSet[int]]::new()
+    $symbols=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach($set in $ImportSets){
+        $dll=[string]$set.Dll
+        $descriptor=[int]$set.Descriptor
+        $lookup=[int]$set.Lookup
+        $iatStart=[int]$set.Iat
+        if($dll -cnotin $allowedDlls -or $dll -notmatch '^[A-Za-z0-9_.-]+\.dll$'){throw ('Resolve-ModuleImports: DLL is not allowed: '+$dll)}
+        if($descriptor -lt 0 -or ($descriptor%20) -ne 0 -or $descriptor+20 -gt 0xC0 -or -not $descriptors.Add($descriptor)){throw ('Resolve-ModuleImports: malformed/duplicate descriptor for '+$dll)}
+        if($lookup -lt 0 -or $iatStart -lt 0 -or ($lookup%8) -ne 0 -or ($iatStart%8) -ne 0){throw ('Resolve-ModuleImports: ILT/IAT alignment failure for '+$dll)}
+        $names=@($set.Names)
+        if($names.Count -lt 1 -or $names.Count -gt 64){throw ('Resolve-ModuleImports: named import count is invalid for '+$dll)}
+        # The 43-symbol canonical table reserves 0x240..0x53F for Hint/Name
+        # records, 0x540..0x6DF for ILTs, 0x70..0x20F for IATs, and 0x700+
+        # for descriptors. Include each table's null terminator in every bound.
+        $lookupEnd=$lookup+(($names.Count+1)*8)
+        $iatEnd=$iatStart+(($names.Count+1)*8)
+        if($lookup -lt 0x540 -or $lookupEnd -gt 0x6E0){throw ('Resolve-ModuleImports: ILT range overlaps Hint/Name or descriptor storage for '+$dll)}
+        if($iatStart -lt 0x70 -or $iatEnd -gt 0x210){throw ('Resolve-ModuleImports: IAT range is outside the declared 0x70..0x20F directory for '+$dll)}
+        for($i=0;$i -lt $names.Count;$i++){
+            $name=[string]$names[$i]
+            if($name.Length -lt 1 -or $name.Length -gt 240 -or $name -notmatch '^[A-Za-z_?$@][A-Za-z0-9_?$@.]*$'){throw ('Resolve-ModuleImports: malformed named import '+$dll+'!'+$name)}
+            if($name -cnotin @($allowedNames[$dll])){throw ('Resolve-ModuleImports: unresolved symbol '+$dll+'!'+$name)}
+            if(-not $symbols.Add($dll.ToUpperInvariant()+'!'+$name)){throw ('Resolve-ModuleImports: duplicate symbol '+$dll+'!'+$name)}
+            if($lookup+($i*8)+8 -gt $IdataLength -or $iatStart+($i*8)+8 -gt $IdataLength){throw ('Resolve-ModuleImports: thunk exceeds .idata for '+$dll+'!'+$name)}
+            if(-not $lookupSlots.Add($lookup+($i*8)) -or -not $iatSlots.Add($iatStart+($i*8))){throw ('Resolve-ModuleImports: overlapping ILT/IAT slot for '+$dll+'!'+$name)}
+        }
+    }
+    for($i=0;$i -lt 9;$i++){if(-not $descriptors.Contains($i*20)){throw 'Resolve-ModuleImports: descriptor table must be contiguous and sorted.'}}
+    return @($ImportSets | Sort-Object Descriptor)
+}
+
+function Get-SharnouDefaultImportSets {
+    return @(
+        [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x540; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
+        [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x560; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
+        [pscustomobject]@{ Descriptor = 0x28; Lookup = 0x570; Iat = 0xA0; Dll = 'KERNEL32.dll'; Names = @('CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex') },
+        [pscustomobject]@{ Descriptor = 0x3C; Lookup = 0x5C0; Iat = 0xF0; Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow') },
+        [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x600; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
+        [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x610; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
+        [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x620; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
+        [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x638; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
+        [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x648; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess', 'SetHandleInformation') }
+    )
+}
+
+function Get-SharnouM9ASha256Hex {
+    param([Parameter(Mandatory)][byte[]] $Bytes)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','') }
+    finally { $sha.Dispose() }
+}
+
+function Get-SharnouM9AFileSha256Hex {
+    param([Parameter(Mandatory)][string] $Path)
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
+function Get-SharnouM9AJitCacheIdentity {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string] $SourcePath,
+        [Parameter(Mandatory)][object[]] $Modules,
+        [Parameter(Mandatory)][string] $CompilerScriptPath,
+        [Parameter(Mandatory)][string] $EmitTarget
+    )
+    $rootSource = [IO.Path]::GetFullPath($SourcePath)
+    $rootDirectory = [IO.Path]::GetDirectoryName($rootSource)
+    $rootPrefix = $rootDirectory.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)) + [IO.Path]::DirectorySeparatorChar
+    $moduleSources = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($module in $Modules) {
+        $fullPath = [IO.Path]::GetFullPath([string]$module.Path)
+        if (-not $fullPath.StartsWith($rootPrefix,[StringComparison]::OrdinalIgnoreCase)) {
+            throw "JIT cache refuses a source module outside the root source directory: $fullPath"
+        }
+        $relativePath = $fullPath.Substring($rootPrefix.Length).Replace('\','/')
+        if ($moduleSources.ContainsKey($relativePath)) { throw "JIT cache contains duplicate normalized module path: $relativePath" }
+        $normalizedText = [IO.File]::ReadAllText($fullPath,[Text.Encoding]::UTF8)
+        $normalizedText = $normalizedText.Replace([string][char]13 + [string][char]10,[string][char]10).Replace([string][char]13,[string][char]10).Normalize([Text.NormalizationForm]::FormC)
+        $moduleSources.Add($relativePath,$normalizedText)
+    }
+    if ($moduleSources.Count -lt 1) { throw 'JIT cache source/module closure is empty.' }
+    $lf = [string][char]10
+    $sourceMaterial = [Text.StringBuilder]::new()
+    foreach ($relativePath in $moduleSources.Keys) {
+        $moduleText = [string]$moduleSources[$relativePath]
+        [void]$sourceMaterial.Append($relativePath).Append($lf).Append([Text.Encoding]::UTF8.GetByteCount($moduleText)).Append($lf).Append($moduleText).Append($lf)
+    }
+    $normalizedSource = $sourceMaterial.ToString()
+    $sourceHash = Get-SharnouM9ASha256Hex -Bytes ([Text.Encoding]::UTF8.GetBytes($normalizedSource))
+
+    $repoRoot = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($PSScriptRoot))
+    $repoPrefix = $repoRoot.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)) + [IO.Path]::DirectorySeparatorChar
+    $compilerFiles = @(
+        [IO.Path]::GetFullPath($CompilerScriptPath),
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NativeJitRuntime.ps1')),
+        [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
+    )
+    $buildRecords = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($compilerFile in $compilerFiles) {
+        if (-not (Test-Path -LiteralPath $compilerFile -PathType Leaf)) { throw "JIT cache compiler build input is missing: $compilerFile" }
+        if (-not $compilerFile.StartsWith($repoPrefix,[StringComparison]::OrdinalIgnoreCase)) { throw "JIT cache compiler build input escaped the repository root: $compilerFile" }
+        $relative = $compilerFile.Substring($repoPrefix.Length).Replace('\','/')
+        $buildRecords.Add($relative,(Get-SharnouM9ASha256Hex -Bytes ([IO.File]::ReadAllBytes($compilerFile))))
+    }
+    $buildMaterial = [Text.StringBuilder]::new()
+    foreach ($relative in $buildRecords.Keys) { [void]$buildMaterial.Append($relative).Append($lf).Append($buildRecords[$relative]).Append($lf) }
+    $compilerBuildHash = Get-SharnouM9ASha256Hex -Bytes ([Text.Encoding]::UTF8.GetBytes($buildMaterial.ToString()))
+    $keyMaterial = 'Sharnou.JIT-CACHE.v1' + $lf + $normalizedSource + $lf + $compilerBuildHash + $lf + $EmitTarget + $lf
+    return [pscustomobject]@{
+        CacheKey = Get-SharnouM9ASha256Hex -Bytes ([Text.Encoding]::UTF8.GetBytes($keyMaterial))
+        SourceSHA256 = $sourceHash
+        CompilerBuildSHA256 = $compilerBuildHash
+        EmitTarget = $EmitTarget
+        ModuleCount = $moduleSources.Count
+    }
 }
 function Throw-SourceError {
     param([int] $Line, [int] $Column, [string] $Message)
@@ -136,7 +283,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>!:[] .&'.Contains([string]$ch) -and $ch -ne ' ') {
+        if ('+-*/=();{},<>!:[] .&@'.Contains([string]$ch) -and $ch -ne ' ') {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column -Start $i -Length 1
             $i++; $column++; continue
         }
@@ -554,7 +701,17 @@ function Parse-Primary {
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 $argumentInfo = Get-PrimitiveTypeInfo -Type $callArguments[$argIndex].Type
-                if ($isBuiltin -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
+                $isWin64ApiBuiltin = $isBuiltin -and ([string]$target.Builtin -like 'Win64*')
+                # These three compiler-owned intrinsics have bespoke x64
+                # lowering and deliberately carry full-width pointers,
+                # UInt64 sizes, and Slice<UInt8> descriptors. They do not
+                # cross an imported Win64 API boundary, so validate them
+                # separately from the fixed external-builtin ABI.
+                $allowCompilerPointerIntrinsic = $isBuiltin -and (
+                    ([string]$target.Name -in @('sh_jit_invoke','sh_jit_store_pointer','sh_jit_slice','sh_jit_pointer_is_null','sh_jit_load_pointer')) -or
+                    ([string]$target.Builtin -in @('JitInvoke','JitStorePointer','JitSlice','JitPointerIsNull','JitLoadPointer'))
+                )
+                if ($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ($callArguments[$argIndex].Type -eq 'Boolean' -or ($null -ne $argumentInfo -and $argumentInfo.Size -eq 8))) {
                     Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument type '{0}' is not supported at the native Win64 ABI boundary for '{1}'." -f $callArguments[$argIndex].Type, $name)
                 }
                 if($callArguments[$argIndex].Type -eq 'Null' -and (Test-PointerType -Type $expectedParameters[$argIndex])){$callArguments[$argIndex].Type=$expectedParameters[$argIndex]}
@@ -562,7 +719,7 @@ function Parse-Primary {
                 if(-not $isBuiltin -and (Test-StructType -Type $callArguments[$argIndex].Type) -and -not (Test-StructLValue -Node $callArguments[$argIndex])){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Internal function struct arguments must be addressable struct variables or fields.'}
                 $allowInlineStringFromBytes = $false
                 if($isBuiltin){$allowInlineStringFromBytes = ([string]$target.Builtin -ceq 'StringFromBytes' -and $callArguments[$argIndex].Type -ceq 'Slice<UInt8>')}
-                if($isBuiltin -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
+                if($isBuiltin -and -not $isWin64ApiBuiltin -and -not $allowCompilerPointerIntrinsic -and ((Test-PointerType -Type $callArguments[$argIndex].Type) -or ((Test-DescriptorType -Type $callArguments[$argIndex].Type) -and -not $allowInlineStringFromBytes))){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Typed pointers and slices are not accepted by the fixed native Win64 builtin ABI.'}
                 if(-not $isBuiltin -and (Test-DescriptorType -Type $callArguments[$argIndex].Type) -and $callArguments[$argIndex].Kind -ne 'Variable'){Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message 'Array and Slice arguments must be named descriptor variables for internal calls.'}
                 if(-not $isBuiltin -and (Test-ArrayType -Type $expectedParameters[$argIndex])){
                     $owner=$callArguments[$argIndex].Symbol
@@ -851,11 +1008,49 @@ function Load-Module {
     $module.State = 'Loaded'
     return $module
 }
+function Get-SharnouShaderAnnotationAt {
+    param([Parameter(Mandatory)][object[]] $Tokens,[Parameter(Mandatory)][int] $Index,[Parameter(Mandatory)][string] $Path)
+    $script:SourceDisplay = $Path
+    $token = $Tokens[[Math]::Min($Index,$Tokens.Length-1)]
+    if ($Index -ge $Tokens.Length -or $token.Text -cne '@') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '@' at shader annotation." }
+    $i = $Index + 1
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'shader') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '@shader' annotation." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '(') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '(' after @shader." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'stage') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Expected stage attribute in @shader.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '=') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '=' after stage." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cnotin @('vertex','pixel','compute')) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Shader stage must be vertex, pixel, or compute.' }
+    $stage = [string]$Tokens[$i].Text
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne ',') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected ',' before entry attribute." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'entry') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Expected entry attribute in @shader.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '=') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '=' after entry." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'String') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Shader entry must be a string literal.' }
+    $entry = [string]$Tokens[$i].Value
+    if ([string]::IsNullOrWhiteSpace($entry) -or $entry -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { Throw-SourceError -Line $Tokens[$i].Line -Column $Tokens[$i].Column -Message 'Shader entry must be a non-empty identifier string.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne ')') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected ')' after @shader." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message '@shader must immediately precede fn.' }
+    return [pscustomobject]@{Stage=$stage;Entry=$entry;NextIndex=$i;Line=[int]$token.Line;Column=[int]$token.Column}
+}
 function Collect-FunctionHeaders {
     param([object] $Module)
-    $tokens = $Module.Tokens; $i = [int]$Module.BodyStartIndex; $depth = 0
+    $tokens = $Module.Tokens; $i = [int]$Module.BodyStartIndex; $depth = 0; $pendingShaderAnnotation = $null
     while ($i -lt $tokens.Length -and $tokens[$i].Kind -ne 'EOF') {
         $token = $tokens[$i]
+        if ($depth -eq 0 -and $token.Text -ceq '@') {
+            if ($null -ne $pendingShaderAnnotation) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Duplicate shader annotation.' }
+            $pendingShaderAnnotation = Get-SharnouShaderAnnotationAt -Tokens $tokens -Index $i -Path $Module.Path
+            $i = [int]$pendingShaderAnnotation.NextIndex
+            continue
+        }
         if ($depth -eq 0 -and $token.Kind -eq 'Identifier' -and $token.Text -ceq 'fn') {
             $functionStart = $i; $fnToken = $token; $i++
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
@@ -915,7 +1110,9 @@ function Collect-FunctionHeaders {
             $bodyClose = $i - 1
             if ($script:Builtins.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function name '{0}' is reserved for a Sharnou standard-library intrinsic." -f $name) }; if ($script:Functions.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' is already defined in another module or scope." -f $name) }
             $index = $script:FunctionIndex; $script:FunctionIndex++
-            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); ReturnType = $functionReturnType; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
+            if ($null -ne $pendingShaderAnnotation -and $pendingShaderAnnotation.Entry -cne $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Shader entry string must match the annotated function name.' }
+            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); ReturnType = $functionReturnType; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index; ShaderAnnotation=$pendingShaderAnnotation }
+            $pendingShaderAnnotation = $null
             $script:Functions.Add($name, $functionObject)
             continue
         }
@@ -923,6 +1120,7 @@ function Collect-FunctionHeaders {
         elseif ($token.Text -ceq '}') { $depth-- }
         $i++
     }
+    if ($null -ne $pendingShaderAnnotation) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $pendingShaderAnnotation.Line -Column $pendingShaderAnnotation.Column -Message '@shader annotation has no following function.' }
 }
 function Parse-BlockStatement {
     $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
@@ -1207,6 +1405,11 @@ function Parse-Module {
     $script:CurrentModule = $Module; $script:SourceDisplay = $Module.Path; $script:Tokens = $Module.Tokens; $script:TokenIndex = [int]$Module.BodyStartIndex
     while ((Get-CurrentToken).Kind -ne 'EOF') {
         $token = Get-CurrentToken
+        if ($token.Text -ceq '@') {
+            $annotation = Get-SharnouShaderAnnotationAt -Tokens $script:Tokens.ToArray() -Index $script:TokenIndex -Path $Module.Path
+            $script:TokenIndex = [int]$annotation.NextIndex
+            continue
+        }
         if($token.Kind -eq 'Identifier' -and $token.Text -ceq 'struct'){
             Move-NextToken|Out-Null;$nt=Move-NextToken;if($nt.Kind -ne 'Identifier'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Expected struct name.'};$null=Expect-Text -Text '{' -Description "'{' after struct name";$d=1
             while($d -gt 0){$cur=Move-NextToken;if($cur.Kind -eq 'EOF'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Unterminated struct declaration.'};if($cur.Text -ceq '{'){$d++}elseif($cur.Text -ceq '}'){$d--}}
@@ -1360,6 +1563,28 @@ function Get-IRBuiltinSpec {
  'WindowPump' { return [pscustomobject]@{Name='sh_window_pump_once';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('PeekMessageA','TranslateMessage','DispatchMessageA')} }
  'ThreadSyncProbe' { return [pscustomobject]@{Name='sh_thread_sync_probe';ParameterTypes=@();ReturnType='Integer';RuntimeImports=@('CreateThread','WaitForSingleObject','CloseHandle','CreateMutexA','ReleaseMutex')} }
  'D3D11RenderDemo' { return [pscustomobject]@{Name='sh_d3d11_render_demo';ParameterTypes=@('String','Integer');ReturnType='Integer';RuntimeImports=@('GetModuleHandleA','CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA','DestroyWindow','D3D11CreateDeviceAndSwapChain','CreateDXGIFactory','QueryPerformanceCounter','QueryPerformanceFrequency','IsWindow','GetStdHandle','WriteFile','wsprintfA')} }
+ 'Win64VirtualAlloc' { return [pscustomobject]@{Name='VirtualAlloc';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32','UInt32');ReturnType='Ptr<UInt8>';RuntimeImports=@('VirtualAlloc')} }
+ 'Win64VirtualProtect' { return [pscustomobject]@{Name='VirtualProtect';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>');ReturnType='Integer';RuntimeImports=@('VirtualProtect')} }
+ 'Win64VirtualFree' { return [pscustomobject]@{Name='VirtualFree';ParameterTypes=@('Ptr<UInt8>','UInt64','UInt32');ReturnType='Integer';RuntimeImports=@('VirtualFree')} }
+ 'Win64FlushInstructionCache' { return [pscustomobject]@{Name='FlushInstructionCache';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','UInt64');ReturnType='Integer';RuntimeImports=@('FlushInstructionCache')} }
+ 'Win64LoadLibraryA' { return [pscustomobject]@{Name='LoadLibraryA';ParameterTypes=@('Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('LoadLibraryA')} }
+ 'Win64GetProcAddress' { return [pscustomobject]@{Name='GetProcAddress';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetProcAddress')} }
+ 'Win64RtlAddFunctionTable' { return [pscustomobject]@{Name='RtlAddFunctionTable';ParameterTypes=@('Ptr<UInt8>','UInt32','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlAddFunctionTable')} }
+ 'Win64RtlDeleteFunctionTable' { return [pscustomobject]@{Name='RtlDeleteFunctionTable';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('RtlDeleteFunctionTable')} }
+ 'Win64CreateDirectoryA' { return [pscustomobject]@{Name='CreateDirectoryA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateDirectoryA')} }
+ 'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateProcessA')} }
+ 'Win64GetExitCodeProcess' { return [pscustomobject]@{Name='GetExitCodeProcess';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt32>');ReturnType='Integer';RuntimeImports=@('GetExitCodeProcess')} }
+ 'Win64GetStdHandle' { return [pscustomobject]@{Name='GetStdHandle';ParameterTypes=@('UInt32');ReturnType='Ptr<UInt8>';RuntimeImports=@('GetStdHandle')} }
+ 'Win64WaitForSingleObject' { return [pscustomobject]@{Name='WaitForSingleObject';ParameterTypes=@('Ptr<UInt8>','UInt32');ReturnType='UInt32';RuntimeImports=@('WaitForSingleObject')} }
+ 'Win64CloseHandle' { return [pscustomobject]@{Name='CloseHandle';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CloseHandle')} }
+ 'Win64SetHandleInformation' { return [pscustomobject]@{Name='SetHandleInformation';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt32');ReturnType='Integer';RuntimeImports=@('SetHandleInformation')} }
+ 'Win64RtlMoveMemory' { return [pscustomobject]@{Name='RtlMoveMemory';ParameterTypes=@('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64');ReturnType='Integer';RuntimeImports=@('RtlMoveMemory')} }
+ 'JitInvoke' { return [pscustomobject]@{Name='sh_jit_invoke';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
+ 'CurrentProcessHandle' { return [pscustomobject]@{Name='sh_current_process_handle';ParameterTypes=@();ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
+ 'JitStorePointer' { return [pscustomobject]@{Name='sh_jit_store_pointer';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
+ 'JitSlice' { return [pscustomobject]@{Name='sh_jit_slice';ParameterTypes=@('Ptr<UInt8>','UInt64');ReturnType='Slice<UInt8>';RuntimeImports=@()} }
+ 'JitPointerIsNull' { return [pscustomobject]@{Name='sh_jit_pointer_is_null';ParameterTypes=@('Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@()} }
+ 'JitLoadPointer' { return [pscustomobject]@{Name='sh_jit_load_pointer';ParameterTypes=@('Ptr<UInt8>');ReturnType='Ptr<UInt8>';RuntimeImports=@()} }
  default { return $null }
  }
 }
@@ -1595,7 +1820,19 @@ function Get-IRRuntimeImportTable {
   [pscustomobject]@{Name='HeapFree';Dll='KERNEL32.dll';IatOffset=0x188},
   [pscustomobject]@{Name='GetCommandLineA';Dll='KERNEL32.dll';IatOffset=0x190},
   [pscustomobject]@{Name='RtlMoveMemory';Dll='KERNEL32.dll';IatOffset=0x198},
-  [pscustomobject]@{Name='lstrlenA';Dll='KERNEL32.dll';IatOffset=0x1A0}
+  [pscustomobject]@{Name='lstrlenA';Dll='KERNEL32.dll';IatOffset=0x1A0},
+  [pscustomobject]@{Name='VirtualAlloc';Dll='KERNEL32.dll';IatOffset=0x1A8},
+  [pscustomobject]@{Name='VirtualProtect';Dll='KERNEL32.dll';IatOffset=0x1B0},
+  [pscustomobject]@{Name='VirtualFree';Dll='KERNEL32.dll';IatOffset=0x1B8},
+  [pscustomobject]@{Name='FlushInstructionCache';Dll='KERNEL32.dll';IatOffset=0x1C0},
+  [pscustomobject]@{Name='LoadLibraryA';Dll='KERNEL32.dll';IatOffset=0x1C8},
+  [pscustomobject]@{Name='GetProcAddress';Dll='KERNEL32.dll';IatOffset=0x1D0},
+  [pscustomobject]@{Name='RtlAddFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1D8},
+  [pscustomobject]@{Name='RtlDeleteFunctionTable';Dll='KERNEL32.dll';IatOffset=0x1E0}
+  [pscustomobject]@{Name='CreateDirectoryA';Dll='KERNEL32.dll';IatOffset=0x1E8}
+  [pscustomobject]@{Name='CreateProcessA';Dll='KERNEL32.dll';IatOffset=0x1F0}
+  [pscustomobject]@{Name='GetExitCodeProcess';Dll='KERNEL32.dll';IatOffset=0x1F8}
+  [pscustomobject]@{Name='SetHandleInformation';Dll='KERNEL32.dll';IatOffset=0x200}
  )
  $result=[System.Collections.Generic.List[object]]::new()
  foreach($item in $specs){
@@ -1711,22 +1948,51 @@ function Get-IRDump { param([object]$Module)
 }
 function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
 function Test-IRAddressHasGuard {
- param([object]$Block,[object]$Address,[int]$BeforeIndex,[hashtable]$Definitions)
+ param(
+  [object]$Block,
+  [object]$Address,
+  [int]$BeforeIndex,
+  [hashtable]$Definitions,
+  [hashtable]$Dominators,
+  [hashtable]$BlocksByLabel
+ )
  if($null -eq $Address -or -not $Definitions.ContainsKey([string]$Address.Id)){return $false}
  $definition=$Definitions[[string]$Address.Id]
- if([string]$definition.Block -cne [string]$Block.Label){return $false}
- $definitionInstruction=$Block.Instructions[[int]$definition.Index]
+ $definitionBlockLabel=[string]$definition.Block
+ $useBlockLabel=[string]$Block.Label
+ if(-not $BlocksByLabel.ContainsKey($definitionBlockLabel)){return $false}
+ $definingBlock=$BlocksByLabel[$definitionBlockLabel]
+ if($definitionBlockLabel -ceq $useBlockLabel){
+  if([int]$definition.Index -ge $BeforeIndex){return $false}
+  $guardLimit=$BeforeIndex
+ }else{
+  if(-not $Dominators.ContainsKey($useBlockLabel) -or -not $Dominators[$useBlockLabel].Contains($definitionBlockLabel)){return $false}
+  $guardLimit=$definingBlock.Instructions.Count
+ }
+ if([int]$definition.Index -lt 0 -or [int]$definition.Index -ge $definingBlock.Instructions.Count){return $false}
+ $definitionInstruction=$definingBlock.Instructions[[int]$definition.Index]
  switch([string]$definitionInstruction.Op){
-  'Alloca' {return $true}
+  'Alloca' {
+   # A stack allocation is intrinsically non-null, including when its defining
+   # entry-block instruction dominates a store in a later control-flow block.
+   return $true
+  }
   'FieldAddr' {
    $base=@($definitionInstruction.Operands)
    if($base.Count -ne 1){return $false}
-   return (Test-IRAddressHasGuard -Block $Block -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions)
+   # Prove the base address at the point this FieldAddr is evaluated. Recursive
+   # calls may cross blocks only through the same verified dominator relation.
+   return (Test-IRAddressHasGuard -Block $definingBlock -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions -Dominators $Dominators -BlocksByLabel $BlocksByLabel)
   }
-  'IndexAddr' {return [bool]$definitionInstruction.Metadata.BoundsGuard}
+  'IndexAddr' {
+   return [bool]($definitionInstruction.Metadata.BoundsGuard -and $definitionInstruction.Metadata.NullGuard)
+  }
   default {
-   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $BeforeIndex;$guardIndex++){
-    $candidate=$Block.Instructions[$guardIndex]
+   # A dereferenced pointer must have an explicit matching NullCheck after its
+   # definition and before its use. For a cross-block definition, only checks
+   # in the defining block are considered; that whole block dominates the use.
+   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $guardLimit;$guardIndex++){
+    $candidate=$definingBlock.Instructions[$guardIndex]
     if($candidate.Op -ceq 'NullCheck' -and @($candidate.Operands).Count -eq 1 -and $candidate.Operands[0].Id -ceq [string]$Address.Id){return $true}
    }
    return $false
@@ -1873,7 +2139,7 @@ function Verify-SharnouIR { param([object]$Module)
       'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
-     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
+     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs -Dominators $dom -BlocksByLabel $by)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
      {$_ -in @('Add','Subtract','Multiply','Divide')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
      'Compare' {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $i.Type -cne 'Boolean'){throw 'IR Compare type mismatch.'}}
      'ToBoolean' {if($a.Count -ne 1 -or $i.Type -cne 'Boolean'){throw 'IR ToBoolean signature mismatch.'}}
@@ -1931,6 +2197,18 @@ function Verify-SharnouIR { param([object]$Module)
  }
  return $true
 }
+
+function Verify-TypedIR {
+    param([Parameter(Mandatory)][object] $Module)
+    if ($null -eq $Module -or [string]$Module.IRKind -cne 'ModuleIR' -or [string]$Module.Schema -cne 'SharnouIR.v2') {
+        throw 'Verify-TypedIR: input must be a SharnouIR.v2 ModuleIR document.'
+    }
+    if (-not [bool](Verify-SharnouIR -Module $Module)) {
+        throw 'Verify-TypedIR: typed IR validation rejected the module.'
+    }
+    return $true
+}
+
 function Align-Up {
     param([int] $Value, [int] $Alignment)
     if ($Value -lt 0 -or $Alignment -le 0) { throw 'Invalid alignment request.' }
@@ -2057,6 +2335,21 @@ function Get-Win64ExternalApiParameterTypes {
         'CreateFileA' { return @('Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>') }
         'ReadFile'    { return @('Ptr<UInt8>','Ptr<UInt8>','UInt32','Ptr<UInt32>','Ptr<UInt8>') }
         'WriteFile'   { return @('Ptr<UInt8>','Ptr<UInt8>','UInt32','Ptr<UInt32>','Ptr<UInt8>') }
+        'VirtualAlloc' { return @('Ptr<UInt8>','UInt64','UInt32','UInt32') }
+        'VirtualProtect' { return @('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>') }
+        'VirtualFree' { return @('Ptr<UInt8>','UInt64','UInt32') }
+        'FlushInstructionCache' { return @('Ptr<UInt8>','Ptr<UInt8>','UInt64') }
+        'LoadLibraryA' { return @('Ptr<UInt8>') }
+        'GetProcAddress' { return @('Ptr<UInt8>','Ptr<UInt8>') }
+        'RtlAddFunctionTable' { return @('Ptr<UInt8>','UInt32','Ptr<UInt8>') }
+        'RtlDeleteFunctionTable' { return @('Ptr<UInt8>') }
+        'CreateDirectoryA' { return @('Ptr<UInt8>','Ptr<UInt8>') }
+        'CreateProcessA' { return @('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>') }
+        'GetExitCodeProcess' { return @('Ptr<UInt8>','Ptr<UInt32>') }
+        'SetHandleInformation' { return @('Ptr<UInt8>','UInt32','UInt32') }
+        'GetStdHandle' { return @('UInt32') }
+        'WaitForSingleObject' { return @('Ptr<UInt8>','UInt32') }
+        'CloseHandle' { return @('Ptr<UInt8>') }
         default { throw "External Win64 API '$Name' has no reviewed scalar/pointer signature descriptor." }
     }
 }
@@ -2450,7 +2743,7 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
             Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
-            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+            Emit-I32 -Value 0x00400000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
@@ -4110,6 +4403,16 @@ function New-UnwindInfoBytes {
     if (($countOfCodes % 2) -ne 0) { $bytes.Add([byte]0); $bytes.Add([byte]0) }
     return ,$bytes.ToArray()
 }
+
+function Emit-PeUnwindInfo {
+    param([Parameter(Mandatory)][object] $Context)
+    $record = New-UnwindInfoBytes -Context $Context
+    if ($record.Length -lt 8 -or ($record.Length % 4) -ne 0) { throw 'Emit-PeUnwindInfo: UNWIND_INFO must be at least eight bytes and DWORD aligned.' }
+    if (($record[0] -band 0x07) -ne 1 -or ($record[0] -shr 3) -ne 0) { throw 'Emit-PeUnwindInfo: only Version 1 UNWIND_INFO with zero flags is supported.' }
+    if ([int]$record[1] -gt [int]$Context.PrologueSize -or [int]$record[2] -lt 1) { throw 'Emit-PeUnwindInfo: prologue length or unwind-code count is invalid.' }
+    return ,$record
+}
+
 function Emit-Epilogue { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) } # lea rsp,[rbp+0]; pop rbp; ret (legal x64 epilogue)
 function Test-ImageBasic {
     param([byte[]] $Image)
@@ -4583,7 +4886,7 @@ function Emit-IRArrayAlloc {
  $operand=$Instruction.Operands[0];$base=[int]$script:TempDepth;$length=Get-TempSlotPosition -Depth $base;$size=Get-TempSlotPosition -Depth ($base+1)
  $script:TempDepth=$base+2
  Emit-IRLoadCheckedIndex32 -Value $operand
- Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x00100000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
+ Emit-Bytes -Bytes ([byte[]]@(0x3D));Emit-I32 -Value 0x01000000;Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_fail'
  Emit-StoreEaxFrame -SlotPosition $length
  $element=[string]$Instruction.Metadata.ElementType;$elSize=Get-IRTypeSize -Type $element
  Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))
@@ -4696,7 +4999,7 @@ function Emit-IRBuiltinArguments {
 }
 function Emit-IRBuiltinCall {
     param([object]$Instruction)
-    $Node=[pscustomobject]@{Builtin=[string]$Instruction.Metadata.Builtin;Arguments=@($Instruction.Operands);Line=0;Column=0}
+    $Node=[pscustomobject]@{Builtin=[string]$Instruction.Metadata.Builtin;Name=[string]$Instruction.Metadata.Callee;Arguments=@($Instruction.Operands);Line=0;Column=0}
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
@@ -4782,6 +5085,93 @@ function Emit-IRBuiltinCall {
     }
     Emit-IRBuiltinArguments -Values @($Instruction.Operands) -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Instruction.Operands.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
+    if($Node.Builtin -like 'Win64*'){
+        $apiArguments=[System.Collections.Generic.List[object]]::new()
+        foreach($operand in @($Instruction.Operands)){
+            $slot=[int]$argSlots[$apiArguments.Count]
+            $primitive=Get-PrimitiveTypeInfo -Type ([string]$operand.Type)
+            $kind='FrameQword'
+            if($null -ne $primitive -and $primitive.Size -le 4){$kind='FrameDword'}
+            $apiArguments.Add(@{Kind=$kind;Type=[string]$operand.Type;SlotPosition=$slot})
+        }
+        Emit-Win64ExternalCall -Name $Node.Name -Arguments $apiArguments.ToArray()
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'JitInvoke'){
+        if($Instruction.Operands.Count -ne 1 -or [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_invoke requires exactly one full-width Ptr<UInt8> entry point.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+        Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x20,0xFF,0xD0,0x48,0x83,0xC4,0x20))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'JitStorePointer'){
+        if($Instruction.Operands.Count -ne 2 -or
+           [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>' -or
+           [string]$Instruction.Operands[1].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_store_pointer requires destination and value as full-width Ptr<UInt8> arguments.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) # mov rcx, rax (destination)
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[1])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # mov rdx, rax (pointer value)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x11)) # mov qword ptr [rcx], rdx
+        Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'JitSlice'){
+        if($Instruction.Operands.Count -ne 2 -or
+           [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>' -or
+           [string]$Instruction.Operands[1].Type -cne 'UInt64'){
+            throw 'sh_jit_slice requires a full-width Ptr<UInt8> and UInt64 capacity.'
+        }
+        $pointerTemp=Get-TempSlotPosition -Depth $script:TempDepth
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-StoreRaxFrame -SlotPosition $pointerTemp
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[1])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) # mov rdx, rax (descriptor length)
+        Emit-LoadRaxFrame -SlotPosition $pointerTemp
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'JitPointerIsNull'){
+        if($Instruction.Operands.Count -ne 1 -or [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_pointer_is_null requires exactly one full-width Ptr<UInt8> argument.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        # TEST RAX,RAX; SETE AL; MOVZX EAX,AL: 1 for null, 0 otherwise.
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0,0x0F,0x94,0xC0,0x0F,0xB6,0xC0))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'JitLoadPointer'){
+        if($Instruction.Operands.Count -ne 1 -or
+           [string]$Instruction.Operands[0].Type -cne 'Ptr<UInt8>' -or
+           [string]$Instruction.Type -cne 'Ptr<UInt8>'){
+            throw 'sh_jit_load_pointer requires one full-width Ptr<UInt8> address and returns Ptr<UInt8>.'
+        }
+        Emit-LoadRaxFrame -SlotPosition ([int]$argSlots[0])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x00)) # mov rax, qword ptr [rax]
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
+    if($Node.Builtin -ceq 'CurrentProcessHandle'){
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF))
+        $script:TempDepth=$baseDepth
+        Emit-IRSaveResult -Instruction $Instruction
+        return
+    }
     switch ($Node.Builtin) {
         'ReadFile' {
             $pathSlot=$argSlots[0]
@@ -4803,7 +5193,7 @@ function Emit-IRBuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($fileSizeScratch+4))
             Emit-Bytes -Bytes ([byte[]]@(0x00)); Emit-JumpConditional -ConditionCode 0x85 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
-            Emit-I32 -Value 0x00100000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_read_file_fail'
+            Emit-I32 -Value 0x00400000; Emit-JumpConditional -ConditionCode 0x87 -Label '__runtime_read_file_fail'
             Emit-Bytes -Bytes ([byte[]]@(0x8B,0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $fileSizeScratch)
             Emit-StoreEaxFrame -SlotPosition $lengthSlot
             Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x01,0x89,0xC0))
@@ -5323,17 +5713,89 @@ function Emit-IRModuleFromInstructions {
   Emit-IRFunctionFromInstructions -Function $function -Prefix ("__ir_fn_{0}" -f $function.Index) -Entry $false
  }
 }
+if ($EmitShader) {
+    if ($ReflectCBufferLayout -or $ValidateCBufferOnWarp) { throw '-EmitShader cannot be combined with CBuffer reflection/validation modes.' }
+    if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output) -or [string]::IsNullOrWhiteSpace($ShaderStage)) {
+        throw 'Shader mode requires -Source <hlsl-file> -Output <dxbc-file> -ShaderStage vertex|pixel|compute.'
+    }
+    $null = Invoke-SharnouStage0ShaderCommand -SourcePath $Source -OutputPath $Output -Stage $ShaderStage
+    return
+}
+if ($ReflectCBufferLayout) {
+    if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)) {
+        throw 'CBuffer reflection mode requires -Source <.sharnou-source> -StructName <struct> -Output <reflection-json> (or legacy layout JSON input).'
+    }
+    $sourceFull = [IO.Path]::GetFullPath($Source)
+    if (-not (Test-Path -LiteralPath $sourceFull -PathType Leaf)) { throw ('CBuffer reflection source not found: ' + $sourceFull) }
+    if ([string]::IsNullOrWhiteSpace($StructName)) {
+        $layoutInput = Get-Content -LiteralPath $sourceFull -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$layoutInput.Schema -cne 'Sharnou.CBufferLayoutInput.v1' -or $null -eq $layoutInput.Fields) {
+            throw 'Legacy CBuffer JSON input must use Sharnou.CBufferLayoutInput.v1; source-derived reflection requires -StructName.'
+        }
+        $layout = Reflect-CBufferLayout -Fields @($layoutInput.Fields) -RegisterSlot ([int]$layoutInput.RegisterSlot)
+        $layout | Add-Member -NotePropertyName SourceDerived -NotePropertyValue $false
+        $layout | Add-Member -NotePropertyName SourcePath -NotePropertyValue $sourceFull
+    } else {
+        # Use the production Stage0 lexer/module loader and struct declaration
+        # collector. No test-provided field names or type descriptions enter
+        # this path: fields are copied from the real source declaration AST.
+        $script:SourceDisplay = $sourceFull
+        $script:Modules = [Collections.Generic.List[object]]::new()
+        $script:ModuleMap = [Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $rootModule = Load-Module -Path $sourceFull -IsRoot $true
+        foreach ($module in $script:Modules) { Collect-StructDeclarations -Module $module }
+        if (-not $script:StructTypes.ContainsKey($StructName) -or $script:StructTypes[$StructName].State -cne 'Complete') {
+            throw ("Source-derived CBuffer struct '{0}' was not declared or is incomplete in {1}." -f $StructName,$sourceFull)
+        }
+        $sourceStruct = $script:StructTypes[$StructName]
+        if ($sourceStruct.OrderedFields.Count -lt 1 -or $sourceStruct.OrderedFields.Count -gt 256) {
+            throw ("CBuffer struct '{0}' must contain 1..256 source fields." -f $StructName)
+        }
+        $reflectionFields = [Collections.Generic.List[object]]::new()
+        foreach ($field in $sourceStruct.OrderedFields) {
+            $hlsl = Get-SharnouHlslCBufferType -SourceType ([string]$field.Type)
+            $reflectionFields.Add([pscustomobject]@{
+                Name=[string]$field.Name
+                Type=[string]$hlsl.LayoutType
+                SourceType=[string]$field.Type
+                HlslType=[string]$hlsl.HlslType
+                ArrayCount=0
+                SourceByteOffset=[int]$field.Offset
+                SourceByteSize=[int]$field.Size
+            }) | Out-Null
+        }
+        $layout = Reflect-CBufferLayout -Fields @($reflectionFields.ToArray()) -RegisterSlot $CBufferRegisterSlot
+        $layout | Add-Member -NotePropertyName SourceDerived -NotePropertyValue $true
+        $layout | Add-Member -NotePropertyName SourcePath -NotePropertyValue $sourceFull
+        $layout | Add-Member -NotePropertyName SourceStructName -NotePropertyValue ([string]$sourceStruct.Name)
+        $layout | Add-Member -NotePropertyName SourceStructByteSize -NotePropertyValue ([int]$sourceStruct.Size)
+        $layout | Add-Member -NotePropertyName SourceStructAlignment -NotePropertyValue ([int]$sourceStruct.Alignment)
+    }
+    if ($ValidateCBufferOnWarp) { $layout | Add-Member -NotePropertyName WarpValidation -NotePropertyValue (Test-SharnouD3D11WarpCBuffer -ByteWidth ([int]$layout.TotalAlignedSizeBytes)) }
+    $outputFull = [IO.Path]::GetFullPath($Output)
+    if ([string]::Equals($sourceFull,$outputFull,[StringComparison]::OrdinalIgnoreCase)) { throw 'CBuffer reflection output must not overwrite its input source.' }
+    if (Test-Path -LiteralPath $outputFull) { throw ('Refusing to overwrite existing CBuffer reflection output: ' + $outputFull) }
+    $outputDirectory = [IO.Path]::GetDirectoryName($outputFull)
+    if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) { [IO.Directory]::CreateDirectory($outputDirectory) | Out-Null }
+    [IO.File]::WriteAllText($outputFull,($layout | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+    $reportedStructName = if ($null -ne $layout.PSObject.Properties['SourceStructName']) { [string]$layout.SourceStructName } else { '' }
+    Write-Host ('CBUFFER_REFLECTION_PASS sourceDerived=' + [bool]$layout.SourceDerived + ' struct=' + $reportedStructName + ' slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
+    if ($ValidateCBufferOnWarp) { Write-Host ('D3D11_WARP_CBUFFER_PASS byteWidth=' + $layout.TotalAlignedSizeBytes) }
+    return
+}
+
 if(-not [string]::IsNullOrWhiteSpace($VerifyIRJsonPath)){
  if([string]::IsNullOrWhiteSpace($Output)){throw '-Output is required with -VerifyIRJsonPath.'};$injectOut=[System.IO.Path]::GetFullPath($Output)
  if(Test-Path -LiteralPath $injectOut){throw "IR injection requires a fresh output path; refusing to overwrite $injectOut."}
  if(-not (Test-Path -LiteralPath $VerifyIRJsonPath -PathType Leaf)){throw "IR JSON not found: $VerifyIRJsonPath"}
  $injected=Get-Content -LiteralPath $VerifyIRJsonPath -Raw -Encoding UTF8|ConvertFrom-Json
  foreach($st in @($injected.Structs)){$fieldMap=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal);$ordered=[System.Collections.Generic.List[object]]::new();foreach($field in @($st.Fields)){$f0=[pscustomobject]@{Name=[string]$field.Name;Type=[string]$field.Type;Offset=[int]$field.Offset;Size=[int]$field.Size;Alignment=1};$fieldMap.Add($f0.Name,$f0);$ordered.Add($f0)};$script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})}
- $null=Verify-SharnouIR -Module $injected
+ $null=Verify-TypedIR -Module $injected
  if(Test-Path -LiteralPath $injectOut){throw 'IR verification created an executable unexpectedly.'}
  Write-Host 'SharnouIR injection verification: PASS; code generation and PE linking were not entered.';return
 }
 $script:IRCompileMode=$false
+$importSets = Get-SharnouDefaultImportSets
 if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
  if(-not [string]::IsNullOrWhiteSpace($Source)){throw '-Source must not be provided with -CompileIRJsonPath; IR JSON is the only input.'}
  if([string]::IsNullOrWhiteSpace($OutputExe)){throw '-OutputExe is required with -CompileIRJsonPath.'}
@@ -5358,7 +5820,8 @@ if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
    if($script:StructTypes.ContainsKey([string]$st.Name)){throw "Duplicate struct layout $($st.Name)."}
    $script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})
   }
-  $null=Verify-SharnouIR -Module $script:SharnouIR
+  $null=Verify-TypedIR -Module $script:SharnouIR
+  $resolvedImportSets = Resolve-ModuleImports -ImportSets $importSets -IdataLength 0x800
  }catch{
   if(Test-Path -LiteralPath $outputFullPath){Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue}
   throw ("CompileIRJsonPath rejected input before PE emission: " + $_.Exception.Message)
@@ -5367,14 +5830,15 @@ if(-not [string]::IsNullOrWhiteSpace($CompileIRJsonPath)){
  $script:SourceDisplay=$irFullPath
  Write-Host ("SharnouIR.v2 verified for AST-free native codegen: {0}" -f $irFullPath)
 }else{
-if([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)){throw 'Both -Source and -Output are required.'}
+if([string]::IsNullOrWhiteSpace($Source) -or ($EmitMode -ceq 'AOT' -and [string]::IsNullOrWhiteSpace($Output))){throw 'Source is required and -Output is required for AOT mode.'}
+if($EmitMode -ceq 'JIT-CACHE' -and [string]::IsNullOrWhiteSpace($CacheDir)){throw '-CacheDir is required with -EmitMode JIT-CACHE.'}
 
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The Sharnou compiler emits x64 PE32+ executables and requires 64-bit Windows.' }
 $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
-$sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
-if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
+$sourceFullPath = $sourceItem.FullName; $outputFullPath = if ($EmitMode -ceq 'AOT') { [System.IO.Path]::GetFullPath($Output) } else { '' }
+if ($EmitMode -ceq 'AOT' -and [string]::Equals($sourceFullPath, $outputFullPath, [StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
+if ($EmitMode -ceq 'AOT' -and (Test-Path -LiteralPath $outputFullPath)) { Remove-Item -LiteralPath $outputFullPath -Force }
 
 $script:ScopeBorrowStack = [System.Collections.Generic.List[object]]::new()
 $script:StructTypes = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
@@ -5400,7 +5864,29 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_window_probe'; Builtin = 'WindowProbe'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_window_pump_once'; Builtin = 'WindowPump'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'CreateDirectoryA'; Builtin = 'Win64CreateDirectoryA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'CreateProcessA'; Builtin = 'Win64CreateProcessA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'GetExitCodeProcess'; Builtin = 'Win64GetExitCodeProcess'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt32>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'SetHandleInformation'; Builtin = 'Win64SetHandleInformation'; ParameterTypes = @('Ptr<UInt8>','UInt32','UInt32'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'GetStdHandle'; Builtin = 'Win64GetStdHandle'; ParameterTypes = @('UInt32'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'WaitForSingleObject'; Builtin = 'Win64WaitForSingleObject'; ParameterTypes = @('Ptr<UInt8>','UInt32'); ReturnType = 'UInt32' },
+    [pscustomobject]@{ Name = 'CloseHandle'; Builtin = 'Win64CloseHandle'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'VirtualAlloc'; Builtin = 'Win64VirtualAlloc'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32','UInt32'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'VirtualProtect'; Builtin = 'Win64VirtualProtect'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32','Ptr<UInt32>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'VirtualFree'; Builtin = 'Win64VirtualFree'; ParameterTypes = @('Ptr<UInt8>','UInt64','UInt32'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'FlushInstructionCache'; Builtin = 'Win64FlushInstructionCache'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>','UInt64'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'LoadLibraryA'; Builtin = 'Win64LoadLibraryA'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'GetProcAddress'; Builtin = 'Win64GetProcAddress'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'RtlAddFunctionTable'; Builtin = 'Win64RtlAddFunctionTable'; ParameterTypes = @('Ptr<UInt8>','UInt32','Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'RtlDeleteFunctionTable'; Builtin = 'Win64RtlDeleteFunctionTable'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'RtlMoveMemory'; Builtin = 'Win64RtlMoveMemory'; ParameterTypes = @('Ptr<UInt8>','Ptr<Ptr<UInt8>>','UInt64'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_jit_invoke'; Builtin = 'JitInvoke'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_current_process_handle'; Builtin = 'CurrentProcessHandle'; ParameterTypes = @(); ReturnType = 'Ptr<UInt8>' },
+    [pscustomobject]@{ Name = 'sh_jit_store_pointer'; Builtin = 'JitStorePointer'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_jit_slice'; Builtin = 'JitSlice'; ParameterTypes = @('Ptr<UInt8>','UInt64'); ReturnType = 'Slice<UInt8>' },
+    [pscustomobject]@{ Name = 'sh_jit_pointer_is_null'; Builtin = 'JitPointerIsNull'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_jit_load_pointer'; Builtin = 'JitLoadPointer'; ParameterTypes = @('Ptr<UInt8>'); ReturnType = 'Ptr<UInt8>' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
@@ -5408,6 +5894,100 @@ $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
+
+$script:M9AJitCacheState = $null
+if ($EmitMode -ceq 'JIT-CACHE') {
+    if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
+        throw 'JIT-CACHE cannot produce an AST-shape dump on a cache hit because it skips frontend lowering.'
+    }
+    $cacheRoot = [IO.Path]::GetFullPath($CacheDir)
+    [IO.Directory]::CreateDirectory($cacheRoot) | Out-Null
+    $cacheIdentity = Get-SharnouM9AJitCacheIdentity -SourcePath $sourceFullPath -Modules @($script:Modules.ToArray()) -CompilerScriptPath $PSCommandPath -EmitTarget 'AMD64-Windows-PE32+-JIT-v1'
+    $cacheExePath = Join-Path $cacheRoot ($cacheIdentity.CacheKey + '.exe')
+    $cacheIrPath = Join-Path $cacheRoot ($cacheIdentity.CacheKey + '.ir.json')
+    $cacheManifestPath = Join-Path $cacheRoot ($cacheIdentity.CacheKey + '.json')
+    $hasCacheExe = Test-Path -LiteralPath $cacheExePath -PathType Leaf
+    $hasCacheIr = Test-Path -LiteralPath $cacheIrPath -PathType Leaf
+    $hasCacheManifest = Test-Path -LiteralPath $cacheManifestPath -PathType Leaf
+    $cacheEntryCount = 0
+    foreach ($cachePartPresent in @($hasCacheExe,$hasCacheIr,$hasCacheManifest)) { if ($cachePartPresent) { $cacheEntryCount++ } }
+    if ($cacheEntryCount -ne 0 -and $cacheEntryCount -ne 3) {
+        throw 'JIT cache entry is incomplete (PE, typed IR and manifest must be present together); refusing to execute or overwrite it.'
+    }
+    if ($cacheEntryCount -eq 3) {
+        $cacheManifest = Get-Content -LiteralPath $cacheManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$cacheManifest.Schema -cne 'Sharnou.JITCache.v1' -or
+            [string]$cacheManifest.CacheKey -cne [string]$cacheIdentity.CacheKey -or
+            [string]$cacheManifest.SourceSHA256 -cne [string]$cacheIdentity.SourceSHA256 -or
+            [string]$cacheManifest.CompilerBuildSHA256 -cne [string]$cacheIdentity.CompilerBuildSHA256 -or
+            [string]$cacheManifest.EmitTarget -cne [string]$cacheIdentity.EmitTarget -or
+            [int]$cacheManifest.ModuleCount -ne [int]$cacheIdentity.ModuleCount -or
+            [int]$cacheManifest.ImageTimestamp -ne 0) {
+            throw 'JIT cache manifest identity, target or timestamp differs from the current source/compiler build.'
+        }
+        $cachedIrBytes = [IO.File]::ReadAllBytes($cacheIrPath)
+        if ((Get-SharnouM9ASha256Hex -Bytes $cachedIrBytes) -cne [string]$cacheManifest.TypedIRSHA256 -or
+            [int64]$cachedIrBytes.Length -ne [int64]$cacheManifest.TypedIRLength) {
+            throw 'JIT cache typed-IR SHA-256 or length differs from its manifest.'
+        }
+        $script:SharnouIR = [Text.Encoding]::UTF8.GetString($cachedIrBytes) | ConvertFrom-Json
+        if ([string]$script:SharnouIR.IRKind -cne 'ModuleIR' -or [string]$script:SharnouIR.Schema -cne 'SharnouIR.v2' -or
+            [string]$script:SharnouIR.Target.Architecture -cne 'AMD64' -or [string]$script:SharnouIR.Target.ObjectFormat -cne 'PE32+') {
+            throw 'JIT cache typed-IR artifact is not a SharnouIR.v2 AMD64 PE32+ ModuleIR.'
+        }
+        foreach ($st in @($script:SharnouIR.StructLayouts)) {
+            $fieldMap = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+            $ordered = [Collections.Generic.List[object]]::new()
+            foreach ($field in @($st.Fields)) {
+                $fieldValue = [pscustomobject]@{Name=[string]$field.Name;Type=[string]$field.Type;Offset=[int]$field.Offset;Size=[int]$field.Size;Alignment=[int]$field.Alignment}
+                if ($fieldMap.ContainsKey($fieldValue.Name)) { throw "JIT cache typed IR duplicates struct field $($fieldValue.Name)." }
+                $fieldMap.Add($fieldValue.Name,$fieldValue)
+                $ordered.Add($fieldValue)
+            }
+            if ($script:StructTypes.ContainsKey([string]$st.Name)) { throw "JIT cache typed IR duplicates struct layout $($st.Name)." }
+            $script:StructTypes.Add([string]$st.Name,[pscustomobject]@{Name=[string]$st.Name;Fields=$fieldMap;OrderedFields=$ordered;Size=[int]$st.Size;Alignment=[int]$st.Alignment;State='Complete'})
+        }
+        $null = Verify-TypedIR -Module $script:SharnouIR
+        $resolvedImportSets = Resolve-ModuleImports -ImportSets $importSets -IdataLength 0x800
+        if (-not [string]::IsNullOrWhiteSpace($EmitIRPath)) {
+            $irDestination = [IO.Path]::GetFullPath($EmitIRPath)
+            $irDestinationDirectory = [IO.Path]::GetDirectoryName($irDestination)
+            if (-not [string]::IsNullOrEmpty($irDestinationDirectory)) { [IO.Directory]::CreateDirectory($irDestinationDirectory) | Out-Null }
+            [IO.File]::WriteAllBytes($irDestination,$cachedIrBytes)
+        }
+        $cachedImage = [IO.File]::ReadAllBytes($cacheExePath)
+        if ((Get-SharnouM9ASha256Hex -Bytes $cachedImage) -cne [string]$cacheManifest.ImageSHA256 -or
+            [int64]$cachedImage.Length -ne [int64]$cacheManifest.ImageLength) {
+            throw 'JIT cache PE SHA-256 or length differs from its manifest.'
+        }
+        if ($cachedImage.Length -lt 0x100 -or $cachedImage[0] -ne 0x4D -or $cachedImage[1] -ne 0x5A) { throw 'JIT cache PE has no valid DOS header.' }
+        $cachedPeOffset = [int][BitConverter]::ToUInt32($cachedImage,0x3C)
+        if ($cachedPeOffset -lt 0x40 -or $cachedPeOffset + 12 -gt $cachedImage.Length -or [BitConverter]::ToUInt32($cachedImage,$cachedPeOffset+8) -ne 0) {
+            throw 'JIT cache PE is not a zero-timestamp image.'
+        }
+        $cacheVerifierPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
+        if (-not (Test-Path -LiteralPath $cacheVerifierPath -PathType Leaf)) { throw 'JIT cache PE verifier is missing.' }
+        & $cacheVerifierPath -Path $cacheExePath
+        Test-ImageBasic -Image $cachedImage
+        if (-not [string]::IsNullOrWhiteSpace($JitEvidencePath)) {
+            $jitEvidenceFullPath = [IO.Path]::GetFullPath($JitEvidencePath)
+            $jitEvidenceDirectory = [IO.Path]::GetDirectoryName($jitEvidenceFullPath)
+            if (-not [string]::IsNullOrEmpty($jitEvidenceDirectory)) { [IO.Directory]::CreateDirectory($jitEvidenceDirectory) | Out-Null }
+            [IO.File]::WriteAllBytes($jitEvidenceFullPath,$cachedImage)
+        }
+        $cacheHitResult = Invoke-SharnouJitImage -Image $cachedImage
+        Write-Host ("CACHE_HIT key={0} sourceSHA256={1} compilerSHA256={2} lowering=skipped codegen=skipped link=skipped" -f $cacheIdentity.CacheKey,$cacheIdentity.SourceSHA256,$cacheIdentity.CompilerBuildSHA256)
+        if ($cacheHitResult.ExitCode -ne 0) { exit [int]$cacheHitResult.ExitCode }
+        return
+    }
+    $script:M9AJitCacheState = [pscustomobject]@{
+        Identity = $cacheIdentity
+        ImagePath = $cacheExePath
+        IRPath = $cacheIrPath
+        ManifestPath = $cacheManifestPath
+    }
+}
+
 for($mi=$script:Modules.Count-1;$mi -ge 0;$mi--){$script:SourceDisplay=$script:Modules[$mi].Path;Collect-StructDeclarations -Module $script:Modules[$mi]}
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 
@@ -5527,6 +6107,8 @@ if (-not [string]::IsNullOrWhiteSpace($EmitFrontendDumpPath)) {
 try {
  $script:SharnouIR=ConvertTo-SharnouIR
  $null=Verify-SharnouIR -Module $script:SharnouIR
+ $null=Verify-TypedIR -Module $script:SharnouIR
+ $resolvedImportSets = Resolve-ModuleImports -ImportSets $importSets -IdataLength 0x800
 } catch {
  Write-Host ("SharnouIR construction/verifier stack: " + [string]$_.ScriptStackTrace)
  throw
@@ -5588,6 +6170,12 @@ Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3)) # return DWORD 0
 # The stack-probe helper and worker callback are true leaf routines and need
 # no RUNTIME_FUNCTION entries. Every frame-owning function gets x64 unwind data.
 $orderedFunctions = @($script:Functions.Values | Sort-Object Index)
+# The self-hosted selector and PE linker support at most 384 RUNTIME_FUNCTION rows,
+# including the synthetic entry row. Stage0 uses growable collections (not a fixed
+# 512-offset array), so its only required bound is the shared PE/codegen limit.
+if ($orderedFunctions.Count -gt 383) {
+    throw ('Stage0 codegen supports at most 383 declared functions plus the synthetic entry function; received ' + $orderedFunctions.Count + '.')
+}
 $runtimeFunctionSpecs = [System.Collections.Generic.List[object]]::new()
 $entryEndOffset = if ($orderedFunctions.Count -gt 0) { [int]$script:CodeLabels[$orderedFunctions[0].Label] } else { $stackProbeOffset }
 $runtimeFunctionSpecs.Add([pscustomobject]@{ StartOffset = [int]$script:CodeLabels['__entry']; EndOffset = $entryEndOffset; Context = $script:MainContext; UnwindBytes = $null; UnwindOffset = 0 })
@@ -5599,7 +6187,7 @@ for ($functionIndex = 0; $functionIndex -lt $orderedFunctions.Count; $functionIn
     $runtimeFunctionSpecs.Add([pscustomobject]@{ StartOffset = $startOffset; EndOffset = $endOffset; Context = $functionObject.Context; UnwindBytes = $null; UnwindOffset = 0 })
 }
 foreach ($runtimeFunction in $runtimeFunctionSpecs) {
-    $runtimeFunction.UnwindBytes = New-UnwindInfoBytes -Context $runtimeFunction.Context
+    $runtimeFunction.UnwindBytes = Emit-PeUnwindInfo -Context $runtimeFunction.Context
 }
 $xdataLength = 0
 foreach ($runtimeFunction in $runtimeFunctionSpecs) {
@@ -5618,7 +6206,7 @@ if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too la
 # This keeps the legacy RVAs for small code while allowing .text to grow beyond 4096 bytes.
 $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
-if ($script:DataLength -gt 0x2000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 8192." }
+if ($script:DataLength -gt 0x400000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4194304." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
 $idataVirtualSpan = Align-Up -Value 0x800 -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
@@ -5666,63 +6254,54 @@ foreach ($item in $script:DataItems) { if ($item.Bytes.Length -gt 0) { Set-Bytes
 # Dynamically sized RVA layout and independently aligned raw file layout: .text/.rdata/.idata/.reloc.
 $textRawSize = Align-Up -Value $codeBytes.Length -Alignment 0x200
 $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
-# Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
-# stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
-# no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
-$idata = [byte[]]::new(0x800)
-# Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
-# The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
-$descriptorBase = 0x700
-$importDirectorySize = 0xC8
-if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
-$importSets = @(
-    [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
-    [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
-    [pscustomobject]@{ Descriptor = 0x28; Lookup = 0x530; Iat = 0xA0; Dll = 'KERNEL32.dll'; Names = @('CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex') },
-    [pscustomobject]@{ Descriptor = 0x3C; Lookup = 0x580; Iat = 0xF0; Dll = 'USER32.dll'; Names = @('CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow') },
-    [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x5C0; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
-    [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
-    [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
-    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x620; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA') }
-)
-$apiNameRvas = @{}
-$nameCursor = 0x280
-foreach ($set in $importSets) {
-    foreach ($apiName in $set.Names) {
-        if (-not $apiNameRvas.ContainsKey($apiName)) {
-            $apiNameRvas[$apiName] = [UInt32]([long]$idataRva + [long]$nameCursor)
-            Set-U16 -Buffer $idata -Offset $nameCursor -Value 0
-            Set-AsciiZ -Buffer $idata -Offset ($nameCursor + 2) -Value $apiName
-            $nameCursor += 2 + [System.Text.Encoding]::ASCII.GetByteCount($apiName) + 1
-            if (($nameCursor % 2) -ne 0) { $nameCursor++ }
+# The canonical nine-descriptor import builder uses disjoint, 8-byte-aligned ILT/IAT ranges.
+# The expanded 43-symbol set extends the final KERNEL32 thunk table through 0x208;
+# the 0x1A0-byte IAT directory covers offsets 0x70..0x20F without overlap.
+
+function Emit-PeImportTable {
+    param([Parameter(Mandatory)][byte[]] $Idata,[Parameter(Mandatory)][object[]] $ImportSets,[int] $IdataRva,[int] $DescriptorBase=0x700)
+    if($Idata.Length -lt 0x800 -or $DescriptorBase -lt 0 -or ($DescriptorBase%4) -ne 0){throw 'Emit-PeImportTable: invalid .idata buffer or descriptor base.'}
+    $sets=Resolve-ModuleImports -ImportSets $ImportSets -IdataLength $Idata.Length
+    [Array]::Clear($Idata,0,$Idata.Length)
+    $dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x228;'DXGI.dll'=0x232}
+    foreach($dll in $dllOffsets.Keys){Set-AsciiZ -Buffer $Idata -Offset ([int]$dllOffsets[$dll]) -Value $dll}
+    $nameRvas=@{};$nameCursor=0x240
+    foreach($set in $sets){
+        foreach($name in @($set.Names)){
+            if(-not $nameRvas.ContainsKey([string]$name)){
+                $bytes=[Text.Encoding]::ASCII.GetBytes([string]$name)
+                if($nameCursor+2+$bytes.Length+1 -gt 0x540){throw ('Emit-PeImportTable: Hint/Name table overlaps the ILT region at '+$name)}
+                Set-U16 -Buffer $Idata -Offset $nameCursor -Value 0
+                Set-AsciiZ -Buffer $Idata -Offset ($nameCursor+2) -Value ([string]$name)
+                $nameRvas[[string]$name]=[UInt32]($IdataRva+$nameCursor)
+                $nameCursor+=2+$bytes.Length+1
+                if(($nameCursor%2)-ne 0){$nameCursor++}
+            }
         }
     }
-}
-Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
-Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
-Set-AsciiZ -Buffer $idata -Offset 0x268 -Value 'D3D11.dll'
-Set-AsciiZ -Buffer $idata -Offset 0x272 -Value 'DXGI.dll'
-foreach ($set in $importSets) {
-    switch ($set.Dll) {
-        'KERNEL32.dll' { $nameOffset = 0x250 }
-        'USER32.dll' { $nameOffset = 0x25D }
-        'D3D11.dll' { $nameOffset = 0x268 }
-        'DXGI.dll' { $nameOffset = 0x272 }
-        default { throw "Internal linker error: unsupported import DLL '$($set.Dll)'" }
+    foreach($set in $sets){
+        $descriptorOffset=$DescriptorBase+[int]$set.Descriptor
+        $dllOffset=[int]$dllOffsets[[string]$set.Dll]
+        Set-U32 -Buffer $Idata -Offset $descriptorOffset -Value ([UInt32]($IdataRva+[int]$set.Lookup))
+        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+4) -Value 0
+        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+8) -Value 0
+        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+12) -Value ([UInt32]($IdataRva+$dllOffset))
+        Set-U32 -Buffer $Idata -Offset ($descriptorOffset+16) -Value ([UInt32]($IdataRva+[int]$set.Iat))
+        for($i=0;$i -lt @($set.Names).Count;$i++){
+            $rva=[UInt64]$nameRvas[[string]$set.Names[$i]]
+            Set-U64 -Buffer $Idata -Offset ([int]$set.Lookup+($i*8)) -Value $rva
+            Set-U64 -Buffer $Idata -Offset ([int]$set.Iat+($i*8)) -Value $rva
+        }
     }
-        $descriptorOffset = [int]($descriptorBase + $set.Descriptor)
-    Set-U32 -Buffer $idata -Offset $descriptorOffset -Value ([UInt32]([long]$idataRva + [long]$set.Lookup))
-    Set-U32 -Buffer $idata -Offset ($descriptorOffset + 4) -Value 0
-    Set-U32 -Buffer $idata -Offset ($descriptorOffset + 8) -Value 0
-    Set-U32 -Buffer $idata -Offset ($descriptorOffset + 12) -Value ([UInt32]([long]$idataRva + [long]$nameOffset))
-    Set-U32 -Buffer $idata -Offset ($descriptorOffset + 16) -Value ([UInt32]([long]$idataRva + [long]$set.Iat))
-    for ($apiIndex = 0; $apiIndex -lt $set.Names.Count; $apiIndex++) {
-        $hintRva = [UInt64]$apiNameRvas[$set.Names[$apiIndex]]
-        Set-U64 -Buffer $idata -Offset ($set.Lookup + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
-        Set-U64 -Buffer $idata -Offset ($set.Iat + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
-    }
+    $directorySize=($sets.Count+1)*20
+    if($DescriptorBase+$directorySize -gt $Idata.Length){throw 'Emit-PeImportTable: descriptor null-terminator exceeds .idata.'}
+    return [pscustomobject]@{DescriptorRva=[UInt32]($IdataRva+$DescriptorBase);DirectorySize=$directorySize;ImportSets=$sets;NameRvas=$nameRvas}
 }
+$idata=[byte[]]::new(0x800)
+$descriptorBase=0x700
+
+$importEvidence=Emit-PeImportTable -Idata $idata -ImportSets $importSets -IdataRva ([int]$idataRva) -DescriptorBase $descriptorBase
+$importDirectorySize=[int]$importEvidence.DirectorySize
 $script:StdLibIatOffsets = @{
     'GetStdHandle' = [UInt32]0x70; 'WriteFile' = [UInt32]0x78; 'ExitProcess' = [UInt32]0x80; 'wsprintfA' = [UInt32]0x90
     'CreateFileA' = [UInt32]0xA0; 'GetFileSizeEx' = [UInt32]0xA8; 'ReadFile' = [UInt32]0xB0; 'CloseHandle' = [UInt32]0xB8
@@ -5733,6 +6312,9 @@ $script:StdLibIatOffsets = @{
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
     'GetProcessHeap' = [UInt32]0x178; 'HeapAlloc' = [UInt32]0x180; 'HeapFree' = [UInt32]0x188
     'GetCommandLineA' = [UInt32]0x190; 'RtlMoveMemory' = [UInt32]0x198; 'lstrlenA' = [UInt32]0x1A0
+    'VirtualAlloc' = [UInt32]0x1A8; 'VirtualProtect' = [UInt32]0x1B0; 'VirtualFree' = [UInt32]0x1B8; 'FlushInstructionCache' = [UInt32]0x1C0
+    'LoadLibraryA' = [UInt32]0x1C8; 'GetProcAddress' = [UInt32]0x1D0; 'RtlAddFunctionTable' = [UInt32]0x1D8; 'RtlDeleteFunctionTable' = [UInt32]0x1E0
+    'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8; 'SetHandleInformation' = [UInt32]0x200
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -5768,12 +6350,12 @@ Set-U32 -Buffer $image -Offset ($opt + 32) -Value 0x1000; Set-U32 -Buffer $image
 Set-U16 -Buffer $image -Offset ($opt + 40) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 42) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 44) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 46) -Value 0; Set-U16 -Buffer $image -Offset ($opt + 48) -Value 6; Set-U16 -Buffer $image -Offset ($opt + 50) -Value 0
 Set-U32 -Buffer $image -Offset ($opt + 52) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 56) -Value $sizeOfImage; Set-U32 -Buffer $image -Offset ($opt + 60) -Value $headersSize; Set-U32 -Buffer $image -Offset ($opt + 64) -Value 0
 Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x8140
-Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x1000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
+Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x04000000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x10000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x140
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x1A0
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
@@ -5788,6 +6370,74 @@ $sectionXdata = 0x250
 Set-Ascii -Buffer $image -Offset $sectionXdata -Value '.xdata'; Set-U32 -Buffer $image -Offset ($sectionXdata + 8) -Value $xdataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionXdata + 12) -Value $xdataRva; Set-U32 -Buffer $image -Offset ($sectionXdata + 16) -Value $xdataRawSize; Set-U32 -Buffer $image -Offset ($sectionXdata + 20) -Value $xdataRawPointer; Set-U32 -Buffer $image -Offset ($sectionXdata + 36) -Value 0x40000040
 Test-ImageBasic -Image $image
 
+
+if ($EmitMode -in @('JIT','JIT-CACHE')) {
+    if ($EmitMode -ceq 'JIT-CACHE') {
+        if ($null -eq $script:M9AJitCacheState) { throw 'JIT-CACHE reached final image emission without a source/build identity.' }
+        $cacheState = $script:M9AJitCacheState
+        $typedIrJson = ConvertTo-Json -InputObject (Get-IRDump -Module $script:SharnouIR) -Depth 80
+        $typedIrBytes = [Text.UTF8Encoding]::new($false).GetBytes($typedIrJson)
+        $cacheTempExe = $cacheState.ImagePath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+        $cacheTempIr = $cacheState.IRPath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+        $cacheTempManifest = $cacheState.ManifestPath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+        $movedExe = $false
+        $movedIr = $false
+        $movedManifest = $false
+        try {
+            [IO.File]::WriteAllBytes($cacheTempExe,$image)
+            [IO.File]::WriteAllBytes($cacheTempIr,$typedIrBytes)
+            $cachePeOffset = [int][BitConverter]::ToUInt32($image,0x3C)
+            if ($cachePeOffset -lt 0x40 -or $cachePeOffset + 12 -gt $image.Length -or [BitConverter]::ToUInt32($image,$cachePeOffset+8) -ne 0) {
+                throw 'New JIT cache artifact does not have a zero PE timestamp.'
+            }
+            $cacheVerifierPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
+            if (-not (Test-Path -LiteralPath $cacheVerifierPath -PathType Leaf)) { throw 'JIT cache PE verifier is missing.' }
+            & $cacheVerifierPath -Path $cacheTempExe
+            $cacheManifest = [ordered]@{
+                Schema = 'Sharnou.JITCache.v1'
+                CacheKey = [string]$cacheState.Identity.CacheKey
+                SourceSHA256 = [string]$cacheState.Identity.SourceSHA256
+                CompilerBuildSHA256 = [string]$cacheState.Identity.CompilerBuildSHA256
+                EmitTarget = [string]$cacheState.Identity.EmitTarget
+                ModuleCount = [int]$cacheState.Identity.ModuleCount
+                ImageSHA256 = (Get-SharnouM9ASha256Hex -Bytes $image)
+                ImageLength = [int64]$image.Length
+                ImageTimestamp = 0
+                TypedIRSHA256 = (Get-SharnouM9ASha256Hex -Bytes $typedIrBytes)
+                TypedIRLength = [int64]$typedIrBytes.Length
+                CreatedUtc = [DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)
+            }
+            [IO.File]::WriteAllText($cacheTempManifest,($cacheManifest | ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+            if ((Test-Path -LiteralPath $cacheState.ImagePath) -or (Test-Path -LiteralPath $cacheState.IRPath) -or (Test-Path -LiteralPath $cacheState.ManifestPath)) {
+                throw 'JIT cache entry appeared concurrently after the miss decision; refusing to overwrite existing content.'
+            }
+            [IO.File]::Move($cacheTempExe,$cacheState.ImagePath); $movedExe = $true
+            [IO.File]::Move($cacheTempIr,$cacheState.IRPath); $movedIr = $true
+            [IO.File]::Move($cacheTempManifest,$cacheState.ManifestPath); $movedManifest = $true
+            $image = [IO.File]::ReadAllBytes($cacheState.ImagePath)
+        } catch {
+            foreach ($temporaryPath in @($cacheTempExe,$cacheTempIr,$cacheTempManifest)) {
+                if (Test-Path -LiteralPath $temporaryPath) { Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue }
+            }
+            if ($movedExe -and (Test-Path -LiteralPath $cacheState.ImagePath)) { Remove-Item -LiteralPath $cacheState.ImagePath -Force -ErrorAction SilentlyContinue }
+            if ($movedIr -and (Test-Path -LiteralPath $cacheState.IRPath)) { Remove-Item -LiteralPath $cacheState.IRPath -Force -ErrorAction SilentlyContinue }
+            if ($movedManifest -and (Test-Path -LiteralPath $cacheState.ManifestPath)) { Remove-Item -LiteralPath $cacheState.ManifestPath -Force -ErrorAction SilentlyContinue }
+            throw
+        }
+        Write-Host ("CACHE_MISS key={0} sourceSHA256={1} compilerSHA256={2} lowering=executed codegen=executed link=executed artifact={3}" -f $cacheState.Identity.CacheKey,$cacheState.Identity.SourceSHA256,$cacheState.Identity.CompilerBuildSHA256,$cacheState.ImagePath)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($JitEvidencePath)) {
+        $jitEvidenceFullPath=[System.IO.Path]::GetFullPath($JitEvidencePath)
+        $jitEvidenceDirectory=[System.IO.Path]::GetDirectoryName($jitEvidenceFullPath)
+        if (-not [string]::IsNullOrEmpty($jitEvidenceDirectory)) { [System.IO.Directory]::CreateDirectory($jitEvidenceDirectory) | Out-Null }
+        [System.IO.File]::WriteAllBytes($jitEvidenceFullPath,$image)
+    }
+    $jitResult=Invoke-SharnouJitImage -Image $image
+    Write-Verbose ("Stage0 JIT completed: exit={0}; imports={1}; runtimeFunctions={2}; SHA256={3}" -f $jitResult.ExitCode,$jitResult.ResolvedImports,$jitResult.RuntimeFunctions,$jitResult.FixedPointImageSHA256)
+    if($jitResult.ExitCode -ne 0){exit [int]$jitResult.ExitCode}
+    return
+}
+
 $outputDirectory = [System.IO.Path]::GetDirectoryName($outputFullPath)
 [System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
 $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
@@ -5799,7 +6449,7 @@ try {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
     throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
 }
-$sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
+$sha256 = Get-SharnouM9AFileSha256Hex -Path $outputFullPath
 Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll'

@@ -5,12 +5,108 @@ import "IrBuilderFull.sharnou";
 import "IrVerifierFull.sharnou";
 import "CodeGenX64.sharnou";
 import "PeLinker.sharnou";
+import "JitRuntime.sharnou";
+import "ShaderCompiler.sharnou";
 
 // Stage1 diagnostics are classified: 11 CLI usage, 12 source read, 13 owned source copy,
 // 14 lexer capacity, 15 lexical token, 16 parser, 17 semantic, 18 IR lowering,
 // 19 IR verifier, 20 x64 codegen, 21 PE32+ linker/runtime safety.
 // Extract one Windows command-line argument. The output includes a trailing
 // NUL byte so it may be passed safely to the native Win32 file APIs.
+fn Stage1LogInteger(value: Integer): Integer {
+    // Emit a bounded decimal diagnostic without changing the Stage1 failure code.
+    let digitStorage: Byte[]=new Byte[12];
+    let digits: Slice<Byte> =digitStorage[0..len(digitStorage)];
+    let remaining: Integer=value;
+    let negative: Boolean=false;
+    if(remaining<0){negative=true;remaining=0-remaining;}
+    let count: Integer=0;
+    if(remaining==0){digits[0]=48 as Byte;count=1;}
+    while(remaining>0 && count<11){
+        let digit: Integer=remaining-(remaining/10)*10;
+        digits[count]=(48+digit) as Byte;
+        remaining=remaining/10;
+        count=count+1;
+    }
+    let outputStorage: Byte[]=new Byte[count+1];
+    let output: Slice<Byte> =outputStorage[0..len(outputStorage)];
+    let target: Integer=0;
+    if(negative){output[target]=45 as Byte;target=target+1;}
+    let i: Integer=0;
+    while(i<count){output[target+i]=digits[count-1-i];i=i+1;}
+    return sh_log(sh_string_from_bytes(output[0..target+count]));
+}
+
+fn Stage1IsAotMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=16 || len(argument)<16){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==97 && (argument[13] as Integer)==111 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==0;
+}
+fn Stage1IsJitMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=16 || len(argument)<16){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==106 && (argument[13] as Integer)==105 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==0;
+}
+fn Stage1IsShaderMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    // --emit-shader executes a self-hosted Shader IR driver via the verified
+    // native JIT. The driver emits HLSL, SPIR-V and CBuffer reflection.
+    if(argumentLength!=14 || len(argument)<14){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==115 &&
+           (argument[8] as Integer)==104 && (argument[9] as Integer)==97 &&
+           (argument[10] as Integer)==100 && (argument[11] as Integer)==101 &&
+           (argument[12] as Integer)==114 && (argument[13] as Integer)==0;
+}
+fn Stage1IsDiagnosticsMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=14 || len(argument)<14){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==100 && (argument[3] as Integer)==105 &&
+           (argument[4] as Integer)==97 && (argument[5] as Integer)==103 &&
+           (argument[6] as Integer)==110 && (argument[7] as Integer)==111 &&
+           (argument[8] as Integer)==115 && (argument[9] as Integer)==116 &&
+           (argument[10] as Integer)==105 && (argument[11] as Integer)==99 &&
+           (argument[12] as Integer)==115 && (argument[13] as Integer)==0;
+}
+fn Stage1Trace(enabled: Boolean, event: Integer): Integer {
+    if(!enabled){return 0;}
+    if(event==1){return sh_log("Stage1 trace: command-line buffers initialized.");}
+    if(event==2){return sh_log("Stage1 trace: command line parsed.");}
+    if(event==3){return sh_log("Stage1 trace: source file loaded.");}
+    if(event==4){return sh_log("Stage1 trace: source buffer copied.");}
+    if(event==5){return sh_log("Stage1 trace: allocating token buffer.");}
+    if(event==6){return sh_log("Stage1 trace: token buffer allocated.");}
+    if(event==7){return sh_log("Stage1 trace: token count.");}
+    if(event==8){return sh_log("Stage1 trace: allocating AST node buffer.");}
+    if(event==9){return sh_log("Stage1 trace: AST node buffer allocated.");}
+    if(event==10){return sh_log("Stage1 trace: AST node count.");}
+    if(event==11){return sh_log("Stage1 trace: semantic analysis started.");}
+    if(event==12){return sh_log("Stage1 trace: allocating typed IR workspace.");}
+    if(event==13){return sh_log("Stage1 trace: typed IR workspace allocated.");}
+    if(event==14){return sh_log("Stage1 trace: lowering typed IR.");}
+    if(event==15){return sh_log("Stage1 trace: IR lowering completed; instruction count.");}
+    if(event==16){return sh_log("Stage1 trace: typed IR verifier passed.");}
+    if(event==17){return sh_log("Stage1 trace: allocating x64 backend buffers.");}
+    if(event==18){return sh_log("Stage1 trace: x64 backend buffers allocated.");}
+    if(event==19){return sh_log("Stage1 trace: x64 code generation completed; code bytes.");}
+    if(event==20){return sh_log("Stage1 trace: read-only data bytes.");}
+    if(event==21){return sh_log("Stage1 trace: PE linker completed.");}
+    return 0;
+}
+
 fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice<Byte>): Integer {
     let total: Integer=len(command);
     while(*cursor<total && ((command[*cursor] as Integer)==32 || (command[*cursor] as Integer)==9)){*cursor=*cursor+1;}
@@ -34,6 +130,426 @@ fn Stage8CNextArgument(command: Slice<Byte>, cursor: Ptr<Integer>, output: Slice
     return count+1;
 }
 
+
+// Native SHA-256 helpers for Stage3 content-addressed PE cache. All words are
+// represented as non-negative Int64 values modulo 2^32. Byte-pair lookup tables
+// implement the SHA-256 Boolean operations without relying on external tools.
+fn Stage1ShaInitTables(xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(xorTable)<65536 || len(andTable)<65536){return false;}
+    let a: Integer=0;
+    while(a<256){
+        let b: Integer=0;
+        while(b<256){
+            let aa: Integer=a;
+            let bb: Integer=b;
+            let xorValue: Integer=0;
+            let andValue: Integer=0;
+            let place: Integer=1;
+            let bit: Integer=0;
+            while(bit<8){
+                let abit: Integer=aa-(aa/2)*2;
+                let bbit: Integer=bb-(bb/2)*2;
+                if(abit!=bbit){xorValue=xorValue+place;}
+                if(abit==1 && bbit==1){andValue=andValue+place;}
+                aa=aa/2;bb=bb/2;place=place*2;bit=bit+1;
+            }
+            xorTable[a*256+b]=xorValue as Byte;
+            andTable[a*256+b]=andValue as Byte;
+            b=b+1;
+        }
+        a=a+1;
+    }
+    return true;
+}
+fn Stage1ShaXor32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
+    let result: Int64=0 as Int64;
+    let divisor: Int64=1 as Int64;
+    let i: Integer=0;
+    while(i<4){
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        result=result+(table[av*256+bv] as Int64)*divisor;
+        divisor=divisor*(256 as Int64);i=i+1;
+    }
+    return result;
+}
+fn Stage1ShaAnd32(a: Int64, b: Int64, table: Slice<Byte>): Int64 {
+    let result: Int64=0 as Int64;
+    let divisor: Int64=1 as Int64;
+    let i: Integer=0;
+    while(i<4){
+        let av: Integer=((a/divisor)-((a/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        let bv: Integer=((b/divisor)-((b/divisor)/(256 as Int64))*(256 as Int64)) as Integer;
+        result=result+(table[av*256+bv] as Int64)*divisor;
+        divisor=divisor*(256 as Int64);i=i+1;
+    }
+    return result;
+}
+fn Stage1ShaRotR(value: Int64, amount: Integer): Int64 {
+    let lower: Int64=1 as Int64;
+    let i: Integer=0;
+    while(i<amount){lower=lower*(2 as Int64);i=i+1;}
+    let upper: Int64=1 as Int64;
+    i=0;
+    while(i<32-amount){upper=upper*(2 as Int64);i=i+1;}
+    let lowPart: Int64=value-((value/lower)*lower);
+    return (value/lower)+(lowPart*upper);
+}
+fn Stage1ShaAdd(a: Int64, b: Int64): Int64 {
+    let sum: Int64=a+b;
+    return sum-((sum/(4294967296 as Int64))*(4294967296 as Int64));
+}
+fn Stage1Sha256(input: Slice<Byte>, digest: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(digest)<32 || len(input)>16777216 || len(xorTable)<65536 || len(andTable)<65536){return false;}
+    let paddedLength: Integer=((len(input)+9+63)/64)*64;
+    let paddedStorage: Byte[]=new Byte[paddedLength];
+    let padded: Slice<Byte> =paddedStorage[0..len(paddedStorage)];
+    let copyIndex: Integer=0;
+    while(copyIndex<len(input)){padded[copyIndex]=input[copyIndex];copyIndex=copyIndex+1;}
+    padded[len(input)]=128 as Byte;
+    let bitLength: Int64=(len(input) as Int64)*(8 as Int64);
+    let lengthDivisor: Int64=72057594037927936 as Int64;
+    let lengthIndex: Integer=0;
+    while(lengthIndex<8){
+        let part: Int64=bitLength/lengthDivisor;
+        padded[paddedLength-8+lengthIndex]=(part-((part/(256 as Int64))*(256 as Int64))) as Byte;
+        lengthDivisor=lengthDivisor/(256 as Int64);
+        lengthIndex=lengthIndex+1;
+    }
+    let kStorage: Int64[]=new Int64[64];
+    let k: Slice<Int64> =kStorage[0..len(kStorage)];
+    k[0]=1116352408 as Int64;
+    k[1]=1899447441 as Int64;
+    k[2]=3049323471 as Int64;
+    k[3]=3921009573 as Int64;
+    k[4]=961987163 as Int64;
+    k[5]=1508970993 as Int64;
+    k[6]=2453635748 as Int64;
+    k[7]=2870763221 as Int64;
+    k[8]=3624381080 as Int64;
+    k[9]=310598401 as Int64;
+    k[10]=607225278 as Int64;
+    k[11]=1426881987 as Int64;
+    k[12]=1925078388 as Int64;
+    k[13]=2162078206 as Int64;
+    k[14]=2614888103 as Int64;
+    k[15]=3248222580 as Int64;
+    k[16]=3835390401 as Int64;
+    k[17]=4022224774 as Int64;
+    k[18]=264347078 as Int64;
+    k[19]=604807628 as Int64;
+    k[20]=770255983 as Int64;
+    k[21]=1249150122 as Int64;
+    k[22]=1555081692 as Int64;
+    k[23]=1996064986 as Int64;
+    k[24]=2554220882 as Int64;
+    k[25]=2821834349 as Int64;
+    k[26]=2952996808 as Int64;
+    k[27]=3210313671 as Int64;
+    k[28]=3336571891 as Int64;
+    k[29]=3584528711 as Int64;
+    k[30]=113926993 as Int64;
+    k[31]=338241895 as Int64;
+    k[32]=666307205 as Int64;
+    k[33]=773529912 as Int64;
+    k[34]=1294757372 as Int64;
+    k[35]=1396182291 as Int64;
+    k[36]=1695183700 as Int64;
+    k[37]=1986661051 as Int64;
+    k[38]=2177026350 as Int64;
+    k[39]=2456956037 as Int64;
+    k[40]=2730485921 as Int64;
+    k[41]=2820302411 as Int64;
+    k[42]=3259730800 as Int64;
+    k[43]=3345764771 as Int64;
+    k[44]=3516065817 as Int64;
+    k[45]=3600352804 as Int64;
+    k[46]=4094571909 as Int64;
+    k[47]=275423344 as Int64;
+    k[48]=430227734 as Int64;
+    k[49]=506948616 as Int64;
+    k[50]=659060556 as Int64;
+    k[51]=883997877 as Int64;
+    k[52]=958139571 as Int64;
+    k[53]=1322822218 as Int64;
+    k[54]=1537002063 as Int64;
+    k[55]=1747873779 as Int64;
+    k[56]=1955562222 as Int64;
+    k[57]=2024104815 as Int64;
+    k[58]=2227730452 as Int64;
+    k[59]=2361852424 as Int64;
+    k[60]=2428436474 as Int64;
+    k[61]=2756734187 as Int64;
+    k[62]=3204031479 as Int64;
+    k[63]=3329325298 as Int64;
+    let hStorage: Int64[]=new Int64[8];
+    let h: Slice<Int64> =hStorage[0..len(hStorage)];
+    h[0]=1779033703 as Int64;h[1]=3144134277 as Int64;h[2]=1013904242 as Int64;h[3]=2773480762 as Int64;
+    h[4]=1359893119 as Int64;h[5]=2600822924 as Int64;h[6]=528734635 as Int64;h[7]=1541459225 as Int64;
+    let wStorage: Int64[]=new Int64[64];
+    let w: Slice<Int64> =wStorage[0..len(wStorage)];
+    let block: Integer=0;
+    while(block<paddedLength/64){
+        let wi: Integer=0;
+        while(wi<16){
+            let offset: Integer=block*64+wi*4;
+            w[wi]=((padded[offset] as Int64)*(16777216 as Int64))+((padded[offset+1] as Int64)*(65536 as Int64))+((padded[offset+2] as Int64)*(256 as Int64))+(padded[offset+3] as Int64);
+            wi=wi+1;
+        }
+        while(wi<64){
+            let x: Int64=w[wi-15];
+            let y: Int64=w[wi-2];
+            let s0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(x,7),Stage1ShaRotR(x,18),xorTable),x/(8 as Int64),xorTable);
+            let s1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(y,17),Stage1ShaRotR(y,19),xorTable),y/(1024 as Int64),xorTable);
+            let v: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(w[wi-16],s0),w[wi-7]),s1);
+            w[wi]=v;wi=wi+1;
+        }
+        let a: Int64=h[0];let b: Int64=h[1];let c0: Int64=h[2];let d: Int64=h[3];
+        let e: Int64=h[4];let f: Int64=h[5];let g: Int64=h[6];let hh: Int64=h[7];
+        let aa: Int64=a;let bb: Int64=b;let cc: Int64=c0;let dd: Int64=d;
+        let ee: Int64=e;let ff: Int64=f;let gg: Int64=g;let hhh: Int64=hh;
+        let round: Integer=0;
+        while(round<64){
+            let big1: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(ee,6),Stage1ShaRotR(ee,11),xorTable),Stage1ShaRotR(ee,25),xorTable);
+            let choose: Int64=Stage1ShaXor32(Stage1ShaAnd32(ee,ff,andTable),Stage1ShaAnd32((4294967295 as Int64)-ee,gg,andTable),xorTable);
+            let temp1: Int64=Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(Stage1ShaAdd(hhh,big1),choose),k[round]),w[round]);
+            let big0: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaRotR(aa,2),Stage1ShaRotR(aa,13),xorTable),Stage1ShaRotR(aa,22),xorTable);
+            let majority: Int64=Stage1ShaXor32(Stage1ShaXor32(Stage1ShaAnd32(aa,bb,andTable),Stage1ShaAnd32(aa,cc,andTable),xorTable),Stage1ShaAnd32(bb,cc,andTable),xorTable);
+            let temp2: Int64=Stage1ShaAdd(big0,majority);
+            hhh=gg;gg=ff;ff=ee;ee=Stage1ShaAdd(dd,temp1);dd=cc;cc=bb;bb=aa;aa=Stage1ShaAdd(temp1,temp2);
+            round=round+1;
+        }
+        h[0]=Stage1ShaAdd(h[0],aa);h[1]=Stage1ShaAdd(h[1],bb);h[2]=Stage1ShaAdd(h[2],cc);h[3]=Stage1ShaAdd(h[3],dd);
+        h[4]=Stage1ShaAdd(h[4],ee);h[5]=Stage1ShaAdd(h[5],ff);h[6]=Stage1ShaAdd(h[6],gg);h[7]=Stage1ShaAdd(h[7],hhh);
+        block=block+1;
+    }
+    let outWord: Integer=0;
+    while(outWord<8){
+        let value: Int64=h[outWord];
+        let scale: Int64=16777216 as Int64;
+        let byteIndex: Integer=0;
+        while(byteIndex<4){
+            let q: Int64=value/scale;
+            digest[outWord*4+byteIndex]=(q-((q/(256 as Int64))*(256 as Int64))) as Byte;
+            scale=scale/(256 as Int64);byteIndex=byteIndex+1;
+        }
+        outWord=outWord+1;
+    }
+    return true;
+}
+fn Stage1Sha256Hex(input: Slice<Byte>, output: Slice<Byte>, xorTable: Slice<Byte>, andTable: Slice<Byte>): Boolean {
+    if(len(output)<65){return false;}
+    let digestStorage: Byte[]=new Byte[32];
+    let digest: Slice<Byte> =digestStorage[0..len(digestStorage)];
+    if(!Stage1Sha256(input,digest,xorTable,andTable)){return false;}
+    let digits: String="0123456789abcdef";
+    let i: Integer=0;
+    while(i<32){
+        let value: Integer=digest[i] as Integer;
+        let high: Integer=value/16;
+        let low: Integer=value-high*16;
+        output[i*2]=digits[high];output[i*2+1]=digits[low];i=i+1;
+    }
+    output[64]=0 as Byte;
+    return true;
+}
+fn Stage1IntegerToBuffer(value: Integer, output: Slice<Byte>, startOffset: Integer): Integer {
+    let digitsStorage: Byte[]=new Byte[12];
+    let digits: Slice<Byte> =digitsStorage[0..len(digitsStorage)];
+    let remaining: Integer=value;
+    let count: Integer=0;
+    if(remaining==0){digits[0]=48 as Byte;count=1;}
+    while(remaining>0 && count<11){
+        let digit: Integer=remaining-(remaining/10)*10;
+        digits[count]=(48+digit) as Byte;remaining=remaining/10;count=count+1;
+    }
+    if(startOffset<0 || startOffset>len(output) || len(output)-startOffset<count){return -1;}
+    let i: Integer=0;
+    while(i<count){output[startOffset+i]=digits[count-1-i];i=i+1;}
+    return count;
+}
+fn Stage1BuildManifest(sourceSha: Slice<Byte>, exeSha: Slice<Byte>, exeSize: Integer, output: Slice<Byte>, written: Ptr<Integer>): Boolean {
+    if(len(sourceSha)<64 || len(exeSha)<64){return false;}
+    *written=0;
+    let sourcePrefix: String="SourceSHA256=";
+    if(*written+len(sourcePrefix)>len(output)){return false;}
+    let i: Integer=0;
+    while(i<len(sourcePrefix)){output[*written+i]=sourcePrefix[i];i=i+1;}
+    *written=*written+len(sourcePrefix);
+    i=0;
+    while(i<64){output[*written+i]=sourceSha[i];i=i+1;}
+    *written=*written+64;
+    let exePrefix: String="\nExeSHA256=";
+    if(*written+len(exePrefix)>len(output)){return false;}
+    i=0;
+    while(i<len(exePrefix)){output[*written+i]=exePrefix[i];i=i+1;}
+    *written=*written+len(exePrefix);
+    i=0;
+    while(i<64){output[*written+i]=exeSha[i];i=i+1;}
+    *written=*written+64;
+    let sizePrefix: String="\nExeSize=";
+    if(*written+len(sizePrefix)>len(output)){return false;}
+    i=0;
+    while(i<len(sizePrefix)){output[*written+i]=sizePrefix[i];i=i+1;}
+    *written=*written+len(sizePrefix);
+    let numberWritten: Integer=Stage1IntegerToBuffer(exeSize,output,*written);
+    if(numberWritten<0){return false;}
+    *written=*written+numberWritten;
+    let modeSuffix: String="\nMode=jit-cache\n";
+    if(*written+len(modeSuffix)>len(output)){return false;}
+    i=0;
+    while(i<len(modeSuffix)){output[*written+i]=modeSuffix[i];i=i+1;}
+    *written=*written+len(modeSuffix);
+    return true;
+}
+fn Stage1PeNameEquals(image: Slice<Byte>, offset: Integer, nameCode: Integer): Boolean {
+    if(offset<0 || offset+8>len(image) || nameCode<1 || nameCode>6){return false;}
+    let name: String="";
+    if(nameCode==1){name=".text";}
+    if(nameCode==2){name=".rdata";}
+    if(nameCode==3){name=".idata";}
+    if(nameCode==4){name=".reloc";}
+    if(nameCode==5){name=".pdata";}
+    if(nameCode==6){name=".xdata";}
+    let i: Integer=0;
+    while(i<8){
+        let expected: Integer=0;
+        if(i<len(name)){expected=name[i] as Integer;}
+        if((image[offset+i] as Integer)!=expected){return false;}
+        i=i+1;
+    }
+    return true;
+}
+fn Stage1ReadPeU16(image: Slice<Byte>, offset: Integer): Integer {
+    if(offset<0 || offset+2>len(image)){return -1;}
+    let lowByte: Int64=image[offset] as Int64;
+    let highByte: Int64=image[offset+1] as Int64;
+    return (lowByte+highByte*(256 as Int64)) as Integer;
+}
+fn Stage1ReadPeU32(image: Slice<Byte>, offset: Integer): Integer {
+    if(offset<0 || offset+4>len(image)){return -1;}
+    let byte0: Int64=image[offset] as Int64;
+    let byte1: Int64=image[offset+1] as Int64;
+    let byte2: Int64=image[offset+2] as Int64;
+    let byte3: Int64=image[offset+3] as Int64;
+    return (byte0+byte1*(256 as Int64)+byte2*(65536 as Int64)+byte3*(16777216 as Int64)) as Integer;
+}
+fn Stage1VerifyCachedPe(image: Slice<Byte>): Boolean {
+    if(len(image)<512 || (image[0] as Integer)!=77 || (image[1] as Integer)!=90){return false;}
+    let peOffset: Integer=Stage1ReadPeU32(image,60);
+    if(peOffset<64 || peOffset+264>len(image)){return false;}
+    if((image[peOffset] as Integer)!=80 || (image[peOffset+1] as Integer)!=69 ||
+       (image[peOffset+2] as Integer)!=0 || (image[peOffset+3] as Integer)!=0){return false;}
+    if(Stage1ReadPeU16(image,peOffset+4)!=34404 || Stage1ReadPeU16(image,peOffset+6)!=6 ||
+       Stage1ReadPeU32(image,peOffset+8)!=0 || Stage1ReadPeU16(image,peOffset+20)!=240 ||
+       Stage1ReadPeU16(image,peOffset+24)!=523){return false;}
+    let sectionTable: Integer=peOffset+24+240;
+    if(!Stage1PeNameEquals(image,sectionTable+0,1) ||
+       !Stage1PeNameEquals(image,sectionTable+40,2) ||
+       !Stage1PeNameEquals(image,sectionTable+80,3) ||
+       !Stage1PeNameEquals(image,sectionTable+120,4) ||
+       !Stage1PeNameEquals(image,sectionTable+160,5) ||
+       !Stage1PeNameEquals(image,sectionTable+200,6)){return false;}
+    return true;
+}
+fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
+    if(pathLength<=0 || len(path)<pathLength+1 || (path[pathLength] as Integer)!=0){return 23;}
+    // Win64 process APIs and the pointer-store intrinsic use Ptr<UInt8>.
+    // Convert the byte-oriented CLI path into explicitly typed UInt8 storage
+    // rather than passing Ptr<Byte> across the reviewed ABI boundary.
+    let pathStorage: UInt8[]=new UInt8[pathLength+1];
+    let pathBuffer: Slice<UInt8> =pathStorage[0..len(pathStorage)];
+    let pathIndex: Integer=0;
+    while(pathIndex<pathLength+1){pathBuffer[pathIndex]=path[pathIndex] as UInt8;pathIndex=pathIndex+1;}
+    let commandStorage: UInt8[]=new UInt8[pathLength+3];
+    let commandBuffer: Slice<UInt8> =commandStorage[0..len(commandStorage)];
+    commandBuffer[0]=34 as UInt8;
+    let i: Integer=0;
+    while(i<pathLength){commandBuffer[i+1]=pathBuffer[i];i=i+1;}
+    commandBuffer[i+1]=34 as UInt8;commandBuffer[i+2]=0 as UInt8;
+    let startupStorage: UInt8[]=new UInt8[104];
+    let startup: Slice<UInt8> =startupStorage[0..len(startupStorage)];
+    startup[0]=104 as UInt8;
+    // STARTF_USESTDHANDLES is 0x00000100; inherit the compiler's redirected
+    // stdout/stderr so cache-child output is byte-identical to direct execution.
+    startup[60]=0 as UInt8;startup[61]=1 as UInt8;startup[62]=0 as UInt8;startup[63]=0 as UInt8;
+    let processStorage: UInt8[]=new UInt8[24];
+    let processInfo: Slice<UInt8> =processStorage[0..len(processStorage)];
+    let stdinHandle: Ptr<UInt8> =GetStdHandle((-10) as UInt32);
+    let stdoutHandle: Ptr<UInt8> =GetStdHandle((-11) as UInt32);
+    let stderrHandle: Ptr<UInt8> =GetStdHandle((-12) as UInt32);
+    if(sh_jit_pointer_is_null(stdinHandle)!=0 || sh_jit_pointer_is_null(stdoutHandle)!=0 || sh_jit_pointer_is_null(stderrHandle)!=0){return 23;}
+    // Redirected PowerShell stdio handles may not carry HANDLE_FLAG_INHERIT.
+    // Set it explicitly before STARTF_USESTDHANDLES/CreateProcessA.
+    if((SetHandleInformation(stdinHandle,1 as UInt32,1 as UInt32) as Integer)==0 ||
+       (SetHandleInformation(stdoutHandle,1 as UInt32,1 as UInt32) as Integer)==0 ||
+       (SetHandleInformation(stderrHandle,1 as UInt32,1 as UInt32) as Integer)==0){return 23;}
+    if(sh_jit_store_pointer(&startup[80],stdinHandle)==0 ||
+       sh_jit_store_pointer(&startup[88],stdoutHandle)==0 ||
+       sh_jit_store_pointer(&startup[96],stderrHandle)==0){return 23;}
+    let created: Integer=CreateProcessA(&pathBuffer[0],&commandBuffer[0],null,null,1 as UInt32,0 as UInt32,null,null,&startup[0],&processInfo[0]);
+    if(created==0){return 23;}
+    let processHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[0]);
+    let threadHandle: Ptr<UInt8> =sh_jit_load_pointer(&processInfo[8]);
+    if(sh_jit_pointer_is_null(processHandle)!=0 || sh_jit_pointer_is_null(threadHandle)!=0){
+        if(sh_jit_pointer_is_null(threadHandle)==0){let closeThread: Integer=CloseHandle(threadHandle);}
+        if(sh_jit_pointer_is_null(processHandle)==0){let closeProcess: Integer=CloseHandle(processHandle);}
+        return 23;
+    }
+    let waitResult: UInt32=WaitForSingleObject(processHandle,4294967295 as UInt32);
+    let exitCodeValue: UInt32=0 as UInt32;
+    if((waitResult as Integer)!=0 || (GetExitCodeProcess(processHandle,&exitCodeValue) as Integer)==0){
+        let closeThread2: Integer=CloseHandle(threadHandle);
+        let closeProcess2: Integer=CloseHandle(processHandle);
+        return 23;
+    }
+    let childExit: Integer=exitCodeValue as Integer;
+    let closeThread3: Integer=CloseHandle(threadHandle);
+    let closeProcess3: Integer=CloseHandle(processHandle);
+    if(closeThread3==0 || closeProcess3==0){return 23;}
+    return childExit;
+}
+fn Stage1NormalizeSource(input: Slice<Byte>, output: Slice<Byte>, normalizedLength: Ptr<Integer>): Boolean {
+    if(len(output)<len(input)){return false;}
+    *normalizedLength=0;
+    let i: Integer=0;
+    while(i<len(input)){
+        let b: Integer=input[i] as Integer;
+        if(b==13){
+            if(i+1<len(input) && (input[i+1] as Integer)==10){i=i+1;}
+            output[*normalizedLength]=10 as Byte;
+        }else{
+            output[*normalizedLength]=b as Byte;
+        }
+        *normalizedLength=*normalizedLength+1;
+        i=i+1;
+    }
+    return true;
+}
+fn Stage1IsJitCacheMode(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=22 || len(argument)<22){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==101 && (argument[3] as Integer)==109 &&
+           (argument[4] as Integer)==105 && (argument[5] as Integer)==116 &&
+           (argument[6] as Integer)==45 && (argument[7] as Integer)==109 &&
+           (argument[8] as Integer)==111 && (argument[9] as Integer)==100 &&
+           (argument[10] as Integer)==101 && (argument[11] as Integer)==61 &&
+           (argument[12] as Integer)==106 && (argument[13] as Integer)==105 &&
+           (argument[14] as Integer)==116 && (argument[15] as Integer)==45 &&
+           (argument[16] as Integer)==99 && (argument[17] as Integer)==97 &&
+           (argument[18] as Integer)==99 && (argument[19] as Integer)==104 &&
+           (argument[20] as Integer)==101 && (argument[21] as Integer)==0;
+}
+fn Stage1IsCacheDirOption(argument: Slice<Byte>, argumentLength: Integer): Boolean {
+    if(argumentLength!=12 || len(argument)<12){return false;}
+    return (argument[0] as Integer)==45 && (argument[1] as Integer)==45 &&
+           (argument[2] as Integer)==99 && (argument[3] as Integer)==97 &&
+           (argument[4] as Integer)==99 && (argument[5] as Integer)==104 &&
+           (argument[6] as Integer)==101 && (argument[7] as Integer)==45 &&
+           (argument[8] as Integer)==100 && (argument[9] as Integer)==105 &&
+           (argument[10] as Integer)==114 && (argument[11] as Integer)==0;
+}
+
 let command: String=command_line();
 let commandLength: Integer=len(command);
 let commandStorage: Byte[]=new Byte[commandLength];
@@ -46,27 +562,80 @@ while(commandIndex<commandLength){
 let argumentAStorage: Byte[]=new Byte[commandLength+2];
 let argumentBStorage: Byte[]=new Byte[commandLength+2];
 let argumentCStorage: Byte[]=new Byte[commandLength+2];
+let argumentDStorage: Byte[]=new Byte[commandLength+2];
+let argumentEStorage: Byte[]=new Byte[commandLength+2];
 let argumentA: Slice<Byte> =argumentAStorage[0..len(argumentAStorage)];
 let argumentB: Slice<Byte> =argumentBStorage[0..len(argumentBStorage)];
 let argumentC: Slice<Byte> =argumentCStorage[0..len(argumentCStorage)];
+let argumentD: Slice<Byte> =argumentDStorage[0..len(argumentDStorage)];
+let argumentE: Slice<Byte> =argumentEStorage[0..len(argumentEStorage)];
 let commandCursor: Integer=0;
 let executableArgument: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentA);
 let inputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentB);
 let outputLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentC);
-if(executableArgument<0 || inputLength<0 || outputLength<0){
-    let ignored: Integer=sh_log("usage: Stage1Compiler.exe <input.sharnou> <output.exe>");
+let extraLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentD);
+let fifthLength: Integer=Stage8CNextArgument(commandBytes,&commandCursor,argumentE);
+let diagnosticsMode: Boolean=Stage1IsDiagnosticsMode(argumentD,extraLength);
+let traceCommandBuffers: Integer=Stage1Trace(diagnosticsMode,1);
+let traceStart: Integer=Stage1Trace(diagnosticsMode,2);
+if(executableArgument<0 || inputLength<0){
+    let ignored: Integer=sh_log("usage: Stage1Compiler.exe [--emit-shader <driver.sharnou>|--emit-mode=aot|--emit-mode=jit|--emit-mode=jit-cache --cache-dir <dir>] <source> [output.exe]");
     let exitResult1: Integer=sh_process_exit(11);
 }
-
-let inputPath: String=sh_string_from_bytes(argumentB[0..inputLength]);
-let outputPath: String=sh_string_from_bytes(argumentC[0..outputLength]);
+let jitMode: Boolean=false;
+let jitCacheMode: Boolean=false;
+let cacheDirectoryArgument: Slice<Byte> =argumentD[0..0];
+let cacheDirectoryLength: Integer=0;
+let sourceArgument: Slice<Byte> =argumentB[0..inputLength];
+let outputArgument: Slice<Byte> =argumentC[0..0];
+let sourceArgumentLength: Integer=inputLength;
+let outputArgumentLength: Integer=0;
+if(outputLength>0){outputArgument=argumentC[0..outputLength];outputArgumentLength=outputLength;}
+if(Stage1IsJitCacheMode(argumentB,inputLength)){
+    if(!Stage1IsCacheDirOption(argumentC,outputLength) || extraLength<=0 || fifthLength<=0){
+        let ignored: Integer=sh_log("Stage1: jit-cache syntax is --emit-mode=jit-cache --cache-dir <dir> <source>.");
+        let exitCacheUsage: Integer=sh_process_exit(11);
+    }
+    cacheDirectoryArgument=argumentD[0..extraLength];
+    cacheDirectoryLength=extraLength;
+    sourceArgument=argumentE[0..fifthLength];
+    sourceArgumentLength=fifthLength;
+    jitCacheMode=true;
+}else{
+    if(Stage1IsShaderMode(argumentB,inputLength)){
+        if(outputLength<=0 || extraLength>=0){
+            let ignored: Integer=sh_log("Stage1: shader syntax is --emit-shader <self-hosted-shader-driver.sharnou>.");
+            let exitShaderUsage: Integer=sh_process_exit(11);
+        }
+        sourceArgument=argumentC[0..outputLength];
+        sourceArgumentLength=outputLength;
+        jitMode=true;
+    }else{
+        if(Stage1IsAotMode(argumentB,inputLength) || Stage1IsJitMode(argumentB,inputLength)){
+            if(outputLength<0){let ignored: Integer=sh_log("Stage1: --emit-mode requires a source argument.");let exitResultMode1: Integer=sh_process_exit(11);}
+            sourceArgument=argumentC[0..outputLength];
+            sourceArgumentLength=outputLength;
+            if(extraLength>0){outputArgument=argumentD[0..extraLength];outputArgumentLength=extraLength;}
+            if(Stage1IsJitMode(argumentB,inputLength)){jitMode=true;}
+        }
+    }
+}
+if(sourceArgumentLength<=0 || (!jitMode && !jitCacheMode && outputArgumentLength<=0)){
+    let ignored: Integer=sh_log("Stage1: AOT requires an output path; JIT/--emit-shader requires only a source path; JIT-cache requires --cache-dir.");
+    let exitResultMode2: Integer=sh_process_exit(11);
+}
+let inputPath: String=sh_string_from_bytes(sourceArgument[0..sourceArgumentLength]);
+let outputPath: String="";
+if(!jitMode && !jitCacheMode){outputPath=sh_string_from_bytes(outputArgument[0..outputArgumentLength]);}
 // Read the complete source into an owned heap-backed String. The Stage0
 // read_file runtime uses the reviewed Win64 call-frame path for GetFileSizeEx,
 // ReadFile and CloseHandle; do not copy bytes from a callee-local scratch area.
 let sourceText: String=read_file(inputPath);
 let sourceLength: Integer=len(sourceText);
-if(sourceLength<=0 || sourceLength>1048576){
-    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 1 MiB.");
+let traceSource: Integer=Stage1Trace(diagnosticsMode,3);
+
+if(sourceLength<=0 || sourceLength>4194304){
+    let ignored: Integer=sh_log("Stage1: source file is empty, unavailable, or exceeds 4 MiB.");
     let exitResult2: Integer=sh_process_exit(12);
 }
 
@@ -81,10 +650,179 @@ while(sourceIndex<sourceLength){
     source[sourceIndex]=sourceText[sourceIndex];
     sourceIndex=sourceIndex+1;
 }
+let traceSourceCopied: Integer=Stage1Trace(diagnosticsMode,4);
 
+let cacheExePath: String="";
+let cacheManifestPath: String="";
+let cacheExePathStorage: Byte[]=new Byte[commandLength+128];
+let cacheManifestPathStorage: Byte[]=new Byte[commandLength+128];
+let cacheExePathBytes: Slice<Byte> =cacheExePathStorage[0..len(cacheExePathStorage)];
+let cacheManifestPathBytes: Slice<Byte> =cacheManifestPathStorage[0..len(cacheManifestPathStorage)];
+let cacheExePathLength: Integer=0;
+let cacheManifestPathLength: Integer=0;
+let cacheSourceSha: String="";
+let cacheKeySha: String="";
+let cacheExpectedManifest: String="";
+// These buffers outlive the initial cache-identity block: the linked-PE
+// integrity check below also hashes the newly generated executable.
+let xorTableStorage: Byte[]=new Byte[65536];
+let andTableStorage: Byte[]=new Byte[65536];
+let xorTable: Slice<Byte> =xorTableStorage[0..len(xorTableStorage)];
+let andTable: Slice<Byte> =andTableStorage[0..len(andTableStorage)];
+let sourceShaStorage: Byte[]=new Byte[65];
+let sourceShaBuffer: Slice<Byte> =sourceShaStorage[0..len(sourceShaStorage)];
+if(jitCacheMode){
+    let directoryStorage: UInt8[]=new UInt8[cacheDirectoryLength+1];
+    let directoryBytes: Slice<UInt8> =directoryStorage[0..len(directoryStorage)];
+    let directoryIndex: Integer=0;
+    while(directoryIndex<cacheDirectoryLength){directoryBytes[directoryIndex]=cacheDirectoryArgument[directoryIndex] as UInt8;directoryIndex=directoryIndex+1;}
+    directoryBytes[cacheDirectoryLength]=0 as UInt8;
+    let createDirectoryResult: Integer=CreateDirectoryA(&directoryBytes[0],null);
+    let normalizedStorage: Byte[]=new Byte[sourceLength];
+    let normalized: Slice<Byte> =normalizedStorage[0..len(normalizedStorage)];
+    let normalizedLength: Integer=0;
+    if(!Stage1NormalizeSource(source,normalized,&normalizedLength)){
+        let ignored: Integer=sh_log("Stage1: failed to normalize cache source identity.");
+        let exitNormalize: Integer=sh_process_exit(23);
+    }
+    if(!Stage1ShaInitTables(xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 table initialization failed.");
+        let exitShaInit: Integer=sh_process_exit(23);
+    }
+    let normalizedDigestInput: Slice<Byte> =normalized[0..normalizedLength];
+    if(!Stage1Sha256Hex(normalizedDigestInput,sourceShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
+        let exitSourceShaFailure: Integer=sh_process_exit(23);
+    }
+    cacheSourceSha=sh_string_from_bytes(sourceShaBuffer[0..64]);
+    if(len(cacheSourceSha)!=64){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 source digest failed.");
+        let exitSourceSha: Integer=sh_process_exit(23);
+    }
+    let compilerPath: String=sh_string_from_bytes(argumentA[0..executableArgument]);
+    let compilerImageText: String=read_file(compilerPath);
+    let compilerImageLength: Integer=len(compilerImageText);
+    if(compilerImageLength<=0 || compilerImageLength>4194304){
+        let ignored: Integer=sh_log("Stage1: compiler build identity is unavailable or exceeds 4 MiB.");
+        let exitCompilerIdentity: Integer=sh_process_exit(23);
+    }
+    let identityStorage: Byte[]=new Byte[normalizedLength+compilerImageLength+13];
+    let identity: Slice<Byte> =identityStorage[0..len(identityStorage)];
+    let identityCursor: Integer=0;
+    let copyNorm: Integer=0;
+    while(copyNorm<normalizedLength){identity[identityCursor]=normalized[copyNorm];identityCursor=identityCursor+1;copyNorm=copyNorm+1;}
+    identity[identityCursor]=0 as Byte;identityCursor=identityCursor+1;
+    let copyCompiler: Integer=0;
+    while(copyCompiler<compilerImageLength){identity[identityCursor]=compilerImageText[copyCompiler];identityCursor=identityCursor+1;copyCompiler=copyCompiler+1;}
+    identity[identityCursor]=0 as Byte;identityCursor=identityCursor+1;
+    let targetTag: String="win64-amd64";
+    let copyTarget: Integer=0;
+    while(copyTarget<len(targetTag)){identity[identityCursor]=targetTag[copyTarget];identityCursor=identityCursor+1;copyTarget=copyTarget+1;}
+    let cacheKeyStorage: Byte[]=new Byte[65];
+    let cacheKeyBuffer: Slice<Byte> =cacheKeyStorage[0..len(cacheKeyStorage)];
+    let cacheIdentityInput: Slice<Byte> =identity[0..identityCursor];
+    if(!Stage1Sha256Hex(cacheIdentityInput,cacheKeyBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
+        let exitCacheKeyFailure: Integer=sh_process_exit(23);
+    }
+    cacheKeySha=sh_string_from_bytes(cacheKeyBuffer[0..64]);
+    if(len(cacheKeySha)!=64){
+        let ignored: Integer=sh_log("Stage1: native SHA-256 cache key failed.");
+        let exitCacheKey: Integer=sh_process_exit(23);
+    }
+    let dirCopyIndex: Integer=0;
+    while(dirCopyIndex<cacheDirectoryLength-1){
+        cacheExePathBytes[dirCopyIndex]=cacheDirectoryArgument[dirCopyIndex];
+        cacheManifestPathBytes[dirCopyIndex]=cacheDirectoryArgument[dirCopyIndex];
+        dirCopyIndex=dirCopyIndex+1;
+    }
+    cacheExePathLength=cacheDirectoryLength-1;
+    cacheManifestPathLength=cacheExePathLength;
+    cacheExePathBytes[cacheExePathLength]=92 as Byte;
+    cacheManifestPathBytes[cacheManifestPathLength]=92 as Byte;
+    cacheExePathLength=cacheExePathLength+1;
+    cacheManifestPathLength=cacheManifestPathLength+1;
+    let keyCopyIndex: Integer=0;
+    while(keyCopyIndex<64){
+        cacheExePathBytes[cacheExePathLength+keyCopyIndex]=cacheKeyBuffer[keyCopyIndex];
+        cacheManifestPathBytes[cacheManifestPathLength+keyCopyIndex]=cacheKeyBuffer[keyCopyIndex];
+        keyCopyIndex=keyCopyIndex+1;
+    }
+    cacheExePathLength=cacheExePathLength+64;
+    cacheManifestPathLength=cacheManifestPathLength+64;
+    let exeSuffix: String=".exe";
+    let manifestSuffix: String=".manifest";
+    let suffixIndex: Integer=0;
+    while(suffixIndex<len(exeSuffix)){cacheExePathBytes[cacheExePathLength+suffixIndex]=exeSuffix[suffixIndex];suffixIndex=suffixIndex+1;}
+    cacheExePathLength=cacheExePathLength+len(exeSuffix);
+    suffixIndex=0;
+    while(suffixIndex<len(manifestSuffix)){cacheManifestPathBytes[cacheManifestPathLength+suffixIndex]=manifestSuffix[suffixIndex];suffixIndex=suffixIndex+1;}
+    cacheManifestPathLength=cacheManifestPathLength+len(manifestSuffix);
+    cacheExePathBytes[cacheExePathLength]=0 as Byte;
+    cacheManifestPathBytes[cacheManifestPathLength]=0 as Byte;
+    cacheExePath=sh_string_from_bytes(cacheExePathBytes[0..cacheExePathLength+1]);
+    cacheManifestPath=sh_string_from_bytes(cacheManifestPathBytes[0..cacheManifestPathLength+1]);
+    let hasCachedExe: Boolean=sh_file_exists(cacheExePath)!=0;
+    let hasCachedManifest: Boolean=sh_file_exists(cacheManifestPath)!=0;
+    if(hasCachedExe && hasCachedManifest){
+        let cachedText: String=read_file(cacheExePath);
+        let cachedLength: Integer=len(cachedText);
+        if(cachedLength<=0 || cachedLength>4194304){
+            let ignored: Integer=sh_log("Stage1: cached executable size is invalid; refusing to execute.");
+            let exitCachedSize: Integer=sh_process_exit(23);
+        }
+        let cachedStorage: Byte[]=new Byte[cachedLength];
+        let cached: Slice<Byte> =cachedStorage[0..len(cachedStorage)];
+        let cachedCopy: Integer=0;
+        while(cachedCopy<cachedLength){cached[cachedCopy]=cachedText[cachedCopy];cachedCopy=cachedCopy+1;}
+        if(!Stage1VerifyCachedPe(cached)){
+            let ignored: Integer=sh_log("Stage1: cached PE signature, architecture, timestamp or section layout is invalid.");
+            let exitCachedPe: Integer=sh_process_exit(23);
+        }
+        let cachedShaStorage: Byte[]=new Byte[65];
+        let cachedShaBuffer: Slice<Byte> =cachedShaStorage[0..len(cachedShaStorage)];
+        if(!Stage1Sha256Hex(cached,cachedShaBuffer,xorTable,andTable)){
+            let ignored: Integer=sh_log("Stage1: cached executable SHA-256 failed.");
+            let exitCachedHash: Integer=sh_process_exit(23);
+        }
+        let cachedSha: String=sh_string_from_bytes(cachedShaBuffer[0..64]);
+        let manifestStorage: Byte[]=new Byte[256];
+        let manifestBuffer: Slice<Byte> =manifestStorage[0..len(manifestStorage)];
+        let manifestLength: Integer=0;
+        let cachedManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+        let cachedManifestExeDigest: Slice<Byte> =cachedShaBuffer[0..64];
+        if(!Stage1BuildManifest(cachedManifestSourceDigest,cachedManifestExeDigest,cachedLength,manifestBuffer,&manifestLength)){
+            let ignored: Integer=sh_log("Stage1: failed to build expected cache manifest.");
+            let exitCachedManifest: Integer=sh_process_exit(23);
+        }
+        cacheExpectedManifest=sh_string_from_bytes(manifestBuffer[0..manifestLength]);
+        let actualManifest: String=read_file(cacheManifestPath);
+        let manifestCompareFailedHit: Boolean=len(actualManifest)!=len(cacheExpectedManifest);
+        let manifestCompareIndexHit: Integer=0;
+        while(manifestCompareIndexHit<len(actualManifest) && !manifestCompareFailedHit){
+            if(actualManifest[manifestCompareIndexHit]!=cacheExpectedManifest[manifestCompareIndexHit]){manifestCompareFailedHit=true;}
+            manifestCompareIndexHit=manifestCompareIndexHit+1;
+        }
+        if(manifestCompareFailedHit){
+            let ignored: Integer=sh_log("Stage1: cached executable or manifest integrity mismatch; refusing to execute.");
+            let exitCachedIntegrity: Integer=sh_process_exit(23);
+        }
+        let hitMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_HIT");
+        let cachedExecutablePath: Slice<Byte> =cacheExePathBytes[0..cacheExePathLength+1];
+        let childExit: Integer=Stage1RunCachedExecutable(cachedExecutablePath,cacheExePathLength);
+        let exitCacheHit: Integer=sh_process_exit(childExit);
+    }
+    outputPath=cacheExePath;
+}
+
+let traceTokenCapacity: Integer=Stage1Trace(diagnosticsMode,5);
 let tokenStorage: Int64[]=new Int64[(sourceLength+2)*5+1];
 let tokens: Slice<Int64> =tokenStorage[0..len(tokenStorage)];
+let traceTokenAllocated: Integer=Stage1Trace(diagnosticsMode,6);
 let tokenCount: Integer=Stage8LexerTokenize(source,tokens);
+let traceTokenCountLabel: Integer=Stage1Trace(diagnosticsMode,7);
+let traceTokenCount: Integer=0;
+if(diagnosticsMode){traceTokenCount=Stage1LogInteger(tokenCount);}
 if(tokenCount<=0 || tokenCount*5+1>len(tokens)){
     let ignored: Integer=sh_log("Stage1: lexical analysis failed.");
     let exitResult3: Integer=sh_process_exit(14);
@@ -101,43 +839,85 @@ if(lexicalFailure){
     let exitResult4: Integer=sh_process_exit(15);
 }
 
+let traceNodeCapacity: Integer=Stage1Trace(diagnosticsMode,8);
 let nodeStorage: Int64[]=new Int64[((tokenCount+8)*3)*10];
 let nodes: Slice<Int64> =nodeStorage[0..len(nodeStorage)];
+let traceNodesAllocated: Integer=Stage1Trace(diagnosticsMode,9);
 let nodeCount: Integer=0;
 let root: Integer=Stage8ParserParse(tokens,nodes,&nodeCount);
+let traceNodeCountLabel: Integer=Stage1Trace(diagnosticsMode,10);
+let traceNodeCount: Integer=0;
+if(diagnosticsMode){traceNodeCount=Stage1LogInteger(nodeCount);}
 if(root<0 || nodeCount<=0 || nodeCount*10>len(nodes)){
     let ignored: Integer=sh_log("Stage1: syntax analysis failed.");
     let exitResult5: Integer=sh_process_exit(16);
 }
 let errorNode: Integer=-1;
 let errorCode: Integer=0;
+let traceSemaStart: Integer=Stage1Trace(diagnosticsMode,11);
 if(!Stage8BSemaCheck(source,nodes,root,&errorNode,&errorCode)){
     let ignored: Integer=sh_log("Stage1: semantic or ownership/borrow verification failed.");
+    let semaCodeLabel: Integer=sh_log("Stage1 semantic error code:");
+    let semaCodeValue: Integer=Stage1LogInteger(errorCode);
+    let semaNodeLabel: Integer=sh_log("Stage1 semantic error node:");
+    let semaNodeValue: Integer=Stage1LogInteger(errorNode);
+    if(errorNode>=0 && errorNode<nodeCount){
+        let semaKindLabel: Integer=sh_log("Stage1 semantic AST kind:");
+        let semaKindValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,0));
+        let semaStartLabel: Integer=sh_log("Stage1 semantic source offset:");
+        let semaStartValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,5));
+        let semaLineLabel: Integer=sh_log("Stage1 semantic source line:");
+        let semaLineValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,7));
+        let semaColumnLabel: Integer=sh_log("Stage1 semantic source column:");
+        let semaColumnValue: Integer=Stage1LogInteger(Stage8BSemaGet(nodes,errorNode,8));
+    }
     let exitResult6: Integer=sh_process_exit(17);
 }
 
-let workspaceStorage: Int64[]=new Int64[134592];
+let traceWorkspaceCapacity: Integer=Stage1Trace(diagnosticsMode,12);
+let workspaceStorage: Int64[]=new Int64[3875648];
 let workspace: Slice<Int64> =workspaceStorage[0..len(workspaceStorage)];
+let traceWorkspaceAllocated: Integer=Stage1Trace(diagnosticsMode,13);
+workspace[63]=0 as Int64;
+if(diagnosticsMode){workspace[63]=1 as Int64;}
+let traceLowerStart: Integer=Stage1Trace(diagnosticsMode,14);
 if(!Stage8BFullLowerProgramToWorkspace(source,nodes,root,workspace,&errorNode,&errorCode)){
-    let ignored: Integer=sh_log("Stage1: IR lowering rejected the input.");
+    let loweringFailureLog: Integer=sh_log("Stage1: IR lowering failed.");
+    let loweringCodeLabel: Integer=sh_log("Stage1 IR lowering error code:");
+    let loweringCodeLog: Integer=Stage1LogInteger(errorCode);
+    let loweringNodeLabel: Integer=sh_log("Stage1 IR lowering error node:");
+    let loweringNodeLog: Integer=Stage1LogInteger(errorNode);
     let exitResult7: Integer=sh_process_exit(18);
 }
-if(!Stage8BFullVerifyModule(workspace,&errorNode,&errorCode)){
-    let ignored: Integer=sh_log("Stage1: full SharnouIR.v2 verification failed.");
+let traceLowerCountLabel: Integer=Stage1Trace(diagnosticsMode,15);
+let traceLowerCount: Integer=0;
+if(diagnosticsMode){traceLowerCount=Stage1LogInteger(workspace[2] as Integer);}
+if(!Stage9AVerifyTypedIR(workspace,&errorNode,&errorCode)){
+    let ignored: Integer=sh_log("Stage1: Verify-TypedIR rejected malformed ModuleIR.");
     let exitResult8: Integer=sh_process_exit(19);
 }
-let codeStorage: Byte[]=new Byte[1048576];
-let dataStorage: Byte[]=new Byte[1048576];
-let labelsStorage: Int64[]=new Int64[261];
-let functionOffsetsStorage: Int64[]=new Int64[64];
-let runtimeFunctionsStorage: Int64[]=new Int64[128];
-let fixupsStorage: Int64[]=new Int64[32768];
+if(jitMode){
+    let importPreflightError: Integer=0;
+    if(!Stage9AJitPreflightImports(&importPreflightError)){
+        let ignored: Integer=sh_log("Stage1: unresolved or invalid Win64 runtime import table.");
+        let exitResultImport: Integer=sh_process_exit(21);
+    }
+}
+let traceVerifyDone: Integer=Stage1Trace(diagnosticsMode,16);
+let traceBackendBuffers: Integer=Stage1Trace(diagnosticsMode,17);
+let codeStorage: Byte[]=new Byte[16777216];
+let dataStorage: Byte[]=new Byte[4194304];
+let labelsStorage: Int64[]=new Int64[16389];
+let functionOffsetsStorage: Int64[]=new Int64[768];
+let runtimeFunctionsStorage: Int64[]=new Int64[1536];
+let fixupsStorage: Int64[]=new Int64[131072];
 let code: Slice<Byte> =codeStorage[0..len(codeStorage)];
 let data: Slice<Byte> =dataStorage[0..len(dataStorage)];
 let labels: Slice<Int64> =labelsStorage[0..len(labelsStorage)];
 let functionOffsets: Slice<Int64> =functionOffsetsStorage[0..len(functionOffsetsStorage)];
 let runtimeFunctions: Slice<Int64> =runtimeFunctionsStorage[0..len(runtimeFunctionsStorage)];
 let fixups: Slice<Int64> =fixupsStorage[0..len(fixupsStorage)];
+let traceBackendBuffersAllocated: Integer=Stage1Trace(diagnosticsMode,18);
 let codeLength: Integer=0;
 let dataLength: Integer=0;
 let runtimeCount: Integer=0;
@@ -147,11 +927,98 @@ if(!Stage8CCodeGenX64(source,nodes,root,workspace,code,&codeLength,data,&dataLen
     let ignored: Integer=sh_log("Stage1: x64 code generation failed closed.");
     let exitResult9: Integer=sh_process_exit(20);
 }
-let outputPathBytes: Slice<Byte> =argumentC[0..outputLength];
+let traceCodegenDone: Integer=Stage1Trace(diagnosticsMode,19);
+let traceCodeBytes: Integer=0;
+if(diagnosticsMode){traceCodeBytes=Stage1LogInteger(codeLength);}
+let traceDataBytesLabel: Integer=Stage1Trace(diagnosticsMode,20);
+let traceDataBytes: Integer=0;
+if(diagnosticsMode){traceDataBytes=Stage1LogInteger(dataLength);}
+if(jitMode && !jitCacheMode){
+    let jitError: Integer=0;
+    let jitExitCode: Integer=0;
+    if(!Stage9AJitExecuteNative(workspace,code,data,codeLength,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&jitExitCode,&jitError)){
+        let ignored: Integer=sh_log("Stage1: native JIT execution failed closed.");
+        let exitResultJit: Integer=sh_process_exit(jitError);
+    }
+    let jitExit: Integer=sh_process_exit(jitExitCode);
+}
+let outputPathBytes: Slice<Byte> =outputArgument[0..outputArgumentLength];
+if(jitCacheMode){outputPathBytes=cacheExePathBytes[0..cacheExePathLength+1];}
 let linkError: Integer=0;
 if(!Stage8CPeLinkAndWrite(outputPathBytes,code,codeLength,data,dataLength,runtimeFunctions,runtimeCount,fixups,fixupCount,labels,functionOffsets,&linkError)){
     let ignored: Integer=sh_log("Stage1: PE32+ link or write failed closed.");
     let exitResult10: Integer=sh_process_exit(21);
+}
+let traceLinked: Integer=Stage1Trace(diagnosticsMode,21);
+if(jitCacheMode){
+    let imageText: String=read_file(cacheExePath);
+    let imageLength: Integer=len(imageText);
+    if(imageLength<=0 || imageLength>4194304){
+        let ignored: Integer=sh_log("Stage1: linked cache PE size is invalid.");
+        let exitLinkedSize: Integer=sh_process_exit(23);
+    }
+    let imageStorage: Byte[]=new Byte[imageLength];
+    let image: Slice<Byte> =imageStorage[0..len(imageStorage)];
+    let imageIndex: Integer=0;
+    while(imageIndex<imageLength){image[imageIndex]=imageText[imageIndex];imageIndex=imageIndex+1;}
+    if(!Stage1VerifyCachedPe(image)){
+        let ignored: Integer=sh_log("Stage1: generated cache PE failed native integrity validation.");
+        let exitGeneratedPe: Integer=sh_process_exit(23);
+    }
+    let executableShaStorage: Byte[]=new Byte[65];
+    let executableShaBuffer: Slice<Byte> =executableShaStorage[0..len(executableShaStorage)];
+    if(!Stage1Sha256Hex(image,executableShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: generated executable SHA-256 failed.");
+        let exitExecutableSha: Integer=sh_process_exit(23);
+    }
+    let executableSha: String=sh_string_from_bytes(executableShaBuffer[0..64]);
+    let manifestStorage2: Byte[]=new Byte[256];
+    let manifestBuffer2: Slice<Byte> =manifestStorage2[0..len(manifestStorage2)];
+    let manifestLength2: Integer=0;
+    let missManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+    let missManifestExeDigest: Slice<Byte> =executableShaBuffer[0..64];
+    if(!Stage1BuildManifest(missManifestSourceDigest,missManifestExeDigest,imageLength,manifestBuffer2,&manifestLength2)){
+        let ignored: Integer=sh_log("Stage1: unable to format JIT-cache manifest.");
+        let exitManifestFormat: Integer=sh_process_exit(23);
+    }
+    cacheExpectedManifest=sh_string_from_bytes(manifestBuffer2[0..manifestLength2]);
+    let manifestWrite: Integer=write_file(cacheManifestPath,cacheExpectedManifest);
+    if(manifestWrite==0){
+        let ignored: Integer=sh_log("Stage1: unable to write native JIT-cache manifest.");
+        let exitManifest: Integer=sh_process_exit(23);
+    }
+    let verifyManifest: String=read_file(cacheManifestPath);
+    let verifyImageShaStorage: Byte[]=new Byte[65];
+    let verifyImageShaBuffer: Slice<Byte> =verifyImageShaStorage[0..len(verifyImageShaStorage)];
+    if(!Stage1Sha256Hex(image,verifyImageShaBuffer,xorTable,andTable)){
+        let ignored: Integer=sh_log("Stage1: cache PE read-back SHA-256 failed.");
+        let exitVerifySha: Integer=sh_process_exit(23);
+    }
+    let verifyImageSha: String=sh_string_from_bytes(verifyImageShaBuffer[0..64]);
+    let manifestAfterStorage: Byte[]=new Byte[256];
+    let manifestAfterBuffer: Slice<Byte> =manifestAfterStorage[0..len(manifestAfterStorage)];
+    let manifestAfterLength: Integer=0;
+    let readbackManifestSourceDigest: Slice<Byte> =sourceShaBuffer[0..64];
+    let readbackManifestExeDigest: Slice<Byte> =verifyImageShaBuffer[0..64];
+    if(!Stage1BuildManifest(readbackManifestSourceDigest,readbackManifestExeDigest,imageLength,manifestAfterBuffer,&manifestAfterLength)){
+        let ignored: Integer=sh_log("Stage1: cache PE read-back manifest formatting failed.");
+        let exitVerifyManifestFormat: Integer=sh_process_exit(23);
+    }
+    let expectedAfterWrite: String=sh_string_from_bytes(manifestAfterBuffer[0..manifestAfterLength]);
+    let manifestCompareFailedMiss: Boolean=len(verifyManifest)!=len(expectedAfterWrite);
+    let manifestCompareIndexMiss: Integer=0;
+    while(manifestCompareIndexMiss<len(verifyManifest) && !manifestCompareFailedMiss){
+        if(verifyManifest[manifestCompareIndexMiss]!=expectedAfterWrite[manifestCompareIndexMiss]){manifestCompareFailedMiss=true;}
+        manifestCompareIndexMiss=manifestCompareIndexMiss+1;
+    }
+    if(manifestCompareFailedMiss){
+        let ignored: Integer=sh_log("Stage1: newly written cache manifest failed read-back integrity.");
+        let exitManifestReadback: Integer=sh_process_exit(23);
+    }
+    let missMarker: Integer=sh_log("STAGE1_JIT_CACHE: CACHE_MISS");
+    let missExecutablePath: Slice<Byte> =cacheExePathBytes[0..cacheExePathLength+1];
+    let childExit: Integer=Stage1RunCachedExecutable(missExecutablePath,cacheExePathLength);
+    let exitCacheMiss: Integer=sh_process_exit(childExit);
 }
 let success: Integer=sh_log("Stage1: PE32+ executable written.");
 let exitResult11: Integer=sh_process_exit(0);

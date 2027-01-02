@@ -186,7 +186,9 @@ function ConvertTo-WindowsQuotedArgument {
 function Invoke-IRJsonCompileChild {
  param([string]$Compiler,[string]$IRPath,[string]$ExePath)
  $psi=[System.Diagnostics.ProcessStartInfo]::new()
- $psi.FileName=Join-Path $PSHOME 'powershell.exe'
+ $hostExecutable = if ([int]$PSVersionTable.PSVersion.Major -ge 6) { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+ if([string]::IsNullOrWhiteSpace($hostExecutable) -or -not (Test-Path -LiteralPath $hostExecutable -PathType Leaf)){throw ('Unable to resolve the active PowerShell executable for source-free IR compilation. Expected: ' + $hostExecutable)}
+ $psi.FileName=$hostExecutable
  $argv=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Compiler,'-CompileIRJsonPath',$IRPath,'-OutputExe',$ExePath)
  $psi.Arguments=(($argv|ForEach-Object{ConvertTo-WindowsQuotedArgument -Value $_}) -join ' ')
  $psi.UseShellExecute=$false
@@ -199,7 +201,12 @@ function Invoke-IRJsonCompileChild {
   if(-not $process.Start()){throw 'Unable to start source-free IR compiler child process.'}
   $stdoutTask=$process.StandardOutput.ReadToEndAsync()
   $stderrTask=$process.StandardError.ReadToEndAsync()
-  $process.WaitForExit()
+  $timeoutMs = 300000
+   if (-not $process.WaitForExit($timeoutMs)) {
+    try { $process.Kill() } catch {}
+    if (-not $process.WaitForExit(5000)) { throw 'Source-free IR compiler child did not terminate after timeout.' }
+    throw ("Source-free IR compiler child exceeded the " + $timeoutMs + " ms deadline.")
+   }
   $stdout=$stdoutTask.GetAwaiter().GetResult()
   $stderr=$stderrTask.GetAwaiter().GetResult()
   return [pscustomobject]@{ExitCode=[int]$process.ExitCode;StdOut=$stdout;StdErr=$stderr}

@@ -1,0 +1,44 @@
+// Verifies the native Win64 indirect-call lowering with a stable OS export.
+// Ptr<UInt8> carries the complete 64-bit entry address; Integer is only the
+// 32-bit function return type and must never be used to transport the pointer.
+let kernelName: Byte[] = new Byte[13];
+kernelName[0] = 75 as Byte;
+kernelName[1] = 69 as Byte;
+kernelName[2] = 82 as Byte;
+kernelName[3] = 78 as Byte;
+kernelName[4] = 69 as Byte;
+kernelName[5] = 76 as Byte;
+kernelName[6] = 51 as Byte;
+kernelName[7] = 50 as Byte;
+kernelName[8] = 46 as Byte;
+kernelName[9] = 100 as Byte;
+kernelName[10] = 108 as Byte;
+kernelName[11] = 108 as Byte;
+kernelName[12] = 0 as Byte;
+
+let functionName: Byte[] = new Byte[20];
+functionName[0] = 71 as Byte;
+functionName[1] = 101 as Byte;
+functionName[2] = 116 as Byte;
+functionName[3] = 67 as Byte;
+functionName[4] = 117 as Byte;
+functionName[5] = 114 as Byte;
+functionName[6] = 114 as Byte;
+functionName[7] = 101 as Byte;
+functionName[8] = 110 as Byte;
+functionName[9] = 116 as Byte;
+functionName[10] = 80 as Byte;
+functionName[11] = 114 as Byte;
+functionName[12] = 111 as Byte;
+functionName[13] = 99 as Byte;
+functionName[14] = 101 as Byte;
+functionName[15] = 115 as Byte;
+functionName[16] = 115 as Byte;
+functionName[17] = 73 as Byte;
+functionName[18] = 100 as Byte;
+functionName[19] = 0 as Byte;
+
+let kernel: Ptr<UInt8> = LoadLibraryA(&kernelName[0]);
+let entry: Ptr<UInt8> = GetProcAddress(kernel, &functionName[0]);
+let processId: Integer = sh_jit_invoke(entry);
+print(processId);

@@ -1,8 +1,8 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-29 Africa/Cairo
+**Last updated:** 2027-01-02 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Candidate branch:** `stage8c1-selfhost-codegen-pe-20261225` (PR #286); **default branch:** `Sharnou-Compiler` (unchanged)  
+**Candidate branch:** `stage8c2-selfhost-bootstrap-20261229` (PR #287), originally stacked on `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`; **default branch:** `Sharnou-Compiler` (unchanged)  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
@@ -11,14 +11,14 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Stage 8C-1 self-hosted x64 code generation and PE32+ linking is technically qualified on final exact HEAD `b588331154c48b9f42c445e9954452786e962efa`: four of four Windows Server 2022 workflows SUCCESS, Stage 8C-1 manifest 21/21 PASS, 56 independent PE inspections across four final-head archives with zero parser errors, and all four archives' 35 uncompressed member payloads byte-identical. PR #286 remains OPEN / DRAFT / UNMERGED; disposition is DEFER / NOT ACCEPTED pending owner review.
+- **Current development focus:** Milestone 9B shader compiler integration on PR #287. The candidate is DEFER / NOT ACCEPTED; record-driven lowering, source-derived CBuffer metadata parity, full WARP shader execution, exact-head Windows qualification, and raw artifact audit remain blocking.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
 - **Plan-map documentation commits:** `c403b4b725200000ba89944798a4bcca618c9885` (AI preflight), `5a5b2c89d0c0c0a4d85bb4111ecb145a83be7cb9` (master plan), `aeb086429bc98e5094bf4d881c02b9100e4cb893` (issue register), and `e47dd7d5634ed5ccc9302d2d59241790f6de3bdc` (README links). The current state file was subsequently updated to include GitHub issue numbers.
 - **Milestone 7A Windows CI:** default run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353) passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (job `141674577333`); 8 positive runtime, 12 negative diagnostic, 3 instruction-presence checks. User-local acceptance remains NOT REPORTED.
 - **Frozen 83-case repository baseline:** PR #6 head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039` passes 83/83 in run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397), and Stage 7A 23/23 in run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) on the same head. PR #6 is OPEN / UNMERGED and 15 ahead / 73 behind at audit start; the baseline is absent from default. The manifest's original-manifest verification flag is unsupported until the original `SHA256SUMS.txt` is independently checked.
-- **Next action:** close the original M1-M6 archive/manifest provenance gap and prepare a fresh baseline-only integration candidate from the current default only after explicit write/dispatch authorization. Then require 83 + 23 + expanded 39 = 145 results on one exact Windows head before any 7B acceptance; keep stale PRs unmerged.
+- **Next action:** qualify the final documentation-bearing PR #287 HEAD through four exact-head Windows Server 2022 workflows and inspect raw artifacts. The source-derived CBuffer path is now partially implemented for scalar 32-bit fields, but AST-to-SSA lowering, general record-driven HLSL/SPIR-V, and full VS/PS plus CS WARP execution remain unimplemented; Stage3 cache-child execution also has an unresolved runtime failure. Keep Milestone 9B DEFER / NOT ACCEPTED and PR #287 OPEN / DRAFT / UNMERGED.
 
 ## Verified project history (as reported by the user)
 
@@ -2802,3 +2802,658 @@ An independent standard-library parser inspected all 14 executable members in ea
 Technical qualification PASS is established for the audited Stage 8C-1 product on exact HEAD `54bd6ed2bb197eee9f48d66dcf092826fbabea1c`. This remains separate from owner acceptance, merge authorization, release approval, and default-branch promotion. Disposition remains **DEFER / NOT ACCEPTED pending owner review**; PR #286 remains OPEN / DRAFT / UNMERGED, and default branch plus PRs #270–#285 remain untouched.
 
 This documentation append creates a new candidate HEAD. It must receive all four exact-head Windows Server 2022 workflow runs and its own final Stage 8C artifact/PE audit before that successor HEAD is called fully requalified. The exact successor SHA, run IDs, artifact digests and post-append audit result will be recorded in the PR #286 and Issue #8 qualification comments. Proposed successor, strictly after owner review: Stage 8C-2 deterministic self-hosted compiler bootstrap (Stage1 → Stage2 → Stage3 reproducibility, identical behavior and complete positive/negative/runtime regression, plus independent PE/import/relocation/unwind audit). Proposal only; no successor branch or implementation is authorized here.
+
+
+## Stage 8C-2 — full self-hosting bootstrap fixed-point candidate — 2026-12-29
+
+**Owner authorization:** granted in the 2026-12-29 session for Stage 8C-2, defined as Stage0 → Stage1 → Stage2 → Stage3 with bit-for-bit equality between Stage2Compiler.exe and Stage3Compiler.exe.
+
+**Repository identity and scope**
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Requested base: `stage8c1-selfhost-codegen-pe-20261225` at exact SHA `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+- At preflight, branch `stage8c2-selfhost-bootstrap-20261229` and Draft PR #287 already existed in the repository. They were preserved and continued rather than deleted/recreated. PR #287 targets the requested Stage 8C-1 branch and reports the exact base SHA above.
+- Candidate code/test HEAD after the current repair: `01652df04d414197e117526d23408df0f837d0c2`. PR #287 is OPEN / DRAFT / UNMERGED.
+- The required Stage 8C-1 preflight runs for exact base HEAD `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17` all completed SUCCESS: push Stage 7A run 52412984724; push M1–M6 baseline run 52412984575; pull_request Stage 7A run 52412985456; pull_request M1–M6 baseline run 52412985353. The 4/4 confirmation was posted on PR #286 and Issue #8 (Issue #8 comment 8172049215); no commit was added to the Stage 8C-1 branch.
+- No changes were made to the default branch or PRs #270–#286.
+
+**Source closure and static capacity review**
+- `Tests/Test-Stage8C2.ps1` resolves the import closure from `Compiler/SharnouStage1.sharnou` by deterministic dependency-first DFS, strips the resolved import directives and checks the exact ten-module closure: Ast, Token, Lexer, Parser, Sema, IrBuilderFull, IrVerifierFull, CodeGenX64, PeLinker and SharnouStage1.
+- Static measurement of those ten source modules at the base yielded 402,094 source characters (approximately 0.383 MiB) and 229 declared `fn` definitions. The candidate IR function ceiling is 256; this is a static source count, not evidence that the module has compiled successfully.
+- The Stage1 driver accepts up to 4 MiB source, sizes token and AST buffers from the input/token counts, allocates a 1,087,808-element Int64 IR workspace, 16 MiB code storage, 4 MiB data storage, 8,197 labels, 512 function-offset Int64 entries, 1,024 runtime-function Int64 entries and 131,072 fixup Int64 entries. The IR workspace partitions were statically checked against the allocated workspace bounds. Actual utilization and successful full-tree compilation remain subject to Windows execution evidence.
+- The PE writers in Stage0 and the native `PeLinker.sharnou` explicitly write COFF `TimeDateStamp = 0`. This source-level fact is not, by itself, a fixed-point result.
+
+**Initial failure and targeted repair**
+- The first observed Stage 8C-2 candidate HEAD was `88cb7210930c2fbc3f5bc4be526c728eb0a664af`. Its Windows logs exposed native exit `0xC00000FD` (stack overflow) while the full-source Stage1 compile was between parser completion and semantic-analysis completion. The temporary trace path used to localize this boundary also violated the existing Stage 8C-1 source-hygiene rule against TRACE diagnostics in compiler source.
+- The candidate repair at `01652df04d414197e117526d23408df0f837d0c2` raises stack reserve/commit in both Stage0-generated and self-hosted PE headers to 64 MiB / 64 KiB. Heap reserve/commit remain 1 MiB / 4 KiB. `Tests/Test-Stage8C2.ps1` checks and records the stack reserve/commit fields for generated executables. Temporary `--trace`/TRACE compiler-driver code and its failed-run diagnostic block were removed so the Stage 8C-1 hygiene invariant can pass.
+- The fix is a hypothesis supported by the stack-overflow boundary and PE header change; it is not yet verified by a successful complete Stage1 self-compilation.
+
+**Exact-head Windows Server 2022 CI — pending at this record**
+All four requested workflows have been triggered for code/test HEAD `01652df04d414197e117526d23408df0f837d0c2`. The last observed states were:
+| Lane | Run | State |
+|---|---:|---|
+| Push — Stage 7A–8C-1 | 52435753267 | pending |
+| Push — cumulative M1–M6 + ABI + Stage 7A–8C-1 | 52435753286 | in progress |
+| Pull request — Stage 7A–8C-1 | 52435756014 | in progress |
+| Pull request — cumulative M1–M6 + ABI + Stage 7A–8C-1 | 52435756013 | pending |
+
+At the last poll, no failure step was reported, but no run had completed. The active push cumulative job was 162206302221 at the large-frame stack-probe/unwind test; the active PR Stage job was 162206308016 at the combined Stage 7A–8C-1 suite. These are not Stage 8C-2 PASS results. The Stage 8C-2 test, Stage2/Stage3 fixed-point hash, positive/negative parity and output executables have not yet been confirmed from completed run logs.
+
+**Evidence and disposition**
+- `Tests/Test-Stage8C2.ps1` is wired into `Test.ps1` and both Windows workflows. The branch is included in both push and pull_request filters; both workflow lanes invoke Stage 8C-2 and upload `Build/Stage8C2Evidence/`.
+- The Stage 8C-2 test is intended to build Stage1 via Stage0; compile the deterministic full-source bundle with Stage1 to Stage2; compile the same bundle with Stage2 to Stage3; require SHA-256(Stage2) == SHA-256(Stage3); PE-verify the native outputs and zero timestamps; and test positive/runtime-negative parity plus fail-closed compiler negatives.
+- No final-head Stage 8C-2 workflow has yet completed SUCCESS in the evidence available at this record. The Stage1Compiler.exe / Stage2Compiler.exe / Stage3Compiler.exe artifact set has not been downloaded or independently audited. Do not claim fixed-point, bit-identical output, runtime parity, artifact qualification or a technical PASS.
+- **Disposition: DEFER / NOT ACCEPTED.** PR #287 remains OPEN / DRAFT / UNMERGED for owner review. The exact-head CI and executable-artifact audit must be completed before any technical qualification decision. Owner acceptance, merge, default-branch promotion and release remain separate decisions.
+
+
+## Stage 8C-2 — native IR-lowering failure, partial artifact audit and diagnostic follow-up — 2026-12-29
+
+This entry supersedes the earlier pending-only snapshot above. It records observed evidence from the first end-to-end Stage8C2 execution attempt; it does not qualify the bootstrap.
+
+**Exact code/test candidate state**
+- Branch: `stage8c2-selfhost-bootstrap-20261229`; Draft PR #287; base: `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+- After the first source/capacity implementation, Windows exposed stack overflow `0xC00000FD` in Stage1 compilation. Stage0 and native PE writers were changed to request 64 MiB stack reserve / 64 KiB stack commit. This moved the failure boundary: Stage0 subsequently emitted Stage1Compiler.exe, which was accepted by the PE verifier, and Stage1 completed parsing/semantic analysis of the full bundle but returned an IR-lowering rejection.
+- A second source-level failure was found in the inherited Stage8C1 test guard added by this PR: it expected an older x64 encoding for the 4 MiB `read_file` bound, whereas the actual current emitter compared the stack-local length at `[rsp+0x40]` against 4,194,304. The code's 4 MiB bound was unchanged. `Tests/Test-Stage8C.ps1` was corrected to assert the actual `81 7C 24 40 imm32` form rather than weaken the limit. This correction is on branch commit `de616f71498866f8372d7023928522a1c4dbbbff`.
+- Candidate driver diagnostics were then added on failure only. At `d57a70cc56355576925804d898c90dbcf3dad36e`, the Stage1 IR-lowering rejection exit is encoded as `100000000 + errorCode * 1000000 + (errorNode + 1)`. This is intended to reveal the IR-builder error-code / AST-node pair from the next Windows process exit, including error paths that leave the error code zero. Successful compile output and the normal frontend/semantic failure exit classifications are unchanged.
+- **Current branch HEAD before this documentation commit:** `d57a70cc56355576925804d898c90dbcf3dad36e`. This documentation update will create a successor HEAD and that successor must be re-run on Windows Server 2022 before it is considered exact-head qualified.
+
+**Observed execution and artifact from the previous code/test HEAD**
+- Push/PR M6 run `52435756013`, job `162207849303`, checked out `01652df04d414197e117526d23408df0f837d0c2`. The Stage8C2 step ran and failed at Stage1 → Stage2: native exit 18, stdout `Stage1: IR lowering rejected the input.`, empty stderr. Stage2Compiler.exe was not emitted, so Stage3 and fixed-point comparison were not reached.
+- Artifact ID `18109891587`, archive SHA-256 `c62e83e5d9655d690cc58be057d7ba8ea702e42adc4fb8789120af6bd1fa5908`, size 481,900 bytes. It contained Stage1Compiler.exe (2,017,792 bytes), deterministic source bundle (403,371 bytes), logs and failure manifest; no Stage2Compiler.exe or Stage3Compiler.exe.
+- Bundle evidence: ten exact modules were resolved in dependency-first order; two bundle builds matched at SHA-256 `2686FFD9BBEBBC68640E08B604D0E06A6C5BEFF3B1E4577E1E5BC3B8D0283EF7`.
+- Stage1Compiler.exe SHA-256 `52fbbac8e00bc3b18d1a9277878f8b9d4e7ea0fd08f5c796b4341358b254cfda`. Stage0 log and embedded PE verifier reported PASS.
+- An independent binary inspection of the downloaded Stage1Compiler.exe confirmed: MZ/PE signature; PE header offset 128; Machine `0x8664`; PE32+ `0x20B`; zero COFF timestamp; six sections in the expected order (`.text/.rdata/.idata/.reloc/.pdata/.xdata`); 0x1000 section / 0x200 file alignment; 64 MiB stack reserve / 64 KiB commit; nine import descriptors, four unique DLLs, 31 named imports; 230 sorted runtime-function entries and 230 distinct Version-1 unwind records. This is an independent audit of Stage1 only, from a pre-final-head run. It is not an audit of the required Stage2/Stage3 pair.
+- The Stage8C1 static source guard failed in the same earlier code/test head due to the stale test regex described above. This was not a PE or runtime regression. The guard was updated as described; requalification is pending.
+
+**Exact-head CI and remaining qualification gates**
+- The next candidate code/test HEAD with the richer error diagnostic is `d57a70cc56355576925804d898c90dbcf3dad36e`. The Actions API had not yet returned its four exact-head run records when this entry was prepared. Do not substitute earlier-head workflow results.
+- Four required lanes remain mandatory on the final documentation-bearing HEAD: push Stage 7A–8C1; push cumulative M1–M6 + Win64 ABI + Stage 7A–8C1; pull_request Stage 7A–8C1; pull_request cumulative M1–M6 + Win64 ABI + Stage 7A–8C1. All must conclude SUCCESS with no failed qualification steps.
+- The Stage1 → Stage2 IR-lowering rejection is the current blocking technical defect. Use the encoded exit value to recover `errorCode` and `errorNode`, locate the exact lowering failure in `IrBuilderFull.sharnou`, fix the root cause (not merely the diagnostic), then rerun exact-head CI.
+- Required but not yet observed: Stage1 → Stage2 success; Stage2 → Stage3 success on byte-identical bundle; SHA-256(Stage2Compiler.exe) == SHA-256(Stage3Compiler.exe); zero COFF timestamps; positive, runtime-negative, lexical, syntax, semantic and ownership/borrow fixture parity; final manifest evidence; and independent PE/audit of Stage1, Stage2 and Stage3 from the final exact-head artifacts across the four workflow lanes.
+- **Disposition: DEFER / NOT ACCEPTED.** PR #287 remains OPEN / DRAFT / UNMERGED. No fixed-point, full CI PASS, final artifact audit, technical acceptance, merge or default-branch promotion is claimed. Default branch and PRs #270–#286 remain untouched.
+
+
+## Stage 8C-2 evidence-manifest hardening — 2026-12-29
+
+A final review of the failed pre-fix manifest found two evidence-quality issues, fixed before treating any later artifact as authoritative:
+
+1. The original Boolean expression treated two empty Stage2/Stage3 hash strings as equal. In a partial failure manifest, this could misleadingly set `FixedPointSHA256Equal=true` even though neither output executable existed. The predicate now requires both SHA-256 strings to be non-empty before equality is true.
+2. The `Executables` array was populated only after Stage3 and the fixed-point comparison. If Stage1 or Stage2 existed but a later step failed, the manifest omitted already-produced binaries. The test now appends each executable's verified size, SHA-256, machine, optional-header magic, COFF timestamp and stack reserve/commit immediately after its PE verification. Partial manifests therefore retain the binaries that were actually produced, without implying that missing stages exist.
+
+These evidence-only corrections are on code/test head `5b6a54c007ebd15f4d6641ae274dab0ca9073ee3`. The prior IR-lowering failure remains the open compiler blocker; no change to the IR lowering logic or fixed-point result is claimed. This entry's documentation commit will create another successor SHA and therefore requires the four exact-head workflows to be checked at that final head.
+
+
+## Stage 8C-2 native x64 string-pool bound repair — 2026-12-30
+
+**Branch:** `stage8c2-selfhost-bootstrap-20261229`; PR #287 OPEN / DRAFT / UNMERGED. **Starting code/test HEAD:** `f80dbcad9b5632cdf1ff87474fbaf82793465871`. **Source-fix HEAD before this documentation update:** `7ed81fc233d20c5fb97022d7955497b0e646b445`.
+
+### Reproduced native emitter defect
+
+The Windows Server 2022 push cumulative workflow `52775625115`, job `163351315367`, failed Stage1 → Stage2 with native exit 20 (not a timeout). Its raw log reported:
+
+- IR basic block 3790; source byte offset 23363; first instruction in that block.
+- Opcode 1 (Const), result register 29, result type 2 (String), zero operands, metaA 128, metaB 1.
+- Stage1's failure was in `Stage8CX64EmitInstruction`'s String Const path, which rejected `metaA >= 128`.
+
+The producer contract is explicit in `Compiler/IrBuilderFull.sharnou`: the string pool accepts indices 0–511 (`poolIndex < 512`) and stores entries in `workspace[3248448..3250496]`. The backend's 128-entry guard was stale. The observed index 128 was therefore valid under the existing IR-builder contract; changing verifier rules or enlarging buffers was not appropriate.
+
+### Minimal source repair and diagnostic cleanup
+
+- Commit `b807a77400a98bc01adfd264f2ea77afe35f0c08`: in `Compiler/CodeGenX64.sharnou`, changed the String Const metadata bound from 128 to 512 to match the producer. Restored the emitter's ordinary `100 + blockIndex` failure classification instead of temporary block/instruction-index encoding.
+- Commit `7ed81fc233d20c5fb97022d7955497b0e646b445`: removed the temporary Stage1 codegen diagnostic print block from `Compiler/SharnouStage1.sharnou`, retaining the stable failure message and standard codegen failure exit 20. The separate IR-lowering path retains its documented exit 18 classification.
+- Static source scan of `CodeGenX64.sharnou`, `SharnouStage1.sharnou`, `PeLinker.sharnou`, `IrBuilderFull.sharnou`, and `IrVerifierFull.sharnou` found no remaining temporary codegen diagnostic labels, `DBG_` or `TRACE_` instrumentation. This is source inspection, not executable-output evidence.
+- No IR verifier, IR schema, PE linker validation, import contract, relocation contract, or PE acceptance rule was weakened.
+
+### Exact-source-head CI state at documentation preparation
+
+The four exact-head workflows were triggered for `7ed81fc233d20c5fb97022d7955497b0e646b445`:
+
+| Event | Workflow | Run | Job | Last observed state |
+|---|---|---:|---:|---|
+| Push | Stage 7A | 52783656666 | 163378873560 | IN PROGRESS; combined Stage 7A–8C-1 step failed; independent Stage 8B evidence step running |
+| Push | M1–M6 baseline | 52783656771 | 163378822360 | IN PROGRESS; Stage 8C-1 qualification running |
+| Pull request | M1–M6 baseline | 52783669315 | 163378912362 | IN PROGRESS; Stage 8C-1 qualification running |
+| Pull request | Stage 7A | 52783669279 | 163381800767 | IN PROGRESS; combined Stage 7A–8C-1 step failed; independent Stage 7D evidence step running |
+
+The failed combined-step logs were not yet available because those jobs had not finished. These two failures must be diagnosed from their completed raw logs; they cannot be silently treated as Stage 8C-2 passes. The remaining cumulative runs were still executing. The final Stage 8C-2 test result on this source head was therefore **not yet established**.
+
+The previously downloaded failing `f80dbc` PR artifact was ID `18251473583` (504,512 ZIP bytes; SHA-256 `f5610e2eba662be950bd5cea7d122e17b690aacb4683d4053d5871fce9d9ab15`). It contained Stage1Compiler.exe only; no Stage2/Stage3 fixed point existed at that head. Its manifest correctly recorded empty Stage2/Stage3 hashes and `FixedPointSHA256Equal=false`.
+
+### Disposition and required next gate
+
+**DEFER / NOT ACCEPTED.** No Stage2 or Stage3 executable has yet been qualified, no Stage2/Stage3 SHA equality has been observed, and no final-head three-executable PE/member-parity audit has been completed. Do not declare the Stage 8C-2 root cause fully qualified from the static emitter correction alone. Read the completed exact-head failure logs, repair any independent Stage 7A workflow failures, and run all four Windows lanes successfully. Then audit all three executables and update the documentation-bearing successor head; that successor must itself receive four exact-head Windows results. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
+
+
+## Stage 8C-2 exact fixed-point evidence; PowerShell fixture-evidence collector repair — 2026-12-30
+
+**Branch:** `stage8c2-selfhost-bootstrap-20261229`; PR #287 remains OPEN / DRAFT / UNMERGED. **Preceding documentation-bearing HEAD:** `f523d38084082feb2fbb58184e81cc48079a8d5e`. **Harness repair commit:** `7c5e906806e421fef4ed5566a9546dd07e27d7a0`.
+
+### Stage 8C-2 bootstrap fixed point actually reached
+
+Final-doc-head push cumulative run `52788173276`, job `163397215443`, ran Stage 8C-2. Its Stage 0 → Stage 1 → Stage 2 → Stage 3 sequence reached a real fixed point:
+
+- Stage0 emitted Stage1Compiler.exe and the Windows PE verifier accepted it.
+- Stage1Compiler.exe compiled the identical ten-module source bundle into Stage2Compiler.exe, with no PowerShell compile step.
+- Stage2Compiler.exe compiled the identical source bundle into Stage3Compiler.exe, with no PowerShell compile step.
+- Stage2Compiler.exe and Stage3Compiler.exe were confirmed byte-identical: both 1,453,568 bytes, SHA-256 `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C`.
+- Compiler child-process stdout was exactly the canonical `Stage1: PE32+ executable written.` line and stderr was empty for the successful Stage1→2 and Stage2→3 compiler invocations.
+
+The evidence artifact from this run is ID `18258302374`, ZIP size 1,237,263 bytes, SHA-256 `fae1ed23d01f090839d67c8c427936dbe06866a2f2fb42e3502bb0eb0b80a21f`. Manifest `Sharnou.Stage8C2.SelfHostingBootstrap.Evidence.v1` reports the three executable hashes and fixed-point equality above, but overall Result=FAIL (5 passed / 1 failed) because the test harness raised after fixed-point creation.
+
+### Exact test-harness defect isolated and repaired
+
+The raw Windows log localized the failure to `Tests/Test-Stage8C2.ps1:395`:
+
+```text
+Exception calling "Add" with "1" argument(s): "Collection was of a fixed size."
+At Tests/Test-Stage8C2.ps1:395
+$script:Positive.Add(...)
+```
+
+Root cause: PowerShell variable names are case-insensitive. The script declared script-scope evidence collectors `$script:Positive` and `$script:Negative`, then later assigned fixture arrays to `$positive` and `$negative` in the same script scope. Those assignments replaced the intended generic-list collector variables with fixed-size arrays. The compiler and generated PE files were not the cause of this failure; the manifest's FAIL status is accurate because parity/negative fixture accounting stopped at this harness exception.
+
+Repair commit `7c5e906806e421fef4ed5566a9546dd07e27d7a0` changes the evidence collector names to `$script:PositiveEvidence` and `$script:NegativeEvidence` at declaration, manifest serialization and append sites. The positive/negative fixture arrays retain their local names. This is a test-harness scope repair; no compiler, verifier, linker or PE acceptance rule was changed.
+
+### Independent PE inspection of the three binaries in the failed-harness artifact
+
+The downloaded ZIP was independently parsed outside the Windows test harness. Stage2 and Stage3 were additionally compared byte-for-byte (not only by matching hashes).
+
+| PE property | Stage1Compiler.exe | Stage2Compiler.exe | Stage3Compiler.exe |
+|---|---:|---:|---:|
+| Size | 2,112,000 | 1,453,568 | 1,453,568 |
+| SHA-256 | `9C5658A001D6C560744F8FCE714804E5905781B346C6AD92417188B4B0CC16F4` | `EDD6F0CA832CE828A371DC857359C2C03649AFF05809105EB27B89654A6E1E8C` | same as Stage2 |
+| Machine / OptionalHeader.Magic | AMD64 `0x8664` / PE32+ `0x20B` | same | same |
+| COFF TimeDateStamp | 0 | 0 | 0 |
+| DllCharacteristics | `0x8140` | `0x8140` | `0x8140` |
+| Ordered sections | `.text .rdata .idata .reloc .pdata .xdata` | same | same |
+| Section / file alignment | `0x1000 / 0x200` | same | same |
+| Import descriptors / named imports | 9 / 31 | 9 / 31 | 9 / 31 |
+| Misaligned named import RVAs / IAT thunks | 0 / 0 | 0 / 0 | 0 / 0 |
+| Relocations | one DIR64 entry | one DIR64 entry | one DIR64 entry |
+| .pdata | 256 records, sorted and non-overlapping | same | same |
+| .xdata | 256 Version 1 records; all 4-byte aligned | same | same |
+
+The parser confirmed the requested AMD64/PE32+ identity, exact six-section order, zero timestamp, DllCharacteristics, import alignment, DIR64 relocation, sorted/non-overlapping runtime-function table and Version 1 unwind records for all three binaries. This independent PE result validates those binaries from this run only; it does not complete the remaining Stage 8C-2 positive, runtime-negative and invalid-input parity gates.
+
+The first positive bootstrap fixture (`bootstrap-01-control-flow-calls`) reached the evidence append at line 395, after its Stage0/Stage1/Stage3 compile, PE verification, runtime parity comparisons and clean Stage0 exit check had executed. The script then stopped at the collector collision. The manifest has no negative-fixture results because the negative and runtime-negative phases were not reached.
+
+### Disposition and final-head requalification requirement
+
+**DEFER / NOT ACCEPTED.** The compiler's Stage0→Stage1→Stage2→Stage3 fixed point is now evidenced, with Stage2/Stage3 bit identity and independent PE inspections. The overall workflow is not a success: run `52788173276` concluded FAILURE only because the harness collector threw; the Stage 8C-2 manifest records 5/6 checks. The collector repair is committed at `7c5e906806e421fef4ed5566a9546dd07e27d7a0`, but has not yet been qualified by exact-head Windows execution. The source-head runs from `7ed81fc` and the prior docs-head runs are historical only.
+
+Next: update this state and the issue register, then require four exact-head Windows Server 2022 push/PR workflows to finish on the final documentation-bearing HEAD. The repaired harness must complete all positive fixtures, runtime-negative parity, negative lexical/syntax/semantic/ownership cases and zero-timestamp assertions. Download and audit both final push and PR Stage8C2 artifact ZIPs, reconcile every uncompressed member, and independently re-inspect the final-head Stage1/Stage2/Stage3 binaries. Only then may a final exact-head qualification summary be posted. PR #287 remains OPEN / DRAFT / UNMERGED; default branch and PRs #270–#286 remain untouched.
+
+## Stage 8C-2 exact-head bootstrap qualification — Windows Server 2022 — 2026-12-30
+
+**Technical disposition: QUALIFICATION PASS; DEFER / NOT ACCEPTED pending owner review.** This entry supersedes the prior Stage 8C-2 pending and failed-harness snapshots. The exact tested code/test HEAD is `556389d4d692b9eb46cbedccb6367ffe9a7611e8`; the documentation commit that appends this entry creates a successor HEAD and must itself receive four new exact-head Windows Server 2022 workflow successes and a successor artifact audit.
+
+### Exact tested source and four required workflow results
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Branch: `stage8c2-selfhost-bootstrap-20261229`; PR #287; base `stage8c1-selfhost-codegen-pe-20261225`.
+- Exact source SHA checked out by every run: `556389d4d692b9eb46cbedccb6367ffe9a7611e8`.
+- Final code/test repair immediately preceding this qualification: commit `556389d4d692b9eb46cbedccb6367ffe9a7611e8`, which corrected the Stage 8C runtime-guard test expectations to match the observed Stage0-compatible exit status 1. The native guard remains fail-closed; compiler/verifier/PE acceptance criteria were not weakened.
+
+| Event | Workflow lane | Run ID | Job ID | Conclusion | Failed steps |
+|---|---|---:|---:|---|---:|
+| Push | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821446375 | 163507942356 | SUCCESS | 0 |
+| Push | Stage 7A–8C-2 | 52821446398 | 163507942677 | SUCCESS | 0 |
+| Pull request | Cumulative M1–M6 + ABI + Stage 7A–8C-2 | 52821456362 | 163507975453 | SUCCESS | 0 |
+| Pull request | Stage 7A–8C-2 | 52821456008 | 163507973574 | SUCCESS | 0 |
+
+All four runs are completed, were checked out at the exact same source SHA `556389d4d692b9eb46cbedccb6367ffe9a7611e8`, and have successful jobs with zero failed steps. The raw job logs independently show the Stage 8C-2 fixed-point message, all four positive parity fixtures, runtime-negative parity, and the completed 15/15 manifest. The final PR Stage 7A–8C-2 run completed SUCCESS at 2026-12-30T20:00:53Z.
+
+### Stage 8C-2 manifest and end-to-end fixed point
+
+The final artifact manifest is `Sharnou.Stage8C2.SelfHostingBootstrap.Evidence.v1`:
+
+- `Result=PASS`, `Passed=15`, `Failed=0`, `Total=15`.
+- Deterministic dependency-first bundle: 10 compiler modules, 427,153 bytes, SHA-256 `1D21252105365F4DBDDA14A978598C7512A54D21E80534D9820CEDF51310AD56`.
+- Stage0 emitted Stage1Compiler.exe; Stage1 compiled the same complete bundle into Stage2Compiler.exe; Stage2 compiled the identical bundle into Stage3Compiler.exe. No PowerShell compile step is used for Stage1→Stage2 or Stage2→Stage3.
+- Stage1Compiler.exe: 2,112,000 bytes; SHA-256 `A98313C6375E176E941F45943436FF6A0761A9ADAE74D5F117DAF36089176361`.
+- Stage2Compiler.exe and Stage3Compiler.exe: 1,453,568 bytes each; both SHA-256 `1653226EF7D8FF48C4C859B56EE2760EB786FE6C1BA9AC230FDAC87E540018C7`. Raw executable byte arrays were independently compared and are bit-for-bit identical; `FixedPointSHA256Equal=true`.
+- Stage1→Stage2 and Stage2→Stage3 stdout each contain exactly the 35-byte canonical line `Stage1: PE32+ executable written.\r\n`; both stderr files are zero bytes. The stdout SHA-256 is `859b4d1251b936ea2d3bbf3a11b99b54b3f555a17d8eb8c06a97a21516bf1ec8`; the empty stderr SHA-256 is `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+
+The 15 passing assertions cover deterministic source bundling; Stage0→Stage1, Stage1→Stage2 and Stage2→Stage3 compilation; byte-identical Stage2/Stage3; four positive Stage0/Stage1/Stage3 runtime-parity fixtures; runtime-negative stdout/exit parity; four fail-closed lexical, syntax, semantic and ownership/borrow rejection cases; and zero COFF timestamps on Stage2/Stage3.
+
+Positive fixture outputs match across Stage0, Stage1 and Stage3:
+- `bootstrap-01-control-flow-calls`: `7\r\n42\r\n`.
+- `bootstrap-02-struct-pointer`: `4\r\n4\r\n`.
+- `bootstrap-03-arrays-slices-strings`: `2\r\n22\r\nbootstrap-fixed-point\r\n`.
+- `bootstrap-04-logical-return-values`: `1\r\n0\r\n1\r\n0\r\n`.
+The runtime-null guard has matching Stage0/Stage1/Stage3 stdout and exit status. Stage0 rejects each invalid compiler input; Stage1 and Stage3 have exact matching fail-closed rejection output and classified exits (lexical 15, syntax 16, semantic 17, ownership 17).
+
+### Final-head Stage8C2 artifact inventory and payload comparison
+
+All four Stage8C2 artifact ZIPs were downloaded from the four successful exact-head runs. Each archive is 1,275,086 bytes and contains 107 members.
+
+| Workflow run | Artifact ID | ZIP bytes | Locally recomputed ZIP SHA-256 |
+|---:|---:|---:|---|
+| 52821446375 — push cumulative | 18272252288 | 1,275,086 | `334102bce1eab35b3110f61db323fb628e2c51487680d9f5d67b99d8557253a5` |
+| 52821446398 — push Stage | 18272152181 | 1,275,086 | `db2f2debd77157c6d00c4f36656eae376bc1ccb350fc8f3c34be6a41059f7fb4` |
+| 52821456362 — PR cumulative | 18272008118 | 1,275,086 | `2a1edea5651b778d4e2e52e369b47e984f430cb3b0097252a7db13a5da27b5ff` |
+| 52821456008 — PR Stage | 18273830438 | 1,275,086 | `816bec34ddea8a4ce065f56ed9244ce67fde6ca097fd319b11f63c6372f7bec6` |
+
+The ZIP-level hashes differ, but all four archives have identical member-name sets and every one of the 107 uncompressed member payloads is byte-identical across all four archives. Executable, manifest, test output and compiler stdout/stderr payloads therefore agree across both workflow types and both events.
+
+### Independent PE32+ audit of all three final-head executables
+
+The three executable byte streams from the final-head Stage8C2 artifact were independently parsed outside the Windows harness. The same members were verified identical in all four archives.
+
+| PE property | Stage1Compiler.exe | Stage2Compiler.exe | Stage3Compiler.exe |
+|---|---|---|---|
+| Size | 2,112,000 | 1,453,568 | 1,453,568 |
+| SHA-256 | `A98313C6375E176E941F45943436FF6A0761A9ADAE74D5F117DAF36089176361` | `1653226EF7D8FF48C4C859B56EE2760EB786FE6C1BA9AC230FDAC87E540018C7` | same as Stage2 |
+| Machine / Magic | AMD64 `0x8664` / PE32+ `0x20B` | PASS | PASS |
+| COFF TimeDateStamp | 0 | 0 | 0 |
+| DllCharacteristics | `0x8140` | `0x8140` | `0x8140` |
+| Ordered sections | `.text/.rdata/.idata/.reloc/.pdata/.xdata` | same | same |
+| Section / file alignment | `0x1000 / 0x200` | same | same |
+| Imports | 9 descriptors / 31 named imports / 4 DLLs | same | same |
+| Import thunk alignment | ILT and IAT 8-byte aligned | same | same |
+| Relocations | DIR64 (`IMAGE_REL_BASED_DIR64=10`) | same | same |
+| `.pdata` | 256 sorted, non-overlapping runtime-function records | same | same |
+| `.xdata` | 256 aligned Version 1 unwind records | same | same |
+| Stack reserve / commit | 64 MiB / 64 KiB | 64 MiB / 64 KiB | 64 MiB / 64 KiB |
+
+The four unique import DLLs are KERNEL32.dll, USER32.dll, D3D11.dll and DXGI.dll. The independent parser validated the PE signatures and architecture, exact section order, header fields, mapped/aligned import tables and named imports, relocation block contents, sorted/non-overlapping runtime-function ranges, mapped unwind records, Version 1 headers and unwind-code slot bounds. All three images passed. Stage2/Stage3 are byte-identical, not merely semantically equivalent.
+
+### Disposition, ownership and documentation-bearing successor
+
+**TECHNICAL QUALIFICATION PASS; DEFER / NOT ACCEPTED pending owner review.** The exact code/test HEAD `556389d4d692b9eb46cbedccb6367ffe9a7611e8` now satisfies the four Windows workflow gates, 15/15 Stage8C2 checks, reproducible bootstrap fixed point, fixture parity, and independent final artifact/PE audit.
+
+This documentation append creates a new exact HEAD. It is not qualified by the preceding four runs. Trigger and verify the same four Windows Server 2022 workflows on the documentation-bearing successor SHA, then record those successor run IDs and artifact hashes before claiming the docs-bearing HEAD is requalified.
+
+PR #287 must remain OPEN / DRAFT / UNMERGED for owner review. No merge, default-branch promotion, release, or owner acceptance is implied. The default branch and PRs #270–#286 remain untouched.
+
+## Milestone 9A — Named PE/IR Architecture Functions and Native JIT/AOT (2026-12-31)
+
+**Disposition: DEFER / NOT ACCEPTED.** PR #288 remains OPEN / DRAFT / UNMERGED. The implementation is not eligible for acceptance: the self-hosted Stage3 native JIT execution backend is explicitly fail-closed and deferred, and the documentation-bearing HEAD has not completed its four-run Windows Server 2022 qualification and independent artifact audit.
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Branch: `milestone-9a-jit-aot-pe-modules-20261231`.
+- Required parent: Stage8C2 fixed-point HEAD `14ef20c112c62cf14780375d84334f2f9f93ddca`.
+- Candidate source/test HEAD immediately before this documentation append: `27292d25942442a88408ae4ef0f0b15b9da67a99`.
+- Draft PR: #288, targeting `stage8c2-selfhost-bootstrap-20261229`; no default-branch change and no changes to PRs #270–#287.
+
+### Implemented source surface
+
+Stage0 `Stage0/SharnouCompiler.ps1` exposes `Verify-TypedIR`, `Emit-PeUnwindInfo`, `Resolve-ModuleImports`, `Emit-PeImportTable`, and explicit `-EmitMode AOT|JIT`. The host JIT loader in `Stage0/NativeJitRuntime.ps1` performs AMD64 PE image validation, RW allocation and section mapping, DIR64 relocation processing, Win64 import binding, dynamic function-table registration, W^X protection transitions, instruction-cache flush, in-process entry invocation, and cleanup/unregistration. The self-hosted modules expose `Stage9AVerifyTypedIR`, `Stage9AEmitPeUnwindInfo`, `Stage9AResolveModuleImports`, and `Stage9AEmitPeImportTable`; the Stage1 CLI defaults to AOT and accepts `--emit-mode=aot` / `--emit-mode=jit`. The self-hosted import resolver now checks the exact per-DLL symbol allowlist, canonical DLL-name offsets, zero descriptor timestamp/forwarder fields, bounded Hint/Name records, and aligned ILT/IAT thunks; the Stage0 JIT suite also includes an unresolved named-symbol rejection case.
+
+### Self-hosted JIT limitation
+
+`Compiler/JitRuntime.sharnou` does **not** yet implement the self-hosted native JIT loader. `Stage9AJitExecuteNative` validates its input bounds and then returns false; the Stage1 JIT CLI exits 22 and explicitly refuses AOT fallback. The test records this as DEFER, not PASS. Consequently, Stage0 host JIT source implementation and self-hosted AOT work do not satisfy the requested Stage3 JIT execution parity. Required remaining work includes position-independent image mapping, relocation and IAT binding, W^X, dynamic unwind registration/deletion, Win64 ABI entry invocation, and guaranteed cleanup in the self-hosted runtime.
+
+### Stage8C2 regression found while integrating the expanded module set
+
+At source/test HEAD `f7bccacb233430a7719ba323e2e678ea48486df0`, cumulative push run `52868783389` / job `163668645710` failed in `Tests/Test-Stage8C2.ps1`: Stage1 exited 18 with `Stage1: IR lowering failed.` Stage0 had successfully emitted Stage1Compiler.exe, and the eleven-module deterministic bundle had 440,845 bytes (SHA-256 `5A88323E3E0C346929123EE7A9E480FA2B462C565C75E6AA9A07F3290E041FFA`). Stage2 and Stage3 were not emitted; the following Milestone 9A test could not find Stage3Compiler.exe, so its 426-byte failure artifact is not executable/JIT qualification evidence.
+
+Source inspection identified the fixed-capacity cause: `Stage8BFullCreateFunctions` rejected the function table at `index>=256` (error code 238), while the expanded compiler bundle contained 267 top-level function declarations. The prior function-table slice held only 256 twenty-cell records. The subsequent source commits expand the table to 320 functions, shift every downstream workspace region by 1,280 Int64 cells, increase workspace storage from 3,250,496 to 3,251,776 cells, align verifier/codegen/PE/JIT bounds to 320, and enlarge Stage1's runtime-function buffer to 1,280 Int64 cells. The Milestone 9A test now asserts the synchronized capacity and workspace contract. This is a source-level root-cause correction; it must be proven by the final exact-HEAD Windows runs.
+
+### Qualification and acceptance gates
+
+The source/test candidate HEAD `27292d25942442a88408ae4ef0f0b15b9da67a99` has not been accepted on the basis of the earlier `f7bccac` failure or any superseded/in-flight workflow. The documentation commit below is itself a new HEAD and must be validated by all four Windows Server 2022 workflow lanes: push cumulative M1–M6/ABI/Stage7A–8C2/M9A, push Stage7A–8C2/M9A, pull_request cumulative, and pull_request Stage7A. All four must complete SUCCESS for the same documentation-bearing SHA. Download and independently audit the resulting Stage8C2 and Milestone9A artifacts; verify Stage1→Stage2→Stage3 fixed-point byte equality, Stage0/Stage3 AOT fixtures and PE unwind parity, and Stage0 JIT fixtures. Report the Stage3 JIT limitation as DEFER until a real in-process self-hosted backend has independent runtime evidence.
+
+No milestone ACCEPT, promotion, merge, release, or default-branch change is authorized by this record. Continue using DEFER / REVISE / EXCLUDE until required outputs are inspected against explicit criteria and the owner reviews the evidence.
+
+Import-table hardening after the initial documentation candidate: `Stage9APeImportNameEquals` now restricts each of the nine import groups to its exact reviewed symbol sequence; descriptor `TimeDateStamp` and `ForwarderChain` must be zero; each descriptor must point to its canonical DLL-name record; and Hint/Name entries must remain inside the bounded 640–1791-byte name-table area. The KERNEL32.dll string-bound check includes its trailing NUL. `Test-Milestone9A.ps1` checks that the self-hosted resolver calls the exact-symbol validator and mutates a valid PE's first imported symbol to confirm the Stage0 JIT loader rejects an unresolved API before execution. This hardening is source-level until final Windows CI evidence is inspected.
+
+### Final source refinement before exact-head qualification — 2026-12-31
+
+Source/test HEAD `5b631af5e474971edbd87ed13970f22c877a0cc1` adds a deterministic per-DLL import-symbol allowlist for all nine fixed import groups, validates canonical DLL-name offsets and zero `TimeDateStamp` / `ForwarderChain` descriptor fields, bounds Hint/Name records to the designated `.idata` name-table region, and retains 8-byte ILT/IAT alignment checks. The KERNEL32.dll NUL-terminator extent is corrected. `Tests/Test-Milestone9A.ps1` adds a static call-path assertion for this resolver and a Stage0 JIT negative test that changes the first valid named import to an unresolved symbol and verifies rejection before execution.
+
+This source refinement is not qualified from inspection alone. The following documentation commit creates a new exact HEAD; all four Windows Server 2022 workflows and an independent artifact audit must run against that documentation-bearing SHA. Continue to mark self-hosted Stage3 JIT as DEFER because `Compiler/JitRuntime.sharnou` remains an explicit fail-closed stub.
+
+### IR workspace direct-offset audit correction — 2026-12-31
+
+A full-tree scan found that expanding the self-hosted function table required shifting not only typed workspace slices but also direct arithmetic expressions against the workspace base. At source HEAD `c5a2b3024832b4c5e3f8cc29a6778008ed3ccc3e`, all eight direct-address expression patterns in `Compiler/IrBuilderFull.sharnou` were shifted to the new workspace layout: function table base 64→6464 (two sites), local table 2069568→2070848 (two sites), instruction table 103488→104768 (three sites), block table 5184→6464 (one site), and register type table 2151488→2152768 (one site). A scan of every `Compiler/*.sharnou` file found no remaining old base-offset slice, direct arithmetic, or 3,250,496-cell workspace guard. This is a source-level integrity check; the final documentation-bearing HEAD still requires all four Windows Server 2022 lanes and exact-head artifact inspection.
+
+
+### Stage0 single-body integrity repair and cache/game AOT additions — 2026-12-31
+
+At source/test HEAD 5563b45f4f076fdab463044f07227c5f2c4a9539, Stage0/SharnouCompiler.ps1 was normalized back to one coherent script body (6,123 lines) after a malformed intermediate revision had repeated compiler bodies. Independent source inspection now finds exactly one each of Verify-TypedIR, Emit-PeUnwindInfo, Emit-PeImportTable, and Get-SharnouM9AJitCacheIdentity. The clean file retains the Stage0 native JIT path, AOT path, four named architecture functions, and the additional deterministic JIT-CACHE path.
+
+The supplementary host-side JIT cache uses a content-addressed identity over normalized root/module source closure, Stage0 compiler build SHA-256, and target identifier. Cold runs perform lowering/codegen/link and persist a PE, typed-IR JSON and manifest with SHA-256/length binding; warm runs revalidate these artifacts before execution and explicitly report that lowering/codegen/link were skipped. This cache mode is distinct from the required in-memory -EmitMode JIT; it is not claimed as the self-hosted Stage3 JIT backend.
+
+The M9A test suite also independently verifies on-disk Stage2/Stage3 fixed-point hashes, validates the standalone Stage0/Stage3 game-loop AOT executables, checks their six-section layout and import closure, compares stdout/exit status, and fingerprints .pdata/.xdata.
+
+The self-hosted Stage3 JIT limitation remains DEFER / NOT ACCEPTED; Compiler/JitRuntime.sharnou still refuses execution with exit 22 rather than falling back to AOT.
+
+All additions remain source-level pending proof. The new documentation-bearing HEAD must be tested by all four Windows Server 2022 lanes (push cumulative, push Stage7A, PR cumulative, PR Stage7A) at one exact SHA. Require zero failed steps, inspect Stage8C2 and M9A JSON evidence, verify Stage2/Stage3 byte identity, independently audit all PE/import/unwind artifacts and compare all four workflow artifact payloads. A prior source SHA, cancelled run, or documentation-ancestor run is not qualification evidence for the final HEAD.
+
+
+### Milestone 9A — latest Stage0 cache/AOT integration refinement — 2026-12-31
+
+Latest source/test candidate before this documentation update: `25d26be8a104bb01e317734349ce913e2f8ece01`, branch `milestone-9a-jit-aot-pe-modules-20261231`, PR #288, exact Stage 8C-2 base `14ef20c112c62cf14780375d84334f2f9f93ddca`.
+
+Additional correction: the canonical KERNEL32/USER32/D3D11/DXGI import sets are now bound in the common compile path so both source compilation and AST-free `-CompileIRJsonPath` compilation can use the same PE import emitter. AST-free typed-IR compilation calls `Verify-TypedIR` before `Resolve-ModuleImports`; source-mode and JIT-cache hit paths preserve the same ordering. This closes the missing-import-set regression discovered during the Stage 8C-1 inherited test lane.
+
+The Stage0 source remains one coherent body. JIT-cache output is a PE + SharnouIR.v2 typed-IR JSON + manifest triplet; each image/IR byte sequence is SHA-256/length bound in the manifest. Cold/hot tests compare stdout/stderr/exit codes and the exact cache key, normalized source digest and compiler build digest. Stage0 and Stage3 game-loop AOT binaries are independently PE-verified and natively executed; import descriptors are checked against all four engine DLLs, and .pdata/.xdata fingerprints and on-disk Stage2/Stage3 SHA-256 equality are compared.
+
+The four Actions runs for source candidate `25d26be8a104bb01e317734349ce913e2f8ece01` were created but were still PENDING with no jobs assigned at the time of this update: push cumulative `52875354340`, push Stage7A lane `52875354287`, PR cumulative `52875361809`, and PR Stage7A lane `52875361758`. The following documentation commits create a newer candidate SHA, so these prior-SHA runs cannot qualify the final branch head. Poll the four final-head lanes at 5–10 second intervals, inspect all job steps/logs and download the exact-head artifacts before recording a disposition.
+
+**Disposition remains DEFER / NOT ACCEPTED.** `Compiler/JitRuntime.sharnou` is still a fail-closed Stage3 native-JIT stub (exit 22, no AOT fallback). Stage0 host JIT and JIT-CACHE, plus Stage0/Stage3 AOT, do not satisfy self-hosted Stage3 JIT execution parity. PR #288 and Issue #8 retain this blocker. Keep PR #288 OPEN / DRAFT / UNMERGED; do not promote, merge, or modify the default branch.
+
+
+### Milestone 9A inherited Stage 8B / 8C-1 root-cause correction — 2026-12-31
+
+Code candidate before this documentation update: `1bd0889766904c20c32012ca09327e800cd4420f`; PR #288 remains stacked on `14ef20c112c62cf14780375d84334f2f9f93ddca` and OPEN / DRAFT / UNMERGED.
+
+**Stage 8B and Stage 8C-2 lowering root cause found and corrected in `Compiler/IrBuilderFull.sharnou`.** Function records begin at `workspace[64..6464]`; block records begin at `workspace[6464..104768]`. `Stage8BFullSetCurrent` had incorrectly written function field 15 at `workspace[6464 + fnIndex*20 + 15]`, i.e. into the block table, leaving the current-function block at `-1`. The same bad base was used by `Stage8BFullLowerBranchCondition` when reading the current block. Both accesses now use `workspace[64 + fnIndex*20 + 15]`. This explains the previously observed Stage 8B `REJECT_LOWERING ... 274` (a generic phase marker retained when the later instruction append sees no current block) and Stage 8C-2 alloca error 231 (the current block check rejects `-1`). The block table's own offset remains 6464; only the function-record field access was corrected.
+
+**Stage 8C-1 static invariant root cause found and corrected in `Tests/Test-Stage8C.ps1`.** The test still asserted the earlier IR workspace size/ranges. It now asserts the actual current layout: workspace size 3,251,776 Int64 values; instruction region `104768..1939776`; register-type region `2152768..3201344`; struct region `3201344..3201856`; fields region `3201856..3208000`. Register-count limits, instruction-count bounds, ABI checks, verifier checks, and PE checks were not relaxed.
+
+The previous exact-head failures also showed Milestone 9A's prerequisite artifact was absent only because Stage 8C-2 had failed earlier in the cumulative workflow. New exact-head Windows Server 2022 push and PR workflows have been queued for the corrected source.
+
+**Stage3 native JIT remains a separate blocking gap.** `Compiler/JitRuntime.sharnou` is still a fail-closed placeholder (error 901); Stage1 `--emit-mode=jit` exits 22 without AOT fallback. Stage0's host JIT/JIT-CACHE implementation does not satisfy self-hosted Stage1/2/3 JIT, and a working self-hosted `--emit-mode=jit-cache --cache-dir` path has not been delivered. Do not claim Stage3 JIT/JIT-cache parity or accept Milestone 9A on the basis of Stage0 tests.
+
+**Disposition: DEFER / NOT ACCEPTED.** Exact-head CI on the corrected source and subsequent final documentation-bearing SHA must be inspected. Keep PR #288 OPEN / DRAFT / UNMERGED. No promotion, merge, or default-branch change is authorized.
+
+
+## PR #288 fast-forward consolidation and Milestone 9A requalification — 2026-12-31
+
+PR #288's 34-commit Milestone 9A stack was fast-forwarded directly onto `stage8c2-selfhost-bootstrap-20261229`. The branch advanced from Stage 8C-2 `14ef20c112c62cf14780375d84334f2f9f93ddca` to consolidated HEAD `4a77706bada123f31e50916d0c4060c57e606a92`; this is a non-forced fast-forward. PR #287's original base remains `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. PR #288 is CLOSED / MERGED as a consequence of its head becoming an ancestor of the target branch. The source branch `milestone-9a-jit-aot-pe-modules-20261231` still exists because the available GitHub actions do not expose branch deletion.
+
+PR inventory verification: PRs #270–#278 and #280–#287 are OPEN / DRAFT / UNMERGED. PR #279 returned GitHub 404 and could not be verified as an extant PR. No default-branch or PR #270–#286 changes were made.
+
+The original Stage 8C-2 base `14ef20c112c62cf14780375d84334f2f9f93ddca` did have four green Windows Server 2022 lanes: push cumulative `52836845225`, push Stage7A `52836845149`, PR cumulative `52836856688`, and PR Stage7A `52836856733`. Those runs do not qualify the later consolidated head.
+
+### Exact consolidated HEAD workflow results
+
+All four requested lanes were triggered against `4a77706bada123f31e50916d0c4060c57e606a92` on PR #287:
+
+| Lane | Run | Job | Result at this snapshot |
+|---|---:|---:|---|
+| Push Stage7A lane | 52886910558 | 163729228693 | IN_PROGRESS; combined Step 5 failed; independent Stage8C2 Step 11 running |
+| Push cumulative M1–M6 + ABI + Stage7A–9A | 52886910503 | 163729228784 | FAILURE; Stage8C2 Step 17 and Milestone9A Step 18 failed |
+| PR cumulative M1–M6 + ABI + Stage7A–9A | 52886914638 | 163729241505 | FAILURE; Stage8C2 Step 17 and Milestone9A Step 18 failed |
+| PR Stage7A lane | 52886914619 | 163729241203 | IN_PROGRESS; combined Step 5 failed; independent Stage8C2 Step 11 running |
+
+The cumulative runs' exact failure is reproducible: Stage0 produced Stage1Compiler.exe and the PE verifier accepted it, but Stage1Compiler.exe -> Stage2Compiler.exe returned exit code 1 with no stdout/stderr and emitted no executable. The dependent Milestone9A test then failed before its Stage3 tests because Build/Stage8C2Evidence/Stage3Compiler.exe did not exist. This does not identify the underlying Stage1 runtime trap; the code-level root cause remains undiagnosed.
+
+The combined Stage7A lane Step 5 failed on both push and PR. In both lanes, the independently executed Stage8C1 test subsequently passed and Stage8C2 testing was still running at the time of this snapshot. No full 4-of-4 green claim is made.
+
+### Artifact audit summary
+
+The PR cumulative Stage8C2 artifact (run 52886914638, artifact 18297943475; ZIP size 527,459 bytes; SHA-256 `90DFE2FC67FB769FBF8AEA08B5F065728922BEE4CF7F904E926EB7354D53C752`) contains a valid AMD64 PE32+ Stage1Compiler.exe (2,216,960 bytes; SHA-256 `D71721F9C4AEED1AA6A5838B4296F89AF6A66E58D3478FC2D6C92FCCE0D300B4`), with timestamp zero, six sections, nine import descriptors / 31 named imports, a DIR64 relocation, 270 .pdata rows, and version-1 .xdata records. Its deterministic 11-module import-free source bundle is 444,917 bytes; SHA-256 `B668538CF160A77FDDAAC6D4EA86C090325FB8AB4C3541796ECC08179C7B5717`. The bootstrap manifest records 2 PASS / 1 FAIL; Stage2/Stage3 binaries were not emitted.
+
+The Stage8B artifact (run 52886914638, artifact 18297659365) reports 41/41 PASS. Stage1MiddleEnd.exe is AMD64 PE32+, six sections, nine import descriptors / 31 named imports, a DIR64 relocation, and 212 .pdata rows with bounded version-1 .xdata. Independent static parsing covered 113 PE candidates across the inherited Stage7B/7C/7D/7E/8A/8C1/8B/8C2 archives; malformed negative-PE fixtures were counted as expected negatives rather than normal executable failures. These static/Stage8B/Stage8C1 results do not turn the failed bootstrap run green.
+
+### Stage3 JIT/JIT-cache blocking gap
+
+The self-hosted `Compiler/JitRuntime.sharnou` remains an error-901 fail-closed placeholder. Stage1 `--emit-mode=jit` still exits 22; `--emit-mode=jit-cache --cache-dir` is not implemented. Stage0's PowerShell/.NET native JIT and cache are not Stage3 native execution. No Stage3 memory allocation, import binder, DIR64 in-memory relocation, dynamic unwind registration, indirect ABI invocation, native content-addressed cache, cache tamper rejection, or Stage3 JIT parity has been qualified. Tests did not reach Stage3 because Stage1 -> Stage2 failed first.
+
+**Disposition: DEFER / NOT ACCEPTED.** No compiler source code was changed in this consolidation update. Do not promote or merge PR #287. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. Final documentation-head workflows must be launched and their logs/artifacts inspected; these pre-documentation runs cannot qualify a later docs-bearing SHA.
+
+
+## Milestone 9A Stage1 array-bound correction and engineering-skill installation — 2026-12-31
+
+Branch: `stage8c2-selfhost-bootstrap-20261229` · PR #287 · base `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. PR remains OPEN / DRAFT / UNMERGED.
+
+### 11-module Stage1 → Stage2 exit-1 diagnosis
+
+The earlier 10-module / 11-module artifact comparison isolated the missing capacity as the self-hosted x64 function-offset array, not the token, AST, symbol, IR, label, fixup, or PE section buffers. The 10-module baseline has 255 declared functions; the 11-module bundle has 269. Each lowered function consumes two Int64 entries in `functionOffsets`. A 512-entry backing array therefore supports only 256 functions even though the code generator accepted up to 320. The 11-module compiler bundle exceeded the actual offset storage while generating Stage2.
+
+Commit `5843adadc4406986176ad814c5acfebe99ccdd9b` corrects the shared capacity contract:
+- Stage1 allocates 640 Int64 function-offset slots (320 × 2).
+- CodeGenX64 validates both the 640-slot minimum and `functionCount * 2 <= len(functionOffsets)` before indexed writes.
+- JitRuntime's corresponding precondition is synchronized at 640 slots.
+- Stage0 uses its growable runtime-function collection and now fails closed above 319 declared functions, leaving the 320th PE runtime-function row for the synthetic entry.
+- The test checks the Stage0/Stage1/backend bound consistency.
+
+This is a source-level diagnosis and patch, not a Windows runtime pass. Commit `d4b4975ebd2a0265fa85707d74fd67ef1127dfdc` adds a locked 257-function reproducer with expected output 257 and integrates execution plus PE verification into `Tests/Test-Stage8C2.ps1`. The complete 11-module bootstrap is still the decisive test; the small fixture only crosses the former 256-function boundary.
+
+### Five compiler engineering skills installed
+
+Commit `d4b4975ebd2a0265fa85707d74fd67ef1127dfdc` adds:
+- `Skills/abi-frame-guard/SKILL.md`
+- `Skills/pe-header-audit/SKILL.md`
+- `Skills/stage0-selfhost-gate/SKILL.md`
+- `Skills/ir-codegen-regression/SKILL.md`
+- `Skills/perf-budget-triage/SKILL.md`
+- `Tools/Invoke-CompilerSkills.ps1`, wired after Test-Milestone9A in `Test.ps1` and into both Windows Server 2022 workflows with a dedicated evidence artifact.
+
+The skills define executable ABI/unwind, independent PE, 11-module fixed-point, regression-discipline, and performance/readability checks. Commit `f66c6a77e023e017f95f5fe5f2294aec794e4288` ensures the workflow uses PowerShell 7 for the combined suite and the skills harness discovers `pwsh` from PATH. The harness has not yet been observed executing successfully on a Windows runner; its requested 5/5 result is NOT YET VERIFIED.
+
+### Current exact-head Windows workflow queue
+
+The current source/test/head before this documentation update is `f66c6a77e023e017f95f5fe5f2294aec794e4288`. GitHub reports four exact-head Windows Server 2022 workflows as PENDING with no jobs assigned at the latest poll:
+
+| Event | Lane | Run | State |
+|---|---|---:|---|
+| push | Milestone 6 cumulative | 52898185647 | PENDING |
+| push | Stage 7A cumulative | 52898185639 | PENDING |
+| pull_request | Milestone 6 cumulative | 52898190301 | PENDING |
+| pull_request | Stage 7A cumulative | 52898190298 | PENDING |
+
+These runs have not produced job logs or artifacts; do not infer success or failure from pending state. This documentation commit creates a new HEAD and therefore does not qualify this source SHA. All four workflows must be re-triggered and inspected on the final documentation-bearing HEAD, including every step, Stage8C2/M9A manifests and exact-head artifacts. Download and independently audit all available PE/executable artifacts; verify on-disk Stage2/Stage3 SHA-256 and raw-byte equality.
+
+### Stage3 JIT/JIT-cache remains blocked
+
+`Compiler/JitRuntime.sharnou` remains the error-901 / exit-22 fail-closed placeholder. Stage1 `--emit-mode=jit` does not execute native code and there is no self-hosted Stage3 `--emit-mode=jit-cache --cache-dir` implementation. Stage0 PowerShell/.NET JIT/JIT-CACHE and Stage0/Stage3 AOT tests do not meet the requested self-hosted in-process JIT behavior. The requested VirtualAlloc/VirtualProtect/VirtualFree, instruction-cache flush, LoadLibraryA/GetProcAddress binding, dynamic RtlAddFunctionTable/RtlDeleteFunctionTable registration, executable-memory transition, direct Win64 ABI invocation and content-addressed PE cache are NOT IMPLEMENTED / NOT QUALIFIED. No positive Stage3 JIT or JIT-cache test result is claimed.
+
+### Disposition
+
+The function-offset source correction and five-skill source/harness installation are REPOSITORY PRESENT / STATIC REVIEWED. The 11-module deterministic bootstrap, Stage2/Stage3 fixed point, five skills 5/5 runtime result, all-four exact-head Windows CI, and independent final artifact audit remain NOT QUALIFIED pending the Windows runs. Native Stage3 JIT and JIT-cache remain DEFERRED. Overall Milestone 9A disposition: **DEFER / NOT ACCEPTED**. No merge, promotion, release, or default-branch change is authorized.
+
+### Stage3 cache-mode fail-closed regression added — 2026-12-31
+
+Commit `dc135934598b346ca72b3d717a2e4485d123ab2b` extends `Tests/Test-Milestone9A.ps1` to invoke the self-hosted Stage3 compiler using `--emit-mode=jit-cache --cache-dir <isolated-dir> <source>`. Because this backend mode is not implemented, the required current behavior is a non-zero rejection with no cache output/artifacts. The test records this as DEFER rather than misrepresenting a cache hit/miss. This adds the missing explicit fail-closed cache-mode check; it does not implement Stage3 JIT-cache functionality.
+
+The previous four Actions runs for documentation SHA `eb15bad0de8708db195251dcb6fc80829c5b2673` do not qualify this new code head. This addendum is on a new source head, and the following documentation commit creates another final HEAD; only four runs at that final documentation-bearing SHA can qualify the branch.
+
+
+
+## Milestone 9A Stage3 native JIT implementation audit — 2026-12-31
+
+**Audit target:** `Sharnou/Sharnou-Compiler`, branch `stage8c2-selfhost-bootstrap-20261229`, exact source HEAD `734c61594fd9e08f08fa8cf5a85076296fc78651`; PR #287; original base `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+
+### Four exact-head Windows Server 2022 workflow observations
+
+All four requested runs point to the exact audit HEAD above:
+
+| Lane | Run | Job | Last observed state |
+|---|---:|---:|---|
+| Push M6 baseline | 52898759859 | 163770206560 | IN_PROGRESS; no failed steps observed; independent Stage 8A verification active |
+| PR M6 baseline | 52898765106 | 163770222118 | IN_PROGRESS; no failed steps observed; independent Stage 7D verification active |
+| Push Stage 7A | 52898759916 | 163770205021 | IN_PROGRESS; combined step 5 failed; independent Stage 8B verification active |
+| PR Stage 7A | 52898765124 | 163770221191 | IN_PROGRESS; combined step 5 failed; independent Stage 8B verification active |
+
+For the two Stage 7A runs, the failed step is `Execute Stage 7A / 7B / 7C / 7D / 7E / 8A / 8B / 8C-1`. The job-level workflows had not completed at the last poll. GitHub's job-log endpoint returned `BlobNotFound` while those jobs were still active, so the failure's root cause is not yet established. Do not report these runs as final failures or as successes, and do not perform a speculative source repair. No artifacts had been published at the time of inspection. The four exact-head runs do **not** establish 4-of-4 SUCCESS.
+
+### Native JIT and API wiring: repository state found
+
+Static inspection of the current source found the requested implementation is still absent:
+
+- `Compiler/JitRuntime.sharnou` checks basic buffer capacities, then sets error 901 and returns false. It has no native execution path.
+- `Compiler/SharnouStage1.sharnou` recognizes AOT and JIT modes only. A valid `--emit-mode=jit` request that reaches the JIT stub exits 22; `--emit-mode=jit-cache --cache-dir` is not parsed or implemented.
+- `Compiler/PeLinker.sharnou` hardcodes nine import descriptor groups and 31 named imports; its import resolver validates this fixed surface.
+- `Stage0/SharnouCompiler.ps1` likewise constrains its import resolver to nine descriptor sets and its runtime import map to the existing 31 names.
+- The eight requested APIs — `VirtualAlloc`, `VirtualProtect`, `VirtualFree`, `FlushInstructionCache`, `LoadLibraryA`, `GetProcAddress`, `RtlAddFunctionTable`, and `RtlDeleteFunctionTable` — are not wired through the requested Stage0 built-in/signature/IR/codegen/import path or the corresponding self-hosted Sema/IR/codegen/PE-linker path.
+- `Tests/Test-Milestone9A.ps1` still tests Stage3 JIT as a fail-closed placeholder (exit 22) and Stage3 JIT-cache as a negative unsupported-mode request. These tests cannot be relabeled positive without implementing and running the native path.
+
+The Stage0 PowerShell/.NET host-side `Stage0/NativeJitRuntime.ps1` is not a Stage3 implementation and does not satisfy the zero-PowerShell requirement.
+
+### Engineering disposition and change boundary
+
+A real Stage3 JIT still requires a shared in-memory image layout, checked RVA/section mapping, DIR64 relocation, per-image IAT binding through loaded modules and symbol resolution, writable-to-executable protection transitions, instruction-cache flushing, dynamic `.pdata` registration/cleanup, Win64 entry invocation and a controlled exit bridge. The linker currently exposes a file-writing PE path rather than a qualified in-memory JIT image contract. The native JIT-cache additionally needs deterministic identity generation, a content-integrity manifest, cache-hit verification, cache-miss PE emission and native execution. Those operations were not implemented or runtime-tested in this audit.
+
+No compiler source, code generator, linker, JIT runtime, CLI, or test source was modified. No speculative code was pushed. This status entry and the PR/Issue #8 comments record the incomplete state only.
+
+**Disposition: DEFER / NOT ACCEPTED.** Stage3 JIT/JIT-cache, the eight Win64 API integrations, 11-module Stage2/Stage3 fixed point on this candidate, 5/5 skill runtime evidence, final exact-head workflow qualification and independent artifact audit remain unqualified. PR #287 remains OPEN / DRAFT / UNMERGED. The default branch and PRs #270–#286 remain untouched.
+
+The documentation-only commit containing this audit creates a new HEAD; the four runs above apply only to `734c61594fd9e08f08fa8cf5a85076296fc78651`. The new documentation-bearing HEAD requires its own four exact-head Windows Server 2022 workflow results and artifact inspection.
+
+
+## 2027-01-01 — PR #287 Stage8C2 semantic/ABI and pass-isolation repair
+
+Scope remained strictly `Sharnou/Sharnou-Compiler` branch `stage8c2-selfhost-bootstrap-20261229`, PR #287, based on `stage8c1-selfhost-codegen-pe-20261225` at `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`. No new PR was created; the default branch and PRs #270–#286 were not modified. PR #287 remains OPEN / DRAFT / UNMERGED.
+
+### Source-level diagnosis and changes
+
+The exact Stage8C2 bundle from run `53004086158` was downloaded and hashed: 512,223 bytes, SHA-256 `e650c38248c27e44b1c9d664adca9e930719eefac478a05353ffca67367c1249`. In `Compiler/JitRuntime.sharnou`, the `VirtualFree(base,0 as UInt64,32768 as UInt32)` cast starts at bundle byte offset `484367`. Stage1 Sema's old numeric predicate stopped at semantic type code 11, excluding UInt64 code 12; the cast verifier consequently rejected this valid Win64 SIZE_T expression (error 49 inferred from the source branch; the original run did not emit the later failure-only diagnostic). The Sema Win64 API table also used signed Int64/Int32 codes where the declared Win64 APIs require UInt64/UInt32. Both the numeric/type-layout predicates and exact unsigned API parameter/return mappings were corrected. The separate IR type-code domain was not changed.
+
+Additional source corrections:
+- Stage0 builtin registry now exposes CreateProcessA, GetExitCodeProcess, GetStdHandle, WaitForSingleObject and CloseHandle, matching existing Win64 ABI/import specifications.
+- `Stage1RunCachedExecutable` now uses UInt8 storage for Ptr<UInt8> API boundaries, explicitly converts Byte path bytes, and uses a scalar UInt32 for GetExitCodeProcess output; this avoids the unsupported UInt32[] array allocation.
+- The Stage8C2 RtlAddFunctionTable test oracle now expects DWORD/UInt32 (Sema code 10), not signed Int32 (code 9), for EntryCount while retaining Ptr<UInt8> BaseAddress.
+- Stage8C2 tests now lock UInt64 numeric/layout semantics and exact unsigned Win64 signatures.
+- `Tools/Invoke-CompilerSkills.ps1` now statically checks Stage1 and Stage0 pass order and rejects GUI/windowing calls or editor/view-state references in compiler-pass modules.
+
+### Evidence and current disposition
+
+The earlier exact-head run `53063457677` on intermediate candidate `0abd16708d7c1973e900ff1f236b9d7af24a748f` produced Stage8C2 evidence FAIL (5/7 checks): Stage0 rejected the unsupported UInt32[] array in `Stage1RunCachedExecutable`, and the test oracle still expected signed Int32 for RtlAddFunctionTable EntryCount. Both defects were subsequently corrected on the same PR #287 branch. That intermediate evidence is diagnostic only and is not qualification.
+
+Stage0's legacy host still performs some type/scope/ownership checks during AST construction; its post-parse IR verification is explicit, but a wholly separate Stage0 AST Sema pass remains an architectural limitation. Stage1 has the explicit Lexer -> Parser -> Sema/ownership -> typed-IR lower -> Verify-TypedIR -> codegen -> PE/JIT linker order. The new static pass-isolation guard does not itself prove runtime correctness.
+
+The final documentation-bearing HEAD still requires four exact-head Windows Server 2022 workflows to complete SUCCESS with zero failed steps, followed by download and independent inspection of all PE/JIT/cache/bootstrap artifacts. Do not treat intermediate green/pending runs as final qualification. Stage3 native JIT and JIT-cache positive execution, CACHE_MISS/CACHE_HIT and tamper rejection remain unqualified; standalone AOT and inherited suites must be verified from final-head artifacts. **Disposition: DEFER / NOT ACCEPTED.** Do not merge, promote or release.
+
+
+## Correction — Stage3 JIT/JIT-cache implementation is present in the current PR #287 source (2027-01-01)
+
+The preceding historical 2026-12-31 audit sections describe earlier candidate heads and must not be read as the current implementation state. On the current PR #287 source, `Compiler/JitRuntime.sharnou` contains `Stage9AJitExecuteNative`: it preflights imports, allocates a bounded in-memory image, copies/relocates PE sections, binds imported symbols, registers runtime-function unwind metadata with `RtlAddFunctionTable`, changes page protections, flushes the instruction cache, invokes the entry through `sh_jit_invoke`, and unregisters/frees resources on cleanup. `Compiler/SharnouStage1.sharnou` wires `--emit-mode=jit` to that native path.
+
+The same Stage1 CLI now parses `--emit-mode=jit-cache --cache-dir`. It builds a cache identity from normalized source, compiler image and target; computes SHA-256 digests; verifies cached PE and manifest before a hit; emits `STAGE1_JIT_CACHE: CACHE_MISS` or `CACHE_HIT`; writes and read-back-verifies a PE/manifest on miss; and launches the cached PE with inherited standard handles. The tamper path rejects a modified cached PE before execution. `Tests/Test-Milestone9A.ps1` contains source/runtime assertions for Stage3 JIT parity, cache miss/hit, tamper rejection, invalid-source rejection and standalone Stage3 Game AOT.
+
+This is an implementation/source-and-test observation, **not a qualification claim**. The final exact-head Windows Server 2022 workflows must execute those tests successfully, including positive and negative native JIT, cache miss/hit/tamper rejection, standalone Game AOT, all inherited suites and 5/5 skills. Downloaded PE/JIT/cache/bootstrap artifacts still require independent audit. Milestone 9A remains DEFER / NOT ACCEPTED until that evidence is inspected.
+
+
+## Final source delta before documentation snapshot — 2027-01-01
+
+The Stage1 `CreateDirectoryA` call now receives a null-terminated UInt8 buffer copied from the Byte CLI slice, so the pointer type matches the Win64 declaration. The compiler-skills pass-order guard now uses Stage0's last execution-site occurrences for the verifier/import/PE-emitter checks; static review confirms the Stage0 and Stage1 token order and zero GUI/windowing calls or editor-state references in the 11 compiler pass modules. Stage0's game-UI API emission is backend code generation for target games, not compiler editor state.
+
+Source candidate before this documentation snapshot: `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. Its four pre-documentation exact-head Windows workflows are pending and are not qualification. The new documentation snapshot commit must itself receive four fresh Windows Server 2022 runs, then raw artifact download and independent audit. No source changes are planned beyond fixes required by that evidence. Keep PR #287 OPEN / DRAFT / UNMERGED; DEFER / NOT ACCEPTED.
+ 
+## 2027-01-02 — PR #287 Milestone 9B shader pipeline and qualification boundary
+
+Repository: Sharnou/Sharnou-Compiler  
+Branch: stage8c2-selfhost-bootstrap-20261229  
+PR: #287 (must remain OPEN / DRAFT; base stage8c1-selfhost-codegen-pe-20261225 at b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17)  
+Pre-documentation source checkpoint: c1663c0bc0290e4f1562fc0d8a0cb04b0f1df6ef
+
+### Prior exact-head failure analysis
+
+The four completed workflows for 1a552dfe80bf630d9b14d5fd782eb24c053edb3e were inspected through their raw Windows Server 2022 logs (push M6 53189204233, push Stage 7A 53189204150, PR M6 53189208628, PR Stage 7A 53189208494). The repeated Milestone 9A failure was the fixture's bare sh_process_exit(77) statement: the Stage0 parser interpreted it as assignment to an undeclared variable. The fixture was changed so the compiler no longer parses that statement form; the test still independently requires the native JIT indirect-call probe to print a positive process ID. The compiler skills runner's PowerShell automatic $Args collision was corrected by naming the parameter ArgumentVector and passing ProcessStartInfo.ArgumentList entries.
+
+### Milestone 9B source additions and repairs
+
+The PR branch adds Compiler/ShaderCompiler.sharnou as the twelfth self-hosted compiler module, Stage0/ShaderCompiler.ps1, Stage0 command-line entry points, Tests/Test-Milestone9B.ps1, Test.ps1 integration and both Windows workflow integrations. The Stage0 shader host uses real d3dcompiler_47.dll D3DCompile and checks the returned DXBC container, exposes a DXC probe which requires dxc.exe plus dxcompiler.dll and reports DXC_UNAVAILABLE when the toolchain pair is absent, and exposes a D3D11 WARP constant-buffer allocation path. The PowerShell Reflection.Emit bootstrap was repaired to use AssemblyBuilder.DefineDynamicAssembly, compatible with the PowerShell 7/.NET host targeted by CI.
+
+The self-hosted driver exercises vertex, pixel and compute HLSL templates, emits three SPIR-V 1.3 binary streams, runs the HLSL cbuffer placement algorithm and writes Stage0/Stage3 parity artifacts. The canonical HLSL stage examples were brought into semantic alignment with their corresponding SPIR-V proof modules: vertex float4 position pass-through, pixel texture sampling multiplied by a tint cbuffer, and compute storage-image output of a constant float4. The pixel SPIR-V stream now carries OpMemberName for the tint member. Test-Milestone9B.ps1 checks HLSL stage contracts and SPIR-V instruction boundaries, execution models, operations and relevant Location, Binding, DescriptorSet, Block and Offset decorations.
+
+The CBuffer test case is expected to lay out Vec3 at 0, Float32 at 12, Vec2 at 16, Mat4 at 32 and Float32[3] at 96, with the 8-byte gap at 24 and total size 144 bytes. These are source/test expectations until exact-head Windows outputs are available.
+
+### Explicit implementation boundary — not full general-purpose Shader IR lowering
+
+The current ShShaderEmitHlsl and ShShaderEmitSpirv entry points select canonical, stage-specific proof templates. ShaderModule, ShaderInput, ShaderOutput, ShaderCBufferBinding, ShaderOperation and ShaderResourceBinding validation contracts are present, but arbitrary record-driven shader lowering is not yet connected to those emitters. The Sharnou language frontend does not yet have general inline shader-definition syntax. The SPIR-V output is selected from checked-in deterministic stage templates, not constructed from arbitrary ShaderModule operations or resource graphs.
+
+Stage3's current cbuffer evidence is a 100-byte fixed test record containing offsets, sizes and padding; the test reader supplies fixed field names externally. It does not yet prove that field names and type names are emitted by Stage3 and match Stage0 metadata byte-for-byte. Stage0 CBuffer reflection currently accepts a JSON field description rather than reflecting arbitrary compiled Sharnou struct declarations. The current WARP scope is ID3D11Buffer constant-buffer creation, not live creation/execution of all three shader stages. These gaps prevent Milestone 9B from being described as a complete general-purpose shader compiler or GPU pipeline.
+
+### Qualification state at source checkpoint
+
+The four workflow runs for source checkpoint c1663c0bc0290e4f1562fc0d8a0cb04b0f1df6ef were pending with no jobs returned at the last poll: push Stage 7A 53236247314, push M6 Baseline 53236247292, PR Stage 7A 53236252394, PR M6 Baseline 53236252407. They have no artifacts available for independent audit. Later source edits and this documentation update produce a different HEAD; only runs whose head SHA equals the final documentation-bearing HEAD qualify.
+
+No exact-head 4/4 result, no artifact download/independent PE/JIT/cache/shader audit, and no DXC host result are asserted here. Do not promote this milestone based on source presence, plan text, pending runs, or generated workflow declarations.
+
+### Disposition
+
+Milestone 9B: DEFER / NOT ACCEPTED. PR #287 remains open and draft. Keep the general record-driven HLSL/SPIR-V lowering, true field-name/type metadata parity, exact-head 4/4 Windows qualification and raw artifact audit as blocking acceptance gates.
+
+
+## 2027-01-02 — PR #287 Milestone 9B prepared-commit integration and test repair
+
+### Repository identity and changes
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `stage8c2-selfhost-bootstrap-20261229`  
+PR: [#287](https://github.com/Sharnou/Sharnou-Compiler/pull/287), OPEN / DRAFT / UNMERGED  
+Base: `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`  
+Starting branch HEAD inspected: `af3478af3d1770826a1c695322c6b673baf86b52`
+
+The existing branch was fast-forwarded (no new PR or branch) to prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696`. That commit:
+
+- Repairs Milestone 9A Stage0/Stage3 unwind semantic fingerprint comparison while retaining per-image prologue/allocation validation.
+- Adds the `@` lexer token, AST node kind 41, parser support for `@shader(stage = vertex|pixel|compute, entry = "...")`, and semantic checks for allowed stage and matching annotated function name.
+- Excludes annotation AST declarations from the normal top-level Sema/full-IR statement pass.
+- Adds `ShShaderSSAResultType`, `ShShaderSSAValidTypes`, `ShShaderSSAAppend`, and `ShShaderSSAValidateGraph` over fixed-width 8-word operation records; tests manually append example operations.
+- Fixes explicit Byte casts in the Milestone 9B test driver.
+
+The prepared commit did not lower annotated function bodies to ShaderOperation. The normal self-hosted AOT tests establish annotation acceptance and function execution only; they do not establish shader AST lowering.
+
+### CI defect found and repaired
+
+On exact prepared head `5119c9760f276e334296f1b9eb69b12ceb1b8696`, the push and PR Stage7A workflow combined `Test.ps1` steps failed, and independent Stage8A checks failed. The PR M6 lane also reported Stage8A failure after its earlier Stage7A–Stage7E checks passed. Stage7D and Stage7E independent steps passed in the Stage7A lanes. The Stage8A fixture still called `@` an invalid character and expected `REJECT_LEXER`, even though `@` had become a token to support annotations. Static source/test comparison identified this as a mismatch consistent with the failed step summaries; the raw job-log download was unavailable while those jobs remained active, so this diagnosis is not represented as a confirmed log-level cause.
+
+The regression oracle was updated in commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1`: the Stage0 reference token map now includes `'@'=128`, and the fixture now expects parser rejection for `let x = @;`. This preserves a negative test for an invalid annotation marker in expression context rather than weakening the test. That fix still requires exact-head Windows confirmation.
+
+The four Actions runs on `5119c9760f276e334296f1b9eb69b12ceb1b8696` were still active when the source-repair commit superseded them:
+
+- Push Stage7A: run [53310796599](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310796599), job `165097305356` — combined suite failed; Stage7D and Stage7E independent steps passed; Stage8A independent step failed; later Stage8B step was still running at last detailed poll.
+- Push M6 baseline: run [53310796649](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310796649), job `165097305736` — M1–M6 baseline passed; later stages were still executing/skipping as the workflow progressed.
+- PR Stage7A: run [53310803081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310803081), job `165097322011` — combined suite failed; independent Stage7D and Stage7E passed; Stage8A independent step failed; later Stage8B step was still running at last detailed poll.
+- PR M6 baseline: run [53310803093](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53310803093), job `165097322021` — M1–M6, stack probe, ABI planner, Stage7A–Stage7E checks passed; Stage8A failed and Stage8B was skipped before Stage8C-1 continued under `if: always()`.
+
+The four runs triggered for the Stage8A test-repair head `4bfdf60f26a71d075e8d02740ed8c540d474efd1` were push Stage7A [53311547597](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311547597), push M6 [53311547623](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311547623), PR M6 [53311552470](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311552470), and PR Stage7A [53311552437](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53311552437). All four were pending without assigned jobs at the last poll. They are pre-documentation runs and cannot qualify the final documentation-bearing HEAD.
+
+### Milestone 9B implementation boundary — still blocking
+
+1. **AST -> SSA:** no traversal of annotated function bodies exists in either Stage0 or Stage3 to derive typed `ShaderOperation` instructions. Current operation test records are constructed manually.
+2. **Record-driven HLSL/DXBC and SPIR-V:** `ShShaderEmitHlsl` still emits fixed canonical stage strings. `ShShaderDecodeSpirvBase64` still chooses fixed embedded Base64 modules. The validated ShaderModule/interface/cbuffer/resource/SSA record contracts are not fed to a general lowering/serialization backend. Stage0 D3DCompile is authentic for supplied HLSL, but that is separate from record-driven generation. Genuine DXC DXIL remains optional only when both DXC executable and DLL are present; otherwise record `DXC_UNAVAILABLE`.
+3. **Source-derived CBuffer reflection:** Stage0 `Reflect-CBufferLayout` accepts JSON field descriptions; self-hosted reflection accepts primitive type-code and array-count slices. The test injects fixed names and expected offsets/sizes/padding. Actual Sharnou struct AST/IR field names and types are not serialized identically by Stage0 and Stage3.
+4. **Full WARP execution:** current WARP coverage creates an ID3D11Buffer constant buffer. It does not bind/execute VS+PS shaders with input layout/vertex buffer/render target/staging readback or dispatch CS through a UAV and assert GPU-written values.
+
+### Documentation and final qualification
+
+The development plan was updated in commit `5c19ea99fe1f57fbb6f8e4e503ba7106448b850d` and CI stage-order wording was clarified in `cccb018ae9335c47db5fc3e249c315e19a6b6b65`; the issue register was updated in `9afa38e391557dba6f101c7c17f0304e4627a52a` and then qualified to distinguish static diagnosis from unavailable raw logs in `cf5b6d53258310b51ca1d4755e7d95d87adaf3d2`; README was updated in `f65acaf5d7b0cdc7bfae731bd05455d8838a0ef4`. This session-state file is being updated last so its new commit is the documentation-bearing HEAD. Its commit is the documentation-bearing HEAD; only Actions runs whose `head_sha` equals that exact final commit can qualify. Require four of four exact-head Windows Server 2022 workflows to complete SUCCESS with zero failed steps. Then inspect raw logs and steps, download every applicable artifact, independently audit PE/JIT/cache/bootstrap/shader/WARP outputs, verify Stage2Compiler.exe SHA-256 equals Stage3Compiler.exe SHA-256, verify compiler skills 5/5, and compare uncompressed push/PR ZIP payloads. No artifact audit or 4/4 final-head result is claimed here.
+
+### Disposition
+
+Milestone 9B: **DEFER / NOT ACCEPTED**. The AST->SSA, record-driven HLSL/SPIR-V, source-derived Stage0/Stage3 reflection, and full WARP graphics/compute execution requirements are not complete. Keep PR #287 OPEN / DRAFT / UNMERGED. Do not merge, release, promote to default, accept Milestone 9B, or create another PR. Continue on this branch only.
+
+
+## 2027-01-02 — Source-derived CBuffer checkpoint and exact-head CI repair
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `stage8c2-selfhost-bootstrap-20261229` (PR #287, OPEN / DRAFT / UNMERGED)  
+Base: `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`  
+Source checkpoint before this documentation snapshot: `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22`
+
+### Integrated source/test changes
+
+The branch had advanced beyond the prompt's `666a407c5ff952f215fa1656b38ba06e2c08a7d1` through concurrent commits on the same existing PR. No new branch or PR was created.
+
+- `818469672b07b76b2de80f093fa5eee934607608` corrects the Stage8C2 negative fixture: `@` is a recognized annotation token, so `let value: Integer = 1; @` is rejected during syntax analysis (exit 16), not lexical analysis (exit 15). The exact raw Windows log from the earlier source checkpoint showed Stage0 reporting “Expected '@shader' annotation” and Stage1/Stage3 reporting syntax-analysis failure with exit 16.
+- `5a2a11273fdceb959d7d35ade230d4fe22967620` and `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` correct the self-hosted CBuffer type-code mapping in `Compiler/ShaderSourceReflection.sharnou`: Sharnou `Integer` / `Int32` map to HLSL `int`, and `UInt32` maps to HLSL `uint`. The fixture already exercises these three types plus `Boolean`. This mapping repair is not yet Windows-qualified.
+
+### CBuffer reflection — partial source-AST implementation
+
+The branch now includes `Compiler/ShaderSourceReflection.sharnou`, called by the Stage3 shader test driver. It tokenizes and parses Sharnou source, runs Sema and the natural struct-layout pass, locates the requested struct AST node, and emits self-describing SHCB v2 field records containing source field names, source-type spans, HLSL-type names, register offsets, field sizes/strides, source-layout offsets/sizes, padding and aligned total size. Stage0 has a source-based `-ReflectCBufferLayout -Source` path, and the Milestone 9B test compares Stage0 JSON with Stage3 binary metadata and hashes.
+
+The implementation is deliberately restricted: it currently accepts a single struct per source file and a scalar 32-bit field subset (`Integer`, `Int32`, `UInt32`, `Boolean`). The current fixture has no arrays, vectors or matrices; fixed-length array counts and 16-byte array strides are therefore not demonstrated. This is partial progress on the source-derived reflection requirement, not full cbuffer layout qualification. The mapping correction above has not yet passed an exact-head run.
+
+### Raw exact-head CI findings and artifact review
+
+At source checkpoint `be16c811d29c15dd7a2c9dc84609722046aa99ed`, three completed Windows Server 2022 workflows failed; the fourth push Stage7A run remained active at the last poll. Raw logs identified:
+- Stage8C2 rejected the annotation-position fixture with the stale expected exit code 15 (actual Stage0/Stage1/Stage3 behavior was syntax rejection, exit 16). The test oracle was corrected in `8184696...`.
+- Milestone 9A Stage3 native JIT-cache miss created a cache PE whose SHA-256 and size matched the separately emitted Stage3 AOT PE (SHA-256 `07c1d48c95df8611026fa77b8fa7b8a7f47b601c693b4977c1f29a5f0d228937`, 6,144 bytes), but the spawned child exited 1 and produced no `42` output. The positive fixture is `plusOne(41)` and direct AOT output works. The child-launch/runtime root cause remains unresolved; the PE hash match is integrity evidence, not proof of successful execution.
+- The Milestone 9B bootstrap gate failed because the Stage8C2 manifest was not PASS after the negative-fixture failure; its log showed Stage2 and Stage3 compiler hashes equal at `A46C17196544D03DCF6D6BBDED066AA07B2975CDE36FE80C05E5D7CA4CBBFD4E`. The compiler-skills report was 4/5 because the Stage0 self-host gate depended on that failing bootstrap manifest.
+
+Downloaded artifacts from that non-final push M6 attempt were inspected: the Milestone 9A PE/cache artifact, Milestone 9B failure artifact, Stage8C2 raw fixture artifact and 4/5 skills artifact. Push-versus-PR uncompressed artifact payload comparison and a complete final-head PE/JIT/cache/shader/WARP audit have not been performed. These old-source artifacts cannot qualify the current candidate.
+
+Four workflows on pre-documentation source checkpoint `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` were pending with no job assigned at the last poll:
+- Push Stage7A: [53322486630](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322486630)
+- Push M6 Baseline: [53322486720](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322486720)
+- PR Stage7A: [53322493261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322493261)
+- PR M6 Baseline: [53322493258](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322493258)
+
+A later documentation commit has a different HEAD and must receive its own four exact-head runs. No 4/4 success is asserted.
+
+### Remaining Milestone 9B implementation blockers
+
+1. Annotated `@shader` function bodies are not yet traversed into typed SSA `ShaderOperation` records in either Stage0 or Stage3.
+2. `ShShaderEmitHlsl` still chooses fixed stage templates, and `ShShaderDecodeSpirvBase64` still decodes fixed proof modules. There is no general record-driven HLSL/DXBC plus SPIR-V 1.3 lowering over arbitrary module/interface/resource/operation records. D3DCompile remains a genuine host compiler for supplied HLSL, not a record lowerer.
+3. Source-derived CBuffer reflection is partial as described above; fixed-array/vector/matrix layout and the full requested parity set are not implemented or proven.
+4. WARP tests still create a real constant-buffer object only. They do not execute a complete VS+PS render-target draw with exact RGBA staging readback or a CS UAV dispatch with staging-buffer readback.
+
+### Disposition
+
+Milestone 9B: **DEFER / NOT ACCEPTED**. Milestone 9A cache-child execution is also not qualified. PR #287 remains OPEN / DRAFT / UNMERGED. No promotion, merge, release, default-branch update or new PR is authorized.

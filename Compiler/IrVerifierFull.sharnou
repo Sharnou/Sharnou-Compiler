@@ -31,240 +31,51 @@ fn Stage8BFullVerifyElementType(typeCode: Integer): Integer {
 fn Stage8BFullVerifyFail(en: Ptr<Integer>, ec: Ptr<Integer>, node: Integer, code: Integer): Boolean {
     *en=node; *ec=code; return false;
 }
-fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+fn Stage8BFullVerifyInstructionBase(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let state: Slice<Int64> =workspace[0..64];
-    let functions: Slice<Int64> =workspace[64..704];
-    let blocks: Slice<Int64> =workspace[704..3776];
-    let instructions: Slice<Int64> =workspace[3776..61120];
-    let operands: Slice<Int64> =workspace[61120..77504];
-    let regTypes: Slice<Int64> =workspace[82624..115392];
-    let structs: Slice<Int64> =workspace[115392..115904];
-    let fields: Slice<Int64> =workspace[115904..122048];
-    let phiRows: Slice<Int64> =workspace[125888..134080];
-    let functionCount: Integer=state[0] as Integer;
-    let blockCount: Integer=state[1] as Integer;
+    let functions: Slice<Int64> =workspace[64..7744];
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let instructions: Slice<Int64> =workspace[204352..2039360];
+    let operands: Slice<Int64> =workspace[2039360..2170432];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let fields: Slice<Int64> =workspace[3825728..3831872];
+    let phiRows: Slice<Int64> =workspace[3857216..3873600];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
+    let fb: Integer=functionIndex*20;
+    let firstBlock: Integer=functions[fb+9] as Integer;
+    let blocksForFunction: Integer=functions[fb+10] as Integer;
+    let registerCount: Integer=functions[fb+11] as Integer;
+    let b: Integer=blockIndex-firstBlock;
+    let bb: Integer=blockIndex*12;
+    let start: Integer=blocks[bb+8] as Integer;
+    let count: Integer=blocks[bb+9] as Integer;
+    let ix: Integer=instructionIndex-start;
+    let insIndex: Integer=instructionIndex;
+    let ins: Integer=insIndex*14;
     let instructionCount: Integer=state[2] as Integer;
     let operandCount: Integer=state[3] as Integer;
-    let structCount: Integer=state[5] as Integer;
     let fieldCount: Integer=state[6] as Integer;
     let phiCount: Integer=state[9] as Integer;
-    if(functionCount<1 || functionCount>32 || blockCount<2 || blockCount>256 ||
-       instructionCount<0 || instructionCount>4096 || operandCount<0 || operandCount>16384 ||
-       structCount<0 || structCount>128 || fieldCount<0 || fieldCount>1024 || phiCount<0 || phiCount>4096){
-        return Stage8BFullVerifyFail(en,ec,-1,300);
-    }
-    let functionIndex: Integer=0;
-    while(functionIndex<functionCount){
-        let fb: Integer=functionIndex*20;
-        let firstBlock: Integer=functions[fb+9] as Integer;
-        let blocksForFunction: Integer=functions[fb+10] as Integer;
-        let registerCount: Integer=functions[fb+11] as Integer;
-        let returnType: Integer=functions[fb+3] as Integer;
-        let epilogue: Integer=functions[fb+13] as Integer;
-        if(firstBlock<0 || blocksForFunction<2 || firstBlock+blocksForFunction>blockCount ||
-           registerCount<0 || registerCount>1024 || epilogue<firstBlock || epilogue>=firstBlock+blocksForFunction){
-            return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,301);
-        }
-        let seenBlocks: Int64[]=new Int64[256];
-        let blockSeen: Slice<Int64> =seenBlocks[0..len(seenBlocks)];
-        let edgeStorage: Int64[]=new Int64[65536];
-        let edges: Slice<Int64> =edgeStorage[0..len(edgeStorage)];
-        let domStorage: Int64[]=new Int64[65536];
-        let dom: Slice<Int64> =domStorage[0..len(domStorage)];
-        let reachStorage: Int64[]=new Int64[65536];
-        let reach: Slice<Int64> =reachStorage[0..len(reachStorage)];
-        let defSeenStorage: Int64[]=new Int64[1024];
-        let defSeen: Slice<Int64> =defSeenStorage[0..len(defSeenStorage)];
-        let defBlockStorage: Int64[]=new Int64[1024];
-        let defBlock: Slice<Int64> =defBlockStorage[0..len(defBlockStorage)];
-        let defInstructionStorage: Int64[]=new Int64[1024];
-        let defInstruction: Slice<Int64> =defInstructionStorage[0..len(defInstructionStorage)];
-        let b: Integer=0;
-        while(b<blocksForFunction){
-            let globalBlock: Integer=firstBlock+b;
-            let bb: Integer=globalBlock*12;
-            if((blocks[bb] as Integer)!=functionIndex || blockSeen[b]!=0 as Int64){
-                return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,302);
-            }
-            blockSeen[b]=1 as Int64;
-            let term: Integer=blocks[bb+3] as Integer;
-            let targetA: Integer=blocks[bb+4] as Integer;
-            let targetB: Integer=blocks[bb+5] as Integer;
-            let condition: Integer=blocks[bb+6] as Integer;
-            let retValue: Integer=blocks[bb+7] as Integer;
-            if(term<1 || term>3){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,303);}
-            if(term==1){
-                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction || targetB!=-1 || condition!=-1 || retValue!=-1){
-                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,304);
-                }
-                edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
-            }
-            if(term==2){
-                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction ||
-                   targetB<firstBlock || targetB>=firstBlock+blocksForFunction || condition<0 || condition>=registerCount || retValue!=-1){
-                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,305);
-                }
-                if((regTypes[functionIndex*1024+condition] as Integer)!=1){
-                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,306);
-                }
-                edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
-                edges[b*blocksForFunction+(targetB-firstBlock)]=1 as Int64;
-            }
-            if(term==3){
-                if(targetA!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,360);}
-                if(targetB!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,361);}
-                if(condition!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,362);}
-                if(returnType==0){
-                    if(retValue!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,308);}
-                }else{
-                    if(retValue<0 || retValue>=registerCount ||
-                       (regTypes[functionIndex*1024+retValue] as Integer)!=returnType){
-                        return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,309);
-                    }
-                }
-            }
-            b=b+1;
-        }
-        // All reachable paths must terminate. Floyd closure is bounded by the
-        // fixed per-function maximum of 256 blocks.
-        b=0;
-        while(b<blocksForFunction){
-            let d: Integer=0;
-            while(d<blocksForFunction){
-                reach[b*blocksForFunction+d]=edges[b*blocksForFunction+d];
-                dom[b*blocksForFunction+d]=1 as Int64;
-                d=d+1;
-            }
-            reach[b*blocksForFunction+b]=1 as Int64;
-            if(b==0){
-                d=0;
-                while(d<blocksForFunction){dom[b*blocksForFunction+d]=0 as Int64;d=d+1;}
-                dom[0]=1 as Int64;
-            }
-            b=b+1;
-        }
-        let k: Integer=0;
-        while(k<blocksForFunction){
-            b=0;
-            while(b<blocksForFunction){
-                let d: Integer=0;
-                while(d<blocksForFunction){
-                    if(reach[b*blocksForFunction+k]!=0 as Int64 && reach[k*blocksForFunction+d]!=0 as Int64){
-                        reach[b*blocksForFunction+d]=1 as Int64;
-                    }
-                    d=d+1;
-                }
-                b=b+1;
-            }
-            k=k+1;
-        }
-        b=0;
-        while(b<blocksForFunction){
-            if(reach[b]!=0 as Int64) {
-                let d: Integer=0;
-                while(d<blocksForFunction){dom[b*blocksForFunction+d]=0 as Int64;d=d+1;}
-                dom[b*blocksForFunction]=1 as Int64;
-            }else{
-                return Stage8BFullVerifyFail(en,ec,blocks[firstBlock*12+2] as Integer,310);
-            }
-            b=b+1;
-        }
-        let changed: Boolean=true;
-        let rounds: Integer=0;
-        while(changed && rounds<blocksForFunction*8){
-            changed=false; rounds=rounds+1; b=1;
-            while(b<blocksForFunction){
-                let oldRowStorage: Int64[]=new Int64[256];
-                let oldRow: Slice<Int64> =oldRowStorage[0..len(oldRowStorage)];
-                let d: Integer=0;
-                while(d<blocksForFunction){oldRow[d]=dom[b*blocksForFunction+d];d=d+1;}
-                let anyPred: Boolean=false;
-                let nextRowStorage: Int64[]=new Int64[256];
-                let nextRow: Slice<Int64> =nextRowStorage[0..len(nextRowStorage)];
-                d=0;
-                while(d<blocksForFunction){nextRow[d]=1 as Int64;d=d+1;}
-                let p: Integer=0;
-                while(p<blocksForFunction){
-                    if(edges[p*blocksForFunction+b]!=0 as Int64){
-                        if(!anyPred){
-                            d=0;
-                            while(d<blocksForFunction){nextRow[d]=dom[p*blocksForFunction+d];d=d+1;}
-                            anyPred=true;
-                        }else{
-                            d=0;
-                            while(d<blocksForFunction){
-                                if(dom[p*blocksForFunction+d]==0 as Int64){nextRow[d]=0 as Int64;}
-                                d=d+1;
-                            }
-                        }
-                    }
-                    p=p+1;
-                }
-                if(!anyPred){return Stage8BFullVerifyFail(en,ec,blocks[(firstBlock+b)*12+2] as Integer,311);}
-                nextRow[b]=1 as Int64;
-                d=0;
-                while(d<blocksForFunction){
-                    dom[b*blocksForFunction+d]=nextRow[d];
-                    if(oldRow[d]!=nextRow[d]){changed=true;}
-                    d=d+1;
-                }
-                b=b+1;
-            }
-        }
-        // Definition pass: every virtual register has exactly one defining instruction.
-        b=0;
-        while(b<blocksForFunction){
-            let bb: Integer=(firstBlock+b)*12;
-            let start: Integer=blocks[bb+8] as Integer;
-            let count: Integer=blocks[bb+9] as Integer;
-            if(start<0 || count<0 || start+count>instructionCount){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,312);}
-            let ix: Integer=0;
-            while(ix<count){
-                let ins: Integer=(start+ix)*14;
-                if((instructions[ins] as Integer)!=functionIndex || (instructions[ins+1] as Integer)!=(firstBlock+b)){
-                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,313);
-                }
-                let opcode: Integer=instructions[ins+2] as Integer;
-                let result: Integer=instructions[ins+3] as Integer;
-                let typeCode: Integer=instructions[ins+4] as Integer;
-                let opStart: Integer=instructions[ins+5] as Integer;
-                let opCount: Integer=instructions[ins+6] as Integer;
-                if(opStart<0 || opCount<0 || opStart+opCount>operandCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,314);}
-                if(result>=0){
-                    if(result>=registerCount || defSeen[result]!=0 as Int64 ||
-                       (regTypes[functionIndex*1024+result] as Integer)!=typeCode){
-                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,315);
-                    }
-                    defSeen[result]=1 as Int64;
-                    defBlock[result]=b as Int64;
-                    defInstruction[result]=(start+ix) as Int64;
-                }
-                if(result<0 && opcode!=5 && opcode!=18 && opcode!=19 && opcode!=26){
-                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,316);
-                }
-                ix=ix+1;
-            }
-            b=b+1;
-        }
-        // Use and opcode type pass. Definition must dominate each use and, in
-        // the same block, appear earlier in the instruction stream.
-        b=0;
-        while(b<blocksForFunction){
-            let bb: Integer=(firstBlock+b)*12;
-            let start: Integer=blocks[bb+8] as Integer;
-            let count: Integer=blocks[bb+9] as Integer;
-            let ix: Integer=0;
-            while(ix<count){
-                let insIndex: Integer=start+ix;
-                let ins: Integer=insIndex*14;
-                let opcode: Integer=instructions[ins+2] as Integer;
-                let result: Integer=instructions[ins+3] as Integer;
-                let typeCode: Integer=instructions[ins+4] as Integer;
-                let opStart: Integer=instructions[ins+5] as Integer;
-                let opCount: Integer=instructions[ins+6] as Integer;
-                let a: Integer=-1; let c: Integer=-1;
-                if(opCount>0){a=operands[opStart] as Integer;}
-                if(opCount>1){c=operands[opStart+1] as Integer;}
+    let opcode: Integer=instructions[ins+2] as Integer;
+    let result: Integer=instructions[ins+3] as Integer;
+    let typeCode: Integer=instructions[ins+4] as Integer;
+    let opStart: Integer=instructions[ins+5] as Integer;
+    let opCount: Integer=instructions[ins+6] as Integer;
+    let a: Integer=-1; let c: Integer=-1;
+    if(opCount>0){a=operands[opStart] as Integer;}
+    if(opCount>1){c=operands[opStart+1] as Integer;}
+    let ta: Integer=-1; let tc: Integer=-1;
+    if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
+    if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
                 let operandIndex: Integer=0;
                 while(operandIndex<opCount){
                     let used: Integer=operands[opStart+operandIndex] as Integer;
@@ -301,9 +112,6 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                     operandIndex=operandIndex+1;
                 }
-                let ta: Integer=-1; let tc: Integer=-1;
-                if(a>=0){ta=regTypes[functionIndex*1024+a] as Integer;}
-                if(c>=0){tc=regTypes[functionIndex*1024+c] as Integer;}
                 if(opcode==1){
                     // A typed null pointer is represented by a zero-valued
                     // Const of pointer type. Permit exactly that form; do not
@@ -376,6 +184,56 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,333);
                     }
                 }
+
+    return true;
+}
+
+fn Stage8BFullVerifyInstructionCalls(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64> =workspace[0..64];
+    let functionCount: Integer=state[0] as Integer;
+    let functions: Slice<Int64> =workspace[64..7744];
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let instructions: Slice<Int64> =workspace[204352..2039360];
+    let operands: Slice<Int64> =workspace[2039360..2170432];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let fields: Slice<Int64> =workspace[3825728..3831872];
+    let phiRows: Slice<Int64> =workspace[3857216..3873600];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
+    let fb: Integer=functionIndex*20;
+    let firstBlock: Integer=functions[fb+9] as Integer;
+    let blocksForFunction: Integer=functions[fb+10] as Integer;
+    let registerCount: Integer=functions[fb+11] as Integer;
+    let b: Integer=blockIndex-firstBlock;
+    let bb: Integer=blockIndex*12;
+    let start: Integer=blocks[bb+8] as Integer;
+    let count: Integer=blocks[bb+9] as Integer;
+    let ix: Integer=instructionIndex-start;
+    let insIndex: Integer=instructionIndex;
+    let ins: Integer=insIndex*14;
+    let instructionCount: Integer=state[2] as Integer;
+    let operandCount: Integer=state[3] as Integer;
+    let fieldCount: Integer=state[6] as Integer;
+    let phiCount: Integer=state[9] as Integer;
+    let opcode: Integer=instructions[ins+2] as Integer;
+    let result: Integer=instructions[ins+3] as Integer;
+    let typeCode: Integer=instructions[ins+4] as Integer;
+    let opStart: Integer=instructions[ins+5] as Integer;
+    let opCount: Integer=instructions[ins+6] as Integer;
+    let a: Integer=-1; let c: Integer=-1;
+    if(opCount>0){a=operands[opStart] as Integer;}
+    if(opCount>1){c=operands[opStart+1] as Integer;}
+    let ta: Integer=-1; let tc: Integer=-1;
+    if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
+    if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
                 if(opcode==20 || opcode==21){
                     let target: Integer=instructions[ins+8] as Integer;
                     if(target<0 || target>=functionCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,334);}
@@ -387,14 +245,14 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     let param: Integer=0;
                     while(param<opCount){
                         let expected: Integer=-1; let li: Integer=0;
-                        let locals: Slice<Int64> =workspace[77504..82624];
+                        let locals: Slice<Int64> =workspace[2170432..2252352];
                         while(li<(state[4] as Integer)){
                             let lb: Integer=li*10;
                             if((locals[lb] as Integer)==target && (locals[lb+4] as Integer)==1 &&
                                (locals[lb+9] as Integer)==param){expected=locals[lb+2] as Integer;break;}
                             li=li+1;
                         }
-                        let actual: Integer=regTypes[functionIndex*1024+(operands[opStart+param] as Integer)] as Integer;
+                        let actual: Integer=regTypes[functionIndex*4096+(operands[opStart+param] as Integer)] as Integer;
                         if(expected<0 || (actual!=expected && actual!=Stage8BFullVerifyPointerTo(expected))){
                             return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,336);
                         }
@@ -417,6 +275,57 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,339);
                     }
                 }
+
+    return true;
+}
+
+fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64> =workspace[0..64];
+    let functions: Slice<Int64> =workspace[64..7744];
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let instructions: Slice<Int64> =workspace[204352..2039360];
+    let operands: Slice<Int64> =workspace[2039360..2170432];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let fields: Slice<Int64> =workspace[3825728..3831872];
+    let phiRows: Slice<Int64> =workspace[3857216..3873600];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
+    let fb: Integer=functionIndex*20;
+    let firstBlock: Integer=functions[fb+9] as Integer;
+    let blocksForFunction: Integer=functions[fb+10] as Integer;
+    let registerCount: Integer=functions[fb+11] as Integer;
+    let b: Integer=blockIndex-firstBlock;
+    let bb: Integer=blockIndex*12;
+    let start: Integer=blocks[bb+8] as Integer;
+    let count: Integer=blocks[bb+9] as Integer;
+    let ix: Integer=instructionIndex-start;
+    let insIndex: Integer=instructionIndex;
+    let ins: Integer=insIndex*14;
+    let instructionCount: Integer=state[2] as Integer;
+    let operandCount: Integer=state[3] as Integer;
+    let fieldCount: Integer=state[6] as Integer;
+    let phiCount: Integer=state[9] as Integer;
+    let opcode: Integer=instructions[ins+2] as Integer;
+    let result: Integer=instructions[ins+3] as Integer;
+    let typeCode: Integer=instructions[ins+4] as Integer;
+    let opStart: Integer=instructions[ins+5] as Integer;
+    let opCount: Integer=instructions[ins+6] as Integer;
+    let a: Integer=-1; let c: Integer=-1;
+    if(opCount>0){a=operands[opStart] as Integer;}
+    if(opCount>1){c=operands[opStart+1] as Integer;}
+    let ta: Integer=-1; let tc: Integer=-1;let t2: Integer=-1;let t3: Integer=-1;
+    if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
+    if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
+    if(opCount>2){let r2: Integer=operands[opStart+2] as Integer;if(r2<0 || r2>=4096){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,371);}t2=regTypes[functionIndex*4096+r2] as Integer;}
+    if(opCount>3){let r3: Integer=operands[opStart+3] as Integer;if(r3<0 || r3>=4096){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,372);}t3=regTypes[functionIndex*4096+r3] as Integer;}
                 if(opcode==25){
                     let structNode: Integer=instructions[ins+8] as Integer;
                     let declaredCount: Integer=0;
@@ -433,7 +342,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     while(fieldIndex<fieldCount){
                         let fb: Integer=fieldIndex*6;
                         if((fields[fb] as Integer)==structNode){
-                            let actual: Integer=regTypes[functionIndex*1024+(operands[opStart+ordinal] as Integer)] as Integer;
+                            let actual: Integer=regTypes[functionIndex*4096+(operands[opStart+ordinal] as Integer)] as Integer;
                             if(actual!=(fields[fb+2] as Integer)){
                                 return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,358);
                             }
@@ -463,7 +372,7 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     while(p<blocksForFunction){if(edges[p*blocksForFunction+b]!=0 as Int64){predCount=predCount+1;}p=p+1;}
                     if(phiSeen!=predCount || opCount!=predCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,344);}
                     let oi: Integer=0;
-                    while(oi<opCount){if(regTypes[functionIndex*1024+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,345);}oi=oi+1;}
+                    while(oi<opCount){if(regTypes[functionIndex*4096+(operands[opStart+oi] as Integer)]!=typeCode as Int64){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,345);}oi=oi+1;}
                 }
                 if(opcode==28){
                     if(opCount!=2 || ta!=2 || typeCode!=5){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,346);}
@@ -489,9 +398,137 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                 if(opcode==35){
                     if(opCount!=2 || ta!=2 || tc!=2 || typeCode!=3){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,362);}
                 }
-                if(opcode<1 || opcode>35){
+                // JitStorePointer is an internal compiler intrinsic. Both
+                // operands are first-level pointers; it writes exactly one
+                // qword and has no imported Win32 symbol.
+                if(opcode==47){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,385);
+                    }
+                }
+                if(opcode==48){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=2 || ta!=10005 || tc!=11 || typeCode!=20005){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,386);
+                    }
+                }
+                // JitPointerIsNull tests a full-width Ptr<UInt8> without exposing
+                // pointer/integer comparisons to user code or external ABI calls.
+                if(opcode==49){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=1 || ta!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,387);
+                    }
+                }
+                if(opcode>=36 && opcode<=44){
+                    let apiCode: Integer=opcode-35;
+                    if((instructions[ins+8] as Integer)!=apiCode){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,373);}
+                    if(apiCode==1 && (opCount!=4 || ta!=10005 || tc!=11 || t2!=9 || t3!=9 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,374);}
+                    if(apiCode==2 && (opCount!=4 || ta!=10005 || tc!=11 || t2!=9 || t3!=10009 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,375);}
+                    if(apiCode==3 && (opCount!=3 || ta!=10005 || tc!=11 || t2!=9 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,376);}
+                    if(apiCode==4 && (opCount!=3 || ta!=10005 || tc!=10005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,377);}
+                    if(apiCode==5 && (opCount!=1 || ta!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,378);}
+                    if(apiCode==6 && (opCount!=2 || ta!=10005 || tc!=10005 || typeCode!=10005)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,379);}
+                    if(apiCode==7 && (opCount!=3 || ta!=10005 || tc!=9 || t2!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,380);}
+                    if(apiCode==8 && (opCount!=1 || ta!=10005 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,381);}
+                    if(apiCode==9 && (opCount!=3 || ta!=10005 || tc!=110005 || t2!=11 || typeCode!=3)){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,382);}
+                }
+                // JitInvoke is a compiler-owned indirect call, not a PE import.
+                // Its target must remain a full-width Ptr<UInt8> and its return is Integer.
+                if(opcode==45){
+                    if((instructions[ins+8] as Integer)!=10 || opCount!=1 || ta!=10005 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,383);
+                    }
+                }
+                // CurrentProcessHandle materializes the documented HANDLE -1 pseudo-value.
+                if(opcode==46){
+                    if((instructions[ins+8] as Integer)!=11 || opCount!=0 || typeCode!=10005){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
+                    }
+                }
+                if((opcode>=50 && opcode<=55) || opcode==58){
+                    let apiCode: Integer=opcode-38;
+                    if(opcode==58){apiCode=18;}
+                    let expectedCount: Integer=Stage8BSemaWin64ApiArgumentCount(apiCode);
+                    let expectedReturn: Integer=Stage8BSemaWin64ApiReturnType(apiCode);
+                    if((instructions[ins+8] as Integer)!=apiCode || expectedCount<1 || expectedCount>10 ||
+                       opCount!=expectedCount || typeCode!=expectedReturn){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,388);
+                    }
+                    let apiArgumentIndex: Integer=0;
+                    while(apiArgumentIndex<opCount){
+                        let apiRegister: Integer=operands[opStart+apiArgumentIndex] as Integer;
+                        if(apiRegister<0 || apiRegister>=registerCount){
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,389);
+                        }
+                        let actualApiType: Integer=regTypes[functionIndex*4096+apiRegister] as Integer;
+                        let expectedApiType: Integer=Stage8BSemaWin64ApiParameter(apiCode,apiArgumentIndex);
+                        if(expectedApiType<0 || actualApiType!=expectedApiType){
+                            return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,390);
+                        }
+                        apiArgumentIndex=apiArgumentIndex+1;
+                    }
+                }
+                if(opcode==56){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=1 || ta!=10005 || typeCode!=10005){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,391);
+                    }
+                }
+                if(opcode==57){
+                    if((instructions[ins+8] as Integer)!=0 || opCount!=1 || ta!=2 || typeCode!=3){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,392);
+                    }
+                }
+                if(opcode<1 || opcode>58){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
+
+    return true;
+}
+
+fn Stage8BFullVerifyInstructionGuards(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, blockIndex: Integer, instructionIndex: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let state: Slice<Int64> =workspace[0..64];
+    let functions: Slice<Int64> =workspace[64..7744];
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let instructions: Slice<Int64> =workspace[204352..2039360];
+    let operands: Slice<Int64> =workspace[2039360..2170432];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let fields: Slice<Int64> =workspace[3825728..3831872];
+    let phiRows: Slice<Int64> =workspace[3857216..3873600];
+    let functionBlockCount: Integer=functions[functionIndex*20+10] as Integer;
+    let matrixSize: Integer=functionBlockCount*functionBlockCount;
+    let edgeBase: Integer=functionBlockCount;
+    let domBase: Integer=edgeBase+matrixSize;
+    let vectorBase: Integer=domBase+matrixSize*2;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
+    let fb: Integer=functionIndex*20;
+    let firstBlock: Integer=functions[fb+9] as Integer;
+    let blocksForFunction: Integer=functions[fb+10] as Integer;
+    let registerCount: Integer=functions[fb+11] as Integer;
+    let b: Integer=blockIndex-firstBlock;
+    let bb: Integer=blockIndex*12;
+    let start: Integer=blocks[bb+8] as Integer;
+    let count: Integer=blocks[bb+9] as Integer;
+    let ix: Integer=instructionIndex-start;
+    let insIndex: Integer=instructionIndex;
+    let ins: Integer=insIndex*14;
+    let instructionCount: Integer=state[2] as Integer;
+    let operandCount: Integer=state[3] as Integer;
+    let fieldCount: Integer=state[6] as Integer;
+    let phiCount: Integer=state[9] as Integer;
+    let opcode: Integer=instructions[ins+2] as Integer;
+    let result: Integer=instructions[ins+3] as Integer;
+    let typeCode: Integer=instructions[ins+4] as Integer;
+    let opStart: Integer=instructions[ins+5] as Integer;
+    let opCount: Integer=instructions[ins+6] as Integer;
+    let a: Integer=-1; let c: Integer=-1;
+    if(opCount>0){a=operands[opStart] as Integer;}
+    if(opCount>1){c=operands[opStart+1] as Integer;}
+    let ta: Integer=-1; let tc: Integer=-1;
+    if(a>=0){ta=regTypes[functionIndex*4096+a] as Integer;}
+    if(c>=0){tc=regTypes[functionIndex*4096+c] as Integer;}
                 // A guarded dereference must be preceded in this block by
                 // NullCheck on its exact address operand.
                 if(opcode==4 && (instructions[ins+11] as Integer)==1){
@@ -534,6 +571,219 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
                     }
                     if(!found){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,352);}
                 }
+
+    return true;
+}
+
+fn Stage8BFullVerifyFunctionCFG(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, firstBlock: Integer, blocksForFunction: Integer, registerCount: Integer, returnType: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let blockSeen: Slice<Int64> =verificationScratch[0..blocksForFunction];
+    let matrixSize: Integer=blocksForFunction*blocksForFunction;
+    let edgeBase: Integer=blocksForFunction;
+    let domBase: Integer=edgeBase+matrixSize;
+    let reachBase: Integer=domBase+matrixSize;
+    let edges: Slice<Int64> =verificationScratch[edgeBase..domBase];
+    let dom: Slice<Int64> =verificationScratch[domBase..reachBase];
+    let reach: Slice<Int64> =verificationScratch[reachBase..reachBase+matrixSize];
+        let b: Integer=0;
+        while(b<blocksForFunction){
+            let globalBlock: Integer=firstBlock+b;
+            let bb: Integer=globalBlock*12;
+            if((blocks[bb] as Integer)!=functionIndex || blockSeen[b]!=0 as Int64){
+                return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,302);
+            }
+            blockSeen[b]=1 as Int64;
+            let term: Integer=blocks[bb+3] as Integer;
+            let targetA: Integer=blocks[bb+4] as Integer;
+            let targetB: Integer=blocks[bb+5] as Integer;
+            let condition: Integer=blocks[bb+6] as Integer;
+            let retValue: Integer=blocks[bb+7] as Integer;
+            if(term<1 || term>3){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,303);}
+            if(term==1){
+                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction || targetB!=-1 || condition!=-1 || retValue!=-1){
+                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,304);
+                }
+                edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
+            }
+            if(term==2){
+                if(targetA<firstBlock || targetA>=firstBlock+blocksForFunction ||
+                   targetB<firstBlock || targetB>=firstBlock+blocksForFunction || condition<0 || condition>=registerCount || retValue!=-1){
+                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,305);
+                }
+                if((regTypes[functionIndex*4096+condition] as Integer)!=1){
+                    return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,306);
+                }
+                edges[b*blocksForFunction+(targetA-firstBlock)]=1 as Int64;
+                edges[b*blocksForFunction+(targetB-firstBlock)]=1 as Int64;
+            }
+            if(term==3){
+                if(targetA!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,360);}
+                if(targetB!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,361);}
+                if(condition!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,362);}
+                if(returnType==0){
+                    if(retValue!=-1){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,308);}
+                }else{
+                    if(retValue<0 || retValue>=registerCount ||
+                       (regTypes[functionIndex*4096+retValue] as Integer)!=returnType){
+                        return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,309);
+                    }
+                }
+            }
+            b=b+1;
+        }
+        // All reachable paths must terminate. Floyd closure is bounded by the
+        // fixed per-function maximum of 1024 blocks.
+        b=0;
+        while(b<blocksForFunction){
+            let d: Integer=0;
+            while(d<blocksForFunction){
+                reach[b*blocksForFunction+d]=edges[b*blocksForFunction+d];
+                dom[b*blocksForFunction+d]=1 as Int64;
+                d=d+1;
+            }
+            reach[b*blocksForFunction+b]=1 as Int64;
+            if(b==0){
+                d=0;
+                while(d<blocksForFunction){dom[b*blocksForFunction+d]=0 as Int64;d=d+1;}
+                dom[0]=1 as Int64;
+            }
+            b=b+1;
+        }
+        let k: Integer=0;
+        while(k<blocksForFunction){
+            b=0;
+            while(b<blocksForFunction){
+                let d: Integer=0;
+                while(d<blocksForFunction){
+                    if(reach[b*blocksForFunction+k]!=0 as Int64 && reach[k*blocksForFunction+d]!=0 as Int64){
+                        reach[b*blocksForFunction+d]=1 as Int64;
+                    }
+                    d=d+1;
+                }
+                b=b+1;
+            }
+            k=k+1;
+        }
+        b=0;
+        while(b<blocksForFunction){
+            if(reach[b]!=0 as Int64) {
+                let d: Integer=0;
+                while(d<blocksForFunction){dom[b*blocksForFunction+d]=0 as Int64;d=d+1;}
+                dom[b*blocksForFunction]=1 as Int64;
+            }else{
+                return Stage8BFullVerifyFail(en,ec,blocks[firstBlock*12+2] as Integer,310);
+            }
+            b=b+1;
+        }
+        let changed: Boolean=true;
+        let rounds: Integer=0;
+        while(changed && rounds<blocksForFunction*8){
+            changed=false; rounds=rounds+1; b=1;
+            while(b<blocksForFunction){
+                let oldRowStorage: Int64[]=new Int64[1024];
+                let oldRow: Slice<Int64> =oldRowStorage[0..len(oldRowStorage)];
+                let d: Integer=0;
+                while(d<blocksForFunction){oldRow[d]=dom[b*blocksForFunction+d];d=d+1;}
+                let anyPred: Boolean=false;
+                let nextRowStorage: Int64[]=new Int64[1024];
+                let nextRow: Slice<Int64> =nextRowStorage[0..len(nextRowStorage)];
+                d=0;
+                while(d<blocksForFunction){nextRow[d]=1 as Int64;d=d+1;}
+                let p: Integer=0;
+                while(p<blocksForFunction){
+                    if(edges[p*blocksForFunction+b]!=0 as Int64){
+                        if(!anyPred){
+                            d=0;
+                            while(d<blocksForFunction){nextRow[d]=dom[p*blocksForFunction+d];d=d+1;}
+                            anyPred=true;
+                        }else{
+                            d=0;
+                            while(d<blocksForFunction){
+                                if(dom[p*blocksForFunction+d]==0 as Int64){nextRow[d]=0 as Int64;}
+                                d=d+1;
+                            }
+                        }
+                    }
+                    p=p+1;
+                }
+                if(!anyPred){return Stage8BFullVerifyFail(en,ec,blocks[(firstBlock+b)*12+2] as Integer,311);}
+                nextRow[b]=1 as Int64;
+                d=0;
+                while(d<blocksForFunction){
+                    dom[b*blocksForFunction+d]=nextRow[d];
+                    if(oldRow[d]!=nextRow[d]){changed=true;}
+                    d=d+1;
+                }
+                b=b+1;
+            }
+        }
+    return true;
+}
+
+fn Stage8BFullVerifyFunctionInstructions(workspace: Slice<Int64>, verificationScratch: Slice<Int64>, functionIndex: Integer, firstBlock: Integer, blocksForFunction: Integer, registerCount: Integer, instructionCount: Integer, operandCount: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let blocks: Slice<Int64> =workspace[7744..204352];
+    let instructions: Slice<Int64> =workspace[204352..2039360];
+    let regTypes: Slice<Int64> =workspace[2252352..3825216];
+    let matrixSize: Integer=blocksForFunction*blocksForFunction;
+    let domBase: Integer=blocksForFunction+matrixSize;
+    let vectorBase: Integer=blocksForFunction+matrixSize*3;
+    let dom: Slice<Int64> =verificationScratch[domBase..vectorBase];
+    let defSeen: Slice<Int64> =verificationScratch[vectorBase..vectorBase+4096];
+    let defBlock: Slice<Int64> =verificationScratch[vectorBase+4096..vectorBase+8192];
+    let defInstruction: Slice<Int64> =verificationScratch[vectorBase+8192..vectorBase+12288];
+    let b: Integer=0;
+    // Definition pass: every virtual register has exactly one defining instruction.
+    b=0;
+        while(b<blocksForFunction){
+            let bb: Integer=(firstBlock+b)*12;
+            let start: Integer=blocks[bb+8] as Integer;
+            let count: Integer=blocks[bb+9] as Integer;
+            if(start<0 || count<0 || start+count>instructionCount){return Stage8BFullVerifyFail(en,ec,blocks[bb+2] as Integer,312);}
+            let ix: Integer=0;
+            while(ix<count){
+                let ins: Integer=(start+ix)*14;
+                if((instructions[ins] as Integer)!=functionIndex || (instructions[ins+1] as Integer)!=(firstBlock+b)){
+                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,313);
+                }
+                let opcode: Integer=instructions[ins+2] as Integer;
+                let result: Integer=instructions[ins+3] as Integer;
+                let typeCode: Integer=instructions[ins+4] as Integer;
+                let opStart: Integer=instructions[ins+5] as Integer;
+                let opCount: Integer=instructions[ins+6] as Integer;
+                if(opStart<0 || opCount<0 || opStart+opCount>operandCount){return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,314);}
+                if(result>=0){
+                    if(result>=registerCount || defSeen[result]!=0 as Int64 ||
+                       (regTypes[functionIndex*4096+result] as Integer)!=typeCode){
+                        return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,315);
+                    }
+                    defSeen[result]=1 as Int64;
+                    defBlock[result]=b as Int64;
+                    defInstruction[result]=(start+ix) as Int64;
+                }
+                if(result<0 && opcode!=5 && opcode!=18 && opcode!=19 && opcode!=26){
+                    return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,316);
+                }
+                ix=ix+1;
+            }
+            b=b+1;
+        }
+        // Instruction use/def, opcode, aggregate and guard contracts are
+        // factored into small helpers. This keeps the verifier's own CFG within
+        // the same 1024-block limit it enforces for every function.
+        b=0;
+        while(b<blocksForFunction){
+            let globalBlock: Integer=firstBlock+b;
+            let bb: Integer=globalBlock*12;
+            let start: Integer=blocks[bb+8] as Integer;
+            let count: Integer=blocks[bb+9] as Integer;
+            let ix: Integer=0;
+            while(ix<count){
+                let instructionIndex: Integer=start+ix;
+                if(!Stage8BFullVerifyInstructionBase(workspace,verificationScratch,functionIndex,globalBlock,instructionIndex,en,ec)){return false;}
+                if(!Stage8BFullVerifyInstructionCalls(workspace,verificationScratch,functionIndex,globalBlock,instructionIndex,en,ec)){return false;}
+                if(!Stage8BFullVerifyInstructionAggregates(workspace,verificationScratch,functionIndex,globalBlock,instructionIndex,en,ec)){return false;}
+                if(!Stage8BFullVerifyInstructionGuards(workspace,verificationScratch,functionIndex,globalBlock,instructionIndex,en,ec)){return false;}
                 ix=ix+1;
             }
             // CondBr and Ret operands must also be defined and dominated.
@@ -551,7 +801,56 @@ fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<In
             }
             b=b+1;
         }
+    return true;
+}
+
+fn Stage8BFullVerifyModule(workspace: Slice<Int64>, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    if(len(workspace)<3875648){return Stage8BFullVerifyFail(en,ec,-1,299);}
+    let state: Slice<Int64> =workspace[0..64];
+    let functions: Slice<Int64> =workspace[64..7744];
+    let functionCount: Integer=state[0] as Integer;
+    let blockCount: Integer=state[1] as Integer;
+    let instructionCount: Integer=state[2] as Integer;
+    let operandCount: Integer=state[3] as Integer;
+    let structCount: Integer=state[5] as Integer;
+    let fieldCount: Integer=state[6] as Integer;
+    let phiCount: Integer=state[9] as Integer;
+    if(functionCount<1 || functionCount>384 || blockCount<2 || blockCount>16384 ||
+       instructionCount<0 || instructionCount>131072 || operandCount<0 || operandCount>131072 ||
+       structCount<0 || structCount>128 || fieldCount<0 || fieldCount>1024 || phiCount<0 || phiCount>8192){
+        return Stage8BFullVerifyFail(en,ec,-1,300);
+    }
+    let functionIndex: Integer=0;
+    while(functionIndex<functionCount){
+        let fb: Integer=functionIndex*20;
+        let firstBlock: Integer=functions[fb+9] as Integer;
+        let blocksForFunction: Integer=functions[fb+10] as Integer;
+        let registerCount: Integer=functions[fb+11] as Integer;
+        let returnType: Integer=functions[fb+3] as Integer;
+        let epilogue: Integer=functions[fb+13] as Integer;
+        if(firstBlock<0){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,601);}
+        if(blocksForFunction<2 || blocksForFunction>1024){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,602);}
+        if(firstBlock+blocksForFunction>blockCount){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,603);}
+        if(registerCount<0 || registerCount>4096){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,604);}
+        if(epilogue<firstBlock){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,605);}
+        if(epilogue>=firstBlock+blocksForFunction){return Stage8BFullVerifyFail(en,ec,functions[fb] as Integer,606);}
+        // A single bounded scratch arena is shared by the CFG and instruction
+        // verifier phases. Size the three CFG matrices to this function's
+        // bounded block count rather than reserving the full 1024-block ceiling.
+        let matrixSize: Integer=blocksForFunction*blocksForFunction;
+        let scratchLength: Integer=blocksForFunction+matrixSize*3+12288;
+        let verificationStorage: Int64[]=new Int64[scratchLength];
+        let verificationScratch: Slice<Int64> =verificationStorage[0..len(verificationStorage)];
+        if(!Stage8BFullVerifyFunctionCFG(workspace,verificationScratch,functionIndex,firstBlock,blocksForFunction,registerCount,returnType,en,ec)){return false;}
+        if(!Stage8BFullVerifyFunctionInstructions(workspace,verificationScratch,functionIndex,firstBlock,blocksForFunction,registerCount,instructionCount,operandCount,en,ec)){return false;}
         functionIndex=functionIndex+1;
     }
     return true;
+}
+
+
+// Milestone 9A public typed-IR verifier entry point.
+fn Stage9AVerifyTypedIR(workspace: Slice<Int64>, errorNode: Ptr<Integer>, errorCode: Ptr<Integer>): Boolean {
+    if(len(workspace)<3875648){*errorNode=-1;*errorCode=299;return false;}
+    return Stage8BFullVerifyModule(workspace,errorNode,errorCode);
 }

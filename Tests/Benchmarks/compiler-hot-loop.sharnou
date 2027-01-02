@@ -1,0 +1,10 @@
+fn sum_values(limit: Integer): Integer {
+    let total: Integer = 0;
+    let index: Integer = 0;
+    while (index < limit) {
+        total = total + index;
+        index = index + 1;
+    }
+    return total;
+}
+print(sum_values(100000));

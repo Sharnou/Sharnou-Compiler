@@ -1,0 +1,28 @@
+{
+  "schema": "Sharnou.CompilerRegressionRegistry.v1",
+  "cases": [
+    {
+      "id": "REG-20261231-FUNCTION-OFFSET-257",
+      "failureClass": "backend-bounds",
+      "layer": "x64-codegen",
+      "symptom": "Stage1->Stage2 exits 1 with no stdout/stderr on the 11-module compiler closure.",
+      "rootCause": "The original 512 Int64 offset table represented only 256 functions; the first correction raised the checked limit to 320, but the complete Stage 8C-2 compiler closure reached 336 functions. The final shared contract is 384 functions with 768 Int64 offsets, 1,536 runtime-function slots and a 3,253,056-Int64 IR workspace.",
+      "scopedPatch": [
+        "Stage0/SharnouCompiler.ps1",
+        "Compiler/SharnouStage1.sharnou",
+        "Compiler/IrBuilderFull.sharnou",
+        "Compiler/IrVerifierFull.sharnou",
+        "Compiler/CodeGenX64.sharnou",
+        "Compiler/PeLinker.sharnou",
+        "Compiler/JitRuntime.sharnou"
+      ],
+      "fixCommit": "5843adadc4406986176ad814c5acfebe99ccdd9b",
+      "minimalReproducer": "Tests/Fixtures/Regressions/function-offset-capacity.sharnou",
+      "declaredFunctionCount": 257,
+      "expectedStdOut": "257",
+      "expectedExitCode": 0,
+      "lockedTest": "Tests/Test-Stage8C2.ps1",
+      "fullClosureGate": "11 module bootstrap with exact Stage2/Stage3 hash equality"
+    }
+  ]
+}
