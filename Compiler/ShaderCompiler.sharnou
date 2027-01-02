@@ -64,12 +64,12 @@ fn ShShaderTypeSize(typeCode: Integer): Int64 {
     return ((0 as Int64) - (1 as Int64));
 }
 fn ShShaderAlign16(value: Int64): Int64 {
-    if (value < 0 || value > 2147483632) { return ((0 as Int64) - (1 as Int64)); }
-    return ((value + 15) / 16) * 16;
+    if (value < (0 as Int64) || value > (2147483632 as Int64)) { return ((0 as Int64) - (1 as Int64)); }
+    return ((value + (15 as Int64)) / (16 as Int64)) * (16 as Int64);
 }
 fn ShShaderArrayStride(typeCode: Integer): Int64 {
     let size: Int64 = ShShaderTypeSize(typeCode);
-    if (size <= 0) { return ((0 as Int64) - (1 as Int64)); }
+    if (size <= (0 as Int64)) { return ((0 as Int64) - (1 as Int64)); }
     return ShShaderAlign16(size);
 }
 fn ShShaderCBufferRegisterIsValid(registerSlot: Integer): Boolean {
@@ -113,17 +113,17 @@ fn ShShaderValidateModule(stage: Integer, inputCount: Integer, outputCount: Inte
 // ----- HLSL constant-buffer layout -----
 
 fn ShShaderPlaceCBufferField(cursor: Int64, fieldSize: Int64, aggregate: Boolean, fieldOffset: Ptr<Int64>, paddingStart: Ptr<Int64>, paddingSize: Ptr<Int64>): Int64 {
-    if (cursor < 0 || fieldSize <= 0 || cursor > 2147483632) { return ((0 as Int64) - (1 as Int64)); }
+    if (cursor < (0 as Int64) || fieldSize <= (0 as Int64) || cursor > (2147483632 as Int64)) { return ((0 as Int64) - (1 as Int64)); }
     let placed: Int64 = cursor;
-    let registerOffset: Int64 = cursor - (cursor / 16) * 16;
+    let registerOffset: Int64 = cursor - (cursor / (16 as Int64)) * (16 as Int64);
     if (aggregate || fieldSize > 16 || registerOffset + fieldSize > 16) {
         placed = ShShaderAlign16(cursor);
-        if (placed < 0) { return ((0 as Int64) - (1 as Int64)); }
+        if (placed < (0 as Int64)) { return ((0 as Int64) - (1 as Int64)); }
     }
     *fieldOffset = placed;
     *paddingStart = cursor;
     *paddingSize = placed - cursor;
-    if (placed > 2147483632 - fieldSize) { return ((0 as Int64) - (1 as Int64)); }
+    if (placed > ((2147483632 as Int64) - fieldSize)) { return ((0 as Int64) - (1 as Int64)); }
     return placed + fieldSize;
 }
 fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, offsets: Slice<Int64>, sizes: Slice<Int64>, paddingStarts: Slice<Int64>, paddingSizes: Slice<Int64>, fieldCount: Integer, totalAlignedSizeBytes: Ptr<Int64>): Boolean {
@@ -136,12 +136,12 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
         let typeCode: Integer = typeCodes[i] as Integer;
         let arrayCount: Int64 = arrayCounts[i];
         let baseSize: Int64 = ShShaderTypeSize(typeCode);
-        if (baseSize <= 0 || arrayCount < 0 || arrayCount > 65535) { return false; }
+        if (baseSize <= (0 as Int64) || arrayCount < (0 as Int64) || arrayCount > (65535 as Int64)) { return false; }
         let aggregate: Boolean = typeCode == 8 || typeCode == 9;
         let fieldSize: Int64 = baseSize;
-        if (arrayCount > 0) {
+        if (arrayCount > (0 as Int64)) {
             let stride: Int64 = ShShaderArrayStride(typeCode);
-            if (stride <= 0 || arrayCount > 2147483632 / stride) { return false; }
+            if (stride <= (0 as Int64) || arrayCount > (2147483632 as Int64) / stride) { return false; }
             fieldSize = stride * arrayCount;
             aggregate = true;
         }
@@ -149,7 +149,7 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
         let paddingStart: Int64 = 0;
         let paddingSize: Int64 = 0;
         cursor = ShShaderPlaceCBufferField(cursor,fieldSize,aggregate,&fieldOffset,&paddingStart,&paddingSize);
-        if (cursor < 0) { return false; }
+        if (cursor < (0 as Int64)) { return false; }
         offsets[i] = fieldOffset;
         sizes[i] = fieldSize;
         paddingStarts[i] = paddingStart;
@@ -157,7 +157,7 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
         i = i + 1;
     }
     let total: Int64 = ShShaderAlign16(cursor);
-    if (total < 0) { return false; }
+    if (total < (0 as Int64)) { return false; }
     paddingStarts[fieldCount] = cursor;
     paddingSizes[fieldCount] = total - cursor;
     *totalAlignedSizeBytes = total;
