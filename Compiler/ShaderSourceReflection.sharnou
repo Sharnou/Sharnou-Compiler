@@ -157,8 +157,8 @@ fn ShShaderSourceReflectCBuffer(source: Slice<Byte>, structName: Slice<Byte>, re
         if (!ShShaderSourceFindNaturalFieldLayout(naturalLayouts,structNode,field,&sourceByteOffset,&sourceByteSize)) { return false; }
         let fieldSize: Integer=4;
         let serializedTypeCode: Integer=0;
-        if (typeCode==3 || typeCode==8) { serializedTypeCode=2; }
-        else { if (typeCode==9) { serializedTypeCode=3; }
+        if (typeCode==3 || typeCode==9) { serializedTypeCode=2; }
+        else { if (typeCode==10) { serializedTypeCode=3; }
         else { if (typeCode==1) { serializedTypeCode=4; }
         else { return false; } } }
 
