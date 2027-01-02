@@ -130,7 +130,7 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
     if (fieldCount < 0 || fieldCount > 256) { return false; }
     if (len(typeCodes) < fieldCount || len(arrayCounts) < fieldCount || len(offsets) < fieldCount || len(sizes) < fieldCount) { return false; }
     if (len(paddingStarts) < fieldCount + 1 || len(paddingSizes) < fieldCount + 1) { return false; }
-    let cursor: Int64 = 0;
+    let cursor: Int64 = (0 as Int64);
     let i: Integer = 0;
     while (i < fieldCount) {
         let typeCode: Integer = typeCodes[i] as Integer;
@@ -145,9 +145,9 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
             fieldSize = stride * arrayCount;
             aggregate = true;
         }
-        let fieldOffset: Int64 = 0;
-        let paddingStart: Int64 = 0;
-        let paddingSize: Int64 = 0;
+        let fieldOffset: Int64 = (0 as Int64);
+        let paddingStart: Int64 = (0 as Int64);
+        let paddingSize: Int64 = (0 as Int64);
         cursor = ShShaderPlaceCBufferField(cursor,fieldSize,aggregate,&fieldOffset,&paddingStart,&paddingSize);
         if (cursor < (0 as Int64)) { return false; }
         offsets[i] = fieldOffset;
