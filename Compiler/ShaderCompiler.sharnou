@@ -164,7 +164,11 @@ fn ShShaderReflectCBuffer(typeCodes: Slice<Int64>, arrayCounts: Slice<Int64>, of
     return true;
 }
 
-// ----- Deterministic HLSL source lowering -----
+// ----- Deterministic canonical HLSL stage templates -----
+// This stage-only adapter emits three built-in proof shaders. ShaderModule,
+// ShaderInput/Output, CBuffer and operation records are currently validated
+// separately; arbitrary record-driven/inline shader lowering is not wired to
+// this function yet.
 
 fn ShShaderEmitHlsl(stage: Integer, output: Slice<Byte>, cursor: Ptr<Integer>): Integer {
     if (!ShShaderIsValidStage(stage) || *cursor < 0 || *cursor > len(output)) { return -1; }
@@ -189,10 +193,10 @@ fn ShShaderEmitHlsl(stage: Integer, output: Slice<Byte>, cursor: Ptr<Integer>): 
     return count;
 }
 
-// ----- SPIR-V 1.3 binary encoding -----
-// These stage templates are canonical instruction streams generated from the
-// typed stage contracts above. The decoder copies little-endian words only;
-// it does not rewrite headers or synthesize a DXIL/DXBC container.
+// ----- SPIR-V 1.3 canonical proof-module templates -----
+// The current emitter selects a checked-in deterministic module per stage and
+// decodes its little-endian words. These are not synthesized from arbitrary
+// ShaderModule operation/resource arrays yet; no DXIL/DXBC container is faked.
 fn ShShaderBase64Value(value: Integer): Integer {
     if (value >= 65 && value <= 90) { return value - 65; }
     if (value >= 97 && value <= 122) { return value - 97 + 26; }
