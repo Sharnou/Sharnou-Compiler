@@ -113,6 +113,9 @@ function Get-M9BSpirvInfo {
     $instructionCount = 0
     $opcodes = [Collections.Generic.HashSet[int]]::new()
     $entryModels = [Collections.Generic.List[int]]::new()
+    $decorations = [Collections.Generic.HashSet[int]]::new()
+    $memberDecorations = [Collections.Generic.HashSet[int]]::new()
+    $memberNameCount = 0
     $entryPointCount = 0
     while ($cursor -lt $totalWords) {
         $first = Get-M9BU32 -Bytes $bytes -Offset ($cursor * 4)
@@ -126,6 +129,18 @@ function Get-M9BSpirvInfo {
             if ($wordCount -lt 4) { throw 'OpEntryPoint has fewer than four words.' }
             $entryModels.Add([int](Get-M9BU32 -Bytes $bytes -Offset (($cursor + 1) * 4))) | Out-Null
             $entryPointCount++
+        }
+        if ($opcode -eq 6) {
+            if ($wordCount -lt 4) { throw 'OpMemberName has fewer than four words.' }
+            $memberNameCount++
+        }
+        if ($opcode -eq 71) {
+            if ($wordCount -lt 3) { throw 'OpDecorate has fewer than three words.' }
+            [void]$decorations.Add([int](Get-M9BU32 -Bytes $bytes -Offset (($cursor + 2) * 4)))
+        }
+        if ($opcode -eq 72) {
+            if ($wordCount -lt 4) { throw 'OpMemberDecorate has fewer than four words.' }
+            [void]$memberDecorations.Add([int](Get-M9BU32 -Bytes $bytes -Offset (($cursor + 3) * 4)))
         }
         $cursor += $wordCount
         $instructionCount++
@@ -142,6 +157,9 @@ function Get-M9BSpirvInfo {
         Path=$Path;Bytes=$bytes.Length;SHA256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
         Magic='0x07230203';Version='0x00010300';Generator=$generator;Bound=$bound;Schema=$schema
         WordCount=$totalWords;InstructionCount=$instructionCount;EntryPointExecutionModels=@($entryModels.ToArray())
+        MemberNameCount=$memberNameCount
+        Decorations=@($decorations | Sort-Object)
+        MemberDecorations=@($memberDecorations | Sort-Object)
         Opcodes=@($opcodes | Sort-Object)
     }
 }
@@ -387,8 +405,27 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     $spirvEvidence = [Collections.Generic.List[object]]::new()
     $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'vertex.spv') -ExpectedExecutionModel 0 -RequiredOpcodes @('62'))) | Out-Null
     $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'pixel.spv') -ExpectedExecutionModel 4 -RequiredOpcodes @('87'))) | Out-Null
-    $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'compute.spv') -ExpectedExecutionModel 5 -RequiredOpcodes @('99'))) | Out-Null
+    $spirvEvidence.Add((Get-M9BSpirvInfo -Path (Join-Path $stage0Work 'compute.spv') -ExpectedExecutionModel 5 -RequiredOpcodes @('16','99'))) | Out-Null
     Assert-M9B -Name 'SPIR-V 1.3 vertex/pixel/compute word streams and stage-specific operations validate' -Condition ($spirvEvidence.Count -eq 3) ('VertexBytes=' + $spirvEvidence[0].Bytes + '; PixelBytes=' + $spirvEvidence[1].Bytes + '; ComputeBytes=' + $spirvEvidence[2].Bytes)
+    $vertexSpirv = $spirvEvidence[0]
+    $pixelSpirv = $spirvEvidence[1]
+    $computeSpirv = $spirvEvidence[2]
+    Assert-M9B -Name 'SPIR-V vertex declares POSITION Location and BuiltIn Position decorations' -Condition (
+        $vertexSpirv.Decorations -contains 11 -and $vertexSpirv.Decorations -contains 30 -and
+        $vertexSpirv.Opcodes -contains 61 -and $vertexSpirv.Opcodes -contains 62
+    ) ($vertexSpirv | ConvertTo-Json -Compress)
+    Assert-M9B -Name 'SPIR-V pixel declares named cbuffer member, Block/Offset, descriptor and Location decorations' -Condition (
+        $pixelSpirv.MemberNameCount -ge 1 -and
+        $pixelSpirv.Decorations -contains 2 -and $pixelSpirv.Decorations -contains 30 -and
+        $pixelSpirv.Decorations -contains 33 -and $pixelSpirv.Decorations -contains 34 -and
+        $pixelSpirv.MemberDecorations -contains 35 -and
+        $pixelSpirv.Opcodes -contains 87 -and $pixelSpirv.Opcodes -contains 133
+    ) ($pixelSpirv | ConvertTo-Json -Compress)
+    Assert-M9B -Name 'SPIR-V compute declares global invocation ID, descriptor/binding and storage-image write' -Condition (
+        $computeSpirv.Decorations -contains 11 -and $computeSpirv.Decorations -contains 33 -and
+        $computeSpirv.Decorations -contains 34 -and $computeSpirv.Opcodes -contains 99 -and
+        $computeSpirv.Opcodes -contains 16
+    ) ($computeSpirv | ConvertTo-Json -Compress)
 
     $layoutInput = [ordered]@{
         Schema='Sharnou.CBufferLayoutInput.v1'
