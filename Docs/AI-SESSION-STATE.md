@@ -3322,3 +3322,38 @@ This is an implementation/source-and-test observation, **not a qualification cla
 The Stage1 `CreateDirectoryA` call now receives a null-terminated UInt8 buffer copied from the Byte CLI slice, so the pointer type matches the Win64 declaration. The compiler-skills pass-order guard now uses Stage0's last execution-site occurrences for the verifier/import/PE-emitter checks; static review confirms the Stage0 and Stage1 token order and zero GUI/windowing calls or editor-state references in the 11 compiler pass modules. Stage0's game-UI API emission is backend code generation for target games, not compiler editor state.
 
 Source candidate before this documentation snapshot: `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. Its four pre-documentation exact-head Windows workflows are pending and are not qualification. The new documentation snapshot commit must itself receive four fresh Windows Server 2022 runs, then raw artifact download and independent audit. No source changes are planned beyond fixes required by that evidence. Keep PR #287 OPEN / DRAFT / UNMERGED; DEFER / NOT ACCEPTED.
+ 
+## 2027-01-02 — PR #287 Milestone 9B shader pipeline and qualification boundary
+
+Repository: Sharnou/Sharnou-Compiler  
+Branch: stage8c2-selfhost-bootstrap-20261229  
+PR: #287 (must remain OPEN / DRAFT; base stage8c1-selfhost-codegen-pe-20261225 at b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17)  
+Pre-documentation source checkpoint: c1663c0bc0290e4f1562fc0d8a0cb04b0f1df6ef
+
+### Prior exact-head failure analysis
+
+The four completed workflows for 1a552dfe80bf630d9b14d5fd782eb24c053edb3e were inspected through their raw Windows Server 2022 logs (push M6 53189204233, push Stage 7A 53189204150, PR M6 53189208628, PR Stage 7A 53189208494). The repeated Milestone 9A failure was the fixture's bare sh_process_exit(77) statement: the Stage0 parser interpreted it as assignment to an undeclared variable. The fixture was changed so the compiler no longer parses that statement form; the test still independently requires the native JIT indirect-call probe to print a positive process ID. The compiler skills runner's PowerShell automatic $Args collision was corrected by naming the parameter ArgumentVector and passing ProcessStartInfo.ArgumentList entries.
+
+### Milestone 9B source additions and repairs
+
+The PR branch adds Compiler/ShaderCompiler.sharnou as the twelfth self-hosted compiler module, Stage0/ShaderCompiler.ps1, Stage0 command-line entry points, Tests/Test-Milestone9B.ps1, Test.ps1 integration and both Windows workflow integrations. The Stage0 shader host uses real d3dcompiler_47.dll D3DCompile and checks the returned DXBC container, exposes a DXC probe which requires dxc.exe plus dxcompiler.dll and reports DXC_UNAVAILABLE when the toolchain pair is absent, and exposes a D3D11 WARP constant-buffer allocation path. The PowerShell Reflection.Emit bootstrap was repaired to use AssemblyBuilder.DefineDynamicAssembly, compatible with the PowerShell 7/.NET host targeted by CI.
+
+The self-hosted driver exercises vertex, pixel and compute HLSL templates, emits three SPIR-V 1.3 binary streams, runs the HLSL cbuffer placement algorithm and writes Stage0/Stage3 parity artifacts. The canonical HLSL stage examples were brought into semantic alignment with their corresponding SPIR-V proof modules: vertex float4 position pass-through, pixel texture sampling multiplied by a tint cbuffer, and compute storage-image output of a constant float4. The pixel SPIR-V stream now carries OpMemberName for the tint member. Test-Milestone9B.ps1 checks HLSL stage contracts and SPIR-V instruction boundaries, execution models, operations and relevant Location, Binding, DescriptorSet, Block and Offset decorations.
+
+The CBuffer test case is expected to lay out Vec3 at 0, Float32 at 12, Vec2 at 16, Mat4 at 32 and Float32[3] at 96, with the 8-byte gap at 24 and total size 144 bytes. These are source/test expectations until exact-head Windows outputs are available.
+
+### Explicit implementation boundary — not full general-purpose Shader IR lowering
+
+The current ShShaderEmitHlsl and ShShaderEmitSpirv entry points select canonical, stage-specific proof templates. ShaderModule, ShaderInput, ShaderOutput, ShaderCBufferBinding, ShaderOperation and ShaderResourceBinding validation contracts are present, but arbitrary record-driven shader lowering is not yet connected to those emitters. The Sharnou language frontend does not yet have general inline shader-definition syntax. The SPIR-V output is selected from checked-in deterministic stage templates, not constructed from arbitrary ShaderModule operations or resource graphs.
+
+Stage3's current cbuffer evidence is a 100-byte fixed test record containing offsets, sizes and padding; the test reader supplies fixed field names externally. It does not yet prove that field names and type names are emitted by Stage3 and match Stage0 metadata byte-for-byte. Stage0 CBuffer reflection currently accepts a JSON field description rather than reflecting arbitrary compiled Sharnou struct declarations. The current WARP scope is ID3D11Buffer constant-buffer creation, not live creation/execution of all three shader stages. These gaps prevent Milestone 9B from being described as a complete general-purpose shader compiler or GPU pipeline.
+
+### Qualification state at source checkpoint
+
+The four workflow runs for source checkpoint c1663c0bc0290e4f1562fc0d8a0cb04b0f1df6ef were pending with no jobs returned at the last poll: push Stage 7A 53236247314, push M6 Baseline 53236247292, PR Stage 7A 53236252394, PR M6 Baseline 53236252407. They have no artifacts available for independent audit. Later source edits and this documentation update produce a different HEAD; only runs whose head SHA equals the final documentation-bearing HEAD qualify.
+
+No exact-head 4/4 result, no artifact download/independent PE/JIT/cache/shader audit, and no DXC host result are asserted here. Do not promote this milestone based on source presence, plan text, pending runs, or generated workflow declarations.
+
+### Disposition
+
+Milestone 9B: DEFER / NOT ACCEPTED. PR #287 remains open and draft. Keep the general record-driven HLSL/SPIR-V lowering, true field-name/type metadata parity, exact-head 4/4 Windows qualification and raw artifact audit as blocking acceptance gates.
