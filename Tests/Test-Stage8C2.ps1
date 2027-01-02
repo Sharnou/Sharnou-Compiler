@@ -737,7 +737,7 @@ print(isWhitespace(11));
     Record-Stage8C2 -Name 'Stage0/Stage1/Stage3 runtime-negative stdout and exit parity' -Pass $true
 
     $negative = @(
-        [pscustomobject]@{Name='bootstrap-negative-lexical';Source='let value: Integer = 1; @';ExpectedExit=15;Category='lexical'},
+        [pscustomobject]@{Name='bootstrap-negative-annotation-position';Source='let value: Integer = 1; @';ExpectedExit=16;Category='syntax'},
         [pscustomobject]@{Name='bootstrap-negative-syntax';Source='let value: Integer = ;';ExpectedExit=16;Category='syntax'},
         [pscustomobject]@{Name='bootstrap-negative-semantic';Source='let value: Integer = "not-an-integer";';ExpectedExit=17;Category='semantic'},
         [pscustomobject]@{Name='bootstrap-negative-borrow-after-move';Source='let owner: Int64[] = new Int64[2]; let moved: Int64[] = owner; print(len(owner));';ExpectedExit=17;Category='ownership'}
