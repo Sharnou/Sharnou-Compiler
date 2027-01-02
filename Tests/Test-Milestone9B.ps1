@@ -285,7 +285,7 @@ fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Bool
     output[*cursor] = b3 as Byte; *cursor = *cursor + 1;
     return true;
 }
-fn ShaderWriteName(output: Slice<Byte>, cursor: Ptr<Integer>, value: String): Boolean {
+fn ShaderWriteName(output: Slice<Byte>, cursor: Ptr<Integer>, value: Slice<Byte>): Boolean {
     let count: Integer = len(value);
     if (count <= 0 || count > 128 || *cursor < 0 || *cursor + 4 + count > len(output)) { return false; }
     if (!ShaderWriteI32(output,cursor,count as Int64)) { return false; }
@@ -363,11 +363,13 @@ if (!ShaderWriteI32(metadata,&metadataCursor,1) ||
     !ShaderWriteI32(metadata,&metadataCursor,2) ||
     !ShaderWriteI32(metadata,&metadataCursor,5) ||
     !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
-let fieldName0: String = "normal";
-let fieldName1: String = "roughness";
-let fieldName2: String = "uvScale";
-let fieldName3: String = "viewProjection";
-let fieldName4: String = "samples";
+let fieldNameStorage: Byte[] = new Byte[43];
+fieldNameStorage[0]=110; fieldNameStorage[1]=111; fieldNameStorage[2]=114; fieldNameStorage[3]=109; fieldNameStorage[4]=97; fieldNameStorage[5]=108; fieldNameStorage[6]=114; fieldNameStorage[7]=111; fieldNameStorage[8]=117; fieldNameStorage[9]=103; fieldNameStorage[10]=104; fieldNameStorage[11]=110; fieldNameStorage[12]=101; fieldNameStorage[13]=115; fieldNameStorage[14]=115; fieldNameStorage[15]=117; fieldNameStorage[16]=118; fieldNameStorage[17]=83; fieldNameStorage[18]=99; fieldNameStorage[19]=97; fieldNameStorage[20]=108; fieldNameStorage[21]=101; fieldNameStorage[22]=118; fieldNameStorage[23]=105; fieldNameStorage[24]=101; fieldNameStorage[25]=119; fieldNameStorage[26]=80; fieldNameStorage[27]=114; fieldNameStorage[28]=111; fieldNameStorage[29]=106; fieldNameStorage[30]=101; fieldNameStorage[31]=99; fieldNameStorage[32]=116; fieldNameStorage[33]=105; fieldNameStorage[34]=111; fieldNameStorage[35]=110; fieldNameStorage[36]=115; fieldNameStorage[37]=97; fieldNameStorage[38]=109; fieldNameStorage[39]=112; fieldNameStorage[40]=108; fieldNameStorage[41]=101; fieldNameStorage[42]=115;
+let fieldName0: Slice<Byte> = fieldNameStorage[0..6];
+let fieldName1: Slice<Byte> = fieldNameStorage[6..15];
+let fieldName2: Slice<Byte> = fieldNameStorage[15..22];
+let fieldName3: Slice<Byte> = fieldNameStorage[22..36];
+let fieldName4: Slice<Byte> = fieldNameStorage[36..43];
 if (!ShaderWriteName(metadata,&metadataCursor,fieldName0) ||
     !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[0]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[0]) ||
     !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[0]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[0]) ||
@@ -456,7 +458,7 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     Assert-M9B -Name 'Compute HLSL storage-image constant operation agrees with SPIR-V OpImageWrite' -Condition (
         $computeHlslText -match 'RWTexture2D<float4>\s+outputImage\s*:\s*register\(u0\)' -and
         $computeHlslText -match '\[numthreads\(8,8,1\)\]' -and
-        $computeHlslText -match 'outputImage\\[dispatchId\\.xy\\]\\s*=\\s*float4\\(1\\.0,1\\.0,1\\.0,1\\.0\\)'
+        $computeHlslText -match 'outputImage\[dispatchId\.xy\]\s*=\s*float4\(1\.0,1\.0,1\.0,1\.0\)'
     ) ('HLSL=' + $computeHlslText)
 
     $spirvEvidence = [Collections.Generic.List[object]]::new()

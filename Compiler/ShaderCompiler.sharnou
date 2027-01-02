@@ -34,12 +34,18 @@ struct ShaderCBufferField {
     byteOffset: Integer;
     byteSize: Integer;
 };
+// One typed SSA definition. ResultId is unique within its ShaderModule;
+// Operand0..2 reference earlier SSA values (zero means unused), while
+// Immediate carries literal bits and Swizzle carries packed component selectors.
 struct ShaderOperation {
+    resultId: Integer;
     opcode: Integer;
     resultType: Integer;
-    leftType: Integer;
-    rightType: Integer;
-    auxiliaryType: Integer;
+    operand0: Integer;
+    operand1: Integer;
+    operand2: Integer;
+    immediate: Int64;
+    swizzle: Integer;
 };
 struct ShaderResourceBinding {
     kind: Integer;

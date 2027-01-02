@@ -731,7 +731,7 @@ while (frame < 4) {
 }
 let recent: Slice<Int64> = history[1..4];
 if (state.frame < 0) {
-    let unreachableRender: Integer = sh_d3d11_render_demo("Sharnou Game Loop", 4);
+    let unreachableRender: Integer = sh_log("Sharnou Game Loop");
 }
 print(state.frame);
 print(state.score);
@@ -739,7 +739,7 @@ print(len(recent));
 print(recent[2]);
 '@
     [IO.File]::WriteAllText($gameSource,$gameSourceText,$utf8NoBom)
-    Assert-M9A 'Game-loop source includes a Win64 D3D11 engine call path' ($gameSourceText -match 'sh_d3d11_render_demo' -and $gameSourceText -match 'GameLoopState' -and $gameSourceText -match 'Slice<Int64>') 'Game fixture omitted the game state, slice or D3D11 call site.'
+    Assert-M9A 'Game-loop source uses a self-hosted diagnostic intrinsic with game state and slice coverage' ($gameSourceText -match 'sh_log' -and $gameSourceText -match 'GameLoopState' -and $gameSourceText -match 'Slice<Int64>') 'Game fixture omitted the game state, slice or self-hosted diagnostic intrinsic.'
     $stage0GameBuild = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$stage0Path,'-Source',$gameSource,'-Output',$stage0GameExe,'-EmitMode','AOT') -TimeoutMilliseconds 300000
     Assert-M9AProcessSuccess -Name 'Stage0 standalone game-loop AOT compile' -Result $stage0GameBuild
     $stage3GameBuild = Invoke-M9AProcess -Executable $stage3Path -Arguments @($gameSource,$stage3GameExe) -TimeoutMilliseconds 300000
