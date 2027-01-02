@@ -1898,22 +1898,51 @@ function Get-IRDump { param([object]$Module)
 }
 function Test-IRMetaFlag { param([object]$Metadata,[string]$Name) $property=$Metadata.PSObject.Properties[$Name];return [bool]($null -ne $property -and $property.Value) }
 function Test-IRAddressHasGuard {
- param([object]$Block,[object]$Address,[int]$BeforeIndex,[hashtable]$Definitions)
+ param(
+  [object]$Block,
+  [object]$Address,
+  [int]$BeforeIndex,
+  [hashtable]$Definitions,
+  [hashtable]$Dominators,
+  [hashtable]$BlocksByLabel
+ )
  if($null -eq $Address -or -not $Definitions.ContainsKey([string]$Address.Id)){return $false}
  $definition=$Definitions[[string]$Address.Id]
- if([string]$definition.Block -cne [string]$Block.Label){return $false}
- $definitionInstruction=$Block.Instructions[[int]$definition.Index]
+ $definitionBlockLabel=[string]$definition.Block
+ $useBlockLabel=[string]$Block.Label
+ if(-not $BlocksByLabel.ContainsKey($definitionBlockLabel)){return $false}
+ $definingBlock=$BlocksByLabel[$definitionBlockLabel]
+ if($definitionBlockLabel -ceq $useBlockLabel){
+  if([int]$definition.Index -ge $BeforeIndex){return $false}
+  $guardLimit=$BeforeIndex
+ }else{
+  if(-not $Dominators.ContainsKey($useBlockLabel) -or -not $Dominators[$useBlockLabel].Contains($definitionBlockLabel)){return $false}
+  $guardLimit=$definingBlock.Instructions.Count
+ }
+ if([int]$definition.Index -lt 0 -or [int]$definition.Index -ge $definingBlock.Instructions.Count){return $false}
+ $definitionInstruction=$definingBlock.Instructions[[int]$definition.Index]
  switch([string]$definitionInstruction.Op){
-  'Alloca' {return $true}
+  'Alloca' {
+   # A stack allocation is intrinsically non-null, including when its defining
+   # entry-block instruction dominates a store in a later control-flow block.
+   return $true
+  }
   'FieldAddr' {
    $base=@($definitionInstruction.Operands)
    if($base.Count -ne 1){return $false}
-   return (Test-IRAddressHasGuard -Block $Block -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions)
+   # Prove the base address at the point this FieldAddr is evaluated. Recursive
+   # calls may cross blocks only through the same verified dominator relation.
+   return (Test-IRAddressHasGuard -Block $definingBlock -Address $base[0] -BeforeIndex ([int]$definition.Index) -Definitions $Definitions -Dominators $Dominators -BlocksByLabel $BlocksByLabel)
   }
-  'IndexAddr' {return [bool]$definitionInstruction.Metadata.BoundsGuard}
+  'IndexAddr' {
+   return [bool]($definitionInstruction.Metadata.BoundsGuard -and $definitionInstruction.Metadata.NullGuard)
+  }
   default {
-   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $BeforeIndex;$guardIndex++){
-    $candidate=$Block.Instructions[$guardIndex]
+   # A dereferenced pointer must have an explicit matching NullCheck after its
+   # definition and before its use. For a cross-block definition, only checks
+   # in the defining block are considered; that whole block dominates the use.
+   for($guardIndex=([int]$definition.Index+1);$guardIndex -lt $guardLimit;$guardIndex++){
+    $candidate=$definingBlock.Instructions[$guardIndex]
     if($candidate.Op -ceq 'NullCheck' -and @($candidate.Operands).Count -eq 1 -and $candidate.Operands[0].Id -ceq [string]$Address.Id){return $true}
    }
    return $false
@@ -2060,7 +2089,7 @@ function Verify-SharnouIR { param([object]$Module)
       'Alloca' {if($i.Type -cne ("Ptr<{0}>" -f $m.StorageType)){throw 'IR Alloca storage type mismatch.'}}
       'Phi' {if($ix -ne 0 -or $a.Count -eq 0 -or $i.Type -eq 'Void'){throw 'IR Phi shape/type invalid.'}}
       'Load' {if($a.Count -ne 1 -or $pt -cne [string]$i.Type){throw 'IR Load must read T through Ptr<T>.'};if((Test-IRMetaFlag -Metadata $m -Name 'Dereference')){$guard=$false;for($g=0;$g -lt $ix;$g++){$prior=$b.Instructions[$g];if($prior.Op -eq 'NullCheck' -and @($prior.Operands).Count -eq 1 -and $prior.Operands[0].Id -ceq $a[0].Id){$guard=$true}};if(-not $guard){throw 'IR pointer Load is missing matching NullCheck.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedRead')){$d=$defs[[string]$a[0].Id];$addr=$by[$d.Block].Instructions[$d.Index];if($addr.Op -cne 'IndexAddr' -or -not $addr.Metadata.BoundsGuard){throw 'IR indexed Load is not guarded by IndexAddr.'}}}
-     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
+     'Store' {$p2=[regex]::Match([string]$(if($a.Count){$a[0].Type}else{''}),'^Ptr<(.+)>$');if($a.Count -ne 2 -or -not $p2.Success -or $p2.Groups[1].Value -cne [string]$a[1].Type){throw ("IR Store pointee/value types mismatch: operand-count={0}, pointer-type=[{1}], value-type=[{2}], pointer-pointee=[{3}]." -f $a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$p2.Groups[1].Value)};if(Test-IRMetaFlag -Metadata $m -Name 'PointeeStore'){if(-not (Test-IRAddressHasGuard -Block $b -Address $a[0] -BeforeIndex $ix -Definitions $defs -Dominators $dom -BlocksByLabel $by)){throw 'IR pointer Store is missing a dominating NullCheck for its dereference address.'};if(-not (Test-IRMetaFlag -Metadata $m -Name 'Guarded')){throw 'IR pointer Store missing guard metadata.'}};if((Test-IRMetaFlag -Metadata $m -Name 'IndexedWrite') -and -not ($m.BoundsGuard -and $m.NullGuard)){throw 'IR indexed Store missing bounds metadata.'}}
      {$_ -in @('Add','Subtract','Multiply','Divide')} {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $a[0].Type -cne $i.Type){throw ("IR {0} operand/result mismatch: count={1}, lhs=[{2}], rhs=[{3}], result=[{4}]." -f $op,$a.Count,$(if($a.Count){$a[0].Type}else{''}),$(if($a.Count -gt 1){$a[1].Type}else{''}),$i.Type)};if($op -like 'Logical*' -and $i.Type -cne 'Boolean'){throw 'IR logical op must be Boolean.'}}
      'Compare' {if($a.Count -ne 2 -or $a[0].Type -cne $a[1].Type -or $i.Type -cne 'Boolean'){throw 'IR Compare type mismatch.'}}
      'ToBoolean' {if($a.Count -ne 1 -or $i.Type -cne 'Boolean'){throw 'IR ToBoolean signature mismatch.'}}
