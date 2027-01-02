@@ -18,7 +18,9 @@ param(
     [switch] $EmitShader,
     [string] $ShaderStage = '',
     [switch] $ReflectCBufferLayout,
-    [switch] $ValidateCBufferOnWarp
+    [switch] $ValidateCBufferOnWarp,
+    [string] $StructName = '',
+    [ValidateRange(0,13)][int] $CBufferRegisterSlot = 0
 )
 
 Set-StrictMode -Version Latest
@@ -5718,22 +5720,62 @@ if ($EmitShader) {
 }
 if ($ReflectCBufferLayout) {
     if ([string]::IsNullOrWhiteSpace($Source) -or [string]::IsNullOrWhiteSpace($Output)) {
-        throw 'CBuffer reflection mode requires -Source <layout-json> -Output <reflection-json>.'
+        throw 'CBuffer reflection mode requires -Source <.sharnou-source> -StructName <struct> -Output <reflection-json> (or legacy layout JSON input).'
     }
-    if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) { throw ('CBuffer layout JSON not found: ' + $Source) }
-    $layoutInput = Get-Content -LiteralPath $Source -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$layoutInput.Schema -cne 'Sharnou.CBufferLayoutInput.v1' -or $null -eq $layoutInput.Fields) {
-        throw 'CBuffer reflection input schema must be Sharnou.CBufferLayoutInput.v1 with Fields.'
+    $sourceFull = [IO.Path]::GetFullPath($Source)
+    if (-not (Test-Path -LiteralPath $sourceFull -PathType Leaf)) { throw ('CBuffer reflection source not found: ' + $sourceFull) }
+    if ([string]::IsNullOrWhiteSpace($StructName)) {
+        $layoutInput = Get-Content -LiteralPath $sourceFull -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$layoutInput.Schema -cne 'Sharnou.CBufferLayoutInput.v1' -or $null -eq $layoutInput.Fields) {
+            throw 'Legacy CBuffer JSON input must use Sharnou.CBufferLayoutInput.v1; source-derived reflection requires -StructName.'
+        }
+        $layout = Reflect-CBufferLayout -Fields @($layoutInput.Fields) -RegisterSlot ([int]$layoutInput.RegisterSlot)
+        $layout | Add-Member -NotePropertyName SourceDerived -NotePropertyValue $false
+        $layout | Add-Member -NotePropertyName SourcePath -NotePropertyValue $sourceFull
+    } else {
+        # Use the production Stage0 lexer/module loader and struct declaration
+        # collector. No test-provided field names or type descriptions enter
+        # this path: fields are copied from the real source declaration AST.
+        $script:SourceDisplay = $sourceFull
+        $script:Modules = [Collections.Generic.List[object]]::new()
+        $script:ModuleMap = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+        $rootModule = Load-Module -Path $sourceFull -IsRoot $true
+        foreach ($module in $script:Modules) { Collect-StructDeclarations -Module $module }
+        if (-not $script:StructTypes.ContainsKey($StructName) -or $script:StructTypes[$StructName].State -cne 'Complete') {
+            throw ("Source-derived CBuffer struct '{0}' was not declared or is incomplete in {1}." -f $StructName,$sourceFull)
+        }
+        $sourceStruct = $script:StructTypes[$StructName]
+        if ($sourceStruct.OrderedFields.Count -lt 1 -or $sourceStruct.OrderedFields.Count -gt 256) {
+            throw ("CBuffer struct '{0}' must contain 1..256 source fields." -f $StructName)
+        }
+        $reflectionFields = [Collections.Generic.List[object]]::new()
+        foreach ($field in $sourceStruct.OrderedFields) {
+            $hlsl = Get-SharnouHlslCBufferType -SourceType ([string]$field.Type)
+            $reflectionFields.Add([pscustomobject]@{
+                Name=[string]$field.Name
+                Type=[string]$hlsl.LayoutType
+                SourceType=[string]$field.Type
+                HlslType=[string]$hlsl.HlslType
+                ArrayCount=0
+                SourceByteOffset=[int]$field.Offset
+                SourceByteSize=[int]$field.Size
+            }) | Out-Null
+        }
+        $layout = Reflect-CBufferLayout -Fields @($reflectionFields.ToArray()) -RegisterSlot $CBufferRegisterSlot
+        $layout | Add-Member -NotePropertyName SourceDerived -NotePropertyValue $true
+        $layout | Add-Member -NotePropertyName SourcePath -NotePropertyValue $sourceFull
+        $layout | Add-Member -NotePropertyName SourceStructName -NotePropertyValue ([string]$sourceStruct.Name)
+        $layout | Add-Member -NotePropertyName SourceStructByteSize -NotePropertyValue ([int]$sourceStruct.Size)
+        $layout | Add-Member -NotePropertyName SourceStructAlignment -NotePropertyValue ([int]$sourceStruct.Alignment)
     }
-    $layout = Reflect-CBufferLayout -Fields @($layoutInput.Fields) -RegisterSlot ([int]$layoutInput.RegisterSlot)
     if ($ValidateCBufferOnWarp) { $layout | Add-Member -NotePropertyName WarpValidation -NotePropertyValue (Test-SharnouD3D11WarpCBuffer -ByteWidth ([int]$layout.TotalAlignedSizeBytes)) }
     $outputFull = [IO.Path]::GetFullPath($Output)
-    if ([string]::Equals([IO.Path]::GetFullPath($Source),$outputFull,[StringComparison]::OrdinalIgnoreCase)) { throw 'CBuffer reflection output must not overwrite its input JSON.' }
+    if ([string]::Equals($sourceFull,$outputFull,[StringComparison]::OrdinalIgnoreCase)) { throw 'CBuffer reflection output must not overwrite its input source.' }
     if (Test-Path -LiteralPath $outputFull) { throw ('Refusing to overwrite existing CBuffer reflection output: ' + $outputFull) }
     $outputDirectory = [IO.Path]::GetDirectoryName($outputFull)
     if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) { [IO.Directory]::CreateDirectory($outputDirectory) | Out-Null }
     [IO.File]::WriteAllText($outputFull,($layout | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-    Write-Host ('CBUFFER_REFLECTION_PASS slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
+    Write-Host ('CBUFFER_REFLECTION_PASS sourceDerived=' + [bool]$layout.SourceDerived + ' struct=' + [string]$layout.SourceStructName + ' slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
     if ($ValidateCBufferOnWarp) { Write-Host ('D3D11_WARP_CBUFFER_PASS byteWidth=' + $layout.TotalAlignedSizeBytes) }
     return
 }
