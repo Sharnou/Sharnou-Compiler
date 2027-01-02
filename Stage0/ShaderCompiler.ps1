@@ -277,6 +277,7 @@ function Get-SharnouHlslCBufferType {
         'Int32' { return [pscustomobject]@{HlslType='int';LayoutType='Int32';Size=4} }
         'UInt32' { return [pscustomobject]@{HlslType='uint';LayoutType='UInt32';Size=4} }
         'Boolean' { return [pscustomobject]@{HlslType='bool';LayoutType='Boolean';Size=4} }
+        'Bool' { return [pscustomobject]@{HlslType='bool';LayoutType='Bool';Size=4} }
         'Float32' { return [pscustomobject]@{HlslType='float';LayoutType='Float32';Size=4} }
         'Float' { return [pscustomobject]@{HlslType='float';LayoutType='Float';Size=4} }
         'Vec2' { return [pscustomobject]@{HlslType='float2';LayoutType='Vec2';Size=8} }
@@ -304,7 +305,12 @@ function Reflect-CBufferLayout {
     foreach ($field in $Fields) {
         $name = [string]$field.Name
         $type = [string]$field.Type
-        $sourceType = if ($null -ne $field.SourceType) { [string]$field.SourceType } else { $type }
+        $sourceTypeProperty = $field.PSObject.Properties['SourceType']
+        $sourceType = if ($null -ne $sourceTypeProperty) { [string]$sourceTypeProperty.Value } else { $type }
+        $sourceOffsetProperty = $field.PSObject.Properties['SourceByteOffset']
+        $sourceSizeProperty = $field.PSObject.Properties['SourceByteSize']
+        $sourceByteOffset = if ($null -ne $sourceOffsetProperty) { [int]$sourceOffsetProperty.Value } else { $null }
+        $sourceByteSize = if ($null -ne $sourceSizeProperty) { [int]$sourceSizeProperty.Value } else { $null }
         $hlsl = Get-SharnouHlslCBufferType -SourceType $sourceType
         if (-not $sizes.ContainsKey($type)) { throw ('CBuffer layout type is not supported: ' + $type) }
         $arrayCount = if ($null -eq $field.ArrayCount) { 0 } else { [int]$field.ArrayCount }
@@ -330,7 +336,7 @@ function Reflect-CBufferLayout {
         if ($placed -gt $cursor) {
             $padding.Add([pscustomobject]@{Offset=[int]$cursor;Size=[int]($placed-$cursor);Reason='register-boundary alignment';BeforeField=$name}) | Out-Null
         }
-        $placements.Add([pscustomobject]@{Name=$name;Type=$type;SourceType=$sourceType;HlslType=$hlsl.HlslType;ArrayCount=$arrayCount;ByteOffset=[int]$placed;ByteSize=[int]$fieldSize;ArrayElementStride=[int]$stride;SourceByteOffset=$(if($null -ne $field.SourceByteOffset){[int]$field.SourceByteOffset}else{$null});SourceByteSize=$(if($null -ne $field.SourceByteSize){[int]$field.SourceByteSize}else{$null})}) | Out-Null
+        $placements.Add([pscustomobject]@{Name=$name;Type=$type;SourceType=$sourceType;HlslType=$hlsl.HlslType;ArrayCount=$arrayCount;ByteOffset=[int]$placed;ByteSize=[int]$fieldSize;ArrayElementStride=[int]$stride;SourceByteOffset=$sourceByteOffset;SourceByteSize=$sourceByteSize}) | Out-Null
         $cursor = $placed + $fieldSize
         if ($cursor -gt 65536) { throw 'CBuffer exceeds the D3D11 64 KiB constant-buffer limit.' }
     }
