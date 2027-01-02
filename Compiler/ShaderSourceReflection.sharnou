@@ -135,6 +135,7 @@ fn ShShaderSourceReflectCBuffer(source: Slice<Byte>, structName: Slice<Byte>, re
             !ShShaderSourceWriteSourceSpan(output,outputCursor,source,ShShaderSourceAstGet(nodes,nameNode,5),ShShaderSourceAstGet(nodes,nameNode,6)) ||
             !ShShaderSourceWriteSourceSpan(output,outputCursor,source,ShShaderSourceAstGet(nodes,typeNode,5),ShShaderSourceAstGet(nodes,typeNode,6)) ||
             !ShShaderSourceWriteHlslType(output,outputCursor,typeCode) ||
+            !ShShaderSourceWriteU32(output,outputCursor,serializedTypeCode) ||
             !ShShaderSourceWriteU32(output,outputCursor,0) ||
             !ShShaderSourceWriteU32(output,outputCursor,placed) ||
             !ShShaderSourceWriteU32(output,outputCursor,fieldSize) ||
