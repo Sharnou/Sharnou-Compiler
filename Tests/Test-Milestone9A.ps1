@@ -1001,7 +1001,17 @@ print(recent[2]);
         Stage2SHA256=[string]$manifest.Bootstrap.Stage2SHA256
         Stage3SHA256=[string]$manifest.Bootstrap.Stage3SHA256
         FixedPointSHA256Equal=[bool]$manifest.Bootstrap.FixedPointSHA256Equal
-        Unwind=[pscustomobject]@{Stage0Count=$stage0Unwind.Count;Stage0Fingerprint=$stage0Unwind.Fingerprint;Stage3Count=$stage3Unwind.Count;Stage3Fingerprint=$stage3Unwind.Fingerprint}
+        Unwind=[pscustomobject]@{
+            Stage0Count=$stage0Unwind.Count
+            Stage0RawFingerprint=$stage0Unwind.Fingerprint
+            Stage0SemanticFingerprint=$stage0Unwind.SemanticFingerprint
+            Stage0AllocationSizesBytes=@($stage0Unwind.AllocationSizes)
+            Stage3Count=$stage3Unwind.Count
+            Stage3RawFingerprint=$stage3Unwind.Fingerprint
+            Stage3SemanticFingerprint=$stage3Unwind.SemanticFingerprint
+            Stage3AllocationSizesBytes=@($stage3Unwind.AllocationSizes)
+            SemanticComparison='operation-shape-and-frame-register; per-image stack allocation is validated against SUB RSP and stack-probe prologue bytes'
+        }
         Checks=@($script:Records)
     }
     [IO.File]::WriteAllText((Join-Path $evidenceRoot 'milestone9a-evidence.json'),($summary | ConvertTo-Json -Depth 24),$utf8NoBom)
