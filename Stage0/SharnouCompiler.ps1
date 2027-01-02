@@ -5738,7 +5738,7 @@ if ($ReflectCBufferLayout) {
         # this path: fields are copied from the real source declaration AST.
         $script:SourceDisplay = $sourceFull
         $script:Modules = [Collections.Generic.List[object]]::new()
-        $script:ModuleMap = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+        $script:ModuleMap = [Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $rootModule = Load-Module -Path $sourceFull -IsRoot $true
         foreach ($module in $script:Modules) { Collect-StructDeclarations -Module $module }
         if (-not $script:StructTypes.ContainsKey($StructName) -or $script:StructTypes[$StructName].State -cne 'Complete') {
@@ -5775,7 +5775,8 @@ if ($ReflectCBufferLayout) {
     $outputDirectory = [IO.Path]::GetDirectoryName($outputFull)
     if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) { [IO.Directory]::CreateDirectory($outputDirectory) | Out-Null }
     [IO.File]::WriteAllText($outputFull,($layout | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-    Write-Host ('CBUFFER_REFLECTION_PASS sourceDerived=' + [bool]$layout.SourceDerived + ' struct=' + [string]$layout.SourceStructName + ' slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
+    $reportedStructName = if ($null -ne $layout.PSObject.Properties['SourceStructName']) { [string]$layout.SourceStructName } else { '' }
+    Write-Host ('CBUFFER_REFLECTION_PASS sourceDerived=' + [bool]$layout.SourceDerived + ' struct=' + $reportedStructName + ' slot=' + $layout.RegisterSlot + ' fields=' + $layout.Fields.Count + ' byteWidth=' + $layout.TotalAlignedSizeBytes)
     if ($ValidateCBufferOnWarp) { Write-Host ('D3D11_WARP_CBUFFER_PASS byteWidth=' + $layout.TotalAlignedSizeBytes) }
     return
 }
