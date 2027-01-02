@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-31
+**Last reviewed:** 2027-01-02
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -1489,3 +1489,25 @@ The completed 1a552dfe exact-head workflow logs were inspected. All four reprodu
 ### Acceptance gate
 
 Keep this issue open. Disposition is DEFER / NOT ACCEPTED until the typed Shader IR is connected to the emitters, Stage0/Stage3 CBuffer reflection carries the same actual names/types/offsets/sizes/padding, final exact-head 4/4 Windows Server 2022 runs succeed, and the raw uploaded artifacts are independently audited. A green aggregate workflow alone does not close this issue.
+
+
+## Milestone 9B blocker refresh — 2027-01-02 (PR #287)
+
+Tracking location: [PR #287](https://github.com/Sharnou/Sharnou-Compiler/pull/287), OPEN / DRAFT / UNMERGED; [live session issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8). Existing branch only: `stage8c2-selfhost-bootstrap-20261229`; base remains `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+
+### Corrected source checkpoint and CI failure
+
+Prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696` is now on the PR branch. It adds shader annotation token/parser/Sema support, a typed SSA append/graph validator, repairs the Stage0/Stage3 unwind semantic-fingerprint comparison, and fixes Byte casts in the Milestone 9B driver. It does not implement AST-body-to-SSA lowering.
+
+Windows Server 2022 runs on that exact commit exposed a Stage8A mismatch: the self-hosted lexer now recognizes `@` as a token for shader annotations, but Stage8A's old negative expression fixture still expected a lexical rejection. The fixture and Stage0 token-kind map were corrected in commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1`. The exact-head workflows for this correction were queued/pending at the last pre-documentation poll; no passing result is inferred.
+
+### Blocking items (all remain open)
+
+- **AST lowering:** parse/Sema annotate functions, but neither Stage0 nor Stage3 currently lowers annotated function-body AST nodes to typed `ShaderOperation` records. Existing SSA checks exercise manually appended records.
+- **HLSL/DXBC and SPIR-V:** `ShShaderEmitHlsl` emits fixed stage templates and `ShShaderDecodeSpirvBase64` decodes fixed Base64 proof modules. There is no general traversal of module declarations, interface semantics, cbuffer bindings, resource bindings, or arbitrary SSA operations. The Stage0 D3DCompile host is a real host compiler for supplied HLSL, but it does not transform arbitrary ShaderModule records into HLSL. DXIL must remain genuine DXC output only; otherwise report `DXC_UNAVAILABLE`.
+- **CBuffer metadata parity:** reflection is input-array/JSON driven, not derived from real Sharnou struct declarations. The test still injects field names and types and uses fixed expected offsets/sizes/padding. No identical self-describing Stage0/Stage3 output has been proven.
+- **GPU execution:** current WARP evidence is constant-buffer allocation only. Full VS+PS render-target drawing and exact RGBA staging readback, plus CS UAV dispatch and staging-buffer readback, are not implemented/proven.
+
+### Qualification gate
+
+All four exact-head Windows Server 2022 lanes must finish SUCCESS with zero failed steps on the final documentation-bearing commit. Inspect each job step, download and independently examine raw artifacts, validate PE/JIT/cache/bootstrap evidence, confirm Stage2Compiler.exe and Stage3Compiler.exe SHA-256 equality, confirm compiler skills 5/5, and compare uncompressed payloads across push and PR ZIP artifacts. Runs on older source or documentation commits are not substitutes. Keep this issue OPEN and disposition **DEFER / NOT ACCEPTED** until all four engineering gaps and output-based acceptance criteria are satisfied.
