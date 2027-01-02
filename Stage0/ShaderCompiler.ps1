@@ -269,13 +269,32 @@ function Compile-ShaderModule {
     }
 }
 
+function Get-SharnouHlslCBufferType {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string] $SourceType)
+    switch -CaseSensitive ($SourceType) {
+        'Integer' { return [pscustomobject]@{HlslType='int';LayoutType='Integer';Size=4} }
+        'Int32' { return [pscustomobject]@{HlslType='int';LayoutType='Int32';Size=4} }
+        'UInt32' { return [pscustomobject]@{HlslType='uint';LayoutType='UInt32';Size=4} }
+        'Boolean' { return [pscustomobject]@{HlslType='bool';LayoutType='Boolean';Size=4} }
+        'Float32' { return [pscustomobject]@{HlslType='float';LayoutType='Float32';Size=4} }
+        'Float' { return [pscustomobject]@{HlslType='float';LayoutType='Float';Size=4} }
+        'Vec2' { return [pscustomobject]@{HlslType='float2';LayoutType='Vec2';Size=8} }
+        'Vec3' { return [pscustomobject]@{HlslType='float3';LayoutType='Vec3';Size=12} }
+        'Vec4' { return [pscustomobject]@{HlslType='float4';LayoutType='Vec4';Size=16} }
+        'Mat3' { return [pscustomobject]@{HlslType='float3x3';LayoutType='Mat3';Size=48} }
+        'Mat4' { return [pscustomobject]@{HlslType='float4x4';LayoutType='Mat4';Size=64} }
+        default { throw ("Sharnou CBuffer source type '{0}' has no verified SM 5.0 HLSL mapping." -f $SourceType) }
+    }
+}
+
 function Reflect-CBufferLayout {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object[]] $Fields,[ValidateRange(0,13)][int] $RegisterSlot = 0)
     if ($Fields.Count -lt 1 -or $Fields.Count -gt 256) { throw 'CBuffer must contain 1..256 fields.' }
     $sizes = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
     foreach ($pair in @(
-        @('Float',4),@('Float32',4),@('Int32',4),@('UInt32',4),@('Bool',4),
+        @('Float',4),@('Float32',4),@('Integer',4),@('Boolean',4),@('Int32',4),@('UInt32',4),@('Bool',4),
         @('Vec2',8),@('Vec3',12),@('Vec4',16),@('Mat3',48),@('Mat4',64)
     )) { $sizes.Add([string]$pair[0],[int]$pair[1]) }
     $placements = [Collections.Generic.List[object]]::new()
@@ -285,8 +304,11 @@ function Reflect-CBufferLayout {
     foreach ($field in $Fields) {
         $name = [string]$field.Name
         $type = [string]$field.Type
+        $sourceType = if ($null -ne $field.SourceType) { [string]$field.SourceType } else { $type }
+        $hlsl = Get-SharnouHlslCBufferType -SourceType $sourceType
+        if (-not $sizes.ContainsKey($type)) { throw ('CBuffer layout type is not supported: ' + $type) }
         $arrayCount = if ($null -eq $field.ArrayCount) { 0 } else { [int]$field.ArrayCount }
-        if ([string]::IsNullOrWhiteSpace($name) -or -not $names.Add($name) -or -not $sizes.ContainsKey($type)) {
+        if ([string]::IsNullOrWhiteSpace($name) -or -not $names.Add($name)) {
             throw ('Unsupported, empty, or duplicate CBuffer field name/type: ' + $name + ':' + $type)
         }
         if ($arrayCount -lt 0 -or $arrayCount -gt 65535) { throw ('Invalid CBuffer array length for ' + $name) }
@@ -308,7 +330,7 @@ function Reflect-CBufferLayout {
         if ($placed -gt $cursor) {
             $padding.Add([pscustomobject]@{Offset=[int]$cursor;Size=[int]($placed-$cursor);Reason='register-boundary alignment';BeforeField=$name}) | Out-Null
         }
-        $placements.Add([pscustomobject]@{Name=$name;Type=$type;ArrayCount=$arrayCount;ByteOffset=[int]$placed;ByteSize=[int]$fieldSize;ArrayElementStride=[int]$stride}) | Out-Null
+        $placements.Add([pscustomobject]@{Name=$name;Type=$type;SourceType=$sourceType;HlslType=$hlsl.HlslType;ArrayCount=$arrayCount;ByteOffset=[int]$placed;ByteSize=[int]$fieldSize;ArrayElementStride=[int]$stride;SourceByteOffset=$(if($null -ne $field.SourceByteOffset){[int]$field.SourceByteOffset}else{$null});SourceByteSize=$(if($null -ne $field.SourceByteSize){[int]$field.SourceByteSize}else{$null})}) | Out-Null
         $cursor = $placed + $fieldSize
         if ($cursor -gt 65536) { throw 'CBuffer exceeds the D3D11 64 KiB constant-buffer limit.' }
     }
