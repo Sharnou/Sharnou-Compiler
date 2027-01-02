@@ -154,3 +154,14 @@ PR #287 on stage8c2-selfhost-bootstrap-20261229 adds the twelfth self-hosted Sha
 This is a candidate implementation, not an accepted general-purpose shader compiler. HLSL/SPIR-V output currently selects canonical vertex/pixel/compute templates; arbitrary ShaderModule operations, interface declarations, CBuffer records and resource graphs are not yet lowered dynamically. Stage3 CBuffer test metadata does not yet carry actual field/type names, and the WARP test does not execute a complete shader pipeline. DXIL and all generated native artifacts require final Windows runner evidence.
 
 Milestone 9B disposition: DEFER / NOT ACCEPTED pending general typed-IR lowering, full Stage0/Stage3 reflection parity, final documentation-bearing 4/4 Windows Server 2022 workflow success and independent raw-artifact audit. PR #287 remains open/draft for owner review.
+
+
+## Milestone 9B current engineering boundary — 2027-01-02
+
+The existing PR #287 branch incorporates prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696`, which adds the `@shader(stage = ..., entry = "...")` lexer/parser/Sema path, typed SSA record append/validation helpers, and fixes the Milestone 9A unwind comparison and shader-driver Byte casts. A follow-up test correction is at `4bfdf60f26a71d075e8d02740ed8c540d474efd1`: `@` is now an annotation token, so `@` used inside an expression is a parser rejection, not a lexical rejection.
+
+This does **not** make Milestone 9B a general-purpose shader compiler. Annotated function bodies are not yet lowered from AST to ShaderOperation records. The self-hosted HLSL emitter still selects fixed vertex/pixel/compute templates, and the SPIR-V emitter still decodes fixed Base64 proof modules. Stage0 reflection remains JSON/field-input driven rather than derived from real Sharnou structs, and the current WARP test allocates a constant buffer rather than executing VS+PS drawing/readback and CS UAV dispatch/readback.
+
+Stage0 can call the real Windows `d3dcompiler_47.dll!D3DCompile` for supplied HLSL and checks DXBC containers; DXC output is only available when both `dxc.exe` and `dxcompiler.dll` are present, otherwise the explicit result is `DXC_UNAVAILABLE`. This host capability is not evidence that arbitrary ShaderModule records are lowered. Do not synthesize DXBC or DXIL.
+
+Milestone 9B remains **DEFER / NOT ACCEPTED**. The four blocking implementation requirements, exact-head Windows gates, and raw artifact audit are recorded in [Docs/AI-DEVELOPMENT-PLAN.md](Docs/AI-DEVELOPMENT-PLAN.md), [Docs/AI-ISSUE-REGISTER.md](Docs/AI-ISSUE-REGISTER.md), and [Docs/AI-SESSION-STATE.md](Docs/AI-SESSION-STATE.md). PR #287 remains OPEN / DRAFT / UNMERGED; no default-branch promotion is implied.
