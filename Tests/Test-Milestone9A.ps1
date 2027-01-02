@@ -276,7 +276,9 @@ function Get-M9AUnwindFingerprint {
                     $operations.Add('ALLOC_SMALL') | Out-Null
                 }
                 3 {
-                    if ($operationInfo -ne 0 -or $frameRegister -eq 0 -or $frameRegister -eq 4) { throw 'PE parser: UWOP_SET_FPREG has invalid OpInfo or frame register.' }
+                    if ($operationInfo -ne 0 -or $frameRegister -ne 5 -or $frameOffset -ne 0 -or $codeOffset -ne 4) {
+                        throw 'PE parser: UWOP_SET_FPREG does not match the RBP=RSP prologue instruction.'
+                    }
                     $operations.Add('SET_FPREG:' + $registerNames[$frameRegister] + ':' + $frameOffset) | Out-Null
                 }
                 default { throw ('PE parser: unsupported or reserved unwind opcode ' + $operation) }
