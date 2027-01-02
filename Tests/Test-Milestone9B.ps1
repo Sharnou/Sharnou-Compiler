@@ -287,17 +287,17 @@ let paddingStartsStorage: Int64[] = new Int64[6];
 let paddingSizesStorage: Int64[] = new Int64[6];
 let fieldTypes: Slice<Int64> = fieldTypesStorage[0..len(fieldTypesStorage)];
 let arrayCounts: Slice<Int64> = arrayCountsStorage[0..len(arrayCountsStorage)];
-let offsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
-let sizes: Slice<Int64> = sizesStorage[0..len(sizesStorage)];
-let paddingStarts: Slice<Int64> = paddingStartsStorage[0..len(paddingStartsStorage)];
-let paddingSizes: Slice<Int64> = paddingSizesStorage[0..len(paddingSizesStorage)];
+let fieldOffsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
+let fieldSizes: Slice<Int64> = sizesStorage[0..len(sizesStorage)];
+let paddingStartBytes: Slice<Int64> = paddingStartsStorage[0..len(paddingStartsStorage)];
+let paddingSizeBytes: Slice<Int64> = paddingSizesStorage[0..len(paddingSizesStorage)];
 fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4]=1;
 arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
 let totalAlignedSizeBytes: Int64 = (0 as Int64);
-if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { failed = true; }
-if (totalAlignedSizeBytes != (144 as Int64) || offsets[0] != (0 as Int64) || offsets[1] != (12 as Int64) || offsets[2] != (16 as Int64) || offsets[3] != (32 as Int64) || offsets[4] != (96 as Int64) ||
-    sizes[0] != (12 as Int64) || sizes[1] != (4 as Int64) || sizes[2] != (8 as Int64) || sizes[3] != (64 as Int64) || sizes[4] != (48 as Int64) ||
-    paddingStarts[3] != (24 as Int64) || paddingSizes[3] != (8 as Int64) || paddingSizes[5] != (0 as Int64)) { failed = true; }
+if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,fieldOffsets,fieldSizes,paddingStartBytes,paddingSizeBytes,5,&totalAlignedSizeBytes)) { failed = true; }
+if (totalAlignedSizeBytes != (144 as Int64) || fieldOffsets[0] != (0 as Int64) || fieldOffsets[1] != (12 as Int64) || fieldOffsets[2] != (16 as Int64) || fieldOffsets[3] != (32 as Int64) || fieldOffsets[4] != (96 as Int64) ||
+    fieldSizes[0] != (12 as Int64) || fieldSizes[1] != (4 as Int64) || fieldSizes[2] != (8 as Int64) || fieldSizes[3] != (64 as Int64) || fieldSizes[4] != (48 as Int64) ||
+    paddingStartBytes[3] != (24 as Int64) || paddingSizeBytes[3] != (8 as Int64) || paddingSizeBytes[5] != (0 as Int64)) { failed = true; }
 
 let metadataStorage: Byte[] = new Byte[100];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
@@ -305,13 +305,13 @@ let metadataCursor: Integer = 0;
 if (!ShaderWriteI32(metadata,&metadataCursor,2) || !ShaderWriteI32(metadata,&metadataCursor,5) || !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
 let index: Integer = 0;
 while (index < 5) {
-    if (!ShaderWriteI32(metadata,&metadataCursor,offsets[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,sizes[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,paddingStarts[index]) ||
-        !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[index])) { failed = true; }
+    if (!ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[index]) ||
+        !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[index])) { failed = true; }
     index = index + 1;
 }
-if (!ShaderWriteI32(metadata,&metadataCursor,paddingStarts[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizes[5]) || metadataCursor != 100) { failed = true; }
+if (!ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[5]) || metadataCursor != 100) { failed = true; }
 let layoutText: String = sh_string_from_bytes(metadata[0..metadataCursor]);
 let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
 
