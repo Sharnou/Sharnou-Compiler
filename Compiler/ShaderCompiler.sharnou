@@ -170,12 +170,12 @@ fn ShShaderEmitHlsl(stage: Integer, output: Slice<Byte>, cursor: Ptr<Integer>): 
     if (!ShShaderIsValidStage(stage) || *cursor < 0 || *cursor > len(output)) { return -1; }
     let hlsl: String = "";
     if (stage == 1) {
-        hlsl = "cbuffer SceneConstants : register(b0) { float4x4 viewProjection; }; struct VSInput { float3 position : POSITION; float2 uv : TEXCOORD0; }; struct VSOutput { float4 position : SV_Position; float2 uv : TEXCOORD0; }; VSOutput main(VSInput input) { VSOutput output; output.position = mul(viewProjection, float4(input.position, 1.0)); output.uv = input.uv; return output; }";
+        hlsl = "struct VSInput { float4 position : POSITION; }; float4 main(VSInput input) : SV_Position { return input.position; }";
     } else {
         if (stage == 2) {
             hlsl = "Texture2D<float4> albedoTexture : register(t0); SamplerState linearSampler : register(s0); cbuffer MaterialConstants : register(b1) { float4 tint; }; struct PSInput { float4 position : SV_Position; float2 uv : TEXCOORD0; }; float4 main(PSInput input) : SV_Target0 { return albedoTexture.Sample(linearSampler, input.uv) * tint; }";
         } else {
-            hlsl = "cbuffer ComputeConstants : register(b0) { float4 dispatchColor; }; RWTexture2D<float4> outputTexture : register(u0); [numthreads(8,8,1)] void main(uint3 dispatchId : SV_DispatchThreadID) { outputTexture[dispatchId.xy] = dispatchColor; }";
+            hlsl = "RWTexture2D<float4> outputImage : register(u0); [numthreads(8,8,1)] void main(uint3 dispatchId : SV_DispatchThreadID) { outputImage[dispatchId.xy] = float4(1.0,1.0,1.0,1.0); }";
         }
     }
     let count: Integer = len(hlsl);
