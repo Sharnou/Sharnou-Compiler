@@ -485,3 +485,30 @@ The final documentation-bearing HEAD must have all four exact-head Windows Serve
 ### Disposition and next engineering boundary
 
 Milestone 9B remains **DEFER / NOT ACCEPTED**. The four items above are blocking implementation gates; parser acceptance, manually-created SSA records, fixed proof templates, JSON cbuffer input, constant-buffer allocation, or source presence do not satisfy them. Continue only on this existing branch/PR. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. No acceptance, merge, release, default-branch promotion, or new PR is authorized by this checkpoint.
+
+
+## 2027-01-02 — PR #287 Milestone 9B current source checkpoint
+
+Source checkpoint before this documentation snapshot: `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22`. PR #287 remains OPEN / DRAFT / UNMERGED on `stage8c2-selfhost-bootstrap-20261229`; the base remains `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`.
+
+### Implemented partial work
+
+- Corrected the Stage8C2 negative annotation-position fixture to expect syntax rejection (exit 16), as observed in the earlier raw Windows log.
+- Added the source-AST Stage0/Stage3 CBuffer reflection path via `Compiler/ShaderSourceReflection.sharnou`. It parses the Sharnou source, runs Sema and natural source layout, serializes source field names and type strings, HLSL types, field offsets/sizes, padding and aligned total. The current fixture tests `Integer`, `Int32`, `UInt32` and `Boolean`; the self-hosted source type mapping was corrected so signed 32-bit maps to HLSL `int` and unsigned 32-bit maps to `uint`.
+- The reflection implementation remains scalar-32-bit only and single-struct-per-file. Fixed-size array counts and 16-byte HLSL array strides, float/vector/matrix field types and broader nested-struct support are not yet implemented or verified. The current field set does not prove every reflection requirement.
+
+### Remaining implementation plan
+
+1. **AST to ShaderOperation lowering.** Add a stage-aware AST walker for each annotated function. Resolve parameters, declared interfaces, CBuffer loads and resource references into typed values; lower supported expressions to validated SSA IDs; lower return/output and storage writes to StoreOutput/StoreUAV. Run the same fixture through Stage0 and Stage3 and compare normalized operation records. The existing manually appended records are only a validator test and must not be called AST lowering.
+2. **General record-driven HLSL.** Replace stage-string selection with a module emitter consuming input/output semantic records, cbuffer declarations and field layouts, resources/samplers and the typed SSA operation stream. Generate deterministic entry-point signatures and reject unresolved or unsupported types.
+3. **General SPIR-V 1.3.** Replace Base64 selection with a bounded word builder over the same IR; allocate monotonically increasing IDs, emit all required capabilities/memory/entry-point/name/type/constant/variable/decorate/function and typed operation instructions, and validate instruction word counts, bounds, IDs, stage models, decorations and operation semantics. The result must be the same module graph as the HLSL source lowering, not an unrelated fixed shader.
+4. **Source-derived constant-buffer layout.** Extend the actual source type system and both reflection paths for all accepted cbuffer scalar/vector/matrix/fixed-array forms. Define fixed-array syntax or use an already-supported static array form; do not mistake dynamic `T[]` descriptors for fixed cbuffer arrays. Compute 16-byte array strides, aggregate/register packing, source layout, explicit internal and trailing padding and aligned size. Tests must derive names/types/offsets from AST, not hard-code fixture field metadata.
+5. **D3D11 WARP execution.** Add COM vtable contracts and ownership tests for vertex/pixel shader objects, input layout, vertex buffer, constant buffer, RGBA8 render target, draw, copy to staging and exact pixel readback. Add compute shader, CB, UAV buffer, Dispatch(1,1,1), staging copy and exact result readback. Keep device/context/resource Release balanced on all error paths.
+6. **Stage3 JIT-cache regression.** The earlier exact-source run produced a cached PE byte-identical to Stage3 AOT but the child process exited 1 without the expected `42` output. Keep this as a separate blocker; capture child process/standard-handle/WriteFile diagnostics and repair the actual runtime issue rather than changing the expected output or weakening the test.
+7. **Requalification and artifact audit.** Run all four final-doc-head Windows Server 2022 workflows; require SUCCESS and zero failed steps. Inspect exact job steps/raw logs. Download and independently audit PE, import table, Stage2/Stage3 bootstrap closure, native JIT/JIT-cache miss/hit/tamper, DXBC/DXIL, SPIR-V, CBuffer and WARP artifacts. Confirm Stage2Compiler.exe and Stage3Compiler.exe SHA-256 equality, compiler skills 5/5, and equal uncompressed push/PR artifact payloads. Pending or stale-head runs are not qualification.
+
+### Latest pre-documentation workflow state
+
+The four runs for `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` were pending with no job assigned at last poll: push Stage7A `53322486630`, push M6 `53322486720`, PR Stage7A `53322493261`, PR M6 `53322493258`. A documentation-bearing commit has a different head and requires four new exact-head workflows. No 4/4 success is claimed.
+
+Disposition: **DEFER / NOT ACCEPTED**. Preserve PR #287 OPEN / DRAFT / UNMERGED.

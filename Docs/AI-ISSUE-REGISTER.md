@@ -1511,3 +1511,18 @@ Windows Server 2022 run-step summaries for that exact commit showed Stage8A fail
 ### Qualification gate
 
 All four exact-head Windows Server 2022 lanes must finish SUCCESS with zero failed steps on the final documentation-bearing commit. Inspect each job step, download and independently examine raw artifacts, validate PE/JIT/cache/bootstrap evidence, confirm Stage2Compiler.exe and Stage3Compiler.exe SHA-256 equality, confirm compiler skills 5/5, and compare uncompressed payloads across push and PR ZIP artifacts. Runs on older source or documentation commits are not substitutes. Keep this issue OPEN and disposition **DEFER / NOT ACCEPTED** until all four engineering gaps and output-based acceptance criteria are satisfied.
+
+
+## 2027-01-02 — PR #287 source-reflection and CI repair checkpoint
+
+The branch now has a partial source-AST CBuffer reflection path: `Compiler/ShaderSourceReflection.sharnou` parses Sharnou source with the self-hosted lexer/parser/Sema, locates a struct AST node, obtains natural source struct/field layout, and serializes SHCB v2 field names, source-type/HLSL-type strings, source offsets/sizes, HLSL offsets/sizes, padding and aligned total. Stage0 also exposes source-based reflection; the Stage0 and Stage3 Milestone 9B test compares their field metadata and output hashes.
+
+This is not the full acceptance surface. The Stage3 SHCB implementation remains limited to one struct per source file and scalar 32-bit `Integer`, `Int32`, `UInt32` and `Boolean` fields. Vector/matrix/fixed-array declarations, array counts and 16-byte array strides are not exercised. A type-code bug that had mapped `Int32`/ `UInt32` incorrectly was corrected in commits `5a2a11273fdceb959d7d35ade230d4fe22967620` and `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22`; exact-head Windows verification is pending.
+
+The Stage8C2 test's annotation-position negative case was corrected in `818469672b07b76b2de80f093fa5eee934607608`: `@` is now a valid token for `@shader`, while a bare `@` in an expression is rejected at syntax phase, exit 16. The prior Windows raw log showed exit 16, whereas the test expected lexical exit 15.
+
+The prior `be16c811d29c15dd7a2c9dc84609722046aa99ed` run set exposed a separate Milestone 9A failure: Stage3 JIT-cache miss writes a 6,144-byte cached PE with the same SHA-256 as Stage3 AOT, but the spawned child exits 1 without expected output. The positive test fixture should print `42`; the precise child runtime failure remains unresolved. Its 9B fixed-point gate also failed because the Stage8C2 manifest was not PASS, and the compiler skills result was 4/5 owing to the failed Stage0 self-host gate. Artifacts from that older checkpoint were partially downloaded and inspected; they do not qualify current source.
+
+The four pre-documentation workflows on `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` were pending without assigned jobs at last inspection (push Stage7A `53322486630`, push M6 `53322486720`, PR Stage7A `53322493261`, PR M6 `53322493258`). They are not final documentation-bearing HEAD evidence. The final docs commit must itself get four exact-head Windows Server 2022 runs; all four steps and artifacts must be reviewed.
+
+Still blocking: annotated AST -> typed SSA; general record-driven HLSL/DXBC and SPIR-V 1.3; full CBuffer types/arrays/layout parity; actual VS+PS and CS WARP GPU execution; Stage3 JIT-cache child execution; exact-head 4/4 CI and independent artifact audit. Keep this issue open. **DEFER / NOT ACCEPTED.**

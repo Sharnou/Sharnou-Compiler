@@ -18,7 +18,7 @@
 - **Plan-map documentation commits:** `c403b4b725200000ba89944798a4bcca618c9885` (AI preflight), `5a5b2c89d0c0c0a4d85bb4111ecb145a83be7cb9` (master plan), `aeb086429bc98e5094bf4d881c02b9100e4cb893` (issue register), and `e47dd7d5634ed5ccc9302d2d59241790f6de3bdc` (README links). The current state file was subsequently updated to include GitHub issue numbers.
 - **Milestone 7A Windows CI:** default run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353) passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (job `141674577333`); 8 positive runtime, 12 negative diagnostic, 3 instruction-presence checks. User-local acceptance remains NOT REPORTED.
 - **Frozen 83-case repository baseline:** PR #6 head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039` passes 83/83 in run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397), and Stage 7A 23/23 in run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) on the same head. PR #6 is OPEN / UNMERGED and 15 ahead / 73 behind at audit start; the baseline is absent from default. The manifest's original-manifest verification flag is unsupported until the original `SHA256SUMS.txt` is independently checked.
-- **Next action:** qualify the final documentation-bearing PR #287 HEAD with all four exact-head Windows Server 2022 workflows, inspect logs and raw artifacts, and repair any surfaced regression. Then implement the four still-blocked Milestone 9B shader requirements on this same branch and qualify actual outputs. Keep Milestone 9B DEFER / NOT ACCEPTED and PR #287 OPEN / DRAFT / UNMERGED until every acceptance gate passes.
+- **Next action:** qualify the final documentation-bearing PR #287 HEAD through four exact-head Windows Server 2022 workflows and inspect raw artifacts. The source-derived CBuffer path is now partially implemented for scalar 32-bit fields, but AST-to-SSA lowering, general record-driven HLSL/SPIR-V, and full VS/PS plus CS WARP execution remain unimplemented; Stage3 cache-child execution also has an unresolved runtime failure. Keep Milestone 9B DEFER / NOT ACCEPTED and PR #287 OPEN / DRAFT / UNMERGED.
 
 ## Verified project history (as reported by the user)
 
@@ -3408,3 +3408,52 @@ The development plan was updated in commit `5c19ea99fe1f57fbb6f8e4e503ba7106448b
 ### Disposition
 
 Milestone 9B: **DEFER / NOT ACCEPTED**. The AST->SSA, record-driven HLSL/SPIR-V, source-derived Stage0/Stage3 reflection, and full WARP graphics/compute execution requirements are not complete. Keep PR #287 OPEN / DRAFT / UNMERGED. Do not merge, release, promote to default, accept Milestone 9B, or create another PR. Continue on this branch only.
+
+
+## 2027-01-02 — Source-derived CBuffer checkpoint and exact-head CI repair
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `stage8c2-selfhost-bootstrap-20261229` (PR #287, OPEN / DRAFT / UNMERGED)  
+Base: `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`  
+Source checkpoint before this documentation snapshot: `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22`
+
+### Integrated source/test changes
+
+The branch had advanced beyond the prompt's `666a407c5ff952f215fa1656b38ba06e2c08a7d1` through concurrent commits on the same existing PR. No new branch or PR was created.
+
+- `818469672b07b76b2de80f093fa5eee934607608` corrects the Stage8C2 negative fixture: `@` is a recognized annotation token, so `let value: Integer = 1; @` is rejected during syntax analysis (exit 16), not lexical analysis (exit 15). The exact raw Windows log from the earlier source checkpoint showed Stage0 reporting “Expected '@shader' annotation” and Stage1/Stage3 reporting syntax-analysis failure with exit 16.
+- `5a2a11273fdceb959d7d35ade230d4fe22967620` and `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` correct the self-hosted CBuffer type-code mapping in `Compiler/ShaderSourceReflection.sharnou`: Sharnou `Integer` / `Int32` map to HLSL `int`, and `UInt32` maps to HLSL `uint`. The fixture already exercises these three types plus `Boolean`. This mapping repair is not yet Windows-qualified.
+
+### CBuffer reflection — partial source-AST implementation
+
+The branch now includes `Compiler/ShaderSourceReflection.sharnou`, called by the Stage3 shader test driver. It tokenizes and parses Sharnou source, runs Sema and the natural struct-layout pass, locates the requested struct AST node, and emits self-describing SHCB v2 field records containing source field names, source-type spans, HLSL-type names, register offsets, field sizes/strides, source-layout offsets/sizes, padding and aligned total size. Stage0 has a source-based `-ReflectCBufferLayout -Source` path, and the Milestone 9B test compares Stage0 JSON with Stage3 binary metadata and hashes.
+
+The implementation is deliberately restricted: it currently accepts a single struct per source file and a scalar 32-bit field subset (`Integer`, `Int32`, `UInt32`, `Boolean`). The current fixture has no arrays, vectors or matrices; fixed-length array counts and 16-byte array strides are therefore not demonstrated. This is partial progress on the source-derived reflection requirement, not full cbuffer layout qualification. The mapping correction above has not yet passed an exact-head run.
+
+### Raw exact-head CI findings and artifact review
+
+At source checkpoint `be16c811d29c15dd7a2c9dc84609722046aa99ed`, three completed Windows Server 2022 workflows failed; the fourth push Stage7A run remained active at the last poll. Raw logs identified:
+- Stage8C2 rejected the annotation-position fixture with the stale expected exit code 15 (actual Stage0/Stage1/Stage3 behavior was syntax rejection, exit 16). The test oracle was corrected in `8184696...`.
+- Milestone 9A Stage3 native JIT-cache miss created a cache PE whose SHA-256 and size matched the separately emitted Stage3 AOT PE (SHA-256 `07c1d48c95df8611026fa77b8fa7b8a7f47b601c693b4977c1f29a5f0d228937`, 6,144 bytes), but the spawned child exited 1 and produced no `42` output. The positive fixture is `plusOne(41)` and direct AOT output works. The child-launch/runtime root cause remains unresolved; the PE hash match is integrity evidence, not proof of successful execution.
+- The Milestone 9B bootstrap gate failed because the Stage8C2 manifest was not PASS after the negative-fixture failure; its log showed Stage2 and Stage3 compiler hashes equal at `A46C17196544D03DCF6D6BBDED066AA07B2975CDE36FE80C05E5D7CA4CBBFD4E`. The compiler-skills report was 4/5 because the Stage0 self-host gate depended on that failing bootstrap manifest.
+
+Downloaded artifacts from that non-final push M6 attempt were inspected: the Milestone 9A PE/cache artifact, Milestone 9B failure artifact, Stage8C2 raw fixture artifact and 4/5 skills artifact. Push-versus-PR uncompressed artifact payload comparison and a complete final-head PE/JIT/cache/shader/WARP audit have not been performed. These old-source artifacts cannot qualify the current candidate.
+
+Four workflows on pre-documentation source checkpoint `468d0d3fc50bba57fb8e845b04f4d2f5c03d6d22` were pending with no job assigned at the last poll:
+- Push Stage7A: [53322486630](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322486630)
+- Push M6 Baseline: [53322486720](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322486720)
+- PR Stage7A: [53322493261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322493261)
+- PR M6 Baseline: [53322493258](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/53322493258)
+
+A later documentation commit has a different HEAD and must receive its own four exact-head runs. No 4/4 success is asserted.
+
+### Remaining Milestone 9B implementation blockers
+
+1. Annotated `@shader` function bodies are not yet traversed into typed SSA `ShaderOperation` records in either Stage0 or Stage3.
+2. `ShShaderEmitHlsl` still chooses fixed stage templates, and `ShShaderDecodeSpirvBase64` still decodes fixed proof modules. There is no general record-driven HLSL/DXBC plus SPIR-V 1.3 lowering over arbitrary module/interface/resource/operation records. D3DCompile remains a genuine host compiler for supplied HLSL, not a record lowerer.
+3. Source-derived CBuffer reflection is partial as described above; fixed-array/vector/matrix layout and the full requested parity set are not implemented or proven.
+4. WARP tests still create a real constant-buffer object only. They do not execute a complete VS+PS render-target draw with exact RGBA staging readback or a CS UAV dispatch with staging-buffer readback.
+
+### Disposition
+
+Milestone 9B: **DEFER / NOT ACCEPTED**. Milestone 9A cache-child execution is also not qualified. PR #287 remains OPEN / DRAFT / UNMERGED. No promotion, merge, release, default-branch update or new PR is authorized.
