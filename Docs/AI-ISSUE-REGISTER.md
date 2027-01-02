@@ -1499,7 +1499,7 @@ Tracking location: [PR #287](https://github.com/Sharnou/Sharnou-Compiler/pull/28
 
 Prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696` is now on the PR branch. It adds shader annotation token/parser/Sema support, a typed SSA append/graph validator, repairs the Stage0/Stage3 unwind semantic-fingerprint comparison, and fixes Byte casts in the Milestone 9B driver. It does not implement AST-body-to-SSA lowering.
 
-Windows Server 2022 runs on that exact commit exposed a Stage8A mismatch: the self-hosted lexer now recognizes `@` as a token for shader annotations, but Stage8A's old negative expression fixture still expected a lexical rejection. The fixture and Stage0 token-kind map were corrected in commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1`. The exact-head workflows for this correction were queued/pending at the last pre-documentation poll; no passing result is inferred.
+Windows Server 2022 run-step summaries for that exact commit showed Stage8A failures. Static source/test comparison identified a matching oracle inconsistency: the self-hosted lexer now recognizes `@` as a token for shader annotations, while Stage8A's negative expression fixture still expected a lexical rejection. The raw job logs were not available while those jobs were still active, so this is a source-supported diagnosis rather than a confirmed log-level root cause. The fixture and Stage0 token-kind map were corrected in commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1`. The exact-head workflows for that correction were queued/pending at the last pre-documentation poll; no passing result is inferred.
 
 ### Blocking items (all remain open)
 
