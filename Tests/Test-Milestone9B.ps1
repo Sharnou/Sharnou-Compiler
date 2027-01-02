@@ -253,7 +253,8 @@ fn ShaderWriteText(stage: Integer): Integer {
     let cursor: Integer = 0;
     let written: Integer = ShShaderEmitHlsl(stage,target,&cursor);
     if (written <= 0 || cursor <= 0) { return -1; }
-    let text: String = sh_string_from_bytes(target[0..cursor]);
+    let textBytes: Slice<Byte> = target[0..cursor];
+    let text: String = sh_string_from_bytes(textBytes);
     let ignored: Integer = write_file(path,text);
     return cursor;
 }
@@ -264,8 +265,9 @@ fn ShaderWriteSpirv(stage: Integer): Integer {
     let buffer: Byte[] = new Byte[4096];
     let target: Slice<Byte> = buffer[0..len(buffer)];
     let written: Integer = ShShaderEmitSpirv(stage,target);
-    if (written <= 0 || !ShShaderValidateSpirvHeader(target[0..written])) { return -1; }
-    let binary: String = sh_string_from_bytes(target[0..written]);
+    let spirvBytes: Slice<Byte> = target[0..written];
+    if (written <= 0 || !ShShaderValidateSpirvHeader(spirvBytes)) { return -1; }
+    let binary: String = sh_string_from_bytes(spirvBytes);
     let ignored: Integer = write_file(path,binary);
     return written;
 }
@@ -312,7 +314,8 @@ while (index < 5) {
     index = index + 1;
 }
 if (!ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[5]) || metadataCursor != 100) { failed = true; }
-let layoutText: String = sh_string_from_bytes(metadata[0..metadataCursor]);
+let layoutBytes: Slice<Byte> = metadata[0..metadataCursor];
+let layoutText: String = sh_string_from_bytes(layoutBytes);
 let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
 
 // Semantic negative guards must reject invalid stage/op/type declarations.
