@@ -281,7 +281,7 @@ function Initialize-Tokens {
                 $i += 2; $column += 2; continue
             }
         }
-        if ('+-*/=();{},<>!:[] .&'.Contains([string]$ch) -and $ch -ne ' ') {
+        if ('+-*/=();{},<>!:[] .&@'.Contains([string]$ch) -and $ch -ne ' ') {
             Add-Token -Kind 'Symbol' -Text ([string]$ch) -Value ([string]$ch) -Line $line -Column $column -Start $i -Length 1
             $i++; $column++; continue
         }
@@ -1006,11 +1006,49 @@ function Load-Module {
     $module.State = 'Loaded'
     return $module
 }
+function Get-SharnouShaderAnnotationAt {
+    param([Parameter(Mandatory)][object[]] $Tokens,[Parameter(Mandatory)][int] $Index,[Parameter(Mandatory)][string] $Path)
+    $script:SourceDisplay = $Path
+    $token = $Tokens[[Math]::Min($Index,$Tokens.Length-1)]
+    if ($Index -ge $Tokens.Length -or $token.Text -cne '@') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '@' at shader annotation." }
+    $i = $Index + 1
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'shader') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '@shader' annotation." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '(') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '(' after @shader." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'stage') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Expected stage attribute in @shader.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '=') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '=' after stage." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cnotin @('vertex','pixel','compute')) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Shader stage must be vertex, pixel, or compute.' }
+    $stage = [string]$Tokens[$i].Text
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne ',') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected ',' before entry attribute." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'entry') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Expected entry attribute in @shader.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne '=') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected '=' after entry." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'String') { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Shader entry must be a string literal.' }
+    $entry = [string]$Tokens[$i].Value
+    if ([string]::IsNullOrWhiteSpace($entry) -or $entry -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { Throw-SourceError -Line $Tokens[$i].Line -Column $Tokens[$i].Column -Message 'Shader entry must be a non-empty identifier string.' }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Text -cne ')') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected ')' after @shader." }
+    $i++
+    if ($i -ge $Tokens.Length -or $Tokens[$i].Kind -ne 'Identifier' -or $Tokens[$i].Text -cne 'fn') { Throw-SourceError -Line $token.Line -Column $token.Column -Message '@shader must immediately precede fn.' }
+    return [pscustomobject]@{Stage=$stage;Entry=$entry;NextIndex=$i;Line=[int]$token.Line;Column=[int]$token.Column}
+}
 function Collect-FunctionHeaders {
     param([object] $Module)
-    $tokens = $Module.Tokens; $i = [int]$Module.BodyStartIndex; $depth = 0
+    $tokens = $Module.Tokens; $i = [int]$Module.BodyStartIndex; $depth = 0; $pendingShaderAnnotation = $null
     while ($i -lt $tokens.Length -and $tokens[$i].Kind -ne 'EOF') {
         $token = $tokens[$i]
+        if ($depth -eq 0 -and $token.Text -ceq '@') {
+            if ($null -ne $pendingShaderAnnotation) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Duplicate shader annotation.' }
+            $pendingShaderAnnotation = Get-SharnouShaderAnnotationAt -Tokens $tokens -Index $i -Path $Module.Path
+            $i = [int]$pendingShaderAnnotation.NextIndex
+            continue
+        }
         if ($depth -eq 0 -and $token.Kind -eq 'Identifier' -and $token.Text -ceq 'fn') {
             $functionStart = $i; $fnToken = $token; $i++
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
@@ -1070,7 +1108,9 @@ function Collect-FunctionHeaders {
             $bodyClose = $i - 1
             if ($script:Builtins.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function name '{0}' is reserved for a Sharnou standard-library intrinsic." -f $name) }; if ($script:Functions.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' is already defined in another module or scope." -f $name) }
             $index = $script:FunctionIndex; $script:FunctionIndex++
-            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); ReturnType = $functionReturnType; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
+            if ($null -ne $pendingShaderAnnotation -and $pendingShaderAnnotation.Entry -cne $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Shader entry string must match the annotated function name.' }
+            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); ReturnType = $functionReturnType; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index; ShaderAnnotation=$pendingShaderAnnotation }
+            $pendingShaderAnnotation = $null
             $script:Functions.Add($name, $functionObject)
             continue
         }
@@ -1078,6 +1118,7 @@ function Collect-FunctionHeaders {
         elseif ($token.Text -ceq '}') { $depth-- }
         $i++
     }
+    if ($null -ne $pendingShaderAnnotation) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $pendingShaderAnnotation.Line -Column $pendingShaderAnnotation.Column -Message '@shader annotation has no following function.' }
 }
 function Parse-BlockStatement {
     $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
@@ -1362,6 +1403,11 @@ function Parse-Module {
     $script:CurrentModule = $Module; $script:SourceDisplay = $Module.Path; $script:Tokens = $Module.Tokens; $script:TokenIndex = [int]$Module.BodyStartIndex
     while ((Get-CurrentToken).Kind -ne 'EOF') {
         $token = Get-CurrentToken
+        if ($token.Text -ceq '@') {
+            $annotation = Get-SharnouShaderAnnotationAt -Tokens $script:Tokens.ToArray() -Index $script:TokenIndex -Path $Module.Path
+            $script:TokenIndex = [int]$annotation.NextIndex
+            continue
+        }
         if($token.Kind -eq 'Identifier' -and $token.Text -ceq 'struct'){
             Move-NextToken|Out-Null;$nt=Move-NextToken;if($nt.Kind -ne 'Identifier'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Expected struct name.'};$null=Expect-Text -Text '{' -Description "'{' after struct name";$d=1
             while($d -gt 0){$cur=Move-NextToken;if($cur.Kind -eq 'EOF'){Throw-SourceError -Line $nt.Line -Column $nt.Column -Message 'Unterminated struct declaration.'};if($cur.Text -ceq '{'){$d++}elseif($cur.Text -ceq '}'){$d--}}

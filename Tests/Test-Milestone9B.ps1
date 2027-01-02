@@ -269,6 +269,20 @@ try {
     $shaderModuleText = [IO.File]::ReadAllText($shaderModulePath,$utf8Strict)
     if ($shaderModuleText -match '(?m)^\s*import\s+') { throw 'ShaderCompiler.sharnou must remain a dependency-free import leaf.' }
     $driver = @'
+fn ShaderTestResourceSSA(): Boolean {
+    let storage: Int64[] = new Int64[64];
+    let operations: Slice<Int64> = storage[0..len(storage)];
+    let count: Integer = 0;
+    if (!ShShaderSSAAppend(operations,&count,1,1,10,0,0,0,0 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,2,1,11,0,0,0,1 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,3,1,5,0,0,0,2 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,4,8,7,1,2,3,0 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,5,2,7,0,0,0,16 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,6,12,7,4,5,4,0 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,0,13,0,6,0,0,0 as Int64,0) ||
+        !ShShaderSSAAppend(operations,&count,0,14,0,6,0,0,1 as Int64,0)) { return false; }
+    return ShShaderSSAValidateGraph(operations,count);
+}
 fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Boolean {
     if (value < (0 as Int64) || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
     let q0: Int64 = value;
@@ -325,6 +339,18 @@ fn ShaderWriteSpirv(stage: Integer): Integer {
     return written;
 }
 let failed: Boolean = false;
+if (!ShaderTestResourceSSA()) { failed = true; }
+let ssaStorage: Int64[] = new Int64[32];
+let ssaOperations: Slice<Int64> = ssaStorage[0..len(ssaStorage)];
+let ssaCount: Integer = 0;
+if (!ShShaderSSAAppend(ssaOperations,&ssaCount,1,1,7,0,0,0,0 as Int64,0) ||
+    !ShShaderSSAAppend(ssaOperations,&ssaCount,2,1,7,0,0,0,1 as Int64,0) ||
+    !ShShaderSSAAppend(ssaOperations,&ssaCount,3,9,7,1,2,0,0 as Int64,0) ||
+    !ShShaderSSAAppend(ssaOperations,&ssaCount,0,13,0,3,0,0,0 as Int64,0) ||
+    !ShShaderSSAValidateGraph(ssaOperations,ssaCount)) { failed = true; }
+if (ShShaderSSAAppend(ssaOperations,&ssaCount,3,9,7,1,2,0,0 as Int64,0) ||
+    ShShaderSSAValidateGraph(ssaOperations,ssaCount+1)) { failed = true; }
+
 let vertexHlslBytes: Integer = ShaderWriteText(1);
 let pixelHlslBytes: Integer = ShaderWriteText(2);
 let computeHlslBytes: Integer = ShaderWriteText(3);
@@ -357,14 +383,14 @@ if (totalAlignedSizeBytes != (144 as Int64) || fieldOffsets[0] != (0 as Int64) |
 let metadataStorage: Byte[] = new Byte[512];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
 let metadataCursor: Integer = 0;
-metadata[0]=83; metadata[1]=72; metadata[2]=67; metadata[3]=66;
+metadata[0]=83 as Byte; metadata[1]=72 as Byte; metadata[2]=67 as Byte; metadata[3]=66 as Byte;
 metadataCursor=4;
 if (!ShaderWriteI32(metadata,&metadataCursor,1) ||
     !ShaderWriteI32(metadata,&metadataCursor,2) ||
     !ShaderWriteI32(metadata,&metadataCursor,5) ||
     !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
 let fieldNameStorage: Byte[] = new Byte[43];
-fieldNameStorage[0]=110; fieldNameStorage[1]=111; fieldNameStorage[2]=114; fieldNameStorage[3]=109; fieldNameStorage[4]=97; fieldNameStorage[5]=108; fieldNameStorage[6]=114; fieldNameStorage[7]=111; fieldNameStorage[8]=117; fieldNameStorage[9]=103; fieldNameStorage[10]=104; fieldNameStorage[11]=110; fieldNameStorage[12]=101; fieldNameStorage[13]=115; fieldNameStorage[14]=115; fieldNameStorage[15]=117; fieldNameStorage[16]=118; fieldNameStorage[17]=83; fieldNameStorage[18]=99; fieldNameStorage[19]=97; fieldNameStorage[20]=108; fieldNameStorage[21]=101; fieldNameStorage[22]=118; fieldNameStorage[23]=105; fieldNameStorage[24]=101; fieldNameStorage[25]=119; fieldNameStorage[26]=80; fieldNameStorage[27]=114; fieldNameStorage[28]=111; fieldNameStorage[29]=106; fieldNameStorage[30]=101; fieldNameStorage[31]=99; fieldNameStorage[32]=116; fieldNameStorage[33]=105; fieldNameStorage[34]=111; fieldNameStorage[35]=110; fieldNameStorage[36]=115; fieldNameStorage[37]=97; fieldNameStorage[38]=109; fieldNameStorage[39]=112; fieldNameStorage[40]=108; fieldNameStorage[41]=101; fieldNameStorage[42]=115;
+fieldNameStorage[0]=110 as Byte; fieldNameStorage[1]=111 as Byte; fieldNameStorage[2]=114 as Byte; fieldNameStorage[3]=109 as Byte; fieldNameStorage[4]=97 as Byte; fieldNameStorage[5]=108 as Byte; fieldNameStorage[6]=114 as Byte; fieldNameStorage[7]=111 as Byte; fieldNameStorage[8]=117 as Byte; fieldNameStorage[9]=103 as Byte; fieldNameStorage[10]=104 as Byte; fieldNameStorage[11]=110 as Byte; fieldNameStorage[12]=101 as Byte; fieldNameStorage[13]=115 as Byte; fieldNameStorage[14]=115 as Byte; fieldNameStorage[15]=117 as Byte; fieldNameStorage[16]=118 as Byte; fieldNameStorage[17]=83 as Byte; fieldNameStorage[18]=99 as Byte; fieldNameStorage[19]=97 as Byte; fieldNameStorage[20]=108 as Byte; fieldNameStorage[21]=101 as Byte; fieldNameStorage[22]=118 as Byte; fieldNameStorage[23]=105 as Byte; fieldNameStorage[24]=101 as Byte; fieldNameStorage[25]=119 as Byte; fieldNameStorage[26]=80 as Byte; fieldNameStorage[27]=114 as Byte; fieldNameStorage[28]=111 as Byte; fieldNameStorage[29]=106 as Byte; fieldNameStorage[30]=101 as Byte; fieldNameStorage[31]=99 as Byte; fieldNameStorage[32]=116 as Byte; fieldNameStorage[33]=105 as Byte; fieldNameStorage[34]=111 as Byte; fieldNameStorage[35]=110 as Byte; fieldNameStorage[36]=115 as Byte; fieldNameStorage[37]=97 as Byte; fieldNameStorage[38]=109 as Byte; fieldNameStorage[39]=112 as Byte; fieldNameStorage[40]=108 as Byte; fieldNameStorage[41]=101 as Byte; fieldNameStorage[42]=115 as Byte;
 let fieldName0: Slice<Byte> = fieldNameStorage[0..6];
 let fieldName1: Slice<Byte> = fieldNameStorage[6..15];
 let fieldName2: Slice<Byte> = fieldNameStorage[15..22];
@@ -574,6 +600,34 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
     $invalidShader = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-EmitShader','-ShaderStage','pixel','-Source',$invalidHlslPath,'-Output',$invalidDxbcPath) -WorkingDirectory $repoRoot -TimeoutMilliseconds 60000
     Assert-M9B -Name 'D3DCompile fails closed on malformed HLSL and does not emit a DXBC artifact' -Condition ($invalidShader.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $invalidDxbcPath -PathType Leaf)) ('Exit=' + $invalidShader.ExitCode + '; stdout=' + $invalidShader.StdOut + '; stderr=' + $invalidShader.StdErr)
 
+    $annotationSourcePath = Join-Path $evidenceRoot 'shader-annotation-probe.sharnou'
+    $annotationStage0Exe = Join-Path $evidenceRoot 'ShaderAnnotation.Stage0.exe'
+    $annotationStage3Exe = Join-Path $stage3Work 'ShaderAnnotation.Stage3.exe'
+    $annotationSource = @'
+@shader(stage = vertex, entry = "VertexEntry")
+fn VertexEntry(): Integer { return 11; }
+@shader(stage = pixel, entry = "PixelEntry")
+fn PixelEntry(): Integer { return 13; }
+@shader(stage = compute, entry = "ComputeEntry")
+fn ComputeEntry(): Integer { return 17; }
+let annotationTotal: Integer = VertexEntry() + PixelEntry() + ComputeEntry();
+print(annotationTotal);
+'@
+    [IO.File]::WriteAllText($annotationSourcePath,$annotationSource,$utf8NoBom)
+    $annotationStage0Build = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-Source',$annotationSourcePath,'-Output',$annotationStage0Exe,'-EmitMode','AOT') -WorkingDirectory $repoRoot -TimeoutMilliseconds 300000
+    Assert-M9B -Name 'Stage0 parses and semantically validates vertex/pixel/compute @shader annotations' -Condition (-not $annotationStage0Build.TimedOut -and $annotationStage0Build.ExitCode -eq 0 -and (Test-Path -LiteralPath $annotationStage0Exe -PathType Leaf)) ('Exit=' + $annotationStage0Build.ExitCode + '; stderr=' + $annotationStage0Build.StdErr)
+    $annotationStage3Build = Invoke-M9BProcess -Executable $stage3Path -Arguments @($annotationSourcePath,$annotationStage3Exe) -WorkingDirectory $stage3Work -TimeoutMilliseconds 300000
+    Assert-M9B -Name 'Self-hosted Stage3 lexer/parser/sema accepts all three @shader stages' -Condition (-not $annotationStage3Build.TimedOut -and $annotationStage3Build.ExitCode -eq 0 -and (Test-Path -LiteralPath $annotationStage3Exe -PathType Leaf)) ('Exit=' + $annotationStage3Build.ExitCode + '; stderr=' + $annotationStage3Build.StdErr)
+    $annotationStage0Run = Invoke-M9BProcess -Executable $annotationStage0Exe -WorkingDirectory $stage0Work -TimeoutMilliseconds 60000
+    $annotationStage3Run = Invoke-M9BProcess -Executable $annotationStage3Exe -WorkingDirectory $stage3Work -TimeoutMilliseconds 60000
+    Assert-M9B -Name 'Stage0/Stage3 annotated shader functions execute with identical AOT behavior' -Condition ($annotationStage0Run.ExitCode -eq 0 -and $annotationStage3Run.ExitCode -eq 0 -and $annotationStage0Run.StdOut -ceq $annotationStage3Run.StdOut -and $annotationStage0Run.StdOut.Trim() -eq '41') ('Stage0=[' + $annotationStage0Run.StdOut + ']; Stage3=[' + $annotationStage3Run.StdOut + ']')
+    $invalidAnnotationPath = Join-Path $evidenceRoot 'shader-annotation-invalid.sharnou'
+    $invalidAnnotationExe0 = Join-Path $evidenceRoot 'ShaderAnnotation.Invalid.Stage0.exe'
+    $invalidAnnotationExe3 = Join-Path $stage3Work 'ShaderAnnotation.Invalid.Stage3.exe'
+    [IO.File]::WriteAllText($invalidAnnotationPath,'@shader(stage = geometry, entry = "InvalidEntry") fn InvalidEntry(): Integer { return 1; }',$utf8NoBom)
+    $invalidAnnotation0 = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-Source',$invalidAnnotationPath,'-Output',$invalidAnnotationExe0,'-EmitMode','AOT') -WorkingDirectory $repoRoot -TimeoutMilliseconds 60000
+    $invalidAnnotation3 = Invoke-M9BProcess -Executable $stage3Path -Arguments @($invalidAnnotationPath,$invalidAnnotationExe3) -WorkingDirectory $stage3Work -TimeoutMilliseconds 60000
+    Assert-M9B -Name 'Stage0 and Stage3 reject unsupported shader stages without emitting executables' -Condition ($invalidAnnotation0.ExitCode -ne 0 -and $invalidAnnotation3.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $invalidAnnotationExe0) -and -not (Test-Path -LiteralPath $invalidAnnotationExe3)) ('Stage0=' + $invalidAnnotation0.ExitCode + '; Stage3=' + $invalidAnnotation3.ExitCode)
     $skillsEvidencePath = Join-Path $repoRoot 'Build\CompilerSkills\compiler-skills-evidence.json'
     $skillsSummary = $null
     if (Test-Path -LiteralPath $skillsEvidencePath -PathType Leaf) { $skillsSummary = Get-Content -LiteralPath $skillsEvidencePath -Raw -Encoding UTF8 | ConvertFrom-Json }

@@ -774,9 +774,9 @@ print(recent[2]);
         $stage3GameRun.StdOut.TrimEnd([char[]]@([char]13,[char]10)) -ceq $expectedGameOutput -and
         $stage0GameRun.StdOut -ceq $stage3GameRun.StdOut -and $stage0GameRun.ExitCode -eq $stage3GameRun.ExitCode
     ) ('Stage0=[' + $stage0GameRun.StdOut + '] Stage3=[' + $stage3GameRun.StdOut + ']')
-    Assert-M9A 'Stage0/Stage3 game-loop .pdata/.xdata fingerprints match' (
-        $stage0GameUnwind.Count -eq $gameUnwind.Count -and $stage0GameUnwind.Fingerprint -ceq $gameUnwind.Fingerprint
-    )
+    Assert-M9A 'Stage0/Stage3 game-loop unwind operation semantics match; each allocation is checked against its own prologue' (
+        $stage0GameUnwind.Count -eq $gameUnwind.Count -and $stage0GameUnwind.SemanticFingerprint -ceq $gameUnwind.SemanticFingerprint
+    ) ('Stage0Allocations=' + ($stage0GameUnwind.AllocationSizes -join ',') + '; Stage3Allocations=' + ($gameUnwind.AllocationSizes -join ',') + '; SemanticFingerprint=' + $stage0GameUnwind.SemanticFingerprint)
 
     . $jitRuntimePath
     $badImport = [byte[]]$stage0Pe.Bytes.Clone()

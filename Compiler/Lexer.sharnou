@@ -4,7 +4,7 @@ import "Token.sharnou";
 // 0 EOF, -1 lexical error, 1 identifier, 2 integer, 3 string,
 // 4 true, 5 false, 6 struct, 7 fn, 8 let, 9 if, 10 else, 11 while,
 // 12 break, 13 continue, 14 return, 15 print, 16 Ptr, 17 Slice,
-// 18 import, 19 new, 20 null, 21 as, 22 trunc.
+// 18 import, 19 new, 20 null, 21 as, 22 trunc. Symbol kind 128 is '@'.
 // Symbol kinds:
 // 100 { 101 } 102 ( 103 ) 104 [ 105 ] 106 ; 107 , 108 :
 // 109 = 110 + 111 - 112 * 113 / 114 ! 115 < 116 > 117 &&
@@ -251,7 +251,8 @@ fn Stage8LexerTokenize(source: Slice<Byte>, output: Slice<Int64>): Integer {
                 else { if (ch == 62) { singleKind = 116; }
                 else { if (ch == 46) { singleKind = 125; }
                 else { if (ch == 38) { singleKind = 126; }
-}}}}}}}}}}}}}}}}}}}
+                else { if (ch == 64) { singleKind = 128; }
+}}}}}}}}}}}}}}}}}}}}
 
                 if (singleKind < 0) {
                     appendResult = Stage8LexerAppend(output, &tokenCount, -1, symbolStart, 1, line, symbolColumn);

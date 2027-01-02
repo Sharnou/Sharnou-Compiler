@@ -107,6 +107,73 @@ fn ShShaderOperationIsValid(opcode: Integer, resultType: Integer, leftType: Inte
     if (opcode == 6) { return (resultType == 5 || resultType == 6 || resultType == 7) && leftType == 1 && rightType == 1; }
     return false;
 }
+// Typed SSA operation stream uses eight Int64 words per record:
+// ResultId, Opcode, ResultType, Operand0, Operand1, Operand2, Immediate, Swizzle.
+// Opcodes 1..14 are LoadInput, LoadCBuffer, MatMul, VecMul, Dot3, Dot4,
+// Normalize, Sample2D, Add, Sub, Mul, Mad, StoreOutput and StoreUAV.
+fn ShShaderSSAResultType(operations: Slice<Int64>, priorCount: Integer, resultId: Integer): Integer {
+    if (priorCount < 0 || priorCount > 4096 || len(operations) < priorCount*8 || resultId <= 0) { return -1; }
+    let i: Integer = 0;
+    while (i < priorCount) {
+        if ((operations[i*8] as Integer) == resultId) { return operations[i*8+2] as Integer; }
+        i = i + 1;
+    }
+    return -1;
+}
+fn ShShaderSSAValidTypes(opcode: Integer, resultType: Integer, type0: Integer, type1: Integer, type2: Integer, operand0: Integer, operand1: Integer, operand2: Integer): Boolean {
+    if (opcode == 1) { return resultType >= 1 && resultType <= 11 && operand0 == 0 && operand1 == 0 && operand2 == 0; }
+    if (opcode == 2) { return (resultType >= 1 && resultType <= 9 || resultType == 12) && operand0 == 0 && operand1 == 0 && operand2 == 0; }
+    if (opcode == 3) { return operand0 > 0 && operand1 > 0 && operand2 == 0 && type0 == 9 && ((type1 == 7 && resultType == 7) || (type1 == 9 && resultType == 9)); }
+    if (opcode == 4) { return operand0 > 0 && operand1 > 0 && operand2 == 0 && type0 >= 5 && type0 <= 7 && resultType == type0 && (type1 == 1 || type1 == type0); }
+    if (opcode == 5) { return resultType == 1 && operand0 > 0 && operand1 > 0 && operand2 == 0 && type0 == 6 && type1 == 6; }
+    if (opcode == 6) { return resultType == 1 && operand0 > 0 && operand1 > 0 && operand2 == 0 && type0 == 7 && type1 == 7; }
+    if (opcode == 7) { return operand0 > 0 && operand1 == 0 && operand2 == 0 && type0 >= 5 && type0 <= 7 && resultType == type0; }
+    if (opcode == 8) { return resultType == 7 && operand0 > 0 && operand1 > 0 && operand2 > 0 && type0 == 10 && type1 == 11 && type2 == 5; }
+    if (opcode == 9 || opcode == 10 || opcode == 11) { return operand0 > 0 && operand1 > 0 && operand2 == 0 && type0 == type1 && resultType == type0 && resultType >= 1 && resultType <= 9; }
+    if (opcode == 12) { return operand0 > 0 && operand1 > 0 && operand2 > 0 && type0 == type1 && type0 == type2 && resultType == type0 && resultType >= 1 && resultType <= 9; }
+    if (opcode == 13 || opcode == 14) { return resultType == 0 && operand0 > 0 && operand1 == 0 && operand2 == 0 && type0 >= 1 && type0 <= 9; }
+    return false;
+}
+fn ShShaderSSAAppend(operations: Slice<Int64>, count: Ptr<Integer>, resultId: Integer, opcode: Integer, resultType: Integer, operand0: Integer, operand1: Integer, operand2: Integer, immediate: Int64, swizzle: Integer): Boolean {
+    if (*count < 0 || *count >= 4096 || len(operations) < (*count+1)*8 || opcode < 1 || opcode > 14 || swizzle < 0 || swizzle > 65535) { return false; }
+    if ((opcode <= 12 && (resultId <= 0 || resultType < 1 || resultType > 12)) || (opcode >= 13 && (resultId != 0 || resultType != 0))) { return false; }
+    if (opcode <= 12 && ShShaderSSAResultType(operations,*count,resultId) >= 0) { return false; }
+    let type0: Integer = -1; let type1: Integer = -1; let type2: Integer = -1;
+    if (operand0 > 0) { type0 = ShShaderSSAResultType(operations,*count,operand0); if (type0 < 0) { return false; } }
+    if (operand1 > 0) { type1 = ShShaderSSAResultType(operations,*count,operand1); if (type1 < 0) { return false; } }
+    if (operand2 > 0) { type2 = ShShaderSSAResultType(operations,*count,operand2); if (type2 < 0) { return false; } }
+    if (!ShShaderSSAValidTypes(opcode,resultType,type0,type1,type2,operand0,operand1,operand2)) { return false; }
+    let base: Integer = *count*8;
+    operations[base] = resultId as Int64; operations[base+1] = opcode as Int64;
+    operations[base+2] = resultType as Int64; operations[base+3] = operand0 as Int64;
+    operations[base+4] = operand1 as Int64; operations[base+5] = operand2 as Int64;
+    operations[base+6] = immediate; operations[base+7] = swizzle as Int64;
+    *count = *count + 1;
+    return true;
+}
+fn ShShaderSSAValidateGraph(operations: Slice<Int64>, operationCount: Integer): Boolean {
+    if (operationCount < 1 || operationCount > 4096 || len(operations) < operationCount*8) { return false; }
+    let i: Integer = 0;
+    while (i < operationCount) {
+        let base: Integer = i*8;
+        let resultId: Integer = operations[base] as Integer; let opcode: Integer = operations[base+1] as Integer;
+        let resultType: Integer = operations[base+2] as Integer; let operand0: Integer = operations[base+3] as Integer;
+        let operand1: Integer = operations[base+4] as Integer; let operand2: Integer = operations[base+5] as Integer;
+        let immediate: Int64 = operations[base+6];
+        let swizzle: Int64 = operations[base+7];
+        let prior: Integer = 0;
+        if (opcode < 1 || opcode > 14 || swizzle < (0 as Int64) || swizzle > (65535 as Int64)) { return false; }
+        if ((opcode <= 12 && (resultId <= 0 || resultType < 1 || resultType > 12)) || (opcode >= 13 && (resultId != 0 || resultType != 0))) { return false; }
+        while (prior < i) { if (opcode <= 12 && (operations[prior*8] as Integer) == resultId) { return false; } prior = prior + 1; }
+        let type0: Integer = -1; let type1: Integer = -1; let type2: Integer = -1;
+        if (operand0 > 0) { type0 = ShShaderSSAResultType(operations,i,operand0); if (type0 < 0) { return false; } }
+        if (operand1 > 0) { type1 = ShShaderSSAResultType(operations,i,operand1); if (type1 < 0) { return false; } }
+        if (operand2 > 0) { type2 = ShShaderSSAResultType(operations,i,operand2); if (type2 < 0) { return false; } }
+        if (!ShShaderSSAValidTypes(opcode,resultType,type0,type1,type2,operand0,operand1,operand2)) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
 fn ShShaderValidateModule(stage: Integer, inputCount: Integer, outputCount: Integer, cbufferCount: Integer, resourceCount: Integer, operationCount: Integer): Boolean {
     if (!ShShaderIsValidStage(stage)) { return false; }
     if (inputCount < 0 || inputCount > 32 || outputCount < 0 || outputCount > 32) { return false; }

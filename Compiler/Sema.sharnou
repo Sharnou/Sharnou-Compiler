@@ -1419,6 +1419,45 @@ fn Stage8BSemaBuildStructLayouts(source: Slice<Byte>, nodes: Slice<Int64>, progr
     return true;
 }
 
+fn Stage8BSemaShaderTextEquals(source: Slice<Byte>, nodes: Slice<Int64>, node: Integer, code: Integer): Boolean {
+    if (node < 0 || Stage8BSemaGet(nodes,node,0) != 20) { return false; }
+    let start: Integer = Stage8BSemaGet(nodes,node,5); let end: Integer = Stage8BSemaGet(nodes,node,6);
+    if (start < 0 || end > len(source) || end <= start) { return false; }
+    if (code == 1) { return end-start == 6 && (source[start] as Integer)==115 && (source[start+1] as Integer)==104 && (source[start+2] as Integer)==97 && (source[start+3] as Integer)==100 && (source[start+4] as Integer)==101 && (source[start+5] as Integer)==114; }
+    if (code == 2) { return end-start == 5 && (source[start] as Integer)==115 && (source[start+1] as Integer)==116 && (source[start+2] as Integer)==97 && (source[start+3] as Integer)==103 && (source[start+4] as Integer)==101; }
+    if (code == 3) { return end-start == 6 && (source[start] as Integer)==118 && (source[start+1] as Integer)==101 && (source[start+2] as Integer)==114 && (source[start+3] as Integer)==116 && (source[start+4] as Integer)==101 && (source[start+5] as Integer)==120; }
+    if (code == 4) { return end-start == 5 && (source[start] as Integer)==112 && (source[start+1] as Integer)==105 && (source[start+2] as Integer)==120 && (source[start+3] as Integer)==101 && (source[start+4] as Integer)==108; }
+    if (code == 5) { return end-start == 7 && (source[start] as Integer)==99 && (source[start+1] as Integer)==111 && (source[start+2] as Integer)==109 && (source[start+3] as Integer)==112 && (source[start+4] as Integer)==117 && (source[start+5] as Integer)==116 && (source[start+6] as Integer)==101; }
+    if (code == 6) { return end-start == 5 && (source[start] as Integer)==101 && (source[start+1] as Integer)==110 && (source[start+2] as Integer)==116 && (source[start+3] as Integer)==114 && (source[start+4] as Integer)==121; }
+    return false;
+}
+fn Stage8BSemaShaderEntryMatches(source: Slice<Byte>, nodes: Slice<Int64>, entryNode: Integer, functionNode: Integer): Boolean {
+    if (entryNode < 0 || functionNode < 0 || Stage8BSemaGet(nodes,entryNode,0) != 22 || Stage8BSemaGet(nodes,functionNode,0) != 4) { return false; }
+    let entryStart: Integer = Stage8BSemaGet(nodes,entryNode,5); let entryEnd: Integer = Stage8BSemaGet(nodes,entryNode,6);
+    let signature: Integer = Stage8BSemaGet(nodes,functionNode,2); let functionName: Integer = Stage8BSemaGet(nodes,signature,2);
+    let nameStart: Integer = Stage8BSemaGet(nodes,functionName,5); let nameEnd: Integer = Stage8BSemaGet(nodes,functionName,6);
+    if (entryStart < 0 || entryEnd > len(source) || entryEnd-entryStart < 3 || nameStart < 0 || nameEnd > len(source) || nameEnd <= nameStart) { return false; }
+    if ((source[entryStart] as Integer) != 34 || (source[entryEnd-1] as Integer) != 34 || entryEnd-entryStart-2 != nameEnd-nameStart) { return false; }
+    let i: Integer = 0; while (i < nameEnd-nameStart) { if ((source[entryStart+1+i] as Integer) != (source[nameStart+i] as Integer)) { return false; } i=i+1; }
+    return true;
+}
+fn Stage8BSemaValidateShaderAnnotations(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
+    let item: Integer = Stage8BSemaGet(nodes,program,2);
+    while (item >= 0) {
+        if (Stage8BSemaGet(nodes,item,0) == 41) {
+            let shaderName: Integer = Stage8BSemaGet(nodes,item,2); let stageKey: Integer = Stage8BSemaGet(nodes,item,3);
+            let stageValue: Integer = Stage8BSemaGet(nodes,item,9); let entryKey: Integer = Stage8BSemaGet(nodes,stageValue,4);
+            let entryValue: Integer = Stage8BSemaGet(nodes,entryKey,4); let functionNode: Integer = Stage8BSemaGet(nodes,item,4);
+            let stageCode: Integer = 0;
+            if (Stage8BSemaShaderTextEquals(source,nodes,stageValue,3)) { stageCode=1; }
+            else { if (Stage8BSemaShaderTextEquals(source,nodes,stageValue,4)) { stageCode=2; }
+            else { if (Stage8BSemaShaderTextEquals(source,nodes,stageValue,5)) { stageCode=3; } } }
+            if (!Stage8BSemaShaderTextEquals(source,nodes,shaderName,1) || !Stage8BSemaShaderTextEquals(source,nodes,stageKey,2) || !Stage8BSemaShaderTextEquals(source,nodes,entryKey,6) || stageCode == 0 || functionNode < 0 || Stage8BSemaGet(nodes,functionNode,0) != 4 || !Stage8BSemaShaderEntryMatches(source,nodes,entryValue,functionNode)) { *en=item; *ec=82; return false; }
+        }
+        item=Stage8BSemaGet(nodes,item,4);
+    }
+    return true;
+}
 fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, en: Ptr<Integer>, ec: Ptr<Integer>): Boolean {
     let storage: Int64[] = new Int64[3072];
     let symbols: Slice<Int64> = storage[0..len(storage)];
@@ -1443,6 +1482,7 @@ fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, 
         }
         decl=Stage8BSemaGet(nodes,decl,4);
     }
+    if (!Stage8BSemaValidateShaderAnnotations(source,nodes,program,en,ec)) { return false; }
     let layoutStorage: Int64[] = new Int64[4096];
     let layouts: Slice<Int64> = layoutStorage[0..len(layoutStorage)];
     if (!Stage8BSemaBuildStructLayouts(source,nodes,program,layouts,en,ec)) { return false; }
@@ -1486,7 +1526,7 @@ fn Stage8BSemaCheck(source: Slice<Byte>, nodes: Slice<Int64>, program: Integer, 
     item=Stage8BSemaGet(nodes,program,2);
     while (item >= 0) {
         let k: Integer = Stage8BSemaGet(nodes,item,0);
-        if (k != 2 && k != 4 && k != 5) {
+        if (k != 2 && k != 4 && k != 5 && k != 41) {
             if (!Stage8BSemaStatement(source,nodes,program,item,symbols,&count,0,0,0,en,ec)) { return false; }
         }
         item=Stage8BSemaGet(nodes,item,4);

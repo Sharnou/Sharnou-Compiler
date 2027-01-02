@@ -1455,7 +1455,7 @@ fn Stage8BFullLowerFunction(source: Slice<Byte>, nodes: Slice<Int64>, program: I
         let item: Integer=Stage8BFullGet(nodes,program,2);
         while(item>=0){
             let k: Integer=Stage8BFullGet(nodes,item,0);
-            if(k!=2 && k!=4 && k!=5){
+            if(k!=2 && k!=4 && k!=5 && k!=41){
                 if(!Stage8BFullLowerStatement(source,nodes,program,workspace,fnIndex,item,en,ec)){return false;}
             }
             item=Stage8BFullGet(nodes,item,4);

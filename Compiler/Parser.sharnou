@@ -8,7 +8,7 @@ import "Ast.sharnou";
 // 25 Call, 26 Unary, 27 Multiplicative, 28 Additive,
 // 29 Comparison, 30 LogicalAnd, 31 LogicalOr, 32 Index,
 // 33 Slice, 34 FieldAccess, 35 NewArray, 36 Cast, 37 Group,
-// 38 FunctionSignature, 39 StructLiteral, 40 StructInitializer, 99 Error.
+// 38 FunctionSignature, 39 StructLiteral, 40 StructInitializer, 41 ShaderAnnotation, 99 Error.
 // Each node uses Stage8AstRecord: Kind, Operator, Left, Right, NextSibling,
 // Start, End, Line, Column, Auxiliary. Left/Right/Auxiliary refer to node ids
 // unless documented otherwise. Sibling lists are linked by NextSibling.
@@ -495,6 +495,34 @@ fn Stage8ParserParseFunction(tokens: Slice<Int64>, cursor: Ptr<Integer>, nodes: 
     return Stage8ParserAddNode(tokens, nodes, nodeCount, 4, 0, signature, body, start, *cursor - 1, returnType);
 }
 
+fn Stage8ParserParseShaderAnnotation(tokens: Slice<Int64>, cursor: Ptr<Integer>, nodes: Slice<Int64>, nodeCount: Ptr<Integer>): Integer {
+    let start: Integer = *cursor;
+    if (!Stage8ParserConsume(tokens,cursor,128)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,128); }
+    if (Stage8ParserKind(tokens,cursor) != 1) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,1); }
+    let shaderToken: Integer = *cursor; let shaderName: Integer = Stage8ParserAddNode(tokens,nodes,nodeCount,20,0,-1,-1,shaderToken,shaderToken,0);
+    *cursor = *cursor + 1;
+    if (!Stage8ParserConsume(tokens,cursor,102)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,102); }
+    if (Stage8ParserKind(tokens,cursor) != 1) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,1); }
+    let stageKeyToken: Integer = *cursor; let stageKey: Integer = Stage8ParserAddNode(tokens,nodes,nodeCount,20,0,-1,-1,stageKeyToken,stageKeyToken,0);
+    *cursor = *cursor + 1;
+    if (!Stage8ParserConsume(tokens,cursor,109)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,109); }
+    if (Stage8ParserKind(tokens,cursor) != 1) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,1); }
+    let stageValueToken: Integer = *cursor; let stageValue: Integer = Stage8ParserAddNode(tokens,nodes,nodeCount,20,0,-1,-1,stageValueToken,stageValueToken,0);
+    *cursor = *cursor + 1;
+    if (!Stage8ParserConsume(tokens,cursor,107)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,107); }
+    if (Stage8ParserKind(tokens,cursor) != 1) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,1); }
+    let entryKeyToken: Integer = *cursor; let entryKey: Integer = Stage8ParserAddNode(tokens,nodes,nodeCount,20,0,-1,-1,entryKeyToken,entryKeyToken,0);
+    *cursor = *cursor + 1;
+    if (!Stage8ParserConsume(tokens,cursor,109)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,109); }
+    if (Stage8ParserKind(tokens,cursor) != 3) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,3); }
+    let entryToken: Integer = *cursor; let entryValue: Integer = Stage8ParserAddNode(tokens,nodes,nodeCount,22,0,-1,-1,entryToken,entryToken,0);
+    *cursor = *cursor + 1;
+    if (!Stage8ParserConsume(tokens,cursor,103)) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,103); }
+    if (Stage8ParserKind(tokens,cursor) != 7) { return Stage8ParserFail(tokens,cursor,nodes,nodeCount,7); }
+    let link0: Integer = Stage8AstLink(nodes,stageValue,entryKey);
+    let link1: Integer = Stage8AstLink(nodes,entryKey,entryValue);
+    return Stage8ParserAddNode(tokens,nodes,nodeCount,41,0,shaderName,stageKey,start,*cursor-1,stageValue);
+}
 fn Stage8ParserParse(tokens: Slice<Int64>, nodes: Slice<Int64>, nodeCount: Ptr<Integer>): Integer {
     let cursor: Integer = 0;
     let linkResult: Integer = 0;
@@ -506,7 +534,9 @@ fn Stage8ParserParse(tokens: Slice<Int64>, nodes: Slice<Int64>, nodeCount: Ptr<I
         let kind: Integer = Stage8ParserKind(tokens, &cursor);
         let item: Integer = -1;
         if (kind == -1) { return Stage8ParserFail(tokens, &cursor, nodes, nodeCount, 0); }
-        if (kind == 6) {
+        if (kind == 128) {
+            item = Stage8ParserParseShaderAnnotation(tokens,&cursor,nodes,nodeCount);
+        } else { if (kind == 6) {
             item = Stage8ParserParseStruct(tokens, &cursor, nodes, nodeCount);
         } else { if (kind == 7) {
             item = Stage8ParserParseFunction(tokens, &cursor, nodes, nodeCount);
@@ -520,7 +550,7 @@ fn Stage8ParserParse(tokens: Slice<Int64>, nodes: Slice<Int64>, nodeCount: Ptr<I
         } else {
             item = Stage8ParserParseStatement(tokens, &cursor, nodes, nodeCount);
         }
-}}
+}}}
         if (item < 0) { return -1; }
         if (firstItem < 0) { firstItem = item; }
         if (lastItem >= 0) { linkResult = Stage8AstLink(nodes, lastItem, item); }
