@@ -1,9 +1,9 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-12-31 Africa/Cairo
+**Last maintained:** 2027-01-02 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Milestone 9A - Stage3 native Win64 JIT/JIT-cache and API integration (DEFER / NOT ACCEPTED)  
+**Current focus:** Milestone 9B - record-driven Shader IR lowering, source-derived CBuffer reflection, and complete D3D11 WARP execution (DEFER / NOT ACCEPTED)  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -452,3 +452,36 @@ The current HLSL and SPIR-V emitters are still canonical stage templates, not ge
 ### Qualification disposition
 
 DEFER / NOT ACCEPTED. Source implementation presence, a twelve-module declaration, pending Actions runs or a green aggregate alone do not establish milestone acceptance. The earlier 1a552dfe logs exposed a Stage0 fixture grammar error for a bare sh_process_exit statement and a PowerShell automatic $Args parameter collision; both were repaired on the PR branch. Final-head Windows evidence remains mandatory.
+
+
+## PR #287 Milestone 9B engineering checkpoint — 2027-01-02
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `stage8c2-selfhost-bootstrap-20261229`  
+PR: #287, OPEN / DRAFT / UNMERGED  
+Base: `stage8c1-selfhost-codegen-pe-20261225` @ `b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17`  
+Prepared source commit incorporated: `5119c9760f276e334296f1b9eb69b12ceb1b8696`  
+Stage8A test correction: `4bfdf60f26a71d075e8d02740ed8c540d474efd1`
+
+### Work actually incorporated
+
+- Fast-forwarded the existing PR branch to the user's prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696`; no new branch or PR was created.
+- That commit repairs Milestone 9A unwind semantic-fingerprint comparison, adds the `@` lexer token and `@shader(stage = ..., entry = "...")` AST/parser/Sema support, skips annotation nodes during normal full-IR lowering, adds typed SSA record validation/append helpers, and corrects Byte casts in the Milestone 9B driver.
+- The prepared-commit workflow exposed a stale Stage8A negative fixture: `@` had become a valid annotation token, while the test still expected a lexical rejection for `let x = @;`. Commit `4bfdf60f26a71d075e8d02740ed8c540d474efd1` updates the Stage0 token-kind reference map and expects the invalid expression context to be rejected by the parser. This is a test-oracle correction; exact-head Windows confirmation is required.
+
+### Required engineering pieces still NOT IMPLEMENTED
+
+1. **AST to typed SSA shader lowering:** annotations are parsed and semantically matched to function names, but function-body AST nodes are not traversed into `ShaderOperation` records. The test driver manually appends SSA records; that is not AST-derived lowering.
+2. **General record-driven HLSL/DXBC and SPIR-V:** `ShShaderEmitHlsl` still emits fixed vertex/pixel/compute strings. `ShShaderDecodeSpirvBase64` still selects embedded canonical Base64 modules. Existing record validators are not consumed by a general code generator. Stage0's `Compile-ShaderModule` can compile supplied HLSL with real `d3dcompiler_47.dll!D3DCompile`, validate DXBC, and probe genuine DXC availability; this host capability does not make the self-hosted record emitters general-purpose. Never synthesize DXBC or DXIL.
+3. **Source-derived Stage0/Stage3 CBuffer reflection:** `ShShaderReflectCBuffer` calculates layout from supplied type-code/array-count arrays, and Stage0 `Reflect-CBufferLayout` accepts JSON field descriptions. The test still supplies fixed field names/types and expected offsets. Actual struct AST/IR field names, source types, HLSL types, arrays, padding and aligned size are not emitted identically by both compilers.
+4. **Full three-stage D3D11 WARP execution:** current WARP coverage allocates a real constant-buffer object only. No complete VS+PS input-layout/vertex-buffer/render-target/staging-readback pipeline or CS shader/UAV dispatch/readback is proven.
+
+### Exact-head CI handling
+
+The four Windows Server 2022 lanes triggered for prepared commit `5119c9760f276e334296f1b9eb69b12ceb1b8696` checked out that exact SHA. The Stage7A push and PR combined `Test.ps1` steps and their independent Stage8A checks reported failure; Stage7D and Stage7E independent steps passed in those lanes. The PR M6 lane also reported Stage8A failure after Stage7A-7E passed; its later stages were consequently skipped. The Stage8A negative-fixture mismatch was corrected in `4bfdf60f26a71d075e8d02740ed8c540d474efd1`. Workflow runs on `4bfdf60f26a71d075e8d02740ed8c540d474efd1` were queued/pending at the last pre-documentation poll. None of these stale/pre-documentation heads can qualify the final documentation-bearing HEAD.
+
+The final documentation-bearing HEAD must have all four exact-head Windows Server 2022 workflows complete with SUCCESS and zero failed steps. Inspect each step, preserve failed attempts, download and independently audit raw artifacts, verify Stage2Compiler.exe and Stage3Compiler.exe SHA-256 equality, verify all five compiler skills, and compare uncompressed push/PR artifact payloads. A green aggregate alone is insufficient.
+
+### Disposition and next engineering boundary
+
+Milestone 9B remains **DEFER / NOT ACCEPTED**. The four items above are blocking implementation gates; parser acceptance, manually-created SSA records, fixed proof templates, JSON cbuffer input, constant-buffer allocation, or source presence do not satisfy them. Continue only on this existing branch/PR. Keep PR #287 OPEN / DRAFT / UNMERGED for owner review. No acceptance, merge, release, default-branch promotion, or new PR is authorized by this checkpoint.
