@@ -229,11 +229,11 @@ try {
     if ($shaderModuleText -match '(?m)^\s*import\s+') { throw 'ShaderCompiler.sharnou must remain a dependency-free import leaf.' }
     $driver = @'
 fn ShaderWriteI32(output: Slice<Byte>, cursor: Ptr<Integer>, value: Int64): Boolean {
-    if (value < 0 || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
-    output[*cursor] = (value % 256) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / 256) % 256) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / 65536) % 256) as Byte; *cursor = *cursor + 1;
-    output[*cursor] = ((value / 16777216) % 256) as Byte; *cursor = *cursor + 1;
+    if (value < (0 as Int64) || *cursor < 0 || *cursor + 4 > len(output)) { return false; }
+    output[*cursor] = (value % (256 as Int64)) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / (256 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / (65536 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
+    output[*cursor] = ((value / (16777216 as Int64)) % 256) as Byte; *cursor = *cursor + 1;
     return true;
 }
 fn ShaderWriteText(stage: Integer): Integer {
@@ -287,9 +287,9 @@ fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4
 arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
 let totalAlignedSizeBytes: Int64 = 0;
 if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,offsets,sizes,paddingStarts,paddingSizes,5,&totalAlignedSizeBytes)) { failed = true; }
-if (totalAlignedSizeBytes != 144 || offsets[0] != 0 || offsets[1] != 12 || offsets[2] != 16 || offsets[3] != 32 || offsets[4] != 96 ||
-    sizes[0] != 12 || sizes[1] != 4 || sizes[2] != 8 || sizes[3] != 64 || sizes[4] != 48 ||
-    paddingStarts[3] != 24 || paddingSizes[3] != 8 || paddingSizes[5] != 0) { failed = true; }
+if (totalAlignedSizeBytes != (144 as Int64) || offsets[0] != (0 as Int64) || offsets[1] != (12 as Int64) || offsets[2] != (16 as Int64) || offsets[3] != (32 as Int64) || offsets[4] != (96 as Int64) ||
+    sizes[0] != (12 as Int64) || sizes[1] != (4 as Int64) || sizes[2] != (8 as Int64) || sizes[3] != (64 as Int64) || sizes[4] != (48 as Int64) ||
+    paddingStarts[3] != (24 as Int64) || paddingSizes[3] != (8 as Int64) || paddingSizes[5] != (0 as Int64)) { failed = true; }
 
 let metadataStorage: Byte[] = new Byte[100];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
@@ -309,7 +309,7 @@ let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
 
 // Semantic negative guards must reject invalid stage/op/type declarations.
 if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1) ||
-    ShShaderTypeSize(99) != -1 || !ShShaderCBufferRegisterIsValid(13) || ShShaderCBufferRegisterIsValid(14) ||
+    ShShaderTypeSize(99) != ((-1) as Int64) || !ShShaderCBufferRegisterIsValid(13) || ShShaderCBufferRegisterIsValid(14) ||
     !ShShaderSemanticIsValid(1,0,false) || !ShShaderSemanticIsValid(2,5,true) || !ShShaderSemanticIsValid(3,6,false)) {
     failed = true;
 }
