@@ -5,7 +5,7 @@ $script:SharnouShaderNativeApi = $null
 function Get-SharnouShaderNativeApi {
     if ($null -ne $script:SharnouShaderNativeApi) { return $script:SharnouShaderNativeApi }
     $assemblyName = [System.Reflection.AssemblyName]::new('Sharnou.ShaderNative.' + [Guid]::NewGuid().ToString('N'))
-    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName,[System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $assembly = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($assemblyName,[System.Reflection.Emit.AssemblyBuilderAccess]::Run)
     $module = $assembly.DefineDynamicModule('ShaderNativeMethods')
     $typeBuilder = $module.DefineType('SharnouShaderNative',[System.Reflection.TypeAttributes]::Public -bor [System.Reflection.TypeAttributes]::Abstract -bor [System.Reflection.TypeAttributes]::Sealed)
     $attrs = [System.Reflection.MethodAttributes]::Public -bor [System.Reflection.MethodAttributes]::Static -bor [System.Reflection.MethodAttributes]::PinvokeImpl
