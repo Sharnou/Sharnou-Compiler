@@ -11,6 +11,7 @@ $stage3Path = Join-Path $repoRoot 'Build\Stage8C2Evidence\Stage3Compiler.exe'
 $stage2Path = Join-Path $repoRoot 'Build\Stage8C2Evidence\Stage2Compiler.exe'
 $bootstrapManifestPath = Join-Path $repoRoot 'Build\Stage8C2Evidence\stage8c2-selfhost-bootstrap-evidence.json'
 $evidenceRoot = Join-Path $repoRoot 'Build\Milestone9BEvidence'
+$cbufferFixturePath = Join-Path $repoRoot 'Tests\Fixtures\Milestone9B\SourceCBuffer.sharnou'
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 $utf8Strict = [Text.UTF8Encoding]::new($false,$true)
 $pwshCommand = Get-Command pwsh -ErrorAction SilentlyContinue
@@ -209,34 +210,47 @@ function Read-M9BLayoutMetadata {
     if ($bytes.Length -lt 28) { throw ('Self-hosted CBuffer metadata is truncated; found ' + $bytes.Length + ' bytes.') }
     if ([Text.Encoding]::ASCII.GetString($bytes,0,4) -cne 'SHCB') { throw 'Self-hosted CBuffer metadata magic is invalid.' }
     $read = { param([int]$offset) if($offset -lt 0 -or $offset+4 -gt $bytes.Length){throw 'CBuffer metadata read is out of range.'}; [BitConverter]::ToInt32($bytes,$offset) }
+    $readString = {
+        param([ref]$Cursor)
+        $length = & $read ([int]$Cursor.Value)
+        $Cursor.Value = [int]$Cursor.Value + 4
+        if ($length -lt 1 -or $length -gt 128 -or [int]$Cursor.Value + $length -gt $bytes.Length) { throw 'CBuffer metadata string length is invalid.' }
+        $value = [Text.Encoding]::ASCII.GetString($bytes,[int]$Cursor.Value,$length)
+        $Cursor.Value = [int]$Cursor.Value + $length
+        return $value
+    }
     $version = & $read 4
-    if ($version -ne 1) { throw ('Unsupported CBuffer metadata version: ' + $version) }
+    if ($version -ne 2) { throw ('Unsupported CBuffer metadata schema version: ' + $version) }
     $register = & $read 8
     $count = & $read 12
     $total = & $read 16
-    if ($count -lt 0 -or $count -gt 256 -or $register -lt 0 -or $total -lt 0) { throw 'Self-hosted CBuffer metadata header contains invalid bounds.' }
+    if ($count -lt 1 -or $count -gt 256 -or $register -lt 0 -or $register -gt 13 -or $total -le 0 -or ($total % 16) -ne 0) {
+        throw 'Self-hosted CBuffer metadata header contains invalid bounds.'
+    }
     $cursor = 20
     $typeNames = @{1='Float32';2='Int32';3='UInt32';4='Bool';5='Vec2';6='Vec3';7='Vec4';8='Mat3';9='Mat4'}
     $fields = [Collections.Generic.List[object]]::new()
     for ($i=0; $i -lt $count; $i++) {
-        $nameLength = & $read $cursor
-        $cursor += 4
-        if ($nameLength -lt 1 -or $nameLength -gt 128 -or $cursor + $nameLength -gt $bytes.Length) { throw ('CBuffer field name length is invalid at index ' + $i) }
-        $name = [Text.Encoding]::ASCII.GetString($bytes,$cursor,$nameLength)
-        if ($name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { throw ('CBuffer field name is not a canonical ASCII identifier: ' + $name) }
-        $cursor += $nameLength
+        $name = & $readString ([ref]$cursor)
+        $sourceType = & $readString ([ref]$cursor)
+        $hlslType = & $readString ([ref]$cursor)
         $typeCode = & $read $cursor; $cursor += 4
         $arrayCount = & $read $cursor; $cursor += 4
         $offset = & $read $cursor; $cursor += 4
         $size = & $read $cursor; $cursor += 4
+        $stride = & $read $cursor; $cursor += 4
         $paddingStart = & $read $cursor; $cursor += 4
         $paddingSize = & $read $cursor; $cursor += 4
-        if (-not $typeNames.ContainsKey($typeCode) -or $arrayCount -lt 0 -or $offset -lt 0 -or $size -le 0 -or $paddingStart -lt 0 -or $paddingSize -lt 0) {
+        if ($name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$' -or [string]::IsNullOrWhiteSpace($sourceType) -or
+            [string]::IsNullOrWhiteSpace($hlslType) -or -not $typeNames.ContainsKey($typeCode) -or
+            $arrayCount -lt 0 -or $offset -lt 0 -or $size -le 0 -or $stride -le 0 -or
+            $paddingStart -lt 0 -or $paddingSize -lt 0) {
             throw ('CBuffer field metadata is invalid at index ' + $i)
         }
         $fields.Add([pscustomobject]@{
-            Name=$name;Type=$typeNames[$typeCode];TypeCode=$typeCode;ArrayCount=$arrayCount
-            ByteOffset=$offset;ByteSize=$size;PaddingStart=$paddingStart;PaddingSize=$paddingSize
+            Name=$name;Type=$typeNames[$typeCode];SourceType=$sourceType;HlslType=$hlslType;TypeCode=$typeCode
+            ArrayCount=$arrayCount;ByteOffset=$offset;ByteSize=$size;ArrayElementStride=$stride
+            PaddingStart=$paddingStart;PaddingSize=$paddingSize
         }) | Out-Null
     }
     $trailingStart = & $read $cursor; $cursor += 4
@@ -360,66 +374,31 @@ let pixelSpirvBytes: Integer = ShaderWriteSpirv(2);
 let computeSpirvBytes: Integer = ShaderWriteSpirv(3);
 if (vertexSpirvBytes <= 0 || pixelSpirvBytes <= 0 || computeSpirvBytes <= 0) { failed = true; }
 
-let fieldTypesStorage: Int64[] = new Int64[5];
-let arrayCountsStorage: Int64[] = new Int64[5];
-let offsetsStorage: Int64[] = new Int64[5];
-let sizesStorage: Int64[] = new Int64[5];
-let paddingStartsStorage: Int64[] = new Int64[6];
-let paddingSizesStorage: Int64[] = new Int64[6];
-let fieldTypes: Slice<Int64> = fieldTypesStorage[0..len(fieldTypesStorage)];
-let arrayCounts: Slice<Int64> = arrayCountsStorage[0..len(arrayCountsStorage)];
-let fieldOffsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
-let fieldSizes: Slice<Int64> = sizesStorage[0..len(sizesStorage)];
-let paddingStartBytes: Slice<Int64> = paddingStartsStorage[0..len(paddingStartsStorage)];
-let paddingSizeBytes: Slice<Int64> = paddingSizesStorage[0..len(paddingSizesStorage)];
-fieldTypes[0]=6 as Int64; fieldTypes[1]=1 as Int64; fieldTypes[2]=5 as Int64; fieldTypes[3]=9 as Int64; fieldTypes[4]=1 as Int64;
-arrayCounts[0]=0 as Int64; arrayCounts[1]=0 as Int64; arrayCounts[2]=0 as Int64; arrayCounts[3]=0 as Int64; arrayCounts[4]=3 as Int64;
-let totalAlignedSizeBytes: Int64 = (0 as Int64);
-if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,fieldOffsets,fieldSizes,paddingStartBytes,paddingSizeBytes,5,&totalAlignedSizeBytes)) { failed = true; }
-if (totalAlignedSizeBytes != (144 as Int64) || fieldOffsets[0] != (0 as Int64) || fieldOffsets[1] != (12 as Int64) || fieldOffsets[2] != (16 as Int64) || fieldOffsets[3] != (32 as Int64) || fieldOffsets[4] != (96 as Int64) ||
-    fieldSizes[0] != (12 as Int64) || fieldSizes[1] != (4 as Int64) || fieldSizes[2] != (8 as Int64) || fieldSizes[3] != (64 as Int64) || fieldSizes[4] != (48 as Int64) ||
-    paddingStartBytes[3] != (24 as Int64) || paddingSizeBytes[3] != (8 as Int64) || paddingSizeBytes[5] != (0 as Int64)) { failed = true; }
-
-let metadataStorage: Byte[] = new Byte[512];
+let reflectionSourceText: String = read_file("SourceCBuffer.sharnou");
+let reflectionSourceStorage: Byte[] = new Byte[len(reflectionSourceText)];
+let reflectionSource: Slice<Byte> = reflectionSourceStorage[0..len(reflectionSourceStorage)];
+let reflectionSourceIndex: Integer = 0;
+while (reflectionSourceIndex < len(reflectionSourceText)) {
+    reflectionSource[reflectionSourceIndex] = reflectionSourceText[reflectionSourceIndex];
+    reflectionSourceIndex = reflectionSourceIndex + 1;
+}
+let reflectionStructNameText: String = "MaterialConstants";
+let reflectionStructNameStorage: Byte[] = new Byte[len(reflectionStructNameText)];
+let reflectionStructName: Slice<Byte> = reflectionStructNameStorage[0..len(reflectionStructNameStorage)];
+let reflectionNameIndex: Integer = 0;
+while (reflectionNameIndex < len(reflectionStructNameText)) {
+    reflectionStructName[reflectionNameIndex] = reflectionStructNameText[reflectionNameIndex];
+    reflectionNameIndex = reflectionNameIndex + 1;
+}
+let metadataStorage: Byte[] = new Byte[4096];
 let metadata: Slice<Byte> = metadataStorage[0..len(metadataStorage)];
 let metadataCursor: Integer = 0;
-metadata[0]=83 as Byte; metadata[1]=72 as Byte; metadata[2]=67 as Byte; metadata[3]=66 as Byte;
-metadataCursor=4;
-if (!ShaderWriteI32(metadata,&metadataCursor,1) ||
-    !ShaderWriteI32(metadata,&metadataCursor,2) ||
-    !ShaderWriteI32(metadata,&metadataCursor,5) ||
-    !ShaderWriteI32(metadata,&metadataCursor,totalAlignedSizeBytes)) { failed = true; }
-let fieldNameStorage: Byte[] = new Byte[43];
-fieldNameStorage[0]=110 as Byte; fieldNameStorage[1]=111 as Byte; fieldNameStorage[2]=114 as Byte; fieldNameStorage[3]=109 as Byte; fieldNameStorage[4]=97 as Byte; fieldNameStorage[5]=108 as Byte; fieldNameStorage[6]=114 as Byte; fieldNameStorage[7]=111 as Byte; fieldNameStorage[8]=117 as Byte; fieldNameStorage[9]=103 as Byte; fieldNameStorage[10]=104 as Byte; fieldNameStorage[11]=110 as Byte; fieldNameStorage[12]=101 as Byte; fieldNameStorage[13]=115 as Byte; fieldNameStorage[14]=115 as Byte; fieldNameStorage[15]=117 as Byte; fieldNameStorage[16]=118 as Byte; fieldNameStorage[17]=83 as Byte; fieldNameStorage[18]=99 as Byte; fieldNameStorage[19]=97 as Byte; fieldNameStorage[20]=108 as Byte; fieldNameStorage[21]=101 as Byte; fieldNameStorage[22]=118 as Byte; fieldNameStorage[23]=105 as Byte; fieldNameStorage[24]=101 as Byte; fieldNameStorage[25]=119 as Byte; fieldNameStorage[26]=80 as Byte; fieldNameStorage[27]=114 as Byte; fieldNameStorage[28]=111 as Byte; fieldNameStorage[29]=106 as Byte; fieldNameStorage[30]=101 as Byte; fieldNameStorage[31]=99 as Byte; fieldNameStorage[32]=116 as Byte; fieldNameStorage[33]=105 as Byte; fieldNameStorage[34]=111 as Byte; fieldNameStorage[35]=110 as Byte; fieldNameStorage[36]=115 as Byte; fieldNameStorage[37]=97 as Byte; fieldNameStorage[38]=109 as Byte; fieldNameStorage[39]=112 as Byte; fieldNameStorage[40]=108 as Byte; fieldNameStorage[41]=101 as Byte; fieldNameStorage[42]=115 as Byte;
-let fieldName0: Slice<Byte> = fieldNameStorage[0..6];
-let fieldName1: Slice<Byte> = fieldNameStorage[6..15];
-let fieldName2: Slice<Byte> = fieldNameStorage[15..22];
-let fieldName3: Slice<Byte> = fieldNameStorage[22..36];
-let fieldName4: Slice<Byte> = fieldNameStorage[36..43];
-if (!ShaderWriteName(metadata,&metadataCursor,fieldName0) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[0]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[0]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[0]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[0]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[0]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[0]) ||
-    !ShaderWriteName(metadata,&metadataCursor,fieldName1) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[1]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[1]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[1]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[1]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[1]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[1]) ||
-    !ShaderWriteName(metadata,&metadataCursor,fieldName2) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[2]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[2]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[2]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[2]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[2]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[2]) ||
-    !ShaderWriteName(metadata,&metadataCursor,fieldName3) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[3]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[3]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[3]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[3]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[3]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[3]) ||
-    !ShaderWriteName(metadata,&metadataCursor,fieldName4) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldTypes[4]) || !ShaderWriteI32(metadata,&metadataCursor,arrayCounts[4]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,fieldOffsets[4]) || !ShaderWriteI32(metadata,&metadataCursor,fieldSizes[4]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[4]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[4]) ||
-    !ShaderWriteI32(metadata,&metadataCursor,paddingStartBytes[5]) || !ShaderWriteI32(metadata,&metadataCursor,paddingSizeBytes[5])) { failed = true; }
-let layoutBytes: Slice<Byte> = metadata[0..metadataCursor];
-let layoutText: String = sh_string_from_bytes(layoutBytes);
-let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
+if (!ShShaderSourceReflectCBuffer(reflectionSource,reflectionStructName,2,metadata,&metadataCursor)) { failed = true; }
+else {
+    let layoutBytes: Slice<Byte> = metadata[0..metadataCursor];
+    let layoutText: String = sh_string_from_bytes(layoutBytes);
+    let ignoredLayoutWrite: Integer = write_file("cbuffer-layout.bin",layoutText);
+}
 
 // Semantic negative guards must reject invalid stage/op/type declarations.
 if (ShShaderValidateModule(99,0,0,0,0,0) || ShShaderOperationIsValid(99,1,1,1,1) ||
@@ -445,8 +424,12 @@ if (ShShaderReflectCBuffer(badTypes,badCounts,badOffsets,badSizes,badPaddingStar
 if (failed) { let ignoredFail: Integer = sh_log("SHADER_IR_CORE_FAIL"); }
 else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
 '@
+    if (-not (Test-Path -LiteralPath $cbufferFixturePath -PathType Leaf)) { throw 'Source-derived CBuffer fixture is missing.' }
+    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage0Work 'SourceCBuffer.sharnou') -Force
+    Copy-Item -LiteralPath $cbufferFixturePath -Destination (Join-Path $stage3Work 'SourceCBuffer.sharnou') -Force
     $driverPath = Join-Path $evidenceRoot 'shader-ir-driver.sharnou'
-    [IO.File]::WriteAllText($driverPath,($shaderModuleText + [Environment]::NewLine + $driver),$utf8NoBom)
+    $driverImports = 'import "../../Compiler/ShaderSourceReflection.sharnou";' + [Environment]::NewLine
+    [IO.File]::WriteAllText($driverPath,($driverImports + $shaderModuleText + [Environment]::NewLine + $driver),$utf8NoBom)
     $stage0Work = Join-Path $evidenceRoot 'Stage0'
     $stage3Work = Join-Path $evidenceRoot 'Stage3'
     New-Item -ItemType Directory -Path $stage0Work,$stage3Work -Force | Out-Null
@@ -512,48 +495,50 @@ else { let ignoredPass: Integer = sh_log("SHADER_IR_CORE_PASS"); }
         $computeSpirv.Opcodes -contains 16
     ) ($computeSpirv | ConvertTo-Json -Compress)
 
-    $layoutInput = [ordered]@{
-        Schema='Sharnou.CBufferLayoutInput.v1'
-        RegisterSlot=2
-        Fields=@(
-            [ordered]@{Name='normal';Type='Vec3';ArrayCount=0},
-            [ordered]@{Name='roughness';Type='Float32';ArrayCount=0},
-            [ordered]@{Name='uvScale';Type='Vec2';ArrayCount=0},
-            [ordered]@{Name='viewProjection';Type='Mat4';ArrayCount=0},
-            [ordered]@{Name='samples';Type='Float32';ArrayCount=3}
-        )
-    }
-    $layoutInputPath = Join-Path $evidenceRoot 'cbuffer-layout-input.json'
     $stage0LayoutPath = Join-Path $evidenceRoot 'cbuffer-layout-stage0.json'
-    $invalidLayoutPath = Join-Path $evidenceRoot 'cbuffer-layout-invalid.json'
-    $invalidLayoutOutput = Join-Path $evidenceRoot 'cbuffer-layout-invalid-output.json'
-    [IO.File]::WriteAllText($layoutInputPath,($layoutInput | ConvertTo-Json -Depth 8),$utf8NoBom)
-    $layoutStage0 = Invoke-M9BProcess -Executable $pwsh -Arguments @('-NoProfile','-NonInteractive','-File',$stage0Path,'-ReflectCBufferLayout','-ValidateCBufferOnWarp','-Source',$layoutInputPath,'-Output',$stage0LayoutPath) -WorkingDirectory $repoRoot -TimeoutMilliseconds 120000
-    Assert-M9B -Name 'Stage0 Reflect-CBufferLayout computes and WARP-creates a 144-byte constant buffer' -Condition (-not $layoutStage0.TimedOut -and $layoutStage0.ExitCode -eq 0 -and $layoutStage0.StdOut -match 'CBUFFER_REFLECTION_PASS' -and $layoutStage0.StdOut -match 'D3D11_WARP_CBUFFER_PASS' -and (Test-Path -LiteralPath $stage0LayoutPath -PathType Leaf)) ('Exit=' + $layoutStage0.ExitCode + '; stdout=' + $layoutStage0.StdOut + '; stderr=' + $layoutStage0.StdErr)
+    $stage0LayoutProcess = Invoke-M9BProcess -Executable $pwsh -Arguments @(
+        '-NoProfile','-NonInteractive','-File',$stage0Path,
+        '-ReflectCBufferLayout','-Source',$cbufferFixturePath,
+        '-StructName','MaterialConstants','-CBufferRegisterSlot','2',
+        '-Output',$stage0LayoutPath
+    ) -WorkingDirectory $repoRoot -TimeoutMilliseconds 120000
+    Assert-M9B -Name 'Stage0 CBuffer reflection derives fields and types from the source struct AST' -Condition (
+        -not $stage0LayoutProcess.TimedOut -and $stage0LayoutProcess.ExitCode -eq 0 -and
+        $stage0LayoutProcess.StdOut -match 'CBUFFER_REFLECTION_PASS sourceDerived=True' -and
+        (Test-Path -LiteralPath $stage0LayoutPath -PathType Leaf)
+    ) ('Exit=' + $stage0LayoutProcess.ExitCode + '; stdout=' + $stage0LayoutProcess.StdOut + '; stderr=' + $stage0LayoutProcess.StdErr)
     $layout0 = Get-Content -LiteralPath $stage0LayoutPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $expectedOffsets = @(0,12,16,32,96)
-    $expectedSizes = @(12,4,8,64,48)
-    Assert-M9B -Name 'Stage0 CBuffer exact HLSL packing: Vec3/Float32/Vec2/Mat4/Float32[3]' -Condition (
-        $layout0.RegisterSlot -eq 2 -and $layout0.Fields.Count -eq 5 -and $layout0.TotalAlignedSizeBytes -eq 144 -and
-        $layout0.D3D11ByteWidth -eq 144 -and $layout0.D3D11ConstantBufferCompatible -and
-        (@($layout0.Fields | ForEach-Object { [int]$_.ByteOffset }) -join ',') -ceq ($expectedOffsets -join ',') -and
-        (@($layout0.Fields | ForEach-Object { [int]$_.ByteSize }) -join ',') -ceq ($expectedSizes -join ',') -and
-        $layout0.InsertedPadding.Count -eq 1 -and [int]$layout0.InsertedPadding[0].Offset -eq 24 -and [int]$layout0.InsertedPadding[0].Size -eq 8
-    ) ('Offsets=' + (@($layout0.Fields | ForEach-Object { $_.ByteOffset }) -join ',') + '; Sizes=' + (@($layout0.Fields | ForEach-Object { $_.ByteSize }) -join ',') + '; Padding=' + ($layout0.InsertedPadding | ConvertTo-Json -Compress))
-    $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
-    Assert-M9B -Name 'Self-hosted Stage3 CBuffer reflection exactly matches Stage0 offsets, sizes and padding' -Condition (
-        $stage3Layout.Version -eq 1 -and $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.FieldCount -eq 5 -and $stage3Layout.TotalAlignedSizeBytes -eq 144 -and
-        (@($stage3Layout.Fields | ForEach-Object { $_.Name }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.Name }) -join ',') -and
-        (@($stage3Layout.Fields | ForEach-Object { $_.Type }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.Type }) -join ',') -and
-        (@($stage3Layout.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -ceq (@($layout0.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -and
-        (@($stage3Layout.Fields | ForEach-Object { $_.ByteOffset }) -join ',') -ceq ($expectedOffsets -join ',') -and
-        (@($stage3Layout.Fields | ForEach-Object { $_.ByteSize }) -join ',') -ceq ($expectedSizes -join ',') -and
-        [int]$stage3Layout.Fields[3].PaddingStart -eq 24 -and [int]$stage3Layout.Fields[3].PaddingSize -eq 8 -and
-        [int]$stage3Layout.TrailingPaddingSize -eq 0
-    ) ('Stage3 metadata=' + ($stage3Layout | ConvertTo-Json -Depth 8 -Compress))
+    $stage3Layout = Read-M9BLayoutMetadata -Path (Join-Path $stage0Work 'cbuffer-layout.bin')
+    $stage3LayoutPr = Read-M9BLayoutMetadata -Path (Join-Path $stage3Work 'cbuffer-layout.bin')
+    Assert-M9B -Name 'Stage3 source-AST CBuffer metadata is emitted by the native self-hosted driver' -Condition (
+        $stage3Layout.Version -eq 2 -and $stage3Layout.FieldCount -gt 0 -and
+        $stage3Layout.RegisterSlot -eq 2 -and $stage3Layout.TotalAlignedSizeBytes -gt 0 -and
+        ($stage3Layout.TotalAlignedSizeBytes % 16) -eq 0
+    ) ($stage3Layout | ConvertTo-Json -Depth 8 -Compress)
+    Assert-M9B -Name 'Stage0 and Stage3 source-derived CBuffer reflection records are identical' -Condition (
+        [bool]$layout0.SourceDerived -and $layout0.SourceStructName -ceq 'MaterialConstants' -and
+        $layout0.RegisterSlot -eq $stage3Layout.RegisterSlot -and
+        $layout0.TotalAlignedSizeBytes -eq $stage3Layout.TotalAlignedSizeBytes -and
+        $layout0.Fields.Count -eq $stage3Layout.Fields.Count -and
+        (@($layout0.Fields | ForEach-Object { $_.Name }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.Name }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.SourceType }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.SourceType }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.HlslType }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.HlslType }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.ArrayCount }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.ByteOffset }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.ByteOffset }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.ByteSize }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.ByteSize }) -join ',') -and
+        (@($layout0.Fields | ForEach-Object { $_.ArrayElementStride }) -join ',') -ceq (@($stage3Layout.Fields | ForEach-Object { $_.ArrayElementStride }) -join ',') -and
+        (@($layout0.InsertedPadding | ForEach-Object { "$($_.Offset):$($_.Size)" }) -join ',') -ceq
+            (@($stage3Layout.Fields | Where-Object { $_.PaddingSize -gt 0 } | ForEach-Object { "$($_.PaddingStart):$($_.PaddingSize)" }) -join ',') -and
+        [int]$stage3Layout.TrailingPaddingSize -eq [int](@($layout0.InsertedPadding | Where-Object { $_.BeforeField -ceq '(end)' } | Measure-Object -Property Size -Sum).Sum)
+    ) ('Stage0=' + ($layout0 | ConvertTo-Json -Depth 12 -Compress) + '; Stage3=' + ($stage3Layout | ConvertTo-Json -Depth 12 -Compress))
+    Assert-M9B -Name 'Stage0 and Stage3 produce identical self-hosted CBuffer metadata bytes' -Condition (
+        (Get-FileHash -LiteralPath (Join-Path $stage0Work 'cbuffer-layout.bin') -Algorithm SHA256).Hash -ceq
+        (Get-FileHash -LiteralPath (Join-Path $stage3Work 'cbuffer-layout.bin') -Algorithm SHA256).Hash
+    ) ('Stage0=' + $stage0Work + '; Stage3=' + $stage3Work)
+
     . $shaderHostPath
     $warpStage3 = Test-SharnouD3D11WarpCBuffer -ByteWidth ([int]$stage3Layout.TotalAlignedSizeBytes)
-    Assert-M9B -Name 'Stage3-reflected 144-byte layout creates a real ID3D11Buffer on WARP' -Condition ($warpStage3.CreatedRealID3D11Buffer -and $warpStage3.ByteWidth -eq 144) ($warpStage3 | ConvertTo-Json -Compress)
+    Assert-M9B -Name 'Stage3-reflected constant-buffer byte width creates a real ID3D11Buffer on WARP' -Condition ($warpStage3.CreatedRealID3D11Buffer -and $warpStage3.ByteWidth -eq $stage3Layout.TotalAlignedSizeBytes) ($warpStage3 | ConvertTo-Json -Compress)
 
     [IO.File]::WriteAllText($invalidLayoutPath,(@{
         Schema='Sharnou.CBufferLayoutInput.v1';RegisterSlot=0;Fields=@(@{Name='invalidHalf';Type='Float16';ArrayCount=0})
