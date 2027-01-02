@@ -444,8 +444,9 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,384);
                     }
                 }
-                if(opcode>=50 && opcode<=55){
+                if((opcode>=50 && opcode<=55) || opcode==58){
                     let apiCode: Integer=opcode-38;
+                    if(opcode==58){apiCode=18;}
                     let expectedCount: Integer=Stage8BSemaWin64ApiArgumentCount(apiCode);
                     let expectedReturn: Integer=Stage8BSemaWin64ApiReturnType(apiCode);
                     if((instructions[ins+8] as Integer)!=apiCode || expectedCount<1 || expectedCount>10 ||
@@ -476,7 +477,7 @@ fn Stage8BFullVerifyInstructionAggregates(workspace: Slice<Int64>, verificationS
                         return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,392);
                     }
                 }
-                if(opcode<1 || opcode>57){
+                if(opcode<1 || opcode>58){
                     return Stage8BFullVerifyFail(en,ec,instructions[ins+7] as Integer,349);
                 }
 

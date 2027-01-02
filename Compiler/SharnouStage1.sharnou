@@ -479,6 +479,11 @@ fn Stage1RunCachedExecutable(path: Slice<Byte>, pathLength: Integer): Integer {
     let stdoutHandle: Ptr<UInt8> =GetStdHandle((-11) as UInt32);
     let stderrHandle: Ptr<UInt8> =GetStdHandle((-12) as UInt32);
     if(sh_jit_pointer_is_null(stdinHandle)!=0 || sh_jit_pointer_is_null(stdoutHandle)!=0 || sh_jit_pointer_is_null(stderrHandle)!=0){return 23;}
+    // Redirected PowerShell stdio handles may not carry HANDLE_FLAG_INHERIT.
+    // Set it explicitly before STARTF_USESTDHANDLES/CreateProcessA.
+    if((SetHandleInformation(stdinHandle,1 as UInt32,1 as UInt32) as Integer)==0 ||
+       (SetHandleInformation(stdoutHandle,1 as UInt32,1 as UInt32) as Integer)==0 ||
+       (SetHandleInformation(stderrHandle,1 as UInt32,1 as UInt32) as Integer)==0){return 23;}
     if(sh_jit_store_pointer(&startup[80],stdinHandle)==0 ||
        sh_jit_store_pointer(&startup[88],stdoutHandle)==0 ||
        sh_jit_store_pointer(&startup[96],stderrHandle)==0){return 23;}

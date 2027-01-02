@@ -832,7 +832,7 @@ fn Stage8CX64Win64ApiIatOffset(apiCode: Integer): Integer {
     if(apiCode==1){return 424;}if(apiCode==2){return 432;}if(apiCode==3){return 440;}if(apiCode==4){return 448;}
     if(apiCode==5){return 456;}if(apiCode==6){return 464;}if(apiCode==7){return 472;}if(apiCode==8){return 480;}if(apiCode==9){return 408;}
     if(apiCode==12){return 488;}if(apiCode==13){return 496;}if(apiCode==14){return 504;}
-    if(apiCode==15){return 112;}if(apiCode==16){return 208;}if(apiCode==17){return 184;}
+    if(apiCode==15){return 112;}if(apiCode==16){return 208;}if(apiCode==17){return 184;}if(apiCode==18){return 512;}
     return -1;
 }
 fn Stage8CX64Win64ApiArgumentCount(apiCode: Integer): Integer {
@@ -843,6 +843,7 @@ fn Stage8CX64Win64ApiArgumentCount(apiCode: Integer): Integer {
     if(apiCode==5 || apiCode==8 || apiCode==15 || apiCode==17){return 1;}
     if(apiCode==12 || apiCode==14 || apiCode==16){return 2;}
     if(apiCode==13){return 10;}
+    if(apiCode==18){return 3;}
     return -1;
 }
 fn Stage8CX64EmitWin64ApiCall(code: Slice<Byte>, cursor: Ptr<Integer>, fixups: Slice<Int64>, fixupCount: Ptr<Integer>, operands: Slice<Int64>, start: Integer, count: Integer, apiCode: Integer, registerContext: Slice<Int64>, resultSlot: Integer, frameSize: Integer): Boolean {
@@ -1322,6 +1323,7 @@ fn Stage8CX64EmitInstruction(source: Slice<Byte>, nodes: Slice<Int64>, workspace
     if(op==49){return Stage8CX64EmitJitPointerIsNull(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==56){return Stage8CX64EmitJitLoadPointer(code,cursor,operands,start,count,registerContext,resultSlot,frameSize);}
     if(op==57){if(count!=1){return false;}return Stage8CX64EmitFileExists(code,cursor,fixups,fixupCount,registerContext,a,resultSlot,frameSize);}
+    if(op==58){return Stage8CX64EmitWin64ApiCall(code,cursor,fixups,fixupCount,operands,start,count,18,registerContext,resultSlot,frameSize);}
     if(op==26 || op==30){
         if(count!=1){return false;}
         return Stage8CX64EmitPrint(source,nodes,code,cursor,data,dataLength,fixups,fixupCount,registerContext,a,frameSize);

@@ -385,22 +385,23 @@ try {
         $stage0SourceText.Contains('Lookup = 0x620; Iat = 0x150') -and
         $stage0SourceText.Contains('Lookup = 0x638; Iat = 0x168') -and
         $stage0SourceText.Contains('Lookup = 0x648; Iat = 0x178') -and
-        $stage0SourceText.Contains("Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess')") -and
+        $stage0SourceText.Contains("Names = @('GetProcessHeap', 'HeapAlloc', 'HeapFree', 'GetCommandLineA', 'RtlMoveMemory', 'lstrlenA', 'VirtualAlloc', 'VirtualProtect', 'VirtualFree', 'FlushInstructionCache', 'LoadLibraryA', 'GetProcAddress', 'RtlAddFunctionTable', 'RtlDeleteFunctionTable', 'CreateDirectoryA', 'CreateProcessA', 'GetExitCodeProcess', 'SetHandleInformation')") -and
         $stage0SourceText.Contains('nameCursor+2+$bytes.Length+1 -gt 0x540') -and
+        $stage0SourceText.Contains('lookupEnd -gt 0x6E0') -and
         $stage0SourceText.Contains('$nameRvas=@{};$nameCursor=0x240') -and
         $stage0SourceText.Contains("`$dllOffsets=@{'KERNEL32.dll'=0x210;'USER32.dll'=0x21D;'D3D11.dll'=0x228;'DXGI.dll'=0x232}") -and
-        $stage0SourceText.Contains("'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8") -and
-        $stage0SourceText.Contains('($opt + 212) -Value 0x198') -and
+        $stage0SourceText.Contains("'CreateDirectoryA' = [UInt32]0x1E8; 'CreateProcessA' = [UInt32]0x1F0; 'GetExitCodeProcess' = [UInt32]0x1F8; 'SetHandleInformation' = [UInt32]0x200") -and
+        $stage0SourceText.Contains('($opt + 212) -Value 0x1A0') -and
         $peLinkerSourceText.Contains('return cursor<1344;') -and
         $peLinkerSourceText.Contains('let cursor: Integer=576;') -and
         $peLinkerSourceText.Contains('if(n+nameLength+3>1344){return false;}') -and
         $peLinkerSourceText.Contains('expectedLookups[0]=1344 as Int64') -and
         $peLinkerSourceText.Contains('expectedLookups[8]=1608 as Int64') -and
-        $peLinkerSourceText.Contains('expectedCounts[8]=17 as Int64') -and
+        $peLinkerSourceText.Contains('expectedCounts[8]=18 as Int64') -and
         $peLinkerSourceText.Contains('nameRva>=576') -and
-        $jitRuntimeSourceText.Contains('if(groups==8){importCount=17;}') -and
+        $jitRuntimeSourceText.Contains('if(groups==8){importCount=18;}') -and
         $jitRuntimeSourceText.Contains('if(hintNameOffset<576 || hintNameOffset>=1344)')
-    Record-Stage8C2 -Name 'Expanded 42-symbol ILT/IAT layout remains disjoint from relocated DLL names and Hint/Name table' -Pass $importLayoutQualified -Detail 'Hint/Name records occupy 0x240–0x53F; ILTs 0x540–0x6D7; IATs 0x70–0x207; descriptors remain at 0x700.'
+    Record-Stage8C2 -Name 'Expanded 43-symbol ILT/IAT layout remains disjoint from relocated DLL names and Hint/Name table' -Pass $importLayoutQualified -Detail 'Hint/Name records occupy 0x240–0x53F; ILTs 0x540–0x6DF; IATs 0x70–0x20F; descriptors remain at 0x700.'
     if (-not $importLayoutQualified) { throw 'PE import layout overlaps or differs between Stage0 and the self-hosted linker.' }
 
     $fileExistsBuiltinQualified =
@@ -412,7 +413,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitFileExists(') -and
         $codegenSourceText.Contains('if(op==57){if(count!=1){return false;}return Stage8CX64EmitFileExists(') -and
         $irVerifierSourceText.Contains('if(opcode==57){') -and
-        $irVerifierSourceText.Contains('if(opcode<1 || opcode>57){')
+        $irVerifierSourceText.Contains('if(opcode<1 || opcode>58){')
     Record-Stage8C2 -Name 'sh_file_exists is a typed self-hosted intrinsic from Sema through IR verification and Win64 code generation' -Pass $fileExistsBuiltinQualified -Detail 'The String argument is checked; the verifier requires opcode 57 with one String operand and Integer result; x64 calls CreateFileA and closes only a successfully opened handle.'
     if (-not $fileExistsBuiltinQualified) { throw 'The self-hosted sh_file_exists contract is incomplete across Sema, IR, verifier and code generation.' }
 
@@ -459,23 +460,30 @@ try {
     Record-Stage8C2 -Name 'RtlAddFunctionTable preserves its full-width BaseAddress pointer ABI across Stage0, Sema and JIT runtime' -Pass $win64JitApiAbiQualified -Detail 'RtlAddFunctionTable uses Ptr<UInt8>, UInt32 (DWORD), Ptr<UInt8>; BaseAddress remains a full-width pointer and EntryCount remains unsigned.'
     if (-not $win64JitApiAbiQualified) { throw 'RtlAddFunctionTable signature is inconsistent across compiler stages.' }
     $win64ProcessApiQualified =
+        $semaSourceText.Contains('fn Stage8BSemaTextCode43(') -and
+        $semaSourceText.Contains('if(apiCode==18){if(argumentIndex==0){return 10005;}if(argumentIndex==1 || argumentIndex==2){return 9;}}') -and
+        $irBuilderSourceText.Contains('if(Stage8BSemaText(source,nodes,nameNode,43)){return 18;}') -and
+        $codegenSourceText.Contains('if(op==58){return Stage8CX64EmitWin64ApiCall(') -and
+        $stage0SourceText.Contains("'Win64SetHandleInformation' { return [pscustomobject]@{Name='SetHandleInformation';ParameterTypes=@('Ptr<UInt8>','UInt32','UInt32');ReturnType='Integer';RuntimeImports=@('SetHandleInformation')} }") -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode35(') -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode36(') -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode37(') -and
         $semaSourceText.Contains('if(apiCode==13){return 10;}') -and
         $irBuilderSourceText.Contains('let argumentRegistersStorage: Int64[]=new Int64[10];') -and
-        $irBuilderSourceText.Contains('if(apiCode>=12){apiOpcode=38+apiCode;}') -and
+        $irBuilderSourceText.Contains('if(apiCode>=18){apiOpcode=40+apiCode;} else { if(apiCode>=12){apiOpcode=38+apiCode;} }') -and
         $irBuilderSourceText.Contains('Stage8BFullAddInstruction(workspace,fnIndex,apiOpcode,resultType,node,apiCode,0,true)') -and
         $codegenSourceText.Contains('fn Stage8CX64EmitWin64ApiCall(') -and
         $codegenSourceText.Contains('if(apiCode==13){return 10;}') -and
+        $codegenSourceText.Contains('if(apiCode==18){return 3;}') -and
         $codegenSourceText.Contains('let stackOffset: Integer=32+(index-4)*8;') -and
-        $irVerifierSourceText.Contains('opcode>=50 && opcode<=55') -and
-        $irVerifierSourceText.Contains('opcode>57') -and
+        $irVerifierSourceText.Contains('(opcode>=50 && opcode<=55) || opcode==58') -and
+        $irVerifierSourceText.Contains('opcode>58') -and
         $jitRuntimeSourceText.Contains('Stage9AResolveModuleImports') -and
         $stage0SourceText.Contains("'Win64CreateProcessA' { return [pscustomobject]@{Name='CreateProcessA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','UInt32','UInt32','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>','Ptr<UInt8>')") -and
         $stage0SourceText.Contains("[pscustomobject]@{ Name = 'CreateDirectoryA'; Builtin = 'Win64CreateDirectoryA'; ParameterTypes = @('Ptr<UInt8>','Ptr<UInt8>'); ReturnType = 'Integer' },") -and
         $stage0SourceText.Contains("'Win64CreateDirectoryA' { return [pscustomobject]@{Name='CreateDirectoryA';ParameterTypes=@('Ptr<UInt8>','Ptr<UInt8>');ReturnType='Integer';RuntimeImports=@('CreateDirectoryA')} }") -and
         $stage1SourceText.Contains('if((waitResult as Integer)!=0 || (GetExitCodeProcess(processHandle,&exitCodeValue) as Integer)==0){') -and
+        $stage1SourceText.Contains('SetHandleInformation(stdoutHandle,1 as UInt32,1 as UInt32)') -and
         $stage1SourceText.Contains('CreateDirectoryA(&directoryBytes[0],null)')
     Record-Stage8C2 -Name 'Win64 child-process APIs preserve strict typed 10-argument ABI through Sema, IR builder, verifier, codegen and Stage0' -Pass $win64ProcessApiQualified -Detail 'CreateProcessA stack args are emitted beyond 32-byte shadow space at aligned Win64 call sites; malformed arity/types are rejected before code generation.'
     if (-not $win64ProcessApiQualified) { throw 'Native Win64 process API contracts are not consistently wired.' }
@@ -534,7 +542,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitSlice(') -and
         $codegenSourceText.Contains('if(op==48){return Stage8CX64EmitJitSlice(') -and
         $irVerifierSourceText.Contains('if(opcode==48)') -and
-        $irVerifierSourceText.Contains('opcode>57') -and
+        $irVerifierSourceText.Contains('opcode>58') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,imageSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(base,allocationSize as UInt64)') -and
         $jitRuntimeSourceText.Contains('sh_jit_slice(destination,destinationCapacity as UInt64)') -and
@@ -553,7 +561,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitLoadPointer(') -and
         $codegenSourceText.Contains('if(op==56){return Stage8CX64EmitJitLoadPointer(') -and
         $irVerifierSourceText.Contains('opcode==56') -and
-        $irVerifierSourceText.Contains('opcode>57') -and
+        $irVerifierSourceText.Contains('opcode>58') -and
         $semaSourceText.Contains('fn Stage8BSemaTextCode34(') -and
         $semaSourceText.Contains('Stage8BSemaText(source,nodes,callee,34)') -and
         $irBuilderSourceText.Contains('fn Stage8BFullWriteTextPart17(') -and
@@ -561,7 +569,7 @@ try {
         $codegenSourceText.Contains('fn Stage8CX64EmitJitPointerIsNull(') -and
         $codegenSourceText.Contains('if(op==49){return Stage8CX64EmitJitPointerIsNull(') -and
         $irVerifierSourceText.Contains('if(opcode==49)') -and
-        $irVerifierSourceText.Contains('opcode>57') -and
+        $irVerifierSourceText.Contains('opcode>58') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(allocation)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(library)!=0') -and
         $jitRuntimeSourceText.Contains('sh_jit_pointer_is_null(procedure)!=0')

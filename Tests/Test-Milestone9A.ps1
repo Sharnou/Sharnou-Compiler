@@ -523,7 +523,7 @@ try {
         $irBuilderText -match 'opcode==46' -and
         $irVerifierText -match 'opcode==45' -and
         $irVerifierText -match 'opcode==46' -and
-        $irVerifierText -match 'opcode>57' -and
+        $irVerifierText -match 'opcode>58' -and
         $codegenText -match 'fn Stage8CX64EmitJitInvoke\(' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,255\)' -and
         $codegenText -match 'Stage8CX64PutByte\(code,cursor,208\)' -and
@@ -544,6 +544,8 @@ try {
         $stage1Text -match 'CreateProcessA' -and
         $stage1Text -match 'WaitForSingleObject' -and
         $stage1Text -match 'GetExitCodeProcess' -and
+        $stage1Text -match 'SetHandleInformation\(stdoutHandle,1 as UInt32,1 as UInt32\)' -and
+        $stage1Text -match 'SetHandleInformation\(stderrHandle,1 as UInt32,1 as UInt32\)' -and
         $stage1Text -match 'startup\[60\]=0 as UInt8;startup\[61\]=1 as UInt8;startup\[62\]=0 as UInt8;startup\[63\]=0 as UInt8' -and
         $stage1Text -match 'sh_jit_store_pointer\(&startup\[80\],stdinHandle\)' -and
         $stage1Text -match 'sh_jit_store_pointer\(&startup\[88\],stdoutHandle\)' -and
