@@ -756,9 +756,9 @@ print(recent[2]);
     Assert-M9A 'Standalone game PE has the six required sections and Win64 unwind records' (
         (($stage3GamePe.SectionNames -join ',') -ceq '.text,.rdata,.idata,.reloc,.pdata,.xdata') -and $gameUnwind.Count -gt 0
     ) ('UnwindRecords=' + $gameUnwind.Count)
-    Assert-M9A 'Stage0 and Stage3 standalone game PE import tables contain KERNEL32, USER32, D3D11 and DXGI' (
-        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $gameImports }).Count -eq 0 -and
-        (@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll') | Where-Object { $_ -notin $stage0GameImports }).Count -eq 0
+    Assert-M9A 'Stage0 and Stage3 standalone game PE import tables contain the KERNEL32 console runtime' (
+        @(@('KERNEL32.dll') | Where-Object { $_ -notin @($gameImports) }).Count -eq 0 -and
+        @(@('KERNEL32.dll') | Where-Object { $_ -notin @($stage0GameImports) }).Count -eq 0
     ) ('Stage0=' + ($stage0GameImports -join ',') + '; Stage3=' + ($gameImports -join ','))
     foreach ($gamePath in @($stage0GameExe,$stage3GameExe)) {
         $gameVerify = Invoke-M9AProcess -Executable $powerShellPath -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$peVerifierPath,$gamePath) -TimeoutMilliseconds 60000

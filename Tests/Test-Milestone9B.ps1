@@ -346,8 +346,8 @@ let fieldOffsets: Slice<Int64> = offsetsStorage[0..len(offsetsStorage)];
 let fieldSizes: Slice<Int64> = sizesStorage[0..len(sizesStorage)];
 let paddingStartBytes: Slice<Int64> = paddingStartsStorage[0..len(paddingStartsStorage)];
 let paddingSizeBytes: Slice<Int64> = paddingSizesStorage[0..len(paddingSizesStorage)];
-fieldTypes[0]=6; fieldTypes[1]=1; fieldTypes[2]=5; fieldTypes[3]=9; fieldTypes[4]=1;
-arrayCounts[0]=0; arrayCounts[1]=0; arrayCounts[2]=0; arrayCounts[3]=0; arrayCounts[4]=3;
+fieldTypes[0]=6 as Int64; fieldTypes[1]=1 as Int64; fieldTypes[2]=5 as Int64; fieldTypes[3]=9 as Int64; fieldTypes[4]=1 as Int64;
+arrayCounts[0]=0 as Int64; arrayCounts[1]=0 as Int64; arrayCounts[2]=0 as Int64; arrayCounts[3]=0 as Int64; arrayCounts[4]=3 as Int64;
 let totalAlignedSizeBytes: Int64 = (0 as Int64);
 if (!ShShaderReflectCBuffer(fieldTypes,arrayCounts,fieldOffsets,fieldSizes,paddingStartBytes,paddingSizeBytes,5,&totalAlignedSizeBytes)) { failed = true; }
 if (totalAlignedSizeBytes != (144 as Int64) || fieldOffsets[0] != (0 as Int64) || fieldOffsets[1] != (12 as Int64) || fieldOffsets[2] != (16 as Int64) || fieldOffsets[3] != (32 as Int64) || fieldOffsets[4] != (96 as Int64) ||
