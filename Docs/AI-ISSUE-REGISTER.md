@@ -1461,3 +1461,31 @@ Stage1 also parses and implements `--emit-mode=jit-cache --cache-dir`: source/co
 The Stage1 `CreateDirectoryA` call now uses a null-terminated UInt8 buffer copied from the Byte CLI slice, preserving the exact Ptr<UInt8> Win64 ABI. The compiler-skills guard now checks Stage0's last execution-site occurrences for the verifier/import/PE emitters; static review confirms monotonic Stage0/Stage1 pass order and no GUI/windowing call or editor-state token in the 11 compiler pass modules. Stage0's emitted game-window APIs remain target-program backend code generation, not editor coupling.
 
 Source candidate before this documentation snapshot: `fadb1783b430aaa3f65f6a3becaf97aa0faf9bb7`. Four pre-documentation exact-head workflows are pending and cannot qualify the final documentation-bearing HEAD. Fresh 4-of-4 Windows Server 2022 SUCCESS with zero failed steps, followed by independent raw artifact audit, is still required. DEFER / NOT ACCEPTED.
+ 
+## 2027-01-02 — Milestone 9B shader compilation and GPU pipeline blockers (PR #287)
+
+Status: OPEN / DEFERRED / NOT ACCEPTED  
+Repository branch: stage8c2-selfhost-bootstrap-20261229  
+PR #287: OPEN / DRAFT  
+Base: b8c6b2a77fc280ea14ba7ccac4e2cb2421022a17
+
+### Implemented candidate surface
+
+The candidate branch adds the twelfth self-hosted module, Compiler/ShaderCompiler.sharnou; Stage0 shader host integration; real d3dcompiler_47.dll D3DCompile binding and DXBC container checks; DXC executable/compiler-DLL discovery with explicit DXC_UNAVAILABLE reporting; a D3D11 WARP constant-buffer allocation path; fixed canonical VS/PS/CS HLSL and SPIR-V 1.3 proof modules; CBuffer packing and padding calculation; Milestone 9B test wiring into Test.ps1 and both Windows Server 2022 workflows. A PowerShell 7 Reflection.Emit assembly creation incompatibility was corrected. The earlier Milestone 9A bare sh_process_exit fixture parse defect and compiler-skills automatic $Args collision were also corrected on the PR branch.
+
+### Blocking gaps
+
+1. ShShaderEmitHlsl and ShShaderEmitSpirv still select fixed canonical stage templates. They do not lower arbitrary ShaderModule, interface, CBuffer, resource-binding and ShaderOperation records. Inline shader declarations are not connected to the language frontend.
+2. The SPIR-V templates are deterministic checked-in proof streams, not a general instruction builder over typed Shader IR. Current tests establish header, word-boundary, execution-model, selected opcode and selected decoration properties; they do not constitute full independent SPIR-V semantic validation for arbitrary modules.
+3. Stage3 CBuffer evidence omits field/type names from its binary metadata. The test-side reader injects expected field names, so identical Stage0/Stage3 names-and-types reflection is not demonstrated. Stage0 reflection is JSON-input-driven rather than automatically derived from arbitrary Sharnou struct declarations.
+4. WARP evidence currently targets ID3D11Buffer constant-buffer allocation only. It does not demonstrate creation and execution of the vertex, pixel and compute shader objects as a complete GPU pipeline.
+5. DXIL availability and authentic compiler output must be established from final Windows runner artifacts. A source-level detection function or DXC_UNAVAILABLE branch is not runtime evidence.
+6. Final documentation-bearing HEAD still requires all four workflows to complete successfully and zero failed steps, followed by artifact downloads and independent PE/import-table, bootstrap hash, native JIT/JIT-cache, AOT, DXBC/DXIL/SPIR-V and WARP evidence audit.
+
+### Evidence handling
+
+The completed 1a552dfe exact-head workflow logs were inspected. All four reproduced the Milestone 9A undeclared sh_process_exit fixture parse failure; the source grammar issue was repaired without weakening the positive-PID JIT assertion. The compiler-skills ProcessStartInfo call was changed to an explicit ArgumentList. The later c1663c0 source checkpoint's four workflow runs remained pending and had no available jobs or artifacts at the last poll; that checkpoint is not the final documentation-bearing HEAD.
+
+### Acceptance gate
+
+Keep this issue open. Disposition is DEFER / NOT ACCEPTED until the typed Shader IR is connected to the emitters, Stage0/Stage3 CBuffer reflection carries the same actual names/types/offsets/sizes/padding, final exact-head 4/4 Windows Server 2022 runs succeed, and the raw uploaded artifacts are independently audited. A green aggregate workflow alone does not close this issue.
